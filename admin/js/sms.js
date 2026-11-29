@@ -16,6 +16,13 @@
   const STATE_TAG = { '발송': 'ok', '모의': 'gray', '대기': 'warn', '실패': 'bad', '보내지 않음': 'gray' };
   const stateTag = n => `<span class="tag ${STATE_TAG[n.state] || 'gray'}" title="${esc(n.result || '')}">${esc(n.state === '모의' ? '모의(연동 전)' : n.state)}</span>`;
   const byteLine = text => { const b = PW.smsBytes(text); return `${b} byte · ${b > S().lmsFrom ? 'LMS' : 'SMS'}`; };
+  /* 잔여 포인트가 없거나 모자라면 발송 단추에서 미리 막고 까닭을 알림. need = 이번에 드는 포인트(모르면 0) */
+  const lowPoint = need => {
+    const pt = +(PW.smsPointLeft ? PW.smsPointLeft() : S().smsPoint) || 0;
+    if (pt <= 0) { toast(`잔여 포인트가 ${num(pt)}P 입니다. 포인트를 충전한 뒤 보내 주십시오 (SMS관리 > 포인트내역 > 포인트 충전 등록)`, true); return true; }
+    if (need > pt) { toast(`포인트가 모자랍니다. 이번 발송에 ${num(need)}P 가 드는데 남은 포인트는 ${num(pt)}P 입니다`, true); return true; }
+    return false;
+  };
   const EMPTY = n => `<tr><td colspan="${n}" class="l smsempty">자료가 없습니다.</td></tr>`;
   /* 검색 줄: [data-k] 칸을 모아 주소에 싣는다 */
   function bindSearch(root) {
@@ -42,11 +49,16 @@
   function groupTargets() { return D.grade === 'all' ? db().members : db().members.filter(m => String(m.grade) === String(D.grade)); }
   function compose(el, inModal) {
     const cost = PW.noticeCost;
-    function info() {
+    function plan() {
       const list = D.mode === 'P' ? toList().map(t => { const m = db().members.find(x => digits(x.phone) === digits(t)); return { phone: t, off: !!(m && m.smsOk === false) }; })
         : (D.grade ? groupTargets().map(m => ({ phone: m.phone, off: m.smsOk === false })) : []);
       const okN = list.filter(t => !t.off && /^01\d{8,9}$/.test(digits(t.phone))).length, kind = PW.smsKind(D.text);
-      return `받는 사람 <b>${num(okN)}</b>명${list.length - okN ? ` <span class="red" title="수신 거부이거나 휴대폰 번호가 아님">(제외 ${num(list.length - okN)}명)</span>` : ''} · ${kind} · 예상 <b>${num(okN * cost(kind))}</b>P`;
+      return { list, okN, kind, need: okN * cost(kind) };
+    }
+    function info() {
+      const { list, okN, kind, need } = plan(), pt = +S().smsPoint || 0;
+      return `받는 사람 <b>${num(okN)}</b>명${list.length - okN ? ` <span class="red" title="수신 거부이거나 휴대폰 번호가 아님">(제외 ${num(list.length - okN)}명)</span>` : ''} · ${kind} · 예상 <b>${num(need)}</b>P` +
+        (pt <= 0 ? ' <b class="red">· 잔여 포인트가 없어 보낼 수 없습니다</b>' : need > pt ? ' <b class="red">· 포인트가 모자랍니다</b>' : '');
     }
     function draw() {
       const q = D.q, rows = db().members.filter(m => (!q.grade || String(m.grade) === q.grade) && (!q.id || (m.loginId || '').includes(q.id)) && (!q.name || (m.name || '').includes(q.name)) && (!q.box || PW.norm(m.box).includes(PW.norm(q.box))));
@@ -62,7 +74,7 @@
     <tr><th>보내는 사람</th><td>${S().notifyApi.sender ? esc(S().notifyApi.sender) : '<span class="muted">발신번호 미등록</span>'}</td></tr>
     <tr><th>문자 내용<div class="smsc__bytes"><b id="smsBytes">${PW.smsBytes(D.text)}</b> bytes</div></th><td><textarea id="smsText" rows="5">${esc(D.text)}</textarea></td></tr>
   </table>
-  <div class="smsc__note">현재 남은 건수는 <b>${num(S().smsPoint)}</b>P 입니다.<br>문자 발송은 ${S().lmsFrom}Byte이고 넘어가시면 LMS로 발송됩니다.<br>SMS은 문자 발송의 <b>${cost('SMS')}</b>P 입니다.<br>LMS은 문자 발송의 <b>${cost('LMS')}</b>P 입니다.<br>MMS은 문자 발송의 <b>${cost('MMS')}</b>P입니다. (이미지 파일 첨부)
+  <div class="smsc__note">현재 남은 건수는 <b${(+S().smsPoint || 0) <= 0 ? ' class="red"' : ''}>${num(S().smsPoint)}</b>P 입니다.<br>문자 발송은 ${S().lmsFrom}Byte이고 넘어가시면 LMS로 발송됩니다.<br>SMS은 문자 발송의 <b>${cost('SMS')}</b>P 입니다.<br>LMS은 문자 발송의 <b>${cost('LMS')}</b>P 입니다.<br>MMS은 문자 발송의 <b>${cost('MMS')}</b>P입니다. (이미지 파일 첨부)
     <div id="smsInfo">${info()}</div></div>
   <div class="btnrow between"><button class="btn fill" data-act="send">전송하기</button><span class="btnrow"><button class="btn" data-act="close">닫기</button>${D.mode === 'P' ? '<a class="btn green" href="#/sms/text">SMS 문구관리</a>' : ''}</span></div>
 </div>
@@ -91,6 +103,9 @@
         if (!D.text.trim()) return toast('문자 내용을 입력해 주십시오', true);
         const targets = D.mode === 'P' ? toList() : groupTargets().map(m => m.id);
         if (!targets.length) return toast('그 등급에 회원이 없습니다', true);
+        if (lowPoint(plan().need)) return;
+        const raw = (D.text.match(/#\{[^}]+\}/g) || []);
+        if (raw.length && D.mode === 'P' && toList().some(t => !db().members.some(x => digits(x.phone) === digits(t))) && !confirm(`회원이 아닌 번호에는 ${raw.slice(0, 3).join(' ')} 같은 변수가 값 없이 빈칸으로 나갑니다. 그래도 보내시겠습니까?`)) return;
         if (!confirm('문자를 발송하시겠습니까?')) return;
         const r = PW.sendSms(targets, D.text, { by: ADM.ME });
         if (!say(r)) return;
@@ -155,7 +170,7 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
   <td>${esc(n.at)}<br>${m ? `${esc(m.name)}(${esc(m.loginId)})<br>` : ''}${esc(n.to || '-')}</td>
   <td class="l"><b>${esc(n.name || n.code || '')}</b>${n.orderId ? ` <span class="muted">${esc(n.orderId)}</span>` : ''}<div class="pre">${esc(n.text)}</div></td>
   <td>${esc(n.kind || n.channel || '')}</td>
-  <td>${stateTag(n)}${n.state === '실패' || n.state === '보내지 않음' ? `<br><span class="muted">${esc(n.result || '')}</span>` : ''}</td>
+  <td>${stateTag(n)}${n.result && !(n.state === '발송' && n.result === '보냄') ? `<br><span class="${n.state === '실패' ? 'red' : 'muted'}">${esc(n.result)}</span>` : ''}</td>
   <td><button class="btn" data-view="${esc(n.id)}">보기</button> <button class="btn pink" data-resend="${esc(n.id)}">재발송</button></td></tr>`; }).join('') || EMPTY(6)}
 </table></div>${pg.html}`;
     },
@@ -163,7 +178,7 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
       bindSearch(root);
       root.onclick = e => {
         const v = e.target.closest('[data-view]'); if (v) return ADM.pop.noticeView(v.dataset.view);
-        const r = e.target.closest('[data-resend]'); if (r) { if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(r.dataset.resend, ADM.ME); if (say(x)) toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); return; }
+        const r = e.target.closest('[data-resend]'); if (r) { if (lowPoint(0)) return; if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(r.dataset.resend, ADM.ME); if (say(x)) toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); return; }
         if (e.target.closest('[data-act=xls]')) {
           const rows = [['No', '전송일시', '회원명', '아이디', '수신번호', '주문번호', '문구', '전송내용', '구분', '결과', '비고', '포인트', '보낸 사람']];
           logRows(p).forEach((n, i, l) => { const m = PW.member(n.memberId) || {}; rows.push([l.length - i, n.at, m.name || '', m.loginId || '', n.to, n.orderId || '', n.name || n.code, n.text, n.kind, n.state, n.result || '', n.state === '발송' ? n.cost : 0, n.by || '']); });
@@ -185,19 +200,30 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
   ${n.sms ? `<tr><th>대체 문자</th><td class="pre">${esc(n.sms)}</td></tr>` : ''}
 </table></div><div>${bubble(n.text, n.buttons, n.channel)}</div></div>
 <div class="modal__foot"><button class="btn pink" data-re>재발송</button><button class="btn" data-close>닫 기</button></div>`, { width: 860 });
-    $('[data-re]', body).onclick = () => { if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(id, ADM.ME); if (say(x)) { toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); ADM.closeModal(body); } };
+    $('[data-re]', body).onclick = () => { if (lowPoint(0)) return; if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(id, ADM.ME); if (say(x)) { toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); ADM.closeModal(body); } };
   };
 
   /* =====================================================================
      3. 알림톡(SMS) 관리 (아름 SmsSetEtc_S) — 열: 코드 · 제목 · 알림톡 문구 · SMS 문구 [카카오톡 미발송 시 대체문구] · SMS 문구 Byte · 전송여부 · -
         덧붙임: 마지막 칸의 [수정][미리보기], 표 아래 [치환 변수][문구 추가]
      ===================================================================== */
+  /* 이 틀이 실제로 걸리는 곳이 있는지: 공용 틀 목록(PW.notifyTpl)의 when 칸이 주문 상태 코드면 그 상태로 바뀔 때 나가고,
+     그 밖의 틀은 공용 코드에서 부르는 곳이 있는 것만 '걸림'. 공용이 PW.NOTIFY_HOOKS 를 내면 그것을 우선한다. */
+  const HOOKED = ['JOIN', 'REQ', 'BUY_QUOTE', 'IN_PROG', 'DEPOSIT_REQ', 'DEPOSIT_OK', 'INQUIRY', 'CHAT', 'NODATA', 'ERR_FIXED', 'MERGE', 'PAY_ASK'];
+  const hookOf = t => {
+    if (PW.NOTIFY_HOOKS && PW.NOTIFY_HOOKS[t.code] !== undefined) return PW.NOTIFY_HOOKS[t.code] ? 'ok' : 'none';
+    if (PW.STATUS_TABLE[t.when] || HOOKED.indexOf(t.code) >= 0) return 'ok';
+    if (t.custom) return 'hand';
+    return db().notices.some(n => n.code === t.code && !n.manual) ? 'ok' : 'none';
+  };
+  const hookTag = t => { const h = hookOf(t), cnt = db().notices.filter(n => n.code === t.code).length;
+    return h === 'ok' ? `<span class="tag ok" title="${esc(whenText(t))}">걸림</span>` : h === 'hand' ? '<span class="tag gray" title="직원이 직접 보낼 때만 씁니다">직접 발송용</span>' : `<span class="tag bad" title="지금은 이 틀을 부르는 곳이 없어 자동으로 나가지 않습니다(사용으로 해 두어도 나가지 않음)">걸리는 곳 없음</span>`; };
   ADM.screen({ id: 'sms/tpl', menu: MENU, sub: '알림톡(SMS) 관리', order: 3,
     render() {
       return `<div class="tablewrap"><table class="list smstpl"><tr><th>코드</th><th>제목</th><th>알림톡 문구</th><th>SMS 문구 &nbsp;[카카오톡 미발송 시 대체문구]</th><th>SMS 문구<br>Byte</th><th>전송여부</th><th>-</th></tr>
 ${S().notifyTpl.map(t => { const sms = t.sms || t.text; return `<tr data-code="${esc(t.code)}">
-  <td class="l">${esc(t.code)}</td>
-  <td class="l" title="${esc(whenText(t))}">${esc(t.name)}</td>
+  <td class="l" title="${esc(t.code)}">${esc(t.arm || String(S().notifyTpl.indexOf(t) + 1).padStart(3, '0'))}</td>
+  <td class="l" title="${esc(whenText(t))}">${esc(t.name)}<div class="smstpl__when">${esc(whenText(t))} ${hookTag(t)}</div></td>
   <td class="l pre">${esc(t.text)}</td>
   <td><textarea data-sms rows="5">${esc(sms)}</textarea></td>
   <td class="l"><input type="text" data-bytes value="${PW.smsBytes(sms)}" readonly><br>${S().lmsFrom} byte 이상 부터 LMS로 발송</td>
@@ -265,7 +291,8 @@ ${S().notifyTpl.map(t => { const sms = t.sms || t.text; return `<tr data-code="$
           text: $('#tText', body).value, sms: $('#tSms', body).value.trim(), buttons: btns.filter(b => b.name.trim()).map(b => ({ name: b.name.trim(), url: b.url.trim() })) };
         if (!f.name) return toast('제목을 입력해 주십시오', true);
         if ($('#tWhen', body)) f.when = $('#tWhen', body).value.trim() || '직원이 보냄';
-        if (!isNew && t.kakaoCode && f.kakaoCode === t.kakaoCode && f.text !== t.text && !confirm('알림톡 문구는 카카오에서 승인 받은 글과 한 글자라도 다르면 알림톡으로 나가지 않고 문자로 대신 나갑니다. 그래도 바꾸시겠습니까?')) return;
+        const cur = PW.notifyTpl(t.code) || t;   // 저장 순간의 틀
+        if (!isNew && cur.kakaoCode && f.kakaoCode === cur.kakaoCode && f.text !== cur.text && !confirm('알림톡 문구는 카카오에서 승인 받은 글과 한 글자라도 다르면 알림톡으로 나가지 않고 문자로 대신 나갑니다. 그래도 바꾸시겠습니까?')) return;
         const r = isNew ? PW.addNotifyTpl(Object.assign({ code: $('#tCode', body).value }, f)) : PW.saveNotifyTpl(t.code, f);
         if (say(r)) { toast('저장되었습니다'); ADM.closeModal(body); }
       }
@@ -344,6 +371,7 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
   /* =====================================================================
      6. 발송 연동 설정 (아름에 없음 — 작은 메뉴 맨 끝) : 대행사 · 발송 서버 · 발신번호 · 시험 발송
      ===================================================================== */
+  const TS = { to: '', what: 'SMS', msg: '[포스트윙] 시험 발송입니다.' };   // 시험 발송 칸(저장·발송 뒤 화면이 다시 그려져도 남김)
   const ENV = { '알리고': ['ALIGO_API_KEY', 'ALIGO_USER_ID', 'ALIGO_SENDER_KEY'], '솔라피': ['SOLAPI_API_KEY', 'SOLAPI_API_SECRET', 'SOLAPI_PF_ID'] };
   ADM.screen({ id: 'sms/api', menu: MENU, sub: '발송 연동 설정', order: 6,
     render() {
@@ -359,16 +387,19 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
   <tr><th>API 키</th><td class="muted">대행사 API 키·발신 프로필 키는 발송 서버의 환경변수에만 둡니다(${esc((ENV[a.provider] || ENV['알리고']).join(' · '))}). [서버 확인]으로 들어 있는지 봅니다.</td></tr>
 </table><div class="btnrow right" style="margin-top:8px"><button class="btn" data-act="health">서버 확인</button><button class="btn fill" data-act="save">저 장</button></div><div id="aHealth"></div></div>
 <div class="box"><h2>시험 발송</h2><table class="form">
-  <tr><th>받는 사람</th><td><input type="text" id="tTo" placeholder="010-0000-0000" style="width:180px"></td></tr>
-  <tr><th>보낼 것</th><td><select id="tWhat">${opts([['SMS', '문자(직접 입력)']].concat(S().notifyTpl.filter(t => t.on).map(t => [t.code, '알림톡 · ' + t.name])), 'SMS')}</select></td></tr>
-  <tr><th>문자 내용</th><td><textarea id="tMsg" rows="3" style="width:100%">[포스트윙] 시험 발송입니다.</textarea></td></tr>
+  <tr><th>받는 사람</th><td><input type="text" id="tTo" value="${esc(TS.to)}" placeholder="010-0000-0000" style="width:180px"></td></tr>
+  <tr><th>보낼 것</th><td><select id="tWhat">${opts([['SMS', '문자(직접 입력)']].concat(S().notifyTpl.filter(t => t.on).map(t => [t.code, '알림톡 · ' + t.name])), TS.what)}</select></td></tr>
+  <tr><th>문자 내용</th><td><textarea id="tMsg" rows="3" style="width:100%">${esc(TS.msg)}</textarea></td></tr>
 </table><div class="btnrow right" style="margin-top:8px"><button class="btn pink" data-act="test">시험 발송</button></div>
 <h2 class="sec">준비 순서</h2><ol class="smssteps"><li>카카오톡 채널 개설 · 비즈니스 인증</li><li>대행사(알리고 또는 솔라피) 가입 · 발신번호 등록</li><li>대행사에서 카카오 채널 연결 → 발신 프로필 키 받기</li><li>문구를 대행사에 등록해 카카오 심사 → 승인된 템플릿 코드를 [알림톡(SMS) 관리] → [수정]의 카카오 템플릿 코드 칸에 넣기</li><li>발송 서버를 띄우고 위 주소·토큰·발신번호 저장 → 시험 발송</li></ol></div></div>`;
     },
     after(p, root) {
       const form = () => ({ provider: $('#aP', root).value, endpoint: $('#aE', root).value.trim().replace(/\/$/, ''), token: $('#aT', root).value, sender: $('#aS', root).value.trim(), fallbackSms: $('#aF', root).checked, siteUrl: $('#aU', root).value.trim() || 'https://postwing.co.kr' });
+      const keepTs = () => { const g = id => $(id, root); if (g('#tTo')) { TS.to = g('#tTo').value; TS.what = g('#tWhat').value; TS.msg = g('#tMsg').value; } };
+      root.oninput = root.onchange = keepTs;
       root.onclick = e => {
         const a = e.target.closest('[data-act]'); if (!a) return;
+        keepTs();
         if (a.dataset.act === 'save') { if (say(PW.saveNotifyApi(form()))) toast(PW.notifyReady() ? '저장되었습니다. 이제 알림이 실제로 나갑니다' : '저장되었습니다 (연동 전)'); }
         else if (a.dataset.act === 'health') {
           const f = form(), box = $('#aHealth', root); if (!/^https?:\/\//.test(f.endpoint)) return toast('발송 서버 주소를 입력해 주십시오', true);
@@ -381,11 +412,12 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
         } else if (a.dataset.act === 'test') {
           const to = $('#tTo', root).value.trim(), what = $('#tWhat', root).value;
           if (digits(to).length < 10) return toast('받는 사람 번호를 입력해 주십시오', true);
+          if (lowPoint(0)) return;
           let r;
           if (what === 'SMS') r = PW.sendSms([to], $('#tMsg', root).value, { by: ADM.ME, title: '시험 발송', force: true });
           else { // 알림톡 문구 시험: 회원 번호면 그 회원 값으로, 아니면 보기 값으로 채워 그 번호로
             const t = PW.notifyTpl(what), m = db().members.find(x => digits(x.phone) === digits(to));
-            r = m ? PW.sendNotice(m.id, what, {}, { force: true, by: ADM.ME }) : PW.sendSms([to], PW.notifyPreview(t.text), { by: ADM.ME, title: '시험 발송 · ' + t.name, force: true });
+            r = m ? PW.sendNotice(m.id, what, {}, { force: true, test: true, by: ADM.ME }) : PW.sendSms([to], PW.notifyPreview(t.text), { by: ADM.ME, title: '시험 발송 · ' + t.name, force: true });
           }
           if (say(r)) toast(PW.notifyReady() ? '시험 발송을 요청했습니다. 결과는 알림톡 발송내역에서 봅니다' : '연동 전이라 발송내역에 모의로만 남겼습니다');
         }

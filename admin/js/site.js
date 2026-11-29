@@ -8,7 +8,7 @@
   const yn = (b, y, n) => (b ? (y || '사용') : (n || '사용안함'));
   const today = () => PW.today();
   const D = () => PW.db;
-  const PAGES = ['10', '15', '20', '25', '30', '35', '40', '45', '50'];
+  const PAGES = ['10', '20', '30', '40', '50', '60', '70', '80', '90', '100'];
 
   /* ---------- 공통 도구 ---------- */
   const thumb = src => (src ? `<img class="st-th" src="${esc(src)}" alt="">` : '<span class="st-th st-th--none">NO IMAGE</span>');
@@ -54,7 +54,7 @@
   const sIn = (k, v, ph) => `<input data-s="${k}" value="${esc(v || '')}" ${ph ? `placeholder="${ph}"` : ''}>`;
   const sDate = (k, v) => `<input type="date" data-s="${k}" value="${esc(v || '')}">`;
   const sSel = (k, v, list, first) => `<select data-s="${k}">${ADM.opts(list, v, first)}</select>`;
-  const sPage = (p, def) => sf('page', sSel('size', String(+p.size || def || 10), PAGES));
+  const sPage = (p, def) => { const cur = String(+p.size || def || 10); return sf('page', sSel('size', cur, PAGES.includes(cur) ? PAGES : PAGES.concat(cur).sort((a, b) => a - b))); };
   function bindSearch(root) {
     const go = () => { const v = { page: '' }; $$('[data-s]', root).forEach(e => { if (e.type === 'radio') { if (e.checked) v[e.dataset.s] = e.value; } else v[e.dataset.s] = e.value; }); ADM.setParams(v); };
     const b = $('.js-search', root); if (b) b.onclick = go;
@@ -111,7 +111,7 @@
       ['머릿글 설정', `<select name="useClass">${ADM.opts(YN, yes(b.useClass))}</select> <input name="classes" value="${esc((b.classes || []).join('|'))}" style="width:60%"> <span class="note">ex) 배송대행|구매대행|결제|예치금|기타</span>`],
       ['상태 설정', `<select name="useState">${ADM.opts(YN, yes(b.useState))}</select> <input name="states" value="${esc((b.states || []).join('|'))}" style="width:60%"> <span class="note">ex) 문의중|문의취소|답변완료</span>`],
       ['파일사이즈', `<input type="text" name="fileMB" value="${b.fileMB == null ? '' : b.fileMB}" style="width:70px"> MB 까지 ( 0MB이면 업로드 불가 )`, '비밀글여부', `<select name="secret">${ADM.opts(YN, yes(b.secret))}</select>`],
-      ['보기 여부', `<select name="viewAuth">${ADM.opts([['ALL', '모두'], ['MEMBER', '회원만가능']], b.viewAuth || 'ALL')}</select>`, '글쓰기 / 덧글쓰기 여부', `쓰기 <select name="writeAuth">${ADM.opts(YN, yes(b.writeAuth))}</select> 덧글 <select name="commentAuth">${ADM.opts([['Y', '사용'], ['N', '사용안함']], yes(b.commentAuth !== false && !isNew ? b.commentAuth : isNew))}</select>`],
+      ['보기 여부', `<select name="viewAuth">${ADM.opts([['ALL', '모두'], ['MEMBER', '회원만가능']], b.viewAuth || 'ALL')}</select>`, '글쓰기 / 덧글쓰기 여부', `쓰기 <select name="writeAuth">${ADM.opts(YN, isNew ? 'Y' : yes(b.writeAuth))}</select> 덧글 <select name="commentAuth">${ADM.opts([['Y', '사용'], ['N', '사용안함']], isNew ? 'Y' : yes(b.commentAuth))}</select>`],
       ['기본내용사용여부', `<select name="defaultOn">${ADM.opts([['Y', '사용'], ['N', '사용안함']], isNew ? 'Y' : yes(b.defaultOn))}</select>`, '사용여부', `<select name="use">${ADM.opts([['Y', '사용'], ['N', '사용안함']], b.use === false ? 'N' : 'Y')}</select>`],
       ['기본 내용', `<textarea class="st-in" name="defaultText" rows="5">${esc(b.defaultText)}</textarea>`]
     ];
@@ -131,12 +131,12 @@
   /* ----- 게시판마다 작은 메뉴 (게시판설정에서 만든 순서대로) ----- */
   function syncBoards() {
     Object.keys(ADM.screens).forEach(k => { if (k.indexOf('board/l-') === 0) delete ADM.screens[k]; });
-    bySort(D().boards).forEach((b, i) => ADM.screen({ id: 'board/l-' + b.code, menu: '게시판관리', sub: b.name, order: 10 + i, hidden: !b.use, title: b.name, render: p => boardList(b.code, p), after: (p, r) => boardListAfter(b.code, p, r) }));
+    bySort(D().boards).forEach((b, i) => ADM.screen({ id: 'board/l-' + b.code, menu: '게시판관리', sub: b.name, order: 10 + i, title: b.name, render: p => boardList(b.code, p), after: (p, r) => boardListAfter(b.code, p, r) }));
   }
   PW.on(syncBoards); syncBoards();
 
   function rowsOf(b) {
-    if (INQ(b.code)) return PW.inquiries().map(x => ({ key: x.member.id + '~' + x.q.id, no: x.no, cls: x.q.cat, title: x.q.title, body: x.q.text, state: x.state, author: x.member.name, views: 0, created: x.q.at, pinned: false, use: true, cmt: x.q.answer ? 1 : 0 }));
+    if (INQ(b.code)) return PW.inquiries().map(x => ({ key: x.member.id + '~' + x.q.id, no: x.no, cls: x.q.cat, title: x.q.title, body: x.q.text, state: x.state, author: x.member.name, views: x.q.views || 0, created: x.q.at, pinned: false, use: true, cmt: PW.inquiryAnswers(x.q).length }));
     return PW.boardPosts(b.code).map(q => ({ key: q.id, no: q.no, cls: q.cls, title: q.title, body: q.body, state: q.state, author: q.author, views: q.views || 0, created: q.created, pinned: q.pinned, use: q.use !== false, cmt: (q.comments || []).length }));
   }
   function boardList(code, p) {
@@ -163,6 +163,7 @@
     if (b.useClass) rows.push(['머릿글', `<select name="cls">${ADM.opts(b.classes, cur.cls, '= 선택')}</select>`]);
     if (b.useState) rows.push(['상태', `<select name="state">${ADM.opts(b.states, cur.state || b.states[0])}</select>`]);
     rows.push(['내용', `<textarea class="st-in st-big" name="body" style="font-family:inherit;min-height:240px">${esc(cur.body)}</textarea>`], ['다중 첨부파일', attachRows(b, cur)], ['작성자', `<input name="author" value="${esc(cur.author)}"> ${chk('use', cur.use !== false, '고객 화면에 보임')}`]);
+    if (b.type === 'REVIEW') rows.push(['연결 주문번호', `<input class="st-in" name="orderId" value="${esc(cur.orderId || '')}" style="width:220px">`, '그림 주소', `<input class="st-in" name="img" value="${esc(cur.img || '')}">`]);
     editor(b.name + ' ' + (isNew ? '글쓰기' : '글수정'), rows, (v, body) => {
       if (v.pinned && !(cur.pinned) && PW.boardPosts(b.code).filter(x => x.pinned).length >= b.noticeCnt) return { ok: false, why: `공지글은 ${b.noticeCnt}개까지 고정할 수 있습니다` };
       const files = (cur.files || []).filter((f, i) => { const k = $('[data-keep="' + i + '"]', body); return !k || k.checked; });
@@ -173,6 +174,7 @@
       }
       const mem = D().members.filter(m => m.name === v.author.trim())[0];
       const rec = { board: b.code, title: v.title.trim(), body: v.body, cls: v.cls || '', state: v.state || '', pinned: !!v.pinned, use: v.use, author: v.author.trim() || '관리자', authorId: mem ? mem.id : '', files };
+      if (b.type === 'REVIEW') { rec.orderId = (v.orderId || '').trim(); rec.img = (v.img || '').trim(); if (rec.img && !PW.safeUrl(rec.img, 'img')) return { ok: false, why: '그림 주소는 http(s) 주소나 올린 그림이어야 합니다' }; }
       if (!isNew) rec.id = cur.id;
       return PW.siteSave('posts', rec);
     }, { width: 880, saveText: '저 장', closeText: '취 소' });
@@ -180,7 +182,7 @@
   function inquiryForm(b, ref) {
     const isNew = !ref, q = ref ? ref.q : { cat: '', title: '', text: '', orderId: '' };
     const rows = isNew ? [['회원', `<select name="mid">${ADM.opts(D().members.map(m => [m.id, `${m.name} (${m.box})`]), '', '= 선택')}</select>`]] : [];
-    rows.push(['제목', `<input class="st-in" name="title" value="${esc(q.title)}">`], ['머릿글', `<select name="cat">${ADM.opts(b.classes, q.cat, '= 선택')}</select>`], ['내용', `<textarea class="st-in" name="text" rows="8">${esc(q.text)}</textarea>`]);
+    rows.push(['제목', `<input class="st-in" name="title" value="${esc(q.title)}">`], ['머릿글', `<select name="cat">${ADM.opts(q.cat && !b.classes.includes(q.cat) ? b.classes.concat(q.cat) : b.classes, q.cat, '= 선택')}</select>`], ['내용', `<textarea class="st-in" name="text" rows="8">${esc(q.text)}</textarea>`]);
     editor('1:1문의 ' + (isNew ? '글쓰기' : '글수정'), rows, v => (isNew ? PW.addInquiry(v.mid, { cat: v.cat, title: v.title, text: v.text }) : PW.editInquiry(ref.member.id, q.id, { cat: v.cat, title: v.title, text: v.text })), { width: 820, closeText: '취 소' });
   }
 
@@ -196,10 +198,10 @@
       if (INQ(b.code)) {
         const [mid, qid] = String(p.id || '').split('~'), m = PW.member(mid), q = m && (m.inquiries || []).filter(x => x.id === qid)[0];
         if (!q) return `<p class="empty">글이 없습니다 (지워졌습니다)</p><div class="btnrow right">${list}</div>`;
-        r = { no: PW.inquiries().filter(x => x.q.id === q.id)[0].no, cls: q.cat, title: q.title, body: q.text, state: PW.inquiryState(q), author: m.name, authorId: m.id, views: 0, created: q.at, files: [], orderId: q.orderId, cmts: q.answer ? [{ id: 'ans', author: '포스트윙', text: q.answer, at: q.answeredAt || '' }] : [] };
+        r = { no: PW.inquiries().filter(x => x.q.id === q.id)[0].no, cls: q.cat, title: q.title, body: q.text, state: PW.inquiryState(q), author: m.name, authorId: m.id, views: q.views || 0, created: q.at, files: [], orderId: q.orderId, cmts: PW.inquiryAnswers(q) };
       } else {
         const x = PW.siteFind('posts', p.id); if (!x) return `<p class="empty">글이 없습니다 (지워졌습니다)</p><div class="btnrow right">${list}</div>`;
-        r = { no: x.no, cls: x.cls, title: x.title, body: x.body, state: x.state, author: x.author, authorId: x.authorId, views: x.views || 0, created: x.created, files: x.files || [], cmts: x.comments || [], pinned: x.pinned, use: x.use !== false };
+        r = { no: x.no, cls: x.cls, title: x.title, body: x.body, state: x.state, author: x.author, authorId: x.authorId, views: x.views || 0, created: x.created, files: x.files || [], cmts: x.comments || [], pinned: x.pinned, use: x.use !== false, orderId: x.orderId, img: x.img };
       }
       const o = r.orderId && PW.order(r.orderId);
       const ordTbl = o ? `<table class="list" style="margin:10px 0"><thead><tr><th>주문번호</th><th>센터</th><th>신청구분<br>운송방식</th><th>수취인</th><th>트래킹수</th><th>수량/총액</th><th>입고상태/진행상태</th><th>등록일/수정일</th><th>-</th></tr></thead><tbody><tr><td class="bold">${esc(o.id)}</td><td>${esc(centerNm(o.centerId))}</td><td>${esc(TYPE_NM[o.type] || o.type)}<br>${esc((PW.METHODS[o.methodId] || {}).name || '')}</td><td>${esc((o.receiver || {}).nameKo || '')}</td><td>${o.items.filter(i => i.tracking).length}</td><td>${o.items.reduce((s, i) => s + (+i.qty || 0), 0)} 개 / ￥${o.items.reduce((s, i) => s + (+i.qty || 0) * (+i.price || 0), 0).toFixed(2)}</td><td>${o.items.some(i => i.state === 'ARRIVED') ? '입고완료' : '입고예정'}<br>${esc(PW.STATUS(o.status))}</td><td>${esc(o.created)}<br>${esc(o.updated)}</td><td><a class="btn" href="#/order/view?id=${encodeURIComponent(o.id)}">주문보기</a></td></tr></tbody></table>` : '';
@@ -209,11 +211,11 @@
         <tr><th>제목</th><td colspan="3" class="bold">${r.cls ? `<span class="muted">[${esc(r.cls)}]</span> ` : ''}${esc(r.title)} ${r.use === false ? '<span class="tag gray">숨김</span>' : ''}</td></tr>
         <tr><th>작성자</th><td class="bold">${esc(r.author)}${mem ? ` <span class="muted">(${esc(mem.box)})</span>` : ''} &nbsp; <span class="muted">${esc(r.created)}</span></td><th>조회수</th><td>${r.views}</td></tr>
         ${b.useState ? `<tr><th>상태</th><td colspan="3">${esc(r.state || '-')}</td></tr>` : ''}</tbody></table>
-        <div class="st-body">${esc(r.body)}</div>${r.files.length ? `<div class="note">첨부파일: ${r.files.map(f => esc(f.name)).join(', ')}</div>` : ''}${ordTbl}
+        <div class="st-body">${esc(r.body)}</div>${r.files.length ? `<div class="note">첨부파일: ${r.files.map(f => esc(f.name)).join(', ')}</div>` : ''}${r.img && PW.safeUrl(r.img, 'img') ? `<div class="st-body"><img src="${esc(PW.safeUrl(r.img, 'img'))}" alt="" style="max-width:360px"></div>` : ''}${r.orderId && !o ? `<div class="note">연결 주문번호 ${esc(r.orderId)} (찾을 수 없음)</div>` : ''}${ordTbl}
         <div class="btnrow" style="margin:10px 0"><button class="btn" data-act="edit">수정</button> <button class="btn red" data-act="del">삭제</button> ${list}
           ${b.useState ? `<span style="margin-left:20px"></span><select id="stSms"><option value="">SMS 발송안함</option><option value="1">SMS 발송</option></select> <select id="stSel">${ADM.opts(b.states, r.state || b.states[0])}</select> <button class="btn fill" data-act="state">상태변경</button>` : ''}
           ${!INQ(b.code) && b.noticeCnt > 0 ? `<span style="margin-left:20px"></span><button class="btn" data-act="pin">${r.pinned ? '상단 고정 해제' : '상단 고정'}</button>` : ''}${!INQ(b.code) ? ` <button class="btn" data-act="show">${r.use === false ? '고객에게 보이기' : '숨기기'}</button>` : ''}</div>
-        <div class="box"><p class="note" style="margin-top:0">욕설, 도배, 비방, 루머 등 운영정책에 어긋나는 게시물 등록 시에는 글쓰기 제한 등 불이익을 받으실 수 있습니다</p><div style="display:flex;gap:6px;align-items:flex-start"><textarea class="st-in" id="cmtText" rows="3" placeholder="${INQ(b.code) && r.cmts.length ? '새 답변을 쓰면 앞의 답변이 바뀝니다' : ''}"></textarea><div><select id="cmtSms" style="display:block;margin-bottom:4px"><option value="">SMS 발송안함</option><option value="1">SMS 발송</option></select><button class="btn fill" data-act="cmt">덧글쓰기</button></div></div></div>
+        <div class="box"><p class="note" style="margin-top:0">욕설, 도배, 비방, 루머 등 운영정책에 어긋나는 게시물 등록 시에는 글쓰기 제한 등 불이익을 받으실 수 있습니다</p><div style="display:flex;gap:6px;align-items:flex-start"><textarea class="st-in" id="cmtText" rows="3" "></textarea><div><select id="cmtSms" style="display:block;margin-bottom:4px"><option value="">SMS 발송안함</option><option value="1">SMS 발송</option></select><button class="btn fill" data-act="cmt">덧글쓰기</button></div></div></div>
         <p class="note">전체 ${r.cmts.length}개의 덧글이 있습니다</p>
         <div>${r.cmts.map(c => `<div class="st-cmt"><div><b>${esc(c.author)}</b> &nbsp; <span class="muted">${esc(c.at)}</span><p>${esc(c.text)}</p></div><button class="btn red st-x" data-act="dcm" data-id="${esc(c.id)}">X</button></div>`).join('')}</div>
         <div class="btnrow right" style="margin-top:12px"><a class="btn lg" href="#/board/l-${esc(b.code)}">목 록</a></div>`;
@@ -227,7 +229,7 @@
         act(root, 'del', () => del('이 문의를 지웁니다. 계속할까요?', () => { if (ok(PW.deleteInquiry(mid, qid))) { ADM.toast('지웠습니다'); back(); } }));
         act(root, 'state', () => { if (ok(PW.setInquiryState(mid, qid, $('#stSel', root).value, $('#stSms', root).value === '1'))) ADM.toast('상태를 바꿨습니다'); });
         act(root, 'cmt', () => { if (ok(PW.replyInquiry(mid, qid, $('#cmtText', root).value, $('#cmtSms', root).value === '1'))) ADM.toast('답변을 등록했습니다'); });
-        act(root, 'dcm', () => del('답변을 지우면 "문의중" 상태로 돌아갑니다. 계속할까요?', () => { if (ok(PW.setInquiryState(mid, qid, '문의중', false))) ADM.toast('답변을 지웠습니다'); }));
+        act(root, 'dcm', aid => del('이 답변을 지웁니다.' + (PW.inquiryAnswers(q).length < 2 ? ' 남은 답변이 없으면 "문의중" 상태로 돌아갑니다.' : '') + ' 계속할까요?', () => { if (ok(PW.delInquiryAnswer(mid, qid, aid))) ADM.toast('답변을 지웠습니다'); }));
         return;
       }
       const x = PW.siteFind('posts', p.id); if (!x) return;
@@ -282,7 +284,7 @@
       return `<div class="tabs"><button data-tab="MD" class="${tab === 'MD' ? 'on' : ''}">MD Choice</button><button data-tab="HOT" class="${tab === 'HOT' ? 'on' : ''}">Hot Deal</button></div>
       <div class="search">${sPage(p)}${sf('국가', radio)}${sf('상품이름', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">상품등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>이미지</th><th>국가</th><th>상품이름</th><th>가격</th><th>-</th></tr></thead><tbody>${
-        pg.rows.map((r, i) => `<tr class="${r.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(r.img)}</td><td>중국</td><td class="l"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a></td><td class="r">${cny(r.price)}</td><td><button class="btn" data-act="edit" data-id="${r.id}">수정</button> <button class="btn red" data-act="del" data-id="${r.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
+        pg.rows.map((r, i) => `<tr class="${r.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(r.img)}</td><td>중국</td><td class="l"><a href="${esc(PW.safeUrl(r.url, 'rel'))}" target="_blank" rel="noopener">${esc(r.title)}</a></td><td class="r">${cny(r.price)}</td><td><button class="btn" data-act="edit" data-id="${r.id}">수정</button> <button class="btn red" data-act="del" data-id="${r.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
     after(p, root) {
       bindSearch(root); const tab = p.tab === 'HOT' ? 'HOT' : 'MD';
@@ -302,8 +304,8 @@
   }
 
   /* ----- 출항스케쥴관리 ----- */
-  const cname = id => (PW.center(id) || {}).name || id;
-  const mname = id => (PW.METHODS[id] || {}).name || id;
+  const cname = id => ((PW.center(id) || {}).name || id).replace(/ 센터$/, '');
+  const mname = id => (id === 'LCL' ? 'LCL해운' : (PW.METHODS[id] || {}).name || id);
   const month0 = p => (/^\d{4}-\d{2}$/.test(p.month || '') ? p.month : today().slice(0, 7));
   ADM.screen({
     id: 'home/schedule', menu: '홈페이지관리', sub: '출항스케쥴관리', order: 3,
@@ -358,7 +360,7 @@
       const cat = p.tab === 'cat';
       const tabs = `<div class="tabs"><button data-tab="" class="${cat ? '' : 'on'}">쇼핑정보관리</button><button data-tab="cat" class="${cat ? 'on' : ''}">카테고리관리</button></div>`;
       if (cat) {
-        const list = bySort(D().shopCats), half = Math.ceil(list.length / 2), cell = c => (c ? `<td class="bold">${esc(c.name)}</td><td><button class="btn" data-act="editc" data-id="${c.id}">수정</button> <button class="btn red" data-act="delc" data-id="${c.id}">삭제</button></td>` : '<td></td><td></td>');
+        const list = D().shopCats.slice().sort((a, c) => String(a.name).localeCompare(String(c.name), 'ko')), half = Math.ceil(list.length / 2), cell = c => (c ? `<td class="bold">${esc(c.name)}</td><td><button class="btn" data-act="editc" data-id="${c.id}">수정</button> <button class="btn red" data-act="delc" data-id="${c.id}">삭제</button></td>` : '<td></td><td></td>');
         let rows = ''; for (let i = 0; i < half; i++) rows += `<tr>${cell(list[i])}${cell(list[i + half])}</tr>`;
         return `${tabs}<div class="btnrow"><button class="btn" data-act="newc">카테고리 등록</button></div><div class="tablewrap" style="margin-top:8px"><table class="list"><thead><tr><th>카테고리 이름</th><th>-</th><th>카테고리 이름</th><th>-</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">카테고리가 없습니다</td></tr>'}</tbody></table></div>`;
       }
@@ -366,7 +368,7 @@
       const pg = ADM.paginate(list, p.page, size);
       return `${tabs}<div class="search">${sPage(p)}${sf('국가', sSel('country', p.country, [['CN', '중국']], '= 전체'))}${sf('카테고리', sSel('cat', p.cat, D().shopCats.map(c => [c.id, c.name]), '= 전체'))}${sf('상품이름', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">사이트 등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>이미지</th><th>국가</th><th>카테고리</th><th>사이트 이름</th><th>사이트 URL</th><th>-</th></tr></thead><tbody>${
-        pg.rows.map((s, i) => `<tr class="${s.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(s.img)}</td><td>중국</td><td>${esc(scName(s.cat))}</td><td class="bold">${esc(s.name)}</td><td class="l"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></td><td><button class="btn" data-act="edit" data-id="${s.id}">수정</button> <button class="btn red" data-act="del" data-id="${s.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">등록된 사이트가 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
+        pg.rows.map((s, i) => `<tr class="${s.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(s.img)}</td><td>중국</td><td>${esc(scName(s.cat))}</td><td class="bold">${esc(s.name)}</td><td class="l"><a href="${esc(PW.safeUrl(s.url, 'rel'))}" target="_blank" rel="noopener">${esc(s.url)}</a></td><td><button class="btn" data-act="edit" data-id="${s.id}">수정</button> <button class="btn red" data-act="del" data-id="${s.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">등록된 사이트가 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
     after(p, root) {
       bindSearch(root);
@@ -395,7 +397,7 @@
   ADM.screen({
     id: 'home/event', menu: '홈페이지관리', sub: '이벤트관리', order: 5,
     render(p) {
-      const size = sizeOf(p), list = D().events.slice().sort((a, b) => (b.order || 0) - (a.order || 0) || b.created.localeCompare(a.created)).filter(e => (!p.q || e.title.toLowerCase().includes(p.q.toLowerCase())) && (!p.show || (p.show === 'Y') === (e.use && inR(e.showFrom, e.showTo, today()))) && (!p.ing || (p.ing === 'Y') === inR(e.from, e.to, today())));
+      const size = sizeOf(p), list = D().events.slice().sort((a, b) => (b.no || 0) - (a.no || 0) || b.created.localeCompare(a.created)).filter(e => (!p.q || e.title.toLowerCase().includes(p.q.toLowerCase())) && (!p.show || (p.show === 'Y') === (e.use && inR(e.showFrom, e.showTo, today()))) && (!p.ing || (p.ing === 'Y') === inR(e.from, e.to, today())));
       const pg = ADM.paginate(list, p.page, size);
       return `<div class="search">${sPage(p)}${sf('제목', sIn('q', p.q))}${sf('노출여부', sSel('show', p.show, [['Y', '노출중'], ['N', '만료']], '= 선택'))}${sf('이벤트여부', sSel('ing', p.ing, [['Y', '이벤트중'], ['N', '만료']], '= 선택'))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">이벤트등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>이미지</th><th>제목</th><th>기간</th><th>노출기간</th><th>이벤트여부</th><th>사용여부</th><th>-</th></tr></thead><tbody>${
@@ -416,7 +418,6 @@
       ['본문', `<textarea class="st-in" name="body" rows="9">${esc(e.body)}</textarea>`], ['사용여부', selYN('use', e.use !== false)]
     ], v => {
       const rec = Object.assign({}, isNew ? {} : { id: e.id }, { title: v.title.trim(), thumb: v.thumb.trim(), from: v.from, to: v.to, showFrom: v.showFrom, showTo: v.showTo, body: v.body, use: v.use === '1' });
-      if (isNew) rec.no = D().events.reduce((m, x) => Math.max(m, x.no || 0), 0) + 1;
       return PW.siteSave('events', rec);
     }, { width: 900 });
   }
@@ -437,7 +438,7 @@
       act(root, 'new', () => popupForm({}));
       act(root, 'edit', id => popupForm(PW.siteFind('popups', id)));
       act(root, 'del', id => del('이 팝업을 지웁니다. 계속할까요?', () => { if (ok(PW.siteDelete('popups', id))) ADM.toast('지웠습니다'); }));
-      act(root, 'view', id => { const x = PW.siteFind('popups', id); ADM.modal(x.title, `<div style="min-height:${Math.min(+x.h || 300, 500)}px">${x.body}</div>${x.hideToday ? '<p class="note" style="text-align:right">☐ 오늘 하루 이 창을 열지 않음</p>' : ''}`, { width: Math.min(+x.w || 500, 900) }); });
+      act(root, 'view', id => { const x = PW.siteFind('popups', id); ADM.modal(x.title, `<div style="min-height:${Math.min(+x.h || 300, 500)}px">${PW.safeHtml(x.body)}</div>${x.hideToday ? '<p class="note" style="text-align:right">☐ 오늘 하루 이 창을 열지 않음</p>' : ''}`, { width: Math.min(+x.w || 500, 900) }); });
     }
   });
   function popupForm(x) {
@@ -449,7 +450,7 @@
       ['본문(HTML)', `<textarea class="st-in" name="body" rows="9">${esc(x.body)}</textarea>`], ['오늘 하루 안 보기', chk('hideToday', x.hideToday, '고객이 "오늘 하루 열지 않음"을 고를 수 있게 함')]
     ], v => {
       const rec = Object.assign({}, isNew ? {} : { id: x.id }, { title: v.title.trim(), from: v.from, to: v.to, use: v.use === '1', w: +v.w || 0, h: +v.h || 0, x: +v.x || 0, y: +v.y || 0, center: v.center, hideToday: v.hideToday, body: v.body });
-      if (isNew) rec.no = D().popups.reduce((m, y) => Math.max(m, y.no || 0), 0) + 1;
+      if (['w', 'h', 'x', 'y'].some(k => String(v[k]).trim() !== '' && !(+v[k] >= 0))) return { ok: false, why: '사이즈·좌표는 숫자로 적어 주십시오' };
       return PW.siteSave('popups', rec);
     }, { width: 900 });
   }
@@ -477,7 +478,7 @@
     ], v => {
       if (v.slug && !/^[A-Za-z0-9-]+$/.test(v.slug.trim())) return { ok: false, why: '주소 이름은 영문·숫자·-만 쓸 수 있습니다' };
       return PW.siteSave('pages', Object.assign({}, isNew ? { system: false } : { id: x.id }, { name: v.name.trim(), slug: v.slug.trim(), use: v.use === '1', body: v.body }));
-    }, { width: 960, init(body) { $('[data-pv-btn]', body).onclick = () => { const b = $('[data-pvbox]', body); b.hidden = !b.hidden; b.innerHTML = $('[name=body]', body).value; }; } });
+    }, { width: 960, init(body) { $('[data-pv-btn]', body).onclick = () => { const b = $('[data-pvbox]', body); b.hidden = !b.hidden; b.innerHTML = PW.safeHtml($('[name=body]', body).value); }; } });
   }
 
   /* =====================================================================
@@ -501,7 +502,7 @@
       const subStrip = sub.length ? `<div class="st-cats st-sub">${sub.map(c => `<button data-cat="${c.id}">${esc(c.name)}<small>(${cnt(c.id)})</small></button>`).join('')}</div>` : '';
       return `${strip}${subStrip}<div class="search">${sPage(p)}${sf('사용여부', sSel('use', p.use, [['Y', '사용중'], ['N', '중지']], '= 전체'))}${sf('판매여부', sSel('sale', p.sale, [['판매중', '판매중'], ['미오픈', '미오픈'], ['종료', '종료']], '= 전체'))}${sf('사이트', sIn('shop', p.shop))}${sf('브랜드', sIn('brand', p.brand))}${sf('상품명', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">상품등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No.</th><th>카테고리</th><th>이미지</th><th>상품명</th><th>브랜드</th><th>표시가격(￥)</th><th>판매가격(￦)</th><th>사용여부</th><th>판매여부</th><th>판매기간</th><th>등록일</th><th>-</th></tr></thead><tbody>${
-        pg.rows.map(i => { const s = PW.mallState(i); return `<tr class="${i.use ? '' : 'st-off'}"><td>${i.no || ''}</td><td>${esc(((PW.siteFind('mallCats', i.cat) || {}).name) || '')}</td><td>${thumb(i.img)}</td><td class="l"><span class="muted">${esc(i.url || i.shop || '')}</span><br><b>${esc(i.name)}</b>${+i.stock <= 0 ? ' <span class="tag bad">품절</span>' : ` <span class="muted">재고 ${num(i.stock)}</span>`}${i.hot ? ' <span class="tag warn">추천</span>' : ''}</td><td class="bold">${esc(i.brand)}</td><td class="r">${cny(i.cny)}</td><td class="r red bold">₩${num(i.price)}</td><td>${yn(i.use)}</td><td class="bold ${s === '판매중' || s === '품절' ? '' : 'red'}">${saleNm(s)}</td><td>${i.always ? '상시판매' : `${esc(i.from)} ~ ${esc(i.to)}`}</td><td class="muted">${esc(i.created.slice(0, 16))}</td><td><button class="btn" data-act="edit" data-id="${i.id}">수정</button> <button class="btn green" data-act="copy" data-id="${i.id}">복사</button> <button class="btn red" data-act="del" data-id="${i.id}">삭제</button></td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
+        pg.rows.map(i => { const s = PW.mallState(i); return `<tr class="${i.use ? '' : 'st-off'}"><td>${i.no || ''}</td><td>${esc(((PW.siteFind('mallCats', i.cat) || {}).name) || '')}</td><td>${thumb(i.img)}</td><td class="l"><span class="muted">${esc(i.url || i.shop || '')}</span><br><b>${esc(i.name)}</b></td><td class="bold">${esc(i.brand)}</td><td class="r">${cny(i.cny)}</td><td class="r red bold">₩${num(i.price)}</td><td>${yn(i.use)}</td><td class="bold ${s === '판매중' || s === '품절' ? '' : 'red'}">${saleNm(s)}</td><td>${i.always ? '상시판매' : `${esc(i.from)} ~ ${esc(i.to)}`}</td><td class="muted">${esc(i.created.slice(0, 16))}</td><td><button class="btn" data-act="edit" data-id="${i.id}">수정</button> <button class="btn green" data-act="copy" data-id="${i.id}">복사</button> <button class="btn red" data-act="del" data-id="${i.id}">삭제</button> ${+i.stock <= 0 ? '<span class="tag bad">품절</span>' : `<span class="muted">재고 ${num(i.stock)}</span>`}${i.hot ? ' <span class="tag warn">추천</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
     after(p, root) {
       bindSearch(root);
@@ -515,12 +516,12 @@
   const splitOpt = s => String(s || '').split(/[,|\/]/).map(x => x.trim()).filter(Boolean);
   function mallForm(i) {
     const isNew = !i.id; i = Object.assign({ always: true, use: true, stock: 0, price: '', cny: '', cost: '', origin: '', shop: '', options: { color: [], size: [] } }, i);
-    const items = (D().settings.categories || []).map(n => [n, n]);
+    const cit = (D().settings.customsItems || []).filter(c => c.use !== false || c.id === i.item), items = cit.map(c => [c.id, '[' + c.cat + '] ' + c.name]), curItem = (cit.find(c => c.id === i.item || c.name === i.item) || {}).id || '';
     editor(isNew ? '상품 등록' : '상품 수정', [
       ['카테고리', `<select name="cat">${catSel(i.cat, '= 선택')}</select>`, '브랜드', `<input class="st-in" name="brand" value="${esc(i.brand)}">`],
       ['상품명', `<input class="st-in" name="name" value="${esc(i.name)}">`],
       ['상품 원가', `구입 가격 : ￥ <input type="text" name="cost" value="${i.cost}" style="width:80px"> / 표시 가격 : ￥ <input type="text" name="cny" value="${i.cny}" style="width:80px">`, '판매 가격', `￦ <input type="text" name="price" value="${i.price}" style="width:100px">`],
-      ['품목', `<select name="item">${ADM.opts(items, i.item, '= 통관품목 선택')}</select>`],
+      ['품목', `<select name="item">${ADM.opts(items, curItem, '= 선택')}</select>`],
       ['판매기간', `<input type="date" name="from" value="${esc(i.from)}"> ~ <input type="date" name="to" value="${esc(i.to)}"> ${chk('always', i.always, '상시판매')}`],
       ['썸네일 이미지', imgField('thumbImg', i.thumbImg || ''), '대표이미지', imgField('img', i.img)],
       ['색상', `<input class="st-in" name="color" value="${esc((i.options.color || []).join(','))}" placeholder="쉼표로 나눔">`, '사이즈', `<input class="st-in" name="size" value="${esc((i.options.size || []).join(','))}" placeholder="쉼표로 나눔">`],
@@ -531,10 +532,12 @@
       ['재고', `<input type="text" name="stock" value="${i.stock}" style="width:90px"> <span class="note">0 이면 품절로 보입니다</span>`, '영문 상품명', `<input class="st-in" name="nameEn" value="${esc(i.nameEn)}">`],
       ['상품 주소', `<input class="st-in" name="url" value="${esc(i.url)}">`, '추천(인기) 상품', chk('hot', i.hot, '고객 화면 추천 자리에 올림')]
     ], v => {
+      if (!v.cat) return { ok: false, why: '카테고리를 골라 주십시오' };
+      if (!v.item) return { ok: false, why: '품목(통관품목)을 골라 주십시오' };
       if (v.price === '' || !(+v.price >= 0)) return { ok: false, why: '판매 가격을 숫자로 적어 주십시오' };
       if (v.stock === '' || !(+v.stock >= 0)) return { ok: false, why: '재고를 0 이상으로 적어 주십시오' };
       const rec = Object.assign({}, isNew ? {} : { id: i.id }, { cat: v.cat, brand: v.brand.trim(), name: v.name.trim(), nameEn: v.nameEn, item: v.item, cost: +v.cost || 0, cny: +v.cny || 0, price: +v.price, stock: +v.stock, from: v.from, to: v.to, always: v.always, thumbImg: v.thumbImg.trim(), img: v.img.trim(), options: { color: splitOpt(v.color), size: splitOpt(v.size) }, simple: v.simple, shop: v.shop.trim(), url: v.url.trim(), origin: v.origin, use: v.use === '1', hot: v.hot, detail: v.detail });
-      if (isNew) { D().seq.mallItem = (D().seq.mallItem || 0) + 1; rec.no = D().seq.mallItem; }
+      rec.__strict = true;
       return PW.siteSave('mall', rec);
     }, { width: 1000 });
   }
@@ -544,7 +547,7 @@
     render() {
       const tree = PW.mallCatTree();
       return `<div class="btnrow"><button class="btn" data-act="new">카테고리 등록</button><button class="btn" data-act="sort">카테고리 정렬</button></div><div class="tablewrap" style="margin-top:8px"><table class="list st-tree"><thead><tr><th>No</th><th>카테고리 이름</th><th>사용여부</th><th>등록일시</th><th>-</th></tr></thead><tbody>${
-        tree.map((n, i) => { const c = n.cat; return `<tr class="${c.use ? '' : 'st-off'}"><td>${tree.length - i}</td><td class="l"><span class="st-ind">${'　'.repeat(n.depth)}${n.depth ? '└ ' : ''}</span>${esc(c.name)}</td><td>${yn(c.use)}</td><td class="muted">${esc(c.created.slice(0, 16))}</td><td><button class="btn" data-act="edit" data-id="${c.id}">수정</button> <button class="btn red" data-act="del" data-id="${c.id}">삭제</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">카테고리가 없습니다</td></tr>'}</tbody></table></div>`;
+        tree.map(n => { const c = n.cat; return `<tr class="${c.use ? '' : 'st-off'}"><td>${c.no || ''}</td><td class="l"><span class="st-ind">${'　'.repeat(n.depth)}${n.depth ? '└ ' : ''}</span>${esc(c.name)}</td><td>${yn(c.use)}</td><td class="muted">${esc(c.created.slice(0, 16))}</td><td><button class="btn" data-act="edit" data-id="${c.id}">수정</button> <button class="btn red" data-act="del" data-id="${c.id}">삭제</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">카테고리가 없습니다</td></tr>'}</tbody></table></div>`;
     },
     after(p, root) {
       act(root, 'new', () => mallCatForm({}));
@@ -579,14 +582,14 @@
   const MTYPE_ORDER = ['delivery', 'buy', 'return', 'mall'];
   const NOTE = '* 통계의 주문 건수와 금액의 산정 기준은 모두 완료 시의 기준입니다( 배송/구매 : [출고완료], 반품 : [반품완료] )';
   const cell0 = n => (n ? `<td class="red bold">${num(n)}</td>` : '<td class="bold">0</td>');
-  const yrOpts = sel => { const cur = +today().slice(0, 4), a = []; for (let y = 2019; y <= Math.max(2026, cur); y++) a.push(String(y)); return ADM.opts(a, String(sel)); };
+  const yrOpts = sel => { const cur = +today().slice(0, 4), a = []; for (let y = Math.max(2026, cur); y >= 2019; y--) a.push(String(y)); return ADM.opts(a, String(sel)); };
   const centerOpts = sel => ADM.opts(D().settings.centers.map(c => [c.id, (c.country === 'CN' ? '[중국] ' : '') + c.name.replace(/ 센터$/, '')]), sel || '', '= 전체');
   const moOpts = sel => ADM.opts(Array.from({ length: 12 }, (_, i) => String(i + 1)), String(sel));
   const hdr = (first, n, unit, link) => `<tr>${first.map(f => `<th>${f}</th>`).join('')}${Array.from({ length: n }, (_, i) => `<th>${link ? `<a href="#/stat/order?tab=month&year=${link}&month=${i + 1}" style="color:#fff">${i + 1}${unit}</a>` : i + 1 + unit}</th>`).join('')}</tr>`;
   /* 막대 그래프(순수 svg) */
-  function chart(title, labels, series, fmt) {
+  function chart(title, labels, series, fmt, ints) {
     const n = labels.length || 1, W = Math.max(680, n * (series.length * 12 + 8) + 80), H = 220, L = 64, T = 10, B = 30, ph = H - T - B, pw = W - L - 12;
-    let max = Math.max(1, ...series.flatMap(s => s.vals)); const mag = Math.pow(10, Math.floor(Math.log10(max))); max = [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= max);
+    let max = Math.max(1, ...series.flatMap(s => s.vals)); const mag = Math.pow(10, Math.floor(Math.log10(max))); max = [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= max); if (ints) max = Math.max(4, Math.ceil(max / 4) * 4);
     let g = '';
     for (let i = 0; i <= 4; i++) { const y = T + ph - (ph * i) / 4; g += `<line x1="${L}" y1="${y}" x2="${W - 12}" y2="${y}" stroke="#E3E6EC"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#666">${fmt(Math.round((max * i) / 4 * 100) / 100)}</text>`; }
     const slot = pw / n, bw = Math.min(16, (slot - 4) / series.length), step = Math.ceil(n / Math.max(1, Math.floor(pw / 52)));
@@ -637,7 +640,7 @@
       <div class="tabs">${UN.map(u => `<button data-unit="${u[0]}" class="${u[0] === unit ? 'on' : ''}">${u[1]}</button>`).join('')}</div>
       <div class="search">${sf('시작일', sDate('xfrom', from))}${sf('종료일', sDate('xto', to))}${sf('센터', sSel('xcenter', p.xcenter, D().settings.centers.map(c => [c.id, c.name]), '= 전체'))}${sf('운송방식', sSel('xmethod', p.xmethod, Object.keys(PW.METHODS).map(k => [k, PW.METHODS[k].name]), '= 전체'))}${sf('신청구분', sSel('xtype', p.xtype, [['delivery', '배송대행'], ['buy', '구매대행']], '= 전체'))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>
       <div class="st-note">접수 건수는 접수일(임시저장 제외), 출고 건수·무게는 출고완료일, 매출은 결제일 기준 결제 금액입니다.</div>
-      ${chart('접수·출고 건수', r.rows.map(x => lbl(x.key)), [{ name: '접수', color: '#9DB7E0', vals: r.rows.map(x => x.recv) }, { name: '출고', color: '#1677E8', vals: r.rows.map(x => x.ship) }], v => num(v))}
+      ${chart('접수·출고 건수', r.rows.map(x => lbl(x.key)), [{ name: '접수', color: '#9DB7E0', vals: r.rows.map(x => x.recv) }, { name: '출고', color: '#1677E8', vals: r.rows.map(x => x.ship) }], v => String(Math.round(v * 100) / 100), true)}
       ${chart('매출(결제 금액, ₩)', r.rows.map(x => lbl(x.key)), [{ name: '매출', color: '#14804A', vals: r.rows.map(x => x.rev) }], v => num(v))}
       <div class="tablewrap"><table class="list" id="xTable"><thead><tr><th>기간</th><th>접수 건수</th><th>출고 건수</th><th>실무게(kg)</th><th>적용무게(kg)</th><th>CBM(LCL)</th><th>매출(₩)</th></tr></thead><tbody>${
         r.rows.map(x => `<tr class="${zero(x)}"><td>${esc(x.key)}</td><td>${num(x.recv)}</td><td>${num(x.ship)}</td><td class="r">${kg(x.realW)}</td><td class="r">${kg(x.applyW)}</td><td class="r">${x.cbm}</td><td class="r">${num(x.rev)}</td></tr>`).join('')}
@@ -695,10 +698,10 @@
   ADM.screen({
     id: 'stat/worker', menu: '통계관리', sub: '작업자통계', order: 3,
     render(p) {
-      const from = p.from || today(), to = p.to || today(), sort = p.sort || 'T';
+      const from = p.from || today(), to = p.to || today(), sort = p.sort || 'T', rev = from > to;
       const rows = PW.stats.workers({ from, to }).filter(r => (!p.q || r.worker.includes(p.q)) && (!p.wid || wid(r.worker).toLowerCase().includes(p.wid.toLowerCase()))).sort((a, b) => (sort === 'P' ? b.pack - a.pack : b.inbound - a.inbound) || a.worker.localeCompare(b.worker));
       const span = rows[0] ? rows[0].span : 1, avg = n => { const v = Math.round((n / span) * 100) / 100; return v; };
-      return `<div class="search">${sf('일자', sDate('from', from) + ' ~ ' + sDate('to', to))}${sf('정렬방식', sSel('sort', sort, [['T', '실사건수'], ['P', '포장건수']]))}${sf('작업자 이름', sIn('q', p.q))}${sf('작업자 아이디', sIn('wid', p.wid))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>
+      return `<div class="search">${sf('일자', sDate('from', from) + ' ~ ' + sDate('to', to))}${sf('정렬방식', sSel('sort', sort, [['T', '실사건수'], ['P', '포장건수']]))}${sf('작업자 이름', sIn('q', p.q))}${sf('작업자 아이디', sIn('wid', p.wid))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>${rev ? '<p class="note" style="color:#b00">시작일이 종료일보다 늦습니다. 날짜를 확인해 주십시오.</p>' : ''}
       <div class="tablewrap"><table class="list"><thead><tr><th>작업자이름</th><th>실사건수</th><th>실사평균</th><th>포장건수</th><th>포장평균</th><th>출고건수</th><th>합계</th></tr></thead><tbody>${
         rows.map(r => `<tr><td><b>${esc(r.worker)}</b> (${esc(wid(r.worker))})</td><td class="bold">${r.inbound}</td><td class="bold">${avg(r.inbound)}</td><td class="bold">${r.pack}</td><td class="bold">${avg(r.pack)}</td><td class="bold">${r.out}</td><td class="bold">${r.total}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">작업자가 없습니다</td></tr>'}</tbody></table></div>
       <p class="note">실사건수 = 입고스캔(입고 기록), 포장건수 = "포장준비중"으로 넘긴 주문, 출고건수 = "출고대기"로 넘긴 주문입니다. 평균은 기간(${span}일) 하루 평균입니다.</p>`;
@@ -707,7 +710,7 @@
       bindSearch(root);
       act(root, 'xls', () => {
         const from = p.from || today(), to = p.to || today(), rows = [['작업자이름', '작업자 아이디', '실사건수', '실사평균', '포장건수', '포장평균', '출고건수', '합계']];
-        PW.stats.workers({ from, to }).filter(r => !p.q || r.worker.includes(p.q)).forEach(r => rows.push([r.worker, wid(r.worker), r.inbound, Math.round((r.inbound / r.span) * 100) / 100, r.pack, Math.round((r.pack / r.span) * 100) / 100, r.out, r.total]));
+        PW.stats.workers({ from, to }).filter(r => (!p.q || r.worker.includes(p.q)) && (!p.wid || wid(r.worker).toLowerCase().includes(p.wid.toLowerCase()))).forEach(r => rows.push([r.worker, wid(r.worker), r.inbound, Math.round((r.inbound / r.span) * 100) / 100, r.pack, Math.round((r.pack / r.span) * 100) / 100, r.out, r.total]));
         ADM.download(`작업자통계_${from}_${to}.csv`, rows);
       });
     }

@@ -7,7 +7,7 @@
 <title>포스트관리자</title>
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="admin.css?v=11300147">
+<link rel="stylesheet" href="admin.css?v=11300849">
 </head>
 <body>
 <header class="top">
@@ -19,6 +19,7 @@
 </header>
 <nav class="gnb" id="gnb"></nav>
 <nav class="snb" id="snb"></nav>
+<div class="fresh" id="fresh" hidden>다른 화면에서 자료가 바뀌었습니다. <button class="btn" id="freshGo">새로 보기</button></div>
 <main class="page">
   <div class="page__head"><h1 id="title"></h1><span class="crumb" id="crumb"></span></div>
   <section id="view"></section>
@@ -27,17 +28,17 @@
 <div class="toast" id="toast" hidden></div>
 
 <!-- 자료·규칙: store.js 가 shared/store.*.js 확장 파일을 차례로 불러온다 -->
-<script src="../shared/store.js?v=11300147"></script>
+<script src="../shared/store.js?v=11300849"></script>
 <!-- 틀 -->
-<script src="core.js?v=11300147"></script>
+<script src="core.js?v=11300849"></script>
 <!-- 화면 (메뉴별 파일) -->
-<script src="js/order-all.js?v=11300147"></script>
-<script src="js/order-pop.js?v=11300147"></script>
-<script src="js/order-etc.js?v=11300147"></script>
-<script src="js/member.js?v=11300147"></script>
-<script src="js/sms.js?v=11300147"></script>
-<script src="js/setup.js?v=11300147"></script>
-<script src="js/site.js?v=11300147"></script>
+<script src="js/order-all.js?v=11300849"></script>
+<script src="js/order-pop.js?v=11300849"></script>
+<script src="js/order-etc.js?v=11300849"></script>
+<script src="js/member.js?v=11300849"></script>
+<script src="js/sms.js?v=11300849"></script>
+<script src="js/setup.js?v=11300849"></script>
+<script src="js/site.js?v=11300849"></script>
 <script>ADM.start();</script>
 </body>
 </html>

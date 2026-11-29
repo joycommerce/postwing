@@ -62,7 +62,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=11300147'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=11300849'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */
@@ -91,6 +91,7 @@
     $('#crumb').textContent = scr.menu + ' > ' + scr.sub;
     $('#title').textContent = scr.title || scr.sub;
     const view = $('#view'), y = ADM._keepScroll ? window.scrollY : 0; ADM._keepScroll = false;
+    const fr = $('#fresh'); if (fr) fr.hidden = true;
     try { view.innerHTML = scr.render(params) || ''; if (scr.after) scr.after(params, view); }
     catch (e) { console.error(e); view.innerHTML = `<p class="empty">화면을 그리다 오류가 났습니다: ${esc(e.message)}</p>`; }
     $$('[data-page]', view).forEach(b => (b.onclick = () => { if (!b.disabled) ADM.setParams({ page: b.dataset.page }); }));
@@ -109,7 +110,27 @@
 
   ADM.start = function () {
     window.addEventListener('hashchange', ADM.render);
-    PW.on(() => { if (!ADM._quiet) ADM.refresh(); });
+    /* 자료가 바뀌면 다시 그림.
+       내가 저장한 것(local)이면 바로 다시 그린다.
+       다른 화면(고객 사이트·작업자 모바일·다른 탭)이 저장한 것(remote)이면:
+         - 열려 있는 팝업은 옛 자료를 들고 있으니 저장을 막고 "다시 열어 주십시오" 를 띄운다
+         - 화면에서 글을 치는 중이면 다시 그리지 않고 위에 [새로 보기] 띠를 띄운다(치던 글이 날아가지 않게) */
+    PW.on(() => {
+      if (ADM._quiet) return;
+      if (PW.changeSource !== 'remote') return ADM.refresh();
+      stack.forEach(s => {
+        if (s.el.querySelector('.modal__stale')) return;
+        const body = s.el.querySelector('.modal__body'), n = document.createElement('div');
+        n.className = 'modal__stale'; n.textContent = '다른 화면에서 자료가 바뀌었습니다. 이 창을 닫고 다시 열어 주십시오.';
+        body.insertBefore(n, body.firstChild);
+        s.el.querySelectorAll('.modal__body button:not([data-close]), .modal__body input[type=submit]').forEach(x => (x.disabled = true));
+        s.el.querySelectorAll('.modal__body form').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
+      });
+      const a = document.activeElement, typing = a && $('#view').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type || '') && a.value !== (a.defaultValue || '');
+      if (typing || stack.length) { $('#fresh').hidden = false; return; }
+      ADM.refresh();
+    });
+    $('#freshGo').onclick = () => { $('#fresh').hidden = true; ADM.refresh(); };
     $('#navToggle').onclick = () => document.body.classList.toggle('nav-hide');
     $('#logout').onclick = e => { e.preventDefault(); ADM.toast('목업에서는 로그아웃이 없습니다'); };
     $('#myinfo').onclick = e => { e.preventDefault(); const n = prompt('관리자 이름(기록에 남는 이름)', ADM.ME); if (n) { ADM.ME = n.trim(); localStorage.setItem('pw_admin_name', ADM.ME); ADM.topbar(); } };

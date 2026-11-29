@@ -23,7 +23,7 @@
     return b;
   }
   /* 저장 결과를 받아: 실패면 알리고 false, 성공이면 글 띄움 */
-  const done = (r, msg) => { if (!say(r)) return false; if (msg) toast(msg); return true; };
+  const done = (r, msg) => { if (!say(r)) return false; if (r && r.warn) toast(r.warn, true); else if (msg) toast(msg); return true; };
   const ask = (msg, fn) => { if (confirm(msg)) fn(); };
   const on = (root, sel, fn) => $$(sel, root).forEach(b => (b.onclick = () => fn(b)));
   const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
@@ -34,7 +34,7 @@
     pop('회원등급 관리', 900, rowsForm([
       ['등급이름', inp('name', g.name, 'maxlength="20" style="width:316px"'), '구매수수료(%)', numi('buyFee', g.buyFee, 'min="0" max="100" class="w-s"') + '%'],
       ['배송건수', numi('from', g.from, 'min="0" class="w-s"') + ' ~ ' + numi('to', g.to, 'min="0" class="w-s"'), '포인트적립(%)', numi('pointRate', g.pointRate, 'min="0" max="100" class="w-s"') + '%'],
-      ['등업쿠폰', '<input type="radio" checked> ￦ ' + numi('couponAmt', g.couponAmt, 'min="0"') + ' <select name="couponCnt">' + [0, 1, 2, 3, 4, 5].map(i => `<option ${i === g.couponCnt ? 'selected' : ''} value="${i}">${i}</option>`).join('') + '</select> 개', '사용여부', useSel('use', g.use)]]),
+      ['등업쿠폰', '<input type="radio" checked> ￦ ' + numi('couponAmt', g.couponAmt, 'min="0"') + ' <select name="couponCnt">' + [0, 1, 2, 3, 4, 5].map(i => `<option ${i === g.couponCnt ? 'selected' : ''} value="${i}">${i ? i : '없음'}</option>`).join('') + '</select> 개', '사용여부', useSel('use', g.use)]]),
     b => done(PW.saveGrade({ no, name: v(b, 'name'), buyFee: v(b, 'buyFee'), from: v(b, 'from'), to: v(b, 'to'), pointRate: v(b, 'pointRate'), couponAmt: v(b, 'couponAmt'), couponCnt: +v(b, 'couponCnt'), use: v(b, 'use') === '1' }), '저장했습니다'));
   }
   ADM.screen({ id: 'setup/grade', menu: MENU, sub: '회원등급관리', order: 1,
@@ -92,7 +92,7 @@
     const u = mid === 'LCL' ? 'cbm' : 'kg';
     const b = pop('배송비요율 등록', 900, rowsForm([
       ['센터/운송방식', `<select name="combo">${opts(combos(), first)}</select>`, '회원등급', `<select name="grade">${gopts}</select>`],
-      ['시작 ~ 종료무게', numi('from', r.min, 'class="w-s"') + ' ' + u + ' ~ ' + numi('to', r.max, 'class="w-s"') + ' ' + u, '무게간격', `<select name="interval">${opts([0.5, 0.2, 0.1, 1], r.step)}</select> ${u}`],
+      ['시작 ~ 종료무게', numi('from', r.min, 'class="w-s"') + ' ' + u + ' ~ ' + numi('to', r.max, 'class="w-s"') + ' ' + u, '무게간격', `<select name="interval">${opts([[0.5, '0.5'], [0.2, '0.2'], [0.1, '0.1'], [1, '1.0']], r.step)}</select> ${u}`],
       ['시작금액', '￦ ' + numi('startAmt', Math.round(r.base + r.per * r.min), 'min="0"'), '금액간격', '￦ ' + numi('amtInterval', Math.round(r.per * r.step), 'min="0"')]]) + '<p class="note" id="pv"></p>',
     b => { const [c, m] = v(b, 'combo').split('|'); return done(PW.saveRateRange({ centerId: c, methodId: m, grade: v(b, 'grade'), from: v(b, 'from'), to: v(b, 'to'), interval: v(b, 'interval'), startAmt: v(b, 'startAmt'), amtInterval: v(b, 'amtInterval') }), '요율을 저장했습니다'); });
     const pv = () => { const f = +v(b, 'from'), iv = +v(b, 'interval'), sa = +v(b, 'startAmt'), ai = +v(b, 'amtInterval'), to = +v(b, 'to'); if (!(iv > 0)) return; const per = ai / iv;
@@ -137,11 +137,11 @@
   function fxScreen(id, sub, order, list, dateKey, title) {
     ADM.screen({ id, menu: MENU, sub, order,
       render(p) {
-        const cur = 'CNY', rows = S()[list].filter(h => h.cur === cur).sort((a, b) => String(a[dateKey]).localeCompare(String(b[dateKey])) || String(a.at || '').localeCompare(String(b.at || '')));
+        const cur = 'CNY', rows = S()[list].filter(h => h.cur === cur);   // 등록 순서(아름과 같음)
         const latest = PW.fxLatest(list, dateKey, cur);
         const pg = paginate(rows, p.page, 20);
         let extra = '';
-        if (list === 'fxHist') { const c = S().customs; extra = `<div class="box" style="margin-top:14px"><h2>목록통관 기준</h2><div class="btnrow">목록통관 한도 US$ <input type="number" id="lim" value="${c.listLimitUsd}" class="w-s"> 달러-위안 1달러 = ￥ <input type="number" step="0.01" id="ucny" value="${c.usdCny}" class="w-s"> <button class="btn fill" id="savec">저장</button></div></div>`; }
+        if (list === 'fxCustoms') { const c = S().customs; extra = `<div class="box" style="margin-top:14px"><h2>목록통관 기준</h2><div class="btnrow">목록통관 한도 US$ <input type="number" id="lim" value="${c.listLimitUsd}" class="w-s"> 달러-위안 1달러 = ￥ <input type="number" step="0.01" id="ucny" value="${c.usdCny}" class="w-s"> <button class="btn fill" id="savec">저장</button></div></div>`; }
         return `<div class="tabs"><a href="#/${id}" class="on">중국</a></div>
           <div class="btnrow"><button class="btn" id="add">환율등록</button></div>
           <div class="fxbig">중국 : ￥ 1.00 = ￦ <span id="cur">${latest ? latest.rate : 0}</span></div>
@@ -150,13 +150,13 @@
           <p class="note">${title}</p>`;
       },
       after(p, r) {
-        $('#add', r).onclick = () => pop('환율 등록', 900, rowsForm([['국가', `<select name="cur">${opts([['CNY', '중국 (CN)']], 'CNY')}</select>`, '기간(제목)', `<input type="date" name="d" value="${PW.today()}">`], ['환율', numi('rate', '', 'min="0"'), '', '']]),
-          b => done(PW.rowSave(list, { cur: v(b, 'cur'), [dateKey]: v(b, 'd'), rate: +v(b, 'rate'), at: PW.now() }), '저장했습니다'));
+        $('#add', r).onclick = () => pop('환율 등록', 900, rowsForm([['국가', `<select name="cur">${opts([['CNY', '중국 (CN)']], 'CNY', '= 선택')}</select>`, '기간(제목)', `<input type="date" name="d" value="${PW.today()}">`], ['환율', numi('rate', '', 'min="0"'), '', '']]),
+          b => !v(b, 'cur') ? (toast('국가를 골라 주십시오', true), false) : done(PW.rowSave(list, { cur: v(b, 'cur'), [dateKey]: v(b, 'd'), rate: +v(b, 'rate'), at: PW.now() }), '저장했습니다'));
         on(r, '[data-del]', b => ask('삭제하시겠습니까?', () => done(PW.rowDelete(list, b.dataset.del), '삭제했습니다')));
         const sc = $('#savec', r); if (sc) sc.onclick = () => { const l = +$('#lim', r).value, u = +$('#ucny', r).value; if (!(l > 0) || !(u > 0)) return toast('한도와 환율을 확인해 주십시오', true); S().customs = { listLimitUsd: l, usdCny: u }; PW.save(); toast('저장했습니다'); };
       } });
   }
-  fxScreen('setup/fxcustoms', '관세청고시환율', 5, 'fxCustoms', 'date', '관부가세 계산의 기준이 되는 관세청 고시환율 이력입니다. 가장 늦은 기준일이 현재 값입니다.');
+  fxScreen('setup/fxcustoms', '관세청고시환율', 5, 'fxCustoms', 'date', '관세청 고시환율 이력입니다. 가장 늦은 기준일이 현재 값입니다(PW.fxCustomsNow). 아래 「목록통관 기준」과 함께 고객 통관 계산이 읽도록 연결 중입니다.');
   fxScreen('setup/fx', '적용환율', 6, 'fxHist', 'from', '오늘 날짜 이전에 시작한 가장 늦은 줄이 고객 구매 견적과 착불비 환산(1위안 = ￦)에 쓰입니다.');
 
   /* ================= 7. 품목관리 ================= */
@@ -199,21 +199,75 @@
     b => done(PW.addBand({ title: v(b, 'title'), centerId: ($('[name=center]:checked', b) || {}).value, methodId: v(b, 'method'), carrier: v(b, 'carrier'), begin: v(b, 'begin'), end: v(b, 'end') }), '대역을 등록했습니다'));
     methodSel(b);
   }
+  /* 엑셀(xlsx) 읽기·만들기 — 외부 부품 없이: zip 안의 xml 을 풀어 첫 시트의 칸 글자를 돌려줌 */
+  async function readXlsx(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
+    let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('엑셀(xlsx) 파일이 아닙니다');
+    const n = dv.getUint16(e + 10, true), files = {}; let off = dv.getUint32(e + 16, true);
+    for (let i = 0; i < n; i++) { const nl = dv.getUint16(off + 28, true), el = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true); files[td.decode(u8.subarray(off + 46, off + 46 + nl))] = { method: dv.getUint16(off + 10, true), csz: dv.getUint32(off + 20, true), lh: dv.getUint32(off + 42, true) }; off += 46 + nl + el + cl; }
+    const get = async name => {
+      const f = files[name]; if (!f) return ''; const start = f.lh + 30 + dv.getUint16(f.lh + 26, true) + dv.getUint16(f.lh + 28, true), data = u8.subarray(start, start + f.csz);
+      if (f.method === 0) return td.decode(data);
+      const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(data); w.close(); return new Response(ds.readable).text();
+    };
+    const dp = new DOMParser(), xml = t => dp.parseFromString(t, 'application/xml');
+    const ssText = await get('xl/sharedStrings.xml'), strs = ssText ? [...xml(ssText).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+    const sheetName = Object.keys(files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0]; if (!sheetName) throw new Error('시트를 찾지 못했습니다');
+    const col = ref => { let c = 0; String(ref).replace(/[A-Z]+/, m => { for (const ch of m) c = c * 26 + ch.charCodeAt(0) - 64; }); return c - 1; };
+    return [...xml(await get(sheetName)).getElementsByTagName('row')].map(r => {
+      const row = [];
+      [...r.getElementsByTagName('c')].forEach(c => { const t = c.getAttribute('t'), vEl = c.getElementsByTagName('v')[0], isEl = c.getElementsByTagName('is')[0]; row[col(c.getAttribute('r'))] = t === 's' ? (strs[+vEl.textContent] || '') : t === 'inlineStr' ? (isEl ? isEl.textContent : '') : (vEl ? vEl.textContent : ''); });
+      return Array.from(row, x => (x == null ? '' : x));
+    });
+  }
+  function makeXlsx(rows) {
+    const te = new TextEncoder(), cell = (v, ci, ri) => `<c r="${String.fromCharCode(65 + ci)}${ri + 1}" t="inlineStr"><is><t>${String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</t></is></c>`;
+    const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/', RT = NS + 'officeDocument/2006/relationships';
+    const sheet = H + `<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetData>` + rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('') + '</sheetData></worksheet>';
+    const files = [
+      ['[Content_Types].xml', H + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+      ['_rels/.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', H + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${RT}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+      ['xl/worksheets/sheet1.xml', sheet]];
+    const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+    const crc = d => { let c = 0xFFFFFFFF; for (const b of d) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const parts = [], cen = []; let pos = 0;
+    files.forEach(([name, text]) => {
+      const nb = te.encode(name), d = te.encode(text), c = crc(d), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, d);
+      const g = new DataView(new ArrayBuffer(46));
+      g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint32(16, c, true); g.setUint32(20, d.length, true); g.setUint32(24, d.length, true); g.setUint16(28, nb.length, true); g.setUint32(42, pos, true);
+      cen.push(new Uint8Array(g.buffer), nb); pos += 30 + nb.length + d.length;
+    });
+    const csz = cen.reduce((a, x) => a + x.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csz, true); end.setUint32(16, pos, true);
+    return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  window.__setupXlsx = { readXlsx, makeXlsx };
   function bandPastePop() {
     const b = modal('■ 엑셀 운송장대역폭 업로드', rowsForm([['운송장업로드샘플', '<button class="btn" id="smp">엑셀 운송장대역폭 업로드 샘플 다운로드</button>'], ['제목', inp('title', PW.today() + ' - 엑셀 운송장대역폭 등록', 'style="width:718px"')],
-      ['센터', centerRadio(S().centers[0].id)], ['운송방식', '<span id="mth"></span>'], ['국내운송사', `<select name="carrier">${carrierOpts('')}</select>`], ['파일 등록', '<input type="file" id="fl" accept=".csv,.txt">'],
+      ['센터', centerRadio(S().centers[0].id)], ['운송방식', '<span id="mth"></span>'], ['국내운송사', `<select name="carrier">${carrierOpts('')}</select>`], ['파일 등록', '<input type="file" id="fl" accept=".xlsx,.csv,.txt"> <span class="muted">엑셀(xlsx) 첫 시트의 두 칸(시작번호, 끝번호)을 읽습니다</span>'],
       ['붙여넣기', '<textarea name="paste" rows="6" style="width:100%" placeholder="엑셀에서 두 칸(시작번호, 끝번호)을 복사해 붙여 넣으십시오. 한 줄이 대역 하나입니다."></textarea>']]) +
       '<div class="btnrow" style="margin-top:14px"><button class="btn fill" data-save>등 록</button><button class="btn" data-close>닫 기</button></div>', { width: 900 });
     methodSel(b);
     $('[data-save]', b).onclick = () => { const r = PW.addBandsPaste({ title: v(b, 'title'), centerId: ($('[name=center]:checked', b) || {}).value, methodId: v(b, 'method'), carrier: v(b, 'carrier') }, $('[name=paste]', b).value); if (!say(r)) return; toast(r.count + '개 대역을 등록했습니다' + (r.errs.length ? ' (못 한 줄 ' + r.errs.length + ')' : '')); closeModal(b); };
-    $('#smp', b).onclick = () => ADM.download('운송장대역폭_업로드_샘플.csv', [['시작번호', '끝번호'], ['500009000001', '500009000100']]);
-    $('#fl', b).onchange = e => { const f = e.target.files[0]; if (f) { const fr = new FileReader(); fr.onload = () => { $('[name=paste]', b).value = String(fr.result).replace(/^﻿/, ''); }; fr.readAsText(f); } };
+    $('#smp', b).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(makeXlsx([['시작번호', '끝번호'], ['500009000001', '500009000100']])); a.download = '엑셀_운송장대역폭_업로드_샘플.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    $('#fl', b).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (/\.xlsx$/i.test(f.name)) { try { const rows = await readXlsx(await f.arrayBuffer()); $('[name=paste]', b).value = rows.filter(r => /^\d+$/.test(String(r[0] || '').trim())).map(r => r[0] + '\t' + (r[1] || '')).join('\n'); if (!$('[name=paste]', b).value) toast('시작번호·끝번호 숫자 줄을 찾지 못했습니다', true); } catch (err) { toast(err.message || '엑셀을 읽지 못했습니다', true); } return; }
+      const fr = new FileReader(); fr.onload = () => { $('[name=paste]', b).value = String(fr.result).replace(/^\ufeff/, ''); }; fr.readAsText(f);
+    };
   }
+  ADM.topCounts.push({ label: '운송장 대역 부족', count: () => PW.bandAlerts().length, href: '#/setup/ivc', unit: '건' });
   ADM.screen({ id: 'setup/ivc', menu: MENU, sub: '운송장대역폭관리', order: 8,
     render() {
       const a = S().autoIvc, bands = D().ivcBands.slice().sort((x, y) => y.no - x.no);
       const rows = bands.map(b => { const i = PW.bandInfo(b); return `<tr><td>${b.no}</td><td><b>${esc(centerName(b.centerId))} / ${esc(mname(b.methodId))}</b></td><td><b>${esc(b.carrier)}</b></td><td>${esc(b.title)}</td><td>${esc(b.begin)} ~ ${esc(b.end)}</td><td>${num(i.total)}</td><td>${num(i.used)}</td><td class="red bold" title="${i.left ? '다음 번호 ' + esc(i.next) : '다 썼습니다'}">${num(i.left)}</td><td class="${b.use ? 'bold' : 'red'}">${b.use ? '사용중' : '사용안함'}</td><td>${esc(b.created.replace(/-/g, '.'))}</td><td><button class="btn" data-tg="${b.id}">${b.use ? '사용안함' : '사용함'}</button> <button class="btn red" data-del="${b.id}">삭제</button></td></tr>`; }).join('');
-      return `<div class="btnrow"><button class="btn" id="add">운송장대역폭 등록</button><button class="btn" id="xl">엑셀 운송장대역폭 등록</button></div><br>
+      const al = PW.bandAlerts(), alBox = al.length ? `<div class="box" style="border-color:#d33;color:#b00;margin-bottom:8px"><b>운송장 대역 부족 ${al.length}건</b> — ${al.map(x => `${esc(centerName(x.centerId))} / ${esc(mname(x.methodId))}: ${x.left ? '남은 번호 ' + num(x.left) + '개' : '남은 번호 없음'}${x.miss ? ' · 자동 배정 못 한 주문 ' + x.miss + '건' : ''}`).join(' · ')}</div>` : '';
+      return `${alBox}<div class="btnrow"><button class="btn" id="add">운송장대역폭 등록</button><button class="btn" id="xl">엑셀 운송장대역폭 등록</button></div><br>
         <table class="list">${head(['대역폭순번', '센터/운송방식', '택배사', '제목', '운송장 대역폭', '총 대역폭 수', '사용한 운송장 수', '사용가능한 운송장 수', '사용 여부', '등록일', '-'])}${rows || '<tr><td colspan="11" class="empty">등록된 대역이 없습니다.</td></tr>'}</table>
         <div class="box" style="margin-top:14px"><label><input type="checkbox" id="auto" ${a.on ? 'checked' : ''}> 접수신청이 되면 국내 운송장을 대역에서 자동 배정</label> 택배사 <select id="acar">${opts(PW.KR_CARRIERS, a.carrier, '대역이 있는 택배사 아무거나')}</select> <button class="btn fill" id="asave">저장</button>
         <span class="muted">대역이 비어 있으면 배정하지 않고 넘어갑니다. 운송장등록 팝업에 이 번호가 미리 채워집니다.</span></div>`;
@@ -227,15 +281,15 @@
   /* ================= 9. 부가서비스관리 ================= */
   const AUTO = { '': '없음', boxes: '박스 수에 따라 자동(멀티박스)', island: '도서산간 우편번호에 따라 자동', biz: '사업자 통관이면 자동' };
   function addonPop(code) {
-    const a = code ? PW.addon(code) : { code: '', name: '', price: 0, perQty: false, pick: true, desc: '', auto: '' };
+    const a = code ? PW.addon(code) : { code: '', name: '', price: 0, perQty: false, pick: true, desc: '', auto: '', group: '기타옵션', not: [] };
     pop(code ? '부가서비스 수정' : '부가서비스 등록', 760, rowsForm([['코드', inp('code', a.code, (code ? 'readonly' : '') + ' placeholder="영문 대문자"')], ['이름', inp('name', a.name)], ['요금(₩)', numi('price', a.price, 'min="0"')],
       ['수량마다 요금', `<label><input type="checkbox" name="perQty" ${a.perQty ? 'checked' : ''}> 수량(개수)만큼 곱함</label>`], ['신청서 노출', `<label><input type="checkbox" name="pick" ${a.pick ? 'checked' : ''}> 고객 신청서에서 고를 수 있음</label>`],
-      ['자동 조건', `<select name="auto">${opts(Object.entries(AUTO), a.auto)}</select>`], ['고객 설명', `<textarea name="desc" rows="3" style="width:100%">${esc(a.desc)}</textarea>`]]),
-    b => done(PW.rowSave('addons', { _orig: code || '', code: v(b, 'code').toUpperCase(), name: v(b, 'name'), price: +v(b, 'price'), perQty: v(b, 'perQty'), pick: v(b, 'pick'), auto: v(b, 'auto'), desc: $('[name=desc]', b).value.trim() }), '저장했습니다'));
+      ['자동 조건', `<select name="auto">${opts(Object.entries(AUTO), a.auto)}</select>`], ['묶음', `<select name="group">${opts(['검수옵션', '포장옵션', '제거옵션', '통관옵션', '기타옵션'], a.group || '기타옵션')}</select>`], ['같이 못 켜는 코드', inp('not', (a.not || []).join(','), 'placeholder="예: INSPECT_PRO,INSPECT"')], ['고객 설명', `<textarea name="desc" rows="3" style="width:100%">${esc(a.desc)}</textarea>`]]),
+    b => done(PW.rowSave('addons', { _orig: code || '', code: v(b, 'code').toUpperCase(), name: v(b, 'name'), price: +v(b, 'price'), perQty: v(b, 'perQty'), pick: v(b, 'pick'), auto: v(b, 'auto'), group: v(b, 'group'), not: v(b, 'not').split(/[,\s]+/).map(x => x.toUpperCase()).filter(Boolean), desc: $('[name=desc]', b).value.trim() }), '저장했습니다'));
   }
   ADM.screen({ id: 'setup/addon', menu: MENU, sub: '부가서비스관리', order: 9,
     render() {
-      return `<div class="btnrow"><button class="btn" id="add">부가서비스 등록</button></div><br><table class="list">${head(['코드', '부가서비스 이름', '요금', '수량마다', '신청서 노출', '자동 조건', '고객 설명', '-'])}${S().addons.map(a => `<tr><td class="mono">${esc(a.code)}</td><td class="l"><b>${esc(a.name)}</b></td><td class="r">₩${num(a.price)}</td><td>${a.perQty ? '개당' : '건당'}</td><td>${a.pick ? '노출' : '<span class="muted">숨김</span>'}</td><td class="l">${esc(AUTO[a.auto] || '')}</td><td class="l">${esc(a.desc)}</td><td><button class="btn" data-ed="${a.code}">수정</button> <button class="btn red" data-del="${a.code}">삭제</button></td></tr>`).join('')}</table>
+      return `<div class="btnrow"><button class="btn" id="add">부가서비스 등록</button></div><br><table class="list">${head(['코드', '부가서비스 이름', '요금', '수량마다', '신청서 노출', '자동 조건', '묶음', '고객 설명', '-'])}${S().addons.map(a => `<tr><td class="mono">${esc(a.code)}</td><td class="l"><b>${esc(a.name)}</b></td><td class="r">₩${num(a.price)}</td><td>${a.perQty ? '개당' : '건당'}</td><td>${a.pick ? '노출' : '<span class="muted">숨김</span>'}</td><td class="l">${esc(AUTO[a.auto] || '')}</td><td>${esc(a.group || '')}</td><td class="l">${esc(a.desc)}</td><td><button class="btn" data-ed="${a.code}">수정</button> <button class="btn red" data-del="${a.code}">삭제</button></td></tr>`).join('')}</table>
         <p class="note">요금을 바꾸면 신청서·요금 화면·배송비 계산에 바로 반영됩니다. 멀티박스·도서산간·사업자 통관은 자동 계산에 쓰여 지울 수 없습니다.</p>`;
     },
     after(p, r) { $('#add', r).onclick = () => addonPop(); on(r, '[data-ed]', b => addonPop(b.dataset.ed)); on(r, '[data-del]', b => ask('삭제하시겠습니까?', () => done(PW.rowDelete('addons', b.dataset.del), '삭제했습니다'))); } });
@@ -323,11 +377,11 @@
   /* ================= 15. 기본정보 ================= */
   const CO = [['name', '상호'], ['ceo', '대표자'], ['bizNo', '사업자등록번호'], ['ecomNo', '통신판매업 신고번호'], ['addr', '사업장 주소'], ['tel', '대표 전화'], ['email', '대표 이메일'], ['csTel', '고객센터 전화'], ['csHours', '상담 시간'], ['csKakao', '카카오톡 채널']];
   ADM.screen({ id: 'setup/company', menu: MENU, sub: '기본정보', order: 15,
-    render() { const c = S().company; return `<table class="form" style="max-width:760px">${CO.map(f => `<tr><th>${f[1]}</th><td><input type="text" data-f="${f[0]}" value="${esc(c[f[0]])}" style="width:100%"></td></tr>`).join('')}<tr><th>입금계좌</th><td>${esc(c.bank) || '-'} <a href="#/setup/bank">입금계좌관리</a></td></tr></table><br><button class="btn fill lg" id="save">저장</button>`; },
-    after(p, r) { $('#save', r).onclick = () => { $$('[data-f]', r).forEach(i => (S().company[i.dataset.f] = i.value.trim())); if (!S().company.name) return toast('상호를 적어 주십시오', true); PW.save(); toast('저장했습니다'); }; } });
+    render() { const c = S().company; return `<table class="form" style="max-width:760px">${CO.map(f => `<tr><th>${f[1]}</th><td><input type="text" data-f="${f[0]}" value="${esc(c[f[0]])}" style="width:100%"></td></tr>`).join('')}<tr><th>입금계좌</th><td>${esc(c.bank) || '-'} <a href="#/setup/bank">입금계좌관리</a></td></tr></table><br><button class="btn fill lg" id="save">저장</button> <button class="btn red lg" id="reset" style="margin-left:30px">시험 자료 처음으로 되돌리기</button>`; },
+    after(p, r) { $('#reset', r).onclick = () => ask('지금까지 넣은 자료를 지우고 처음 가짜 자료로 되돌립니다. 고객 사이트 쪽 자료도 함께 돌아갑니다. 계속할까요?', () => { PW.reset(); toast('처음 상태로 되돌렸습니다'); }); $('#save', r).onclick = () => { $$('[data-f]', r).forEach(i => (S().company[i.dataset.f] = i.value.trim())); if (!S().company.name) return toast('상호를 적어 주십시오', true); PW.save(); toast('저장했습니다'); }; } });
 
   /* ================= 랙관리 ================= */
-  const rackCenter = p => (p.center && PW.center(p.center) ? p.center : S().centers[0].id);
+  const rackCenter = p => (p.center === 'all' ? '' : p.center && PW.center(p.center) ? p.center : S().centers[0].id);
   const useText = r => `- ${r.type === '주문' ? '주문번호' : r.type === '노데이터' ? '노데이터번호' : '재고번호'} : <span class="blue">${esc(r.no)}</span>`;
   const rkOpts = (list, sel) => '<option value="">== 선택</option>' + list.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
   function rackRegPop(cid) {
@@ -350,12 +404,12 @@
     }
     const b = modal('■ 랙 등록', `<table class="form2"><tr><th>랙코드</th><td><b>${esc(g.prefix)}</b></td><th>총 랙 수</th><td>${g.total}</td></tr><tr><th>사용 가능한 랙 수</th><td class="blue bold">${g.free}</td><th>사용한 랙 수</th><td>${g.used}</td></tr></table><br>
       <div class="rackcells"><table class="list">${head(['랙번호', '내역', '랙번호', '내역', '랙번호', '내역'])}${rowsHtml}</table></div><div class="modal__foot"><button class="btn" data-close>닫 기</button></div>`, { width: 1000 });
-    on(b, '[data-cl]', x => ask(x.dataset.cl + ' 칸을 비우시겠습니까?', () => { if (done(PW.clearRack({ rack: x.dataset.cl }, ADM.ME), '비웠습니다')) { closeModal(b); rackDetailPop(key); } }));
+    on(b, '[data-cl]', x => PW.rackUse(x.dataset.cl).count ? ask(x.dataset.cl + ' 칸을 비우시겠습니까?', () => { if (done(PW.clearRack({ rack: x.dataset.cl }, ADM.ME), '비웠습니다')) { closeModal(b); rackDetailPop(key); } }) : toast(x.dataset.cl + ' 칸은 비어 있어 비울 것이 없습니다'));
   }
   function rackMapPop(cid) {
     const gs = PW.rackGroups(cid);
     const html = gs.map(g => `<div class="mapgrp"><h4>${esc(g.kind)} · ${esc(g.prefix)} (${esc(g.size)}) <small>${g.used}/${g.total}</small></h4><div class="mapcells">${g.codes.map(c => { const u = PW.rackUse(c), rk = D().racks.find(r => r.code === c); return `<i class="cell ${rk.use === false ? 'off' : u.count ? 'used' : 'free'}" data-c="${esc(c)}" title="${esc(c)}${u.count ? ' — ' + u.rows.map(r => r.type + ' ' + r.no).join(', ') : ''}">${c.slice(-3)}</i>`; }).join('')}</div></div>`).join('');
-    const b = modal('■ 랙 지도 — ' + centerName(cid), `<p class="note"><i class="cell free">&nbsp;</i> 빈 칸 <i class="cell used">&nbsp;</i> 사용 중 <i class="cell off">&nbsp;</i> 중지 · 칸에 마우스를 올리면 내용이 보입니다.</p>${html || '<p class="empty">랙이 없습니다.</p>'}`, { width: 900 });
+    const b = modal('■ 랙 지도 — ' + centerName(cid), `<p class="note"><i class="cell free">&nbsp;</i> 빈 칸 <i class="cell used">&nbsp;</i> 사용 중 <i class="cell off">&nbsp;</i> 중지 · 칸에 마우스를 올리면 내용이 보입니다.</p>${html || '<p class="empty">랙이 없습니다.</p>'}<div class="modal__foot"><button class="btn" data-close>닫 기</button></div>`, { width: 900 });
     on(b, 'i[data-c]', i => { const u = PW.rackUse(i.dataset.c); if (u.count) toast(i.dataset.c + ' : ' + u.rows.map(r => r.type + ' ' + r.no).join(', ')); });
   }
   ADM.screen({ id: 'rack/list', menu: RMENU, sub: '랙관리', order: 1,
@@ -363,12 +417,12 @@
       const cid = rackCenter(p), gs = PW.rackGroups(cid);
       const rows = gs.map(g => `<tr><td>${esc(g.kind)}</td><td><b>${esc(g.prefix)}</b></td><td>${esc(g.size)}</td><td><b>${g.from} ~ ${g.to}</b></td><td>${g.total}</td><td class="blue bold">${g.free}</td><td>${g.used}</td><td class="${g.use ? '' : 'red'}">${g.use ? '사용' : '중지'}</td><td>${esc(dots(g.created))}</td>
         <td><button class="btn" data-dt="${esc(g.key)}">랙번호상세</button> <button class="btn" data-mr="${esc(g.key)}">랙번호추가</button> <button class="btn" data-ed="${esc(g.key)}">수정</button> <button class="btn red" data-rs="${esc(g.key)}">초기화</button>${g.used ? '' : ` <button class="btn red" data-del="${esc(g.key)}">삭제</button>`}</td></tr>`).join('');
-      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid)}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button></div><br>
-        <table class="list">${head(['사용 구분', '랙코드', '사이즈', '시작 ~ 종료번호', '총 랙수', '사용가능 랙 수', '사용한 랙 수', '사용여부', '등록일', '-'])}${rows || '<tr><td colspan="10" class="empty">이 센터에는 랙이 없습니다. 「랙 등록」으로 만들어 주십시오.</td></tr>'}</table>`;
+      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid, '= 선택')}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button></div><br>
+        <table class="list">${head(['사용 구분', '랙코드', '사이즈', '시작 ~ 종료번호', '총 랙수', '사용가능 랙 수', '사용한 랙 수', '사용여부', '등록일', '-'])}${rows || `<tr><td colspan="10" class="empty">${cid ? '이 센터에는 랙이 없습니다. 「랙 등록」으로 만들어 주십시오.' : '랙이 없습니다.'}</td></tr>`}</table>`;
     },
     after(p, r) {
       const cid = rackCenter(p);
-      $('#rc', r).onchange = e => ADM.setParams({ center: e.target.value }); $('#add', r).onclick = () => rackRegPop(cid); $('#map', r).onclick = () => rackMapPop(cid);
+      $('#rc', r).onchange = e => ADM.setParams({ center: e.target.value || 'all' }); $('#add', r).onclick = () => (cid ? rackRegPop(cid) : toast('센터를 먼저 골라 주십시오', true)); $('#map', r).onclick = () => (cid ? rackMapPop(cid) : toast('센터를 먼저 골라 주십시오', true));
       on(r, '[data-dt]', b => rackDetailPop(b.dataset.dt));
       on(r, '[data-mr]', b => { const g = PW.rackGroups().find(x => x.key === b.dataset.mr), max = 999 - g.to;
         pop('랙 번호 추가', 900, rowsForm([['랙코드', `<b>${esc(g.prefix)}</b>`, '총 랙 수', g.total], ['시작번호', g.from, '종료번호', g.to], ['추가 랙 수', numi('n', '', `min="1" max="${max}" style="width:260px"`) + ` 추가 가능한 최대 랙 수 : ${max}`]]), x => done(PW.addRackMore(g.key, v(x, 'n')), '추가했습니다')); });
@@ -382,7 +436,7 @@
   function movePop(row, cid) {
     const e = row.orderId ? { orderId: row.orderId } : { nodataId: row.nodataId };
     const o = row.orderId ? PW.order(row.orderId) : null, n = row.nodataId ? D().nodata.find(x => x.id === row.nodataId) : null, c = (o || n || {}).centerId || cid, kind = o ? '일반' : '노데이터';
-    const empt = PW.emptyRacks(c, kind).map(r => [r.code, r.code + ' (' + r.size + ')']);
+    const empt = PW.rackChoices(e).filter(r => r.code !== (o || n || {}).rack).map(r => [r.code, r.code + ' (' + r.size + ')']);
     return pop('랙 이동', 900, rowsForm([['대상', esc(row.type + ' ' + row.no), '지금 랙', esc((o || n || {}).rack || '-')], ['옮길 랙', `<select name="to">${opts(empt, '', '빈 랙 고르기')}</select>`, '또는 자동 배정', `<select name="size">${opts(PW.RACK_SIZES, '', '크기 선택')}</select>`]]) + '<p class="note">크기만 고르면 같은 센터·구분의 빈 랙을 자동으로 정합니다.</p>',
       x => { const to = v(x, 'to'), sz = v(x, 'size'); if (to) return done(PW.moveRack(e, to, ADM.ME), '옮겼습니다'); if (sz) { if ((o || n || {}).rack) PW.clearRack(e, ADM.ME); return done(PW.assignRackAuto(row.orderId || row.nodataId, sz, ADM.ME), '자동 배정했습니다'); } toast('옮길 랙이나 크기를 골라 주십시오', true); return false; }, '옮기기');
   }
@@ -409,16 +463,17 @@
       on(r, '[data-cl]', b => { const x = rows[+b.dataset.cl]; ask(x.rk.code + ' 칸을 비우시겠습니까?', () => done(PW.clearRack(x.orderId ? { orderId: x.orderId } : x.nodataId ? { nodataId: x.nodataId } : { rack: x.rk.code }, ADM.ME), '비웠습니다')); });
     } });
 
+  const logMember = x => { const o = x.orderId && PW.order(x.orderId), n = x.nodataNo && (D().nodata.find(y => String(y.no) === String(x.nodataNo)) || D().nodata[+x.nodataNo - 1]), m = PW.member((o && o.memberId) || (n && n.memberId)); return m ? m.name : ''; };
   ADM.screen({ id: 'rack/log', menu: RMENU, sub: '랙정보 로그', order: 3,
     render(p) {
       let rows = D().rackLog.slice().sort((a, b) => b.no - a.no);
       const f = (k, g) => { if (p[k]) rows = rows.filter(g); };
       f('from', x => x.at.slice(0, 10) >= p.from); f('to', x => x.at.slice(0, 10) <= p.to); f('rack', x => PW.norm(x.rack).includes(PW.norm(p.rack))); f('trk', x => PW.norm(x.tracking).includes(PW.norm(p.trk)));
       f('stock', x => PW.norm(x.stockNo).includes(PW.norm(p.stock))); f('nd', x => x.nodataNo === p.nd); f('who', x => x.actor.toLowerCase().includes(p.who.toLowerCase()));
-      const size = [10, 15, 20, 30, 50].includes(+p.size) ? +p.size : 15, pg = paginate(rows, p.page, size);
-      return `<div class="rlog"><div class="search"><label>page<select id="lz" class="w-s">${[10, 15, 20, 30, 50].map(n => `<option ${n === size ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>일자<input type="date" id="lf" value="${esc(p.from || '')}"></label><label>&nbsp;<input type="date" id="lt" value="${esc(p.to || '')}"></label>
+      const PGS = [10, 15, 20, 25, 30, 35, 40, 45, 50], size = PGS.includes(+p.size) ? +p.size : 15, pg = paginate(rows, p.page, size);
+      return `<div class="rlog"><div class="search"><label>page<select id="lz" class="w-s">${PGS.map(n => `<option ${n === size ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>일자<input type="date" id="lf" value="${esc(p.from || '')}"></label><label>&nbsp;<input type="date" id="lt" value="${esc(p.to || '')}"></label>
         <label>랙번호<input id="lr" value="${esc(p.rack || '')}"></label><label>트래킹번호<input id="ltk" value="${esc(p.trk || '')}"></label><label>재고번호<input id="ls" value="${esc(p.stock || '')}"></label><label>노데이터번호<input id="ln" value="${esc(p.nd || '')}"></label><label>회원명<input id="lw" value="${esc(p.who || '')}"></label><button class="btn fill" id="go">검색</button></div>
-        <table class="list">${head(['로그번호', '랙번호', '트래킹번호', '재고번호', '노데이터번호', '등록구분', '회원명', '등록일'])}${pg.rows.map(x => `<tr><td>${x.no}</td><td class="mono"><b>${esc(x.rack)}</b></td><td class="mono navy">${esc(x.tracking)}</td><td class="navy">${esc(x.stockNo)}</td><td class="navy">${esc(x.nodataNo)}</td><td>${esc(x.kind)}${x.from ? ' <small class="muted">(' + esc(x.from) + ' → ' + esc(x.rack) + ')</small>' : ''}</td><td>${esc(x.actor)}</td><td>${esc(x.at)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">기록이 없습니다.</td></tr>'}</table>${pg.html}</div>`;
+        <table class="list">${head(['로그번호', '랙번호', '트래킹번호', '재고번호', '노데이터번호', '등록구분', '회원명', '등록일'])}${pg.rows.map(x => `<tr><td>${x.no}</td><td class="mono"><b>${esc(x.rack)}</b></td><td class="mono navy">${esc(x.tracking)}</td><td class="navy">${esc(x.stockNo)}</td><td class="navy">${esc(x.nodataNo)}</td><td>${esc(x.kind)}${x.from ? ' <small class="muted">(' + esc(x.from) + ' → ' + esc(x.rack) + ')</small>' : ''}</td><td>${esc(logMember(x))}</td><td>${esc(x.at)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">기록이 없습니다.</td></tr>'}</table>${pg.html}</div>`;
     },
     after(p, r) { $('#go', r).onclick = () => ADM.setParams({ size: $('#lz', r).value, from: $('#lf', r).value, to: $('#lt', r).value, rack: $('#lr', r).value.trim(), trk: $('#ltk', r).value.trim(), stock: $('#ls', r).value.trim(), nd: $('#ln', r).value.trim(), who: $('#lw', r).value.trim(), page: '' }); } });
 })();

@@ -27,6 +27,13 @@
       if (s.etaDays === undefined) s.etaDays = eta[s.methodId] || 7;
       if (!s.closed) s.closed = [];
     });
+    // 이전 자료 채우기(바뀌지 않는 번호): 이벤트·팝업·미니몰 카테고리 No
+    ['events', 'popups', 'mallCats'].forEach(function (k) {
+      var list = db[k] || [], max = list.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0);
+      list.slice().sort(function (a, b) { return String(a.created || '').localeCompare(String(b.created || '')); }).forEach(function (x) { if (!x.no) x.no = ++max; });
+    });
+    if (db.mall && !db.seq) db.seq = {};
+    if (db.mall) { db.seq.mallItem = Math.max(db.seq.mallItem || 0, db.mall.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0)); var seenNo = {}; db.mall.forEach(function (x) { if (!x.no || seenNo[x.no]) x.no = ++db.seq.mallItem; seenNo[x.no] = 1; }); }
     if (db.boards) return;
     // 게시판
     function B(code, name, type, o) {
@@ -150,11 +157,33 @@
       MI('c10', '무선 미니 청소기', 'Daily', 129, 25100, 3, { use: false })
     ];
     db.mall.forEach(function (it, i) { it.no = i + 1; });
+    ['events', 'popups', 'mallCats'].forEach(function (k) { db[k].forEach(function (x, i) { x.no = i + 1; }); });
     db.seq = db.seq || {}; db.seq.mallItem = db.mall.length;
     PW.save();
   });
 
   /* 공지: 쿠팡 로켓그로스·네이버 N배송 출고 안내 (꾸밈 글 html:true — 고객 화면은 PW.safeHtml 로 그림). 이미 자료가 있는 브라우저에도 한 번 넣음 */
+  var ROCKET_NOTICE = "<div style=\"font-size:15px;color:#24272C\"><div style=\"background:var(--ink,#0C2357);color:#fff;border-radius:14px;padding:22px 22px 20px\"><div style=\"font-size:13px;font-weight:700;opacity:.8;letter-spacing:.02em\">위해 · 광저우 · 이우 센터 공통</div><div style=\"font-size:22px;font-weight:800;line-height:1.35;margin-top:6px\">쿠팡 로켓그로스 · 네이버 N배송<br>판매 창고 직출고 안내</div><div style=\"margin-top:10px;font-size:14.5px;opacity:.9\">중국 센터에서 통관을 거쳐 쿠팡·네이버 물류센터 입고 대기까지 포스트윙이 맡습니다.</div></div><div style=\"border:2px solid var(--accent,#1677E8);border-radius:14px;padding:18px 20px;margin-top:14px;background:#fff\"><div style=\"font-size:14px;font-weight:700;color:var(--accent,#1677E8)\">쿠팡 · 네이버 직출고 기본비용</div><div style=\"font-size:26px;font-weight:800;color:var(--ink,#0C2357);margin:2px 0 8px\">88,000원 <span style=\"font-size:13px;font-weight:600;color:#5E6B85\">(부가세 별도)</span></div><div style=\"display:flex;flex-wrap:wrap;gap:6px\"><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">관세사 수수료 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">BL 차지 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">컨테이너 작업비 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">핸들링비 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">원산지증명서(품목 20가지) 무료</span></div><p style=\"margin:10px 0 0;line-height:1.7;color:#5E6B85;font-size:14px\">국제 운송비는 센터별 요금표대로 따로 계산합니다. 한국 통관 뒤 밀크런·N배송 파렛트 포장부터 판매 창고 출고 대기까지는 기본비용에 들어 있습니다.</p></div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">1. 배송 방식은 두 가지입니다</h3><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">방식</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">어떻게 가나</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">이런 점을 보십시오</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><b style=\"color:var(--ink,#0C2357)\">밀크런 · N배송 수거</b> <span style=\"background:var(--accent,#1677E8);color:#fff;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700\">권장</span></td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">쿠팡·네이버가 한국 출고 창고에 와서 직접 실어 갑니다.</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">쿠팡 윙·네이버에 포스트윙 출고지를 먼저 등록하셔야 합니다(아래 3번).</td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><b style=\"color:var(--ink,#0C2357)\">직배송</b></td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">통관 뒤 트럭·화물택배·일반택배로 판매 창고에 보냅니다. 비용은 선불입니다.</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">파렛트 화물은 판매 창고 대기가 길어 기사님이 배송을 거절하는 일이 잦습니다.</td></tr></tbody></table></div><div style=\"background:#FDE8EB;border-radius:12px;padding:12px 16px;margin:0 0 8px;line-height:1.7\"><b style=\"color:#C8102E\">트럭 직배송 대기비</b> 대기 1시간에 20,000원입니다. 그래서 배송비와 함께 <b style=\"color:#C8102E\">대기 보증금 200,000원(10시간분)</b>을 예치금으로 먼저 받고 진행하며, 남은 금액은 돌려 드립니다. 비용과 변수가 많으니 되도록 밀크런·N배송 수거를 고르시기 바랍니다.</div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">2. 박스 크기와 무게 기준</h3><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">보내는 방식</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">박스 하나의 기준</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">직접 보내기 · 택배</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">세 변의 합 2,500mm 미만, 30kg 미만</td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">밀크런 · 택배</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">세 변의 합 1,600mm 미만, 20kg 미만</td></tr></tbody></table></div><p style=\"margin:0 0 8px;line-height:1.7\">큰 박스 안에 작은 박스를 넣은 경우 겉 박스는 크기 제한이 없고, 안쪽 박스마다 위 기준을 지켜야 합니다.</p><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">3. 밀크런 · N배송 출고지 정보</h3><p style=\"margin:0 0 8px;line-height:1.7\">쿠팡 윙과 네이버에서 출고지를 새로 등록하거나 추가할 때 아래 내용을 적으십시오. 회송지도 같은 곳입니다.</p><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">항목</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">적을 내용</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">출고지 · 회송지 주소</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">담당자 · 연락처</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">들어올 수 있는 차량</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">상차 가능 시간</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">지게차</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">파렛트 렌탈사</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr></tbody></table></div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">4. 이용 순서</h3><ol style=\"list-style:decimal;margin:0 0 8px;padding-left:22px;line-height:1.85\"><li>쿠팡 윙(또는 네이버)에 상품을 등록하고 <b style=\"color:var(--ink,#0C2357)\">상품 바코드 파일</b>을 내려받습니다.</li><li>포스트윙 <b style=\"color:var(--ink,#0C2357)\">배송대행 신청서</b>에서 받을 곳을 <b style=\"color:var(--ink,#0C2357)\">쿠팡 로켓그로스 또는 네이버 N배송</b>로 고르고 바코드 파일을 올립니다.</li><li>중국 센터에 상품이 들어오면 검수하고 바코드를 붙여 포장합니다. 이때 <b style=\"color:var(--ink,#0C2357)\">박스 수와 무게</b>가 정해집니다.</li><li>쿠팡 윙에서 입고를 만들고 <b style=\"color:var(--ink,#0C2357)\">입고 예약번호·부착 문서·동봉 문서</b>를 받아, 신청 현황의 주문 상세에 올립니다.</li><li>포스트윙이 문서를 붙이고 넣어 통관한 뒤, 고르신 방식으로 판매 창고에 보냅니다.</li></ol><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">5. 박스 교체와 파렛트</h3><ul style=\"list-style:disc;margin:0 0 8px;padding-left:20px;line-height:1.75\"><li>박스가 찌그러지거나 상하면 쿠팡·네이버가 입고를 거부해 되돌려 보내는 일이 있습니다. <b style=\"color:var(--ink,#0C2357)\">여분 박스를 미리 같이 보내 주시면</b> 한국 창고에서 <b style=\"color:var(--ink,#0C2357)\">무료로 교체</b>해 드립니다. 중국 판매자에게 여분 박스를 부탁해 상품과 같이 보내 달라고 하십시오.</li><li>LCL 화물은 여러 화주의 상품과 함께 실립니다. 깨지기 쉬운 상품은 <b style=\"color:var(--ink,#0C2357)\">일회용 파렛트(10,000원)</b>를 함께 신청하시기 바랍니다.</li></ul><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">6. 꼭 확인하십시오</h3><ul style=\"list-style:disc;margin:0 0 8px;padding-left:20px;line-height:1.75\"><li>받는 물류센터가 서로 다른 주문을 합쳐 한 건(BL 하나)으로 내보내면, 한국 창고에 모두 들어온 뒤 물류센터별로 나누어 다시 출고합니다.</li><li>한국에서 드는 비용은 모두 부가세 별도입니다.</li><li>포스트윙은 회원님이 신청서에 적은 내용과 올린 문서대로 작업합니다. 바코드·문서·박스 기준이 맞지 않아 쿠팡·네이버가 되돌려 보낸 경우의 비용은 회원님 부담이니, 출고 전에 하나씩 확인해 주십시오.</li></ul></div>";
+  PW.ensure(function (db) {
+    if (db.noticeRocket1 || !db.boards || !db.posts) return;
+    var b = db.boards.filter(function (x) { return x.code === 'notice'; })[0]; if (!b) return;
+    b.seq = (b.seq || 0) + 1;
+    db.posts.push({ id: _().uid('p'), board: 'notice', no: b.seq, cls: '', state: '', title: '쿠팡 로켓그로스 · 네이버 N배송 출고 안내', body: ROCKET_NOTICE, html: true, author: '관리자', authorId: '', memberId: '', views: 0, pinned: true, use: true, files: [], comments: [], created: '2026-11-30 10:00', updated: '2026-11-30 10:00' });
+    db.noticeRocket1 = true; PW.save();
+  });
+
+  /* ================= 링크·본문 걸러 내기 =================
+     PW.safeUrl(주소)        http:/https: 만 돌려줌(아니면 빈 글). 둘째 인자 'img' 면 data:image 도, 'rel' 이면 같은 사이트 안 주소(rates.html, #/order/all)도 허용
+     PW.safeHtml(본문 HTML)  script·style·iframe 등과 on* 속성·javascript: 주소를 걸러 낸 HTML. 페이지·팝업 본문을 저장할 때와 화면에 넣을 때(innerHTML) 거친다
+     PW.pageHtml(slug)       고객 화면이 쓰는 페이지 본문(걸러 낸 것) */
+  PW.safeUrl = function (u, mode) {
+    var raw = String(u == null ? '' : u).trim(), s = raw.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return raw;
+    if (mode === 'img' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/i.test(s)) return raw;
+    if (mode === 'rel' && !/^[a-z][a-z0-9+.\-]*:/i.test(s) && !/^[\/\\]{2}/.test(s)) return raw;
+    return '';
+  };
   var DROP_PAIR = /<\s*(script|style|iframe|object|embed|applet|noscript|template|textarea|title|xmp|noembed|noframes|svg|math)\b[\s\S]*?<\s*\/\s*\1\s*>/gi;
   var DROP_TAG = { script: 1, style: 1, iframe: 1, frame: 1, frameset: 1, object: 1, embed: 1, applet: 1, base: 1, meta: 1, link: 1, svg: 1, math: 1, noscript: 1, template: 1, plaintext: 1, xmp: 1, title: 1, textarea: 1, noembed: 1, noframes: 1 };
   var URL_ATTR = { href: 1, src: 1, action: 1, formaction: 1, poster: 1, background: 1, cite: 1, data: 1, 'xlink:href': 1 };
@@ -188,21 +217,14 @@
       return out + '>';
     });
   };
-  var ROCKET_NOTICE = "<div style=\"font-size:15px;color:#24272C\"><div style=\"background:var(--ink,#0C2357);color:#fff;border-radius:14px;padding:22px 22px 20px\"><div style=\"font-size:13px;font-weight:700;opacity:.8;letter-spacing:.02em\">위해 · 광저우 · 이우 센터 공통</div><div style=\"font-size:22px;font-weight:800;line-height:1.35;margin-top:6px\">쿠팡 로켓그로스 · 네이버 N배송<br>판매 창고 직출고 안내</div><div style=\"margin-top:10px;font-size:14.5px;opacity:.9\">중국 센터에서 통관을 거쳐 쿠팡·네이버 물류센터 입고 대기까지 포스트윙이 맡습니다.</div></div><div style=\"border:2px solid var(--accent,#1677E8);border-radius:14px;padding:18px 20px;margin-top:14px;background:#fff\"><div style=\"font-size:14px;font-weight:700;color:var(--accent,#1677E8)\">쿠팡 · 네이버 직출고 기본비용</div><div style=\"font-size:26px;font-weight:800;color:var(--ink,#0C2357);margin:2px 0 8px\">88,000원 <span style=\"font-size:13px;font-weight:600;color:#5E6B85\">(부가세 별도)</span></div><div style=\"display:flex;flex-wrap:wrap;gap:6px\"><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">관세사 수수료 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">BL 차지 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">컨테이너 작업비 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">핸들링비 무료</span><span style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);border-radius:99px;padding:4px 12px;font-size:13.5px;font-weight:700\">원산지증명서(품목 20가지) 무료</span></div><p style=\"margin:10px 0 0;line-height:1.7;color:#5E6B85;font-size:14px\">국제 운송비는 센터별 요금표대로 따로 계산합니다. 한국 통관 뒤 밀크런·N배송 파렛트 포장부터 판매 창고 출고 대기까지는 기본비용에 들어 있습니다.</p></div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">1. 배송 방식은 두 가지입니다</h3><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">방식</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">어떻게 가나</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">이런 점을 보십시오</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><b style=\"color:var(--ink,#0C2357)\">밀크런 · N배송 수거</b> <span style=\"background:var(--accent,#1677E8);color:#fff;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700\">권장</span></td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">쿠팡·네이버가 한국 출고 창고에 와서 직접 실어 갑니다.</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">쿠팡 윙·네이버에 포스트윙 출고지를 먼저 등록하셔야 합니다(아래 3번).</td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><b style=\"color:var(--ink,#0C2357)\">직배송</b></td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">통관 뒤 트럭·화물택배·일반택배로 판매 창고에 보냅니다. 비용은 선불입니다.</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">파렛트 화물은 판매 창고 대기가 길어 기사님이 배송을 거절하는 일이 잦습니다.</td></tr></tbody></table></div><div style=\"background:#FDE8EB;border-radius:12px;padding:12px 16px;margin:0 0 8px;line-height:1.7\"><b style=\"color:#C8102E\">트럭 직배송 대기비</b> 대기 1시간에 20,000원입니다. 그래서 배송비와 함께 <b style=\"color:#C8102E\">대기 보증금 200,000원(10시간분)</b>을 예치금으로 먼저 받고 진행하며, 남은 금액은 돌려 드립니다. 비용과 변수가 많으니 되도록 밀크런·N배송 수거를 고르시기 바랍니다.</div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">2. 박스 크기와 무게 기준</h3><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">보내는 방식</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">박스 하나의 기준</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">직접 보내기 · 택배</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">세 변의 합 2,500mm 미만, 30kg 미만</td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">밀크런 · 택배</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">세 변의 합 1,600mm 미만, 20kg 미만</td></tr></tbody></table></div><p style=\"margin:0 0 8px;line-height:1.7\">큰 박스 안에 작은 박스를 넣은 경우 겉 박스는 크기 제한이 없고, 안쪽 박스마다 위 기준을 지켜야 합니다.</p><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">3. 밀크런 · N배송 출고지 정보</h3><p style=\"margin:0 0 8px;line-height:1.7\">쿠팡 윙과 네이버에서 출고지를 새로 등록하거나 추가할 때 아래 내용을 적으십시오. 회송지도 같은 곳입니다.</p><div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 8px\"><thead><tr><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">항목</th><th style=\"background:var(--tint,#EEF5FD);color:var(--ink,#0C2357);font-weight:700;text-align:left;padding:9px 12px;border:1px solid #E2E7EF\">적을 내용</th></tr></thead><tbody><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">출고지 · 회송지 주소</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">담당자 · 연락처</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">들어올 수 있는 차량</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">상차 가능 시간</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">지게차</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr><tr><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\">파렛트 렌탈사</td><td style=\"padding:9px 12px;border:1px solid #E2E7EF;vertical-align:top\"><span style=\"color:#5E6B85\">오픈 때 확정해 이 공지에 올립니다</span></td></tr></tbody></table></div><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">4. 이용 순서</h3><ol style=\"list-style:decimal;margin:0 0 8px;padding-left:22px;line-height:1.85\"><li>쿠팡 윙(또는 네이버)에 상품을 등록하고 <b style=\"color:var(--ink,#0C2357)\">상품 바코드 파일</b>을 내려받습니다.</li><li>포스트윙 <b style=\"color:var(--ink,#0C2357)\">배송대행 신청서</b>에서 받을 곳을 <b style=\"color:var(--ink,#0C2357)\">쿠팡 로켓그로스 또는 네이버 N배송</b>로 고르고 바코드 파일을 올립니다.</li><li>중국 센터에 상품이 들어오면 검수하고 바코드를 붙여 포장합니다. 이때 <b style=\"color:var(--ink,#0C2357)\">박스 수와 무게</b>가 정해집니다.</li><li>쿠팡 윙에서 입고를 만들고 <b style=\"color:var(--ink,#0C2357)\">입고 예약번호·부착 문서·동봉 문서</b>를 받아, 신청 현황의 주문 상세에 올립니다.</li><li>포스트윙이 문서를 붙이고 넣어 통관한 뒤, 고르신 방식으로 판매 창고에 보냅니다.</li></ol><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">5. 박스 교체와 파렛트</h3><ul style=\"list-style:disc;margin:0 0 8px;padding-left:20px;line-height:1.75\"><li>박스가 찌그러지거나 상하면 쿠팡·네이버가 입고를 거부해 되돌려 보내는 일이 있습니다. <b style=\"color:var(--ink,#0C2357)\">여분 박스를 미리 같이 보내 주시면</b> 한국 창고에서 <b style=\"color:var(--ink,#0C2357)\">무료로 교체</b>해 드립니다. 중국 판매자에게 여분 박스를 부탁해 상품과 같이 보내 달라고 하십시오.</li><li>LCL 화물은 여러 화주의 상품과 함께 실립니다. 깨지기 쉬운 상품은 <b style=\"color:var(--ink,#0C2357)\">일회용 파렛트(10,000원)</b>를 함께 신청하시기 바랍니다.</li></ul><h3 style=\"margin:26px 0 10px;font-size:17px;font-weight:800;color:var(--ink,#0C2357)\">6. 꼭 확인하십시오</h3><ul style=\"list-style:disc;margin:0 0 8px;padding-left:20px;line-height:1.75\"><li>받는 물류센터가 서로 다른 주문을 합쳐 한 건(BL 하나)으로 내보내면, 한국 창고에 모두 들어온 뒤 물류센터별로 나누어 다시 출고합니다.</li><li>한국에서 드는 비용은 모두 부가세 별도입니다.</li><li>포스트윙은 회원님이 신청서에 적은 내용과 올린 문서대로 작업합니다. 바코드·문서·박스 기준이 맞지 않아 쿠팡·네이버가 되돌려 보낸 경우의 비용은 회원님 부담이니, 출고 전에 하나씩 확인해 주십시오.</li></ul></div>";
-  PW.ensure(function (db) {
-    if (db.noticeRocket1 || !db.boards || !db.posts) return;
-    var b = db.boards.filter(function (x) { return x.code === 'notice'; })[0]; if (!b) return;
-    b.seq = (b.seq || 0) + 1;
-    db.posts.push({ id: _().uid('p'), board: 'notice', no: b.seq, cls: '', state: '', title: '쿠팡 로켓그로스 · 네이버 N배송 출고 안내', body: ROCKET_NOTICE, html: true, author: '관리자', authorId: '', memberId: '', views: 0, pinned: true, use: true, files: [], comments: [], created: '2026-11-30 10:00', updated: '2026-11-30 10:00' });
-    db.noticeRocket1 = true; PW.save();
-  });
+  PW.pageHtml = function (slug) { var p = PW.pageBySlug(slug); return p ? PW.safeHtml(p.body) : ''; };
 
   /* ================= 목록 저장·삭제·정렬 (공통) ================= */
   var PREFIX = { boards: 'bd', posts: 'p', banners: 'bn', popups: 'pp', pages: 'pg', mall: 'mi', mallCats: 'mc', recoms: 'rc', shopSites: 'ss', shopCats: 'sc', events: 'ev' };
   function keyOf(coll) { return coll === 'boards' ? 'code' : 'id'; }
   function find(coll, id) { var k = keyOf(coll), hit = (PW.db[coll] || []).filter(function (r) { return r[k] === id; })[0]; if (!hit && coll === 'posts') hit = (PW.db.reviews || []).filter(function (r) { return r.id === id; })[0]; return hit; }
   PW.siteFind = find;
-  function check(coll, r) {
+  function check(coll, r, strict) {
     var req = { boards: [['name', '게시판 이름을 적어 주십시오']], posts: [['title', '제목을 적어 주십시오']], popups: [['title', '제목을 적어 주십시오']], pages: [['name', '페이지 이름을 적어 주십시오']],
       mall: [['name', '상품명을 적어 주십시오']], mallCats: [['name', '카테고리 이름을 적어 주십시오']], recoms: [['title', '상품 이름을 적어 주십시오']], shopSites: [['name', '사이트 이름을 적어 주십시오'], ['url', '사이트 주소를 적어 주십시오']],
       shopCats: [['name', '카테고리 이름을 적어 주십시오']], events: [['title', '이벤트 제목을 적어 주십시오']], banners: [] }[coll] || [];
@@ -211,7 +233,12 @@
     if (coll === 'popups' && r.from && r.to && r.from > r.to) return '시작일이 종료일보다 늦습니다';
     if (coll === 'events' && ((r.from && r.to && r.from > r.to) || (r.showFrom && r.showTo && r.showFrom > r.showTo))) return '시작일이 종료일보다 늦습니다';
     if (coll === 'banners' && r.from && r.to && r.from > r.to) return '시작일이 종료일보다 늦습니다';
+    if ((coll === 'banners' || coll === 'recoms' || coll === 'shopSites' || coll === 'mall') && String(r.url || '').trim() && !PW.safeUrl(r.url, coll === 'banners' ? 'rel' : null)) return '주소는 http:// 또는 https:// 로 시작해야 합니다(javascript: 등은 쓸 수 없습니다)';
+    if ((coll === 'banners' || coll === 'recoms' || coll === 'shopSites' || coll === 'events' || coll === 'mall') && ['img', 'thumb', 'thumbImg'].some(function (f) { return String(r[f] || '').trim() && !PW.safeUrl(r[f], 'img') && !PW.safeUrl(r[f], 'rel'); })) return '이미지는 파일을 올리거나 http(s) 주소로 적어 주십시오';
+    if (coll === 'popups') { if (['w', 'h', 'x', 'y'].some(function (f) { return r[f] != null && r[f] !== '' && !(+r[f] >= 0); })) return '팝업 크기·좌표는 0 이상의 숫자로 적어 주십시오'; if (!(+r.w > 0) || !(+r.h > 0)) return '팝업 사이즈(가로 x 세로)를 1 이상 숫자로 적어 주십시오'; }
     if (coll === 'mall') {
+      if (strict && !r.cat) return '카테고리를 골라 주십시오';
+      if (strict && !r.item) return '통관품목을 골라 주십시오';
       if (!(+r.price >= 0)) return '판매 가격을 숫자로 적어 주십시오';
       if (!(+r.stock >= 0)) return '재고를 0 이상으로 적어 주십시오';
       if (!r.always && r.from && r.to && r.from > r.to) return '판매 시작일이 종료일보다 늦습니다';
@@ -228,9 +255,11 @@
   }
   /* 저장: 없는 칸은 새로 만들고, 있으면 바뀐 칸만 덮음. 돌려줌 {ok, rec} */
   PW.siteSave = function (coll, rec) {
-    var db = PW.db; db[coll] = db[coll] || [];
+    var db = PW.db, strict = !!(rec && rec.__strict); db[coll] = db[coll] || [];
+    if (strict) { rec = Object.assign({}, rec); delete rec.__strict; }   // 화면 입력창에서 부른 저장(필수 칸 검사)
+    if ((coll === 'pages' || coll === 'popups') && rec && rec.body != null) { rec = Object.assign({}, rec); rec.body = PW.safeHtml(rec.body); }   // 본문 HTML 은 걸러서 저장
     var k = keyOf(coll), cur = rec[k] ? find(coll, rec[k]) : null;
-    var why = check(coll, cur ? Object.assign({}, cur, rec) : rec); if (why) return { ok: false, why: why };
+    var why = check(coll, cur ? Object.assign({}, cur, rec) : rec, strict); if (why) return { ok: false, why: why };
     if (cur) { Object.keys(rec).forEach(function (f) { cur[f] = rec[f]; }); if ('updated' in cur || coll === 'posts' || coll === 'pages') cur.updated = PW.now(); PW.save(); return { ok: true, rec: cur }; }
     var r = _().clone(rec), arr = coll === 'posts' && rec.board === 'review' ? 'reviews' : coll; db[arr] = db[arr] || [];
     if (!r[k]) r[k] = _().uid(PREFIX[coll] || 'x');
@@ -238,6 +267,8 @@
     if (!r.created) r.created = PW.now();
     if (coll === 'posts') { var b = find('boards', r.board); if (b) { b.seq = (b.seq || 0) + 1; r.no = b.seq; } r.updated = PW.now(); r.comments = r.comments || []; r.files = r.files || []; r.views = r.views || 0; }
     if (coll === 'pages') { r.no = db.pages.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1; r.updated = PW.now(); }
+    if ((coll === 'events' || coll === 'popups' || coll === 'mallCats') && !r.no) r.no = db[arr].reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1;
+    if (coll === 'mall') { db.seq = db.seq || {}; db.seq.mallItem = Math.max(db.seq.mallItem || 0, db.mall.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0)) + 1; r.no = db.seq.mallItem; }
     if (coll === 'boards') r.no = db.boards.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1;
     if (coll === 'posts') r.memberId = r.authorId || '';
     db[arr].push(r); PW.save(); return { ok: true, rec: r };
@@ -257,17 +288,28 @@
   PW.siteSort = function (coll, ids) { ids.forEach(function (id, i) { var r = find(coll, id); if (r) r.order = i + 1; }); PW.save(); return { ok: true }; };
   PW.siteCopy = function (coll, id) {
     var r = find(coll, id); if (!r) return { ok: false, why: '없는 자료입니다' };
-    var c = _().clone(r); delete c[keyOf(coll)]; delete c.order; c.created = ''; if (c.name) c.name += ' (복사)'; return PW.siteSave(coll, c);
+    var c = _().clone(r); delete c[keyOf(coll)]; delete c.order; delete c.no; c.created = ''; if (c.name) c.name += ' (복사)'; return PW.siteSave(coll, c);
   };
 
   /* ================= 게시판 ================= */
   PW.boardPosts = function (code) { return (code === 'review' ? PW.db.reviews || [] : PW.db.posts).filter(function (p) { return p.board === code; }); };
   /* 고객이 보는 글(노출 중). 상단 고정이 먼저, 그 안에서 최신순 */
-  PW.publicPosts = function (code) { return PW.boardPosts(code).filter(function (p) { return p.use !== false; }).sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.created.localeCompare(a.created); }); };
+  /* opt.member: 로그인한 회원(없으면 비로그인). 게시판이 사용안함이거나 보기 권한이 「회원만」인데 비로그인이면 빈 목록. 공지가 0건이면 빈 목록(고객 화면이 예비 글을 끼워 넣지 말 것) */
+  PW.publicPosts = function (code, opt) {
+    var b = find('boards', code); if (!b || b.use === false) return [];
+    if (b.viewAuth === 'MEMBER' && !(opt && opt.member)) return [];
+    return PW.boardPosts(code).filter(function (p) { return p.use !== false; }).sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.created.localeCompare(a.created); });
+  };
+  /* 게시판 사용 여부·권한 한 번에: {use, canView, canWrite, canComment, classes, states, pageSize} */
+  PW.boardAccess = function (code, member) {
+    var b = find('boards', code); if (!b) return { use: false, canView: false, canWrite: false, canComment: false, classes: [], states: [], pageSize: 10 };
+    var on = b.use !== false;
+    return { use: on, canView: on && (b.viewAuth !== 'MEMBER' || !!member), canWrite: on && !!b.writeAuth && !!member, canComment: on && !!b.commentAuth && !!member, classes: b.useClass ? (b.classes || []).slice() : [], states: b.useState ? (b.states || []).slice() : [], pageSize: b.pageSize || 10, secret: !!b.secret, noticeCnt: b.noticeCnt || 0 };
+  };
+  PW.faqCats = function () { var b = find('boards', 'faq'); return b && b.use !== false && b.useClass ? (b.classes || []).slice() : []; };
   PW.viewPost = function (id) { var p = find('posts', id); if (p) { p.views = (p.views || 0) + 1; PW.save(); } return p; };
   /* 회원에게 알림함 글(SMS 발송 선택 시) */
-  function tell(memberId, text) { if (!memberId) return; PW.db.notices.push({ id: _().uid('n'), at: PW.now(), memberId: memberId, orderId: '', tpl: 'BOARD', text: text, read: false });
-    if (Array.isArray(PW.db.notes)) PW.db.notes.push({ id: _().uid('nt'), memberId: memberId, from: '포스트윙', title: '게시판 알림', text: text, at: PW.now(), readAt: '' }); }
+  function tell(memberId, text) { if (!memberId) return; if (PW.sendNote) PW.sendNote(memberId, '게시판 알림', text, '관리자'); }
   PW.addComment = function (postId, c) {
     var p = find('posts', postId); if (!p) return { ok: false, why: '글이 없습니다' };
     if (!String(c.text || '').trim()) return { ok: false, why: '덧글 내용을 적어 주십시오' };
@@ -306,11 +348,25 @@
   };
   PW.replyInquiry = function (memberId, id, text, sms) {
     if (!String(text || '').trim()) return { ok: false, why: '답변 내용을 적어 주십시오' };
+    var q0 = (PW.member(memberId) || { inquiries: [] }).inquiries.filter(function (x) { return x.id === id; })[0];
+    if (!q0) return { ok: false, why: '문의가 없습니다' };
+    if (!q0.answers) q0.answers = q0.answer ? [{ id: _().uid('an'), author: '포스트윙', text: q0.answer, at: q0.answeredAt || '' }] : [];   // 앞 답변은 덧글로 남김
     if (!PW.answerInquiry(memberId, id, String(text).trim())) return { ok: false, why: '문의가 없습니다' };
-    var q = PW.member(memberId).inquiries.filter(function (x) { return x.id === id; })[0]; q.state = '답변완료';
+    var q = q0; q.answers.push({ id: _().uid('an'), author: '포스트윙', text: String(text).trim(), at: q.answeredAt || PW.now() }); q.state = '답변완료';
     if (sms) tell(memberId, '[포스트윙] 1:1 문의 "' + q.title + '" 에 답변이 달렸습니다.');
     PW.save(); return { ok: true };
   };
+  /* 문의 답변(덧글) 하나 지우기. 남은 답변이 없으면 문의중으로 돌아감. 고객 화면은 q.answer(가장 마지막 답변)를 읽음 */
+  PW.delInquiryAnswer = function (memberId, id, answerId) {
+    var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (!q) return { ok: false, why: '문의가 없습니다' };
+    if (!q.answers) q.answers = q.answer ? [{ id: 'ans', author: '포스트윙', text: q.answer, at: q.answeredAt || '' }] : [];
+    q.answers = q.answers.filter(function (a) { return a.id !== answerId; });
+    var last = q.answers[q.answers.length - 1];
+    if (last) { q.answer = last.text; q.answeredAt = last.at; q.state = '답변완료'; } else { q.answer = ''; q.answeredAt = ''; q.state = '문의중'; }
+    PW.save(); return { ok: true };
+  };
+  PW.inquiryAnswers = function (q) { return (q.answers && q.answers.length) ? q.answers : (q.answer ? [{ id: 'ans', author: '포스트윙', text: q.answer, at: q.answeredAt || '' }] : []); };
+  PW.viewInquiry = function (memberId, id) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (q) { q.views = (q.views || 0) + 1; PW.save(); } return q; };
   PW.deleteInquiry = function (memberId, id) { var m = PW.member(memberId); if (!m) return { ok: false, why: '회원이 없습니다' }; m.inquiries = (m.inquiries || []).filter(function (x) { return x.id !== id; }); PW.save(); return { ok: true }; };
 
   /* ================= 홈페이지 ================= */
@@ -319,6 +375,32 @@
   PW.activePopups = function (d) { d = d || PW.today(); return PW.db.popups.filter(function (p) { return p.use && inRange(p.from, p.to, d); }); };
   PW.pageBySlug = function (slug) { return PW.db.pages.filter(function (p) { return p.slug === slug && p.use; })[0]; };
   PW.activeEvents = function (d) { d = d || PW.today(); return PW.db.events.filter(function (e) { return e.use && inRange(e.showFrom, e.showTo, d); }).sort(function (a, b) { return a.order - b.order; }); };
+  /* 고객 화면이 바로 쓰는 읽기 함수 (사용함·기간 안만, 정렬 순서대로) */
+  PW.activeRecoms = function (kind) { return PW.db.recoms.filter(function (r) { return r.use !== false && (!kind || r.kind === kind); }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).map(function (r) { return Object.assign({}, r, { safeUrl: PW.safeUrl(r.url) }); }); };
+  PW.shopCats = function () { return PW.db.shopCats.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); }); };
+  PW.activeShopSites = function (catId) { return PW.db.shopSites.filter(function (x) { return x.use !== false && (!catId || x.cat === catId); }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).map(function (x) { return Object.assign({}, x, { safeUrl: PW.safeUrl(x.url), catName: (find('shopCats', x.cat) || {}).name || '' }); }); };
+  PW.eventById = function (id) { return PW.db.events.filter(function (e) { return e.id === id && e.use !== false; })[0] || null; };
+  /* 고객에게 보일 미니몰 카테고리: 사용중이고 위 단계도 모두 사용중인 것 */
+  function catVisible(id) { var c = find('mallCats', id), n = 0; while (c && n++ < 10) { if (c.use === false) return false; c = c.parent ? find('mallCats', c.parent) : null; } return true; }
+  PW.mallCatVisible = function (id) { return !id || catVisible(id); };
+  /* 판매 중인 미니몰 상품: 사용중·기간 안·카테고리 사용중. opt {cat(하위 포함), q, soldOut:true 면 품절도} */
+  PW.mallItems = function (opt) {
+    opt = opt || {}; var ids = opt.cat ? PW.mallCatIds(opt.cat) : null, q = String(opt.q || '').trim().toLowerCase();
+    return PW.db.mall.filter(function (i) {
+      var st = PW.mallState(i); if (st !== '판매중' && !(opt.soldOut && st === '품절')) return false;
+      if (i.cat && !catVisible(i.cat)) return false;
+      if (ids && ids.indexOf(i.cat) < 0) return false;
+      return !q || String(i.name + ' ' + (i.nameEn || '') + ' ' + (i.brand || '')).toLowerCase().indexOf(q) >= 0;
+    });
+  };
+  PW.mallCatsPublic = function () { return PW.mallCatTree().filter(function (n) { return catVisible(n.cat.id); }).map(function (n) { return { cat: n.cat, depth: n.depth, count: PW.mallItems({ cat: n.cat.id, soldOut: true }).length }; }); };
+  /* 상품 하나(고객용). 사용안함·카테고리 중지면 null. 상태는 item.state */
+  PW.mallItem = function (id) { var i = find('mall', id); if (!i || i.use === false || (i.cat && !catVisible(i.cat))) return null; return Object.assign({}, i, { state: PW.mallState(i) }); };
+  /* 가격 기준은 한 가지: 판매가격(₩)이 장바구니·구매신청에서 내는 돈. 표시가격(¥)은 보여 주기용이고, 구매신청서 ¥ 단가는 판매가격 ÷ 적용환율(buyCny)로 채워 ¥ × 환율 = ₩ 가 맞게 함 */
+  PW.mallPrice = function (item) {
+    var fx = +(PW.db.settings.fx || {}).CNY || 1, krw = +item.price || 0;
+    return { krw: krw, cny: +item.cny || 0, fx: fx, buyCny: Math.round(krw / fx * 100) / 100, basis: 'KRW' };
+  };
   /* 출항 일정 저장. key = 센터+운송방식. 새로 만들 땐 이미 있으면 거부 */
   PW.scheduleSave = function (f, isNew) {
     var list = PW.db.settings.schedule; f.days = (f.days || []).map(Number).sort();
@@ -411,7 +493,7 @@
         if (c) { if (o.methodId === 'LCL') r.cbm += c.cbm || 0; else r.applyW += c.applyW || 0; }
       }
     });
-    PW.db.payments.forEach(function (p) {
+    PW.livePayments().forEach(function (p) {
       var o = orderOf(p.orderId); if (!ok(o) && (opt.centerId || opt.methodId || opt.type)) return;
       var d = (p.at || '').slice(0, 10); if (!inRange(from, to, d) || !map[keyFor(d, unit)]) return;
       var r = map[keyFor(d, unit)]; r.rev += p.amount; r.revBy[p.type] = (r.revBy[p.type] || 0) + p.amount;
@@ -430,7 +512,7 @@
       if (o.status !== 'TEMP' && inRange(from, to, (o.created || '').slice(0, 10))) r.recv += 1;
       if (isShipped(o) && inRange(from, to, o.shippedAt.slice(0, 10))) { r.ship += 1; r.weight += sumBoxes(o); }
     });
-    PW.db.payments.forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += p.amount; });
+    PW.livePayments().forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += p.amount; });
     rows.forEach(function (r) { r.weight = r2(r.weight); });
     rows.sort(function (a, b) { return b.paid - a.paid || b.ship - a.ship || a.name.localeCompare(b.name); });
     rows.forEach(function (r, i) { r.rank = i + 1; });
@@ -448,12 +530,17 @@
     MTYPES.forEach(function (t) { res.ship[t] = arr(); }); MCOSTS.forEach(function (c) { res.cost[c] = arr(); });
     function idx(date) { if (date.slice(0, 4) !== y) return -1; if (mo) return date.slice(5, 7) === mo ? +date.slice(8, 10) - 1 : -1; return +date.slice(5, 7) - 1; }
     function ok(o) { return o && (!opt.memberId || o.memberId === opt.memberId) && (!opt.centerId || o.centerId === opt.centerId); }
+    function logDate(o, needle) { var hit = null; (o.log || []).forEach(function (l) { if (String(l.text).indexOf(needle) >= 0) hit = l; }); return hit ? hit.at.slice(0, 10) : (o.updated || o.created || '').slice(0, 10); }
+    var BUY_EARLY = ['TEMP', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'CANCEL'];
     PW.db.orders.forEach(function (o) {
-      if (!ok(o)) return;
-      if (isShipped(o) && res.ship[o.type]) { var i = idx(o.shippedAt.slice(0, 10)); if (i >= 0) res.ship[o.type][i] += 1; }
-      if (o.type === 'return' && ['RET_DONE', 'REFUND_DONE'].indexOf(o.status) >= 0 && res.ship['return']) { var j = idx((o.updated || '').slice(0, 10)); if (j >= 0) res.ship['return'][j] += 1; }
+      if (!ok(o) || !res.ship[o.type]) return;
+      var dt = '';
+      if (o.type === 'return') { if (['RET_DONE', 'REFUND_DONE'].indexOf(o.status) >= 0) dt = logDate(o, '반품완료'); }
+      else if (o.type === 'buy') { if (isShipped(o)) dt = o.shippedAt.slice(0, 10); else if (BUY_EARLY.indexOf(o.status) < 0) dt = logDate(o, '구매완료'); }   // 구매 건수는 구매완료(배송으로 이어졌으면 출고완료) 때 셈
+      else if (isShipped(o)) dt = o.shippedAt.slice(0, 10);
+      if (!dt) return; var i = idx(dt); if (i >= 0) res.ship[o.type][i] += 1;
     });
-    PW.db.payments.forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += p.amount; });
+    PW.livePayments().forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += p.amount; });
     return res;
   };
   PW.stats.memberMatrix = function (opt) {

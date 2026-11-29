@@ -10,9 +10,10 @@
 
   /* ---------- 도구 ---------- */
   const curId = () => location.hash.replace(/^#\/?/, '').split('?')[0];
-  const lvl = no => no + '레벨';                       // 아름은 등급 이름이 1레벨·2레벨·3레벨
+  const lvl = no => PW.gradeName(no);   // 등급 이름은 공용 하나(고객 화면과 같음)
   const mname = m => `[${esc(lvl(m.grade))}] ${esc(m.name)}`;
-  const mcode = m => (/^m\d+$/.test(m.id) ? m.id.slice(1) : m.id);
+  const mcode = m => (/^m\d+$/.test(m.id) ? m.id.slice(1) : String(PW.db.members.indexOf(m) + 1));   // 회원코드는 숫자만(고객 가입분 내부 글자 대신 순번)
+  const gUse = g => g.use !== false && g.use !== 'N';
   const inR = (at, p) => { const d = String(at || '').slice(0, 10); return (!p.from || d >= p.from) && (!p.to || d <= p.to); };
   const has = (v, q) => !q || String(v || '').toLowerCase().indexOf(String(q).toLowerCase()) >= 0;
   const lab = (t, h) => `<label>${t}${h}</label>`;
@@ -21,11 +22,12 @@
   const SIZES = [10, 15, 20, 25, 30, 35, 40, 45, 50];
   const sizeF = (p, d) => lab('page', `<select name="size" class="w-s">${ADM.opts(SIZES, p.size || d || 20)}</select>`);
   const clr = n => `<i class="mem-x" data-clr="${n}" title="지우기">×</i>`;
-  const dateF = p => lab('일자', `<span class="mem-dt"><input name="from" value="${esc(p.from || '')}" maxlength="10">${clr('from')} ~ <input name="to" value="${esc(p.to || '')}" maxlength="10">${clr('to')}</span>`);
+  const dateF = p => lab('일자', `<span class="mem-dt"><input type="date" name="from" value="${esc(p.from || '')}">${clr('from')} ~ <input type="date" name="to" value="${esc(p.to || '')}">${clr('to')}</span>`);
   const goBtn = '<button class="btn fill" data-go>검색</button>';
-  const gradeOpts = () => PW.db.settings.grades.map(g => [g.no, lvl(g.no)]);
+  /* 사용안함 등급은 고르는 칸에서 뺌(cur 는 그 회원의 지금 등급이라 남겨 둠) */
+  const gradeOpts = cur => PW.db.settings.grades.filter(g => PW.gradeOn(g) || g.no === cur).map(g => [g.no, lvl(g.no)]);
   const size = (p, d) => +p.size || d || 20;
-  const noteTitle = n => n.title || ((n.tpl ? PW.STATUS(n.tpl) : '알림') + (n.orderId ? ' - 주문번호 : ' + n.orderId : ''));
+  const noteTitle = n => n.title || ((n.name || (n.tpl ? PW.STATUS(n.tpl) : (String(n.text || '').replace(/^\[[^\]]*\]\s*/, '').slice(0, 24) || '알림'))) + (n.orderId ? ' - 주문번호 : ' + n.orderId : ''));
   const fillNote = n => {
     if (n.kind === 'note') return n.text || '';
     if (n.body !== undefined) return n.body;
@@ -48,6 +50,14 @@
   const tbl = (head, body, cls) => `<div class="tablewrap ${cls || ''}"><table class="list"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   const empty = (cols, t) => `<tr><td colspan="${cols}" class="l">${t || '자료가 없습니다.'}</td></tr>`;
   const ckAll = t => `<input type="checkbox" data-all> ${t}`;
+  /* 여러 건을 하나씩 처리하고 결과를 모아 알림: 공용이 {ok:false, why} 를 돌려주면 그 까닭을 그대로 보이고 성공 문구는 성공한 만큼만 */
+  function batch(ids, fn, okText) {
+    let n = 0; const why = [];
+    ids.forEach(id => { const r = fn(id); if (r && r.ok === false) why.push((memberOf(id).name || id) + ': ' + (r.why || '처리하지 못했습니다')); else n++; });
+    if (n) ADM.toast(okText(n));
+    if (why.length) ADM.toast(`${why.length}건 처리하지 못했습니다 — ${why.slice(0, 3).join(' / ')}`, true);
+    return n;
+  }
 
   /* 회원 찾기(아름 Mem 검색): [회원아이디▼][검색어][검색] [= 회원 선택▼] — 고르면 바로 담김. nameEl 에 이름을 보여 줌 */
   function picker(root, opt) {
@@ -122,12 +132,12 @@
     const m = PW.member(id);
     if (ADM.pop.sms) return ADM.pop.sms(id);
     const body = ADM.modal('SMS 발송 — ' + m.name, `<table class="form"><tr><th>받는 사람</th><td>${esc(m.name)} ${esc(m.phone)}</td></tr><tr><th>내용</th><td><textarea id="smsT" style="width:100%;min-height:90px"></textarea></td></tr></table><div class="modal__foot"><button class="btn fill lg" id="smsGo">전송하기</button><button class="btn lg" data-close>닫기</button></div>`, { width: 520 });
-    $('#smsGo', body).onclick = () => { const t = $('#smsT', body).value.trim(); if (!t) return ADM.toast('내용을 적어 주십시오', true); if (PW.sendSms) { if (!ADM.say(PW.sendSms(id, t, ADM.ME))) return; } else PW.sendNote(id, 'SMS 문자', t, ADM.ME); ADM.toast('보냈습니다'); ADM.closeModal(body); };
+    $('#smsGo', body).onclick = () => { const t = $('#smsT', body).value.trim(); if (!t) return ADM.toast('내용을 적어 주십시오', true); if (PW.sendSms) { if (!ADM.say(PW.sendSms(id, t, { by: ADM.ME }))) return; } else PW.sendNote(id, 'SMS 문자', t, ADM.ME); ADM.toast('보냈습니다'); ADM.closeModal(body); };
   };
 
   /* 예치금 등록(DepositUse_W) */
   ADM.pop.deposit = function (memberId) {
-    const body = ADM.modal('■ 예치금 등록', `<table class="form mem-arum"><tr><th>회원검색</th><td><div id="dpPick"></div></td></tr><tr><th>회원이름</th><td id="dpName">&nbsp;</td></tr><tr><th>내용 *</th><td><input id="dpMemo" class="mem-wide"></td></tr><tr><th>금액 *</th><td>₩ <select id="dpSign" style="width:56px"><option value="1">+</option><option value="0">-</option></select> <input id="dpAmt" type="number" min="1" style="width:260px"></td></tr></table><div class="modal__foot"><button class="btn fill" id="dpSave">저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 900 });
+    const body = ADM.modal('■ 예치금 등록', `<table class="form mem-arum"><tr><th>회원검색</th><td><div id="dpPick"></div></td></tr><tr><th>회원이름</th><td id="dpName">&nbsp;</td></tr><tr><th>내용</th><td><input id="dpMemo" class="mem-wide"></td></tr><tr><th>금액</th><td>₩ <select id="dpSign" style="width:56px"><option value="1">+</option><option value="-1">-</option></select> <input id="dpAmt" type="number" min="1" style="width:260px"></td></tr></table><div class="modal__foot"><button class="btn fill" id="dpSave">저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 800 });
     let cur = memberId || '';
     picker($('#dpPick', body), { init: cur ? [cur] : [], nameEl: $('#dpName', body), onChange: ids => { cur = ids[0] || ''; } });
     $('#dpSave', body).onclick = () => {
@@ -158,7 +168,7 @@
     const [eId, eDom] = String(m.email || '').split('@'), v = k => esc(m[k] || '');
     const html = `<table class="form mem-arum mem-4"><tr><th colspan="4" class="mem-head">회원 정보</th></tr>
       <tr><th class="req">이름</th><td><input name="name" value="${v('name')}" style="width:130px"> 사서함번호 : <input name="box" value="${v('box')}" style="width:110px"></td><th class="req">영문이름</th><td><input name="nameEn" value="${v('nameEn')}" style="width:130px"></td></tr>
-      <tr><th class="req">아이디</th><td><b>${esc(m.loginId)}</b></td><th class="req">회원등급 / 승인여부</th><td><select name="grade">${ADM.opts(gradeOpts(), m.grade)}</select> <select name="approved">${ADM.opts([['Y', '승인'], ['N', '미승인']], m.approved === false ? 'N' : 'Y')}</select></td></tr>
+      <tr><th class="req">아이디</th><td><b>${esc(m.loginId)}</b></td><th class="req">회원등급 / 승인여부</th><td><select name="grade">${ADM.opts(gradeOpts(m.grade), m.grade)}</select> <select name="approved">${ADM.opts([['Y', '승인'], ['N', '미승인']], m.approved === false ? 'N' : 'Y')}</select></td></tr>
       <tr><th class="req">휴대폰</th><td><input name="phone" value="${v('phone')}" style="width:130px"></td><th>비밀번호변경</th><td><input name="pw" type="password" style="width:160px" autocomplete="new-password"></td></tr>
       <tr><th class="req">이메일</th><td colspan="3"><input name="emailId" value="${esc(eId || '')}" style="width:130px"> @ <input name="emailDom" value="${esc(eDom || '')}" style="width:130px"> <select id="mgDom"><option value="">직접입력</option>${DOMAINS.map(d => `<option>${d}</option>`).join('')}</select></td></tr>
       <tr><th>수신 및 이용동의</th><td colspan="3"><label><input type="checkbox" name="kakaoOk" ${m.kakaoOk === false ? '' : 'checked'}> 카카오톡 이용 동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="smsOk" ${m.smsOk === false ? '' : 'checked'}> SMS 수신동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="emailOk" ${m.emailOk === false ? '' : 'checked'}> 이메일 수신동의</label></td></tr>
@@ -172,7 +182,10 @@
     $('#mgDom', body).onchange = e => { if (e.target.value) $('[name=emailDom]', body).value = e.target.value; };
     const g = (k, root) => { const e = $(`[name=${k}]`, root || body); return e.type === 'checkbox' ? e.checked : e.value.trim(); };
     $('#mgSave', body).onclick = () => {
-      const patch = { name: g('name'), nameEn: g('nameEn'), box: g('box'), grade: +g('grade'), approved: g('approved') !== 'N', phone: g('phone'), email: g('emailId') ? g('emailId') + '@' + g('emailDom') : '', kakaoOk: g('kakaoOk'), smsOk: g('smsOk'), emailOk: g('emailOk'), memo: g('memo') };
+      const patch = { name: g('name'), nameEn: g('nameEn'), grade: +g('grade'), approved: g('approved') !== 'N', email: g('emailId') ? g('emailId') + '@' + g('emailDom') : '', kakaoOk: g('kakaoOk'), smsOk: g('smsOk'), emailOk: g('emailOk'), memo: g('memo') };
+      const cur = memberOf(id);   // 저장 순간의 회원(다른 탭이 저장해 자료가 새로 읽혔을 수 있음)
+      if (g('box') !== String(cur.box || '')) patch.box = g('box');        // 바뀐 칸만 보냄(안 바꾼 사서함·휴대폰이 중복 검사에 걸리지 않게)
+      if (g('phone') !== String(cur.phone || '')) patch.phone = g('phone');
       if (!patch.name) return ADM.toast('이름을 입력해 주십시오', true);
       if (!patch.nameEn) return ADM.toast('영문이름을 입력해 주십시오', true);
       const pw = g('pw'); if (pw) { if (pw.length < 6 || pw.length > 20) return ADM.toast('비밀번호는 6~20자로 입력해 주십시오', true); patch.pw = pw; }
@@ -181,14 +194,16 @@
     /* 아름에 없는 칸(포스트윙 추가): 통관·사업자·인보이스·주소 */
     $('#mgExtra', body).innerHTML = `<div class="mem-sec"><h4>추가 정보 (포스트윙)</h4><table class="form">
       <tr><th>개인/사업자</th><td><select name="kind">${ADM.opts([['person', '개인'], ['biz', '사업자']], m.kind)}</select></td><th>개인통관고유부호</th><td><input name="pccc" value="${v('pccc')}"></td></tr>
-      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증 파일</th><td><input name="bizCert" value="${v('bizCert')}" placeholder="파일 이름"></td></tr>
+      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증 파일</th><td><input name="bizFile" value="${esc(m.bizFile || m.bizCert || '')}" placeholder="파일 이름"></td></tr>
+      <tr><th>영문 상호</th><td><input name="bizNameEn" value="${v('bizNameEn')}"></td><th>세금계산서 이메일</th><td><input name="taxEmail" value="${v('taxEmail')}"></td></tr>
+      <tr><th>영문 사업자 주소</th><td colspan="3"><input name="bizAddrEn" value="${v('bizAddrEn')}" style="width:500px"></td></tr>
       <tr><th>주소</th><td colspan="3"><input name="zip" value="${v('zip')}" style="width:70px"> <input name="addr" value="${v('addr')}" style="width:420px"></td></tr>
       <tr><th>영문 주소(인보이스)</th><td colspan="3"><input name="addrEn" value="${v('addrEn')}" style="width:500px"></td></tr>
       <tr><th>담당자</th><td><input name="manager" value="${v('manager')}"></td><th>주로 쓰는 판매처</th><td><input name="shops" value="${esc((m.shops || []).join(', '))}" placeholder="쉼표로 나눔"></td></tr></table>
       <div class="btnrow right" style="margin-top:6px"><button class="btn fill" id="mgSave2">추가 정보 저장</button></div></div>`;
     $('#mgSave2', body).onclick = () => {
       const ex = $('#mgExtra', body);
-      const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizCert: g('bizCert', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };
+      const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizFile: g('bizFile', ex), bizNameEn: g('bizNameEn', ex), taxEmail: g('taxEmail', ex), bizAddrEn: g('bizAddrEn', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };
       if (ADM.say(PW.updateMember(id, patch, ADM.ME))) ADM.toast('추가 정보를 저장했습니다');
     };
     liveBox($('#mgLive', body), () => {
@@ -200,7 +215,9 @@
           <div class="grid2" style="margin-top:6px"><div>${tbl(['일자', '구분', '금액', '잔액', '내용'], led.map(l => `<tr><td>${esc(l.at)}</td><td>${esc(KIND[l.kind] || l.kind)}</td><td class="r">${num(l.amount)}</td><td class="r">${num(l.balance)}</td><td class="l">${esc(l.memo)}</td></tr>`).join('') || empty(5, '예치금 내역이 없습니다.'))}</div>
           <div>${tbl(['일자', '포인트', '잔액', '내용'], pts.map(l => `<tr><td>${esc(l.at)}</td><td class="r">${num(l.amount)}</td><td class="r">${num(l.balance)}</td><td class="l">${esc(l.memo)}</td></tr>`).join('') || empty(4, '포인트 내역이 없습니다.'))}</div></div></div>
         <div class="mem-sec"><h4>쿠폰함 (${PW.myCoupons(id, true).length}장 사용가능)</h4><div class="btnrow"><button class="btn" data-a="cp">쿠폰발급</button></div>
-          ${tbl(['쿠폰종류 (발급구분)', '금액', '유효일자', '사용여부', '발급일자', '-'], cps.map(c => `<tr><td>배송비용 (${esc(PW.COUPON_ISSUE[c.src] || c.src)})</td><td>${esc(PW.couponText(c))}</td><td>${esc(c.expires)}</td><td>${esc(PW.COUPON_STATE[PW.couponState(c)])}${c.orderId ? ' (' + esc(c.orderId) + ')' : ''}</td><td>${esc(c.issuedAt)}</td><td>${PW.couponState(c) === 'OK' ? `<button class="btn red" data-cc="${c.id}">삭제</button>` : ''}</td></tr>`).join('') || empty(6, '쿠폰이 없습니다.'))}</div>
+          ${tbl(['쿠폰종류 (발급구분)', '금액', '유효일자', '사용여부', '발급일자', '-'], cps.map(c => `<tr><td>배송비용 (${esc(PW.COUPON_ISSUE[c.src] || c.src)}) <span class="muted">${esc(c.name || '')}</span></td><td>${esc(PW.couponText(c))}</td><td>${esc(c.expires)}</td><td>${esc(PW.COUPON_STATE[PW.couponState(c)])}${c.orderId ? ' (' + esc(c.orderId) + ')' : ''}</td><td>${esc(c.issuedAt)}</td><td>${PW.couponState(c) === 'OK' ? `<button class="btn red" data-cc="${c.id}">삭제</button>` : ''}</td></tr>`).join('') || empty(6, '쿠폰이 없습니다.'))}</div>
+        <div class="mem-sec"><h4>등록 상품 (${(m.regPros || []).length}건)</h4>${tbl(['상품코드', '상품명', '판매처', '통관 분류', '등록일'], (m.regPros || []).slice(-20).reverse().map(r => `<tr><td>${esc(r.code || '')}</td><td class="l">${esc(r.name || '')}</td><td>${esc(r.shop || '')}</td><td>${esc(r.customsId || '')}</td><td>${esc(String(r.created || '').slice(0, 10))}</td></tr>`).join('') || empty(5, '등록한 상품이 없습니다.'))}</div>
+        <div class="mem-sec"><h4>장바구니 (${(m.cart || []).length}건)</h4>${tbl(['담은 곳', '상품', '옵션', '수량', '단가', '구간가·최소수량'], (m.cart || []).map(c => `<tr><td>${esc(c.src || '')}</td><td class="l">${esc(c.name || c.title || c.id || '')}</td><td>${esc(c.option || '')}</td><td>${num(c.qty)}</td><td class="r">${c.price !== undefined ? num(c.price) : ''}</td><td class="l">${c.tiers ? esc((c.tiers || []).map(t => (t.min !== undefined ? t.min + '개~' : '') + (t.price !== undefined ? t.price : '')).join(' / ')) : ''}${c.min ? ' · 최소 ' + esc(c.min) + '개' : ''}</td></tr>`).join('') || empty(6, '장바구니가 비어 있습니다.'))}</div>
         <div class="mem-sec"><h4>주소록 (${(m.addrBook || []).length}건)</h4>${tbl(['이름', '별칭', '구분', '연락처', '우편번호', '주소', '-'], (m.addrBook || []).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.label)}</td><td>${esc(PW.DEST[a.type] || '일반 배송지')}</td><td>${esc(a.phone)}</td><td>${esc(a.zip)}</td><td class="l">${esc(a.addr)}</td><td><button class="btn red" data-ad="${esc(a.id)}">삭제</button></td></tr>`).join('') || empty(7, '주소록이 비어 있습니다.'))}</div>`;
       $$('[data-a]', $('#mgLive', body)).forEach(b => (b.onclick = () => act(b.dataset.a, id)));
       $$('[data-cc]', body).forEach(b => (b.onclick = () => { if (confirm('선택 쿠폰을 삭제하시겠습니까?') && ADM.say(PW.cancelCoupon(id, b.dataset.cc, ADM.ME))) ADM.toast('삭제했습니다'); }));
@@ -245,7 +262,7 @@
       <tr><th>금액</th><td><select id="ciCur" style="width:50px"><option value="FIXED">￦</option><option value="RATE">%</option></select> <input id="ciVal" type="number" min="1" style="width:200px"> <select id="ciQty" style="width:44px">${ADM.opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1)}</select> 개</td><th>유효일</th><td>발급일로 부터 <input id="ciDays" type="number" min="1" value="60" style="width:52px"> 일</td></tr>
       <tr><th>쿠폰 이름(선택)</th><td colspan="3"><input id="ciName" placeholder="비우면 '배송비 쿠폰'" style="width:260px"></td></tr></table>
       <div class="modal__foot"><select id="ciSms"><option value="N">SMS 발송안함</option><option value="Y">SMS 발송</option></select> <button class="btn fill" id="ciGo">저 장</button><button class="btn" data-close>닫 기</button></div>`;
-    const body = ADM.modal('■ 쿠폰 발급', html, { width: 1000 });
+    const body = ADM.modal('■ 쿠폰 발급', html, { width: 800 });
     const pk = mode === 'grade' ? null : picker($('#ciPick', body), { multi: true, init: memberId ? [memberId] : [], nameEl: $('#ciNames', body) });
     $('#ciGo', body).onclick = () => {
       let targets;
@@ -258,9 +275,9 @@
       const name = $('#ciName', body).value.trim() || '배송비 쿠폰';
       let n = 0;
       for (const id of targets) for (let i = 0; i < qty; i++) {
-        const r = PW.issueCoupon(id, { name, kind, value: val, days, src, quiet: i > 0 }, ADM.ME);
+        const go = () => PW.issueCoupon(id, { name, kind, value: val, days, src, quiet: i > 0 }, ADM.ME);
+        const r = sms || i > 0 ? go() : PW.noNotify(go);   // 쿠폰 발급 알림은 공용(COUPON 틀)이 한 건만 — 'SMS 발송안함'이면 알림 없이
         if (!r.ok) return ADM.say(r); n++;
-        if (sms && i === 0 && PW.sendSms) PW.sendSms(id, `[포스트윙] ${name} 쿠폰이 발급되었습니다.`, ADM.ME);
       }
       ADM.toast(`${targets.length}명에게 쿠폰 ${n}장을 발급했습니다`); ADM.closeModal(body);
     };
@@ -273,9 +290,7 @@
       <tr><th>답변 *</th><td><textarea id="iqAns" style="width:100%;min-height:120px">${esc(q.answer || '')}</textarea>${q.answeredAt ? `<div class="muted">답변일시 ${esc(q.answeredAt)}</div>` : ''}</td></tr></table><div class="modal__foot"><button class="btn fill" id="iqGo">${q.answer ? '답변 수정' : '답변 등록'}</button><button class="btn" data-close>닫 기</button></div>`, { width: 720 });
     $('#iqGo', body).onclick = () => {
       const t = $('#iqAns', body).value.trim(); if (!t) return ADM.toast('답변을 입력해 주십시오', true);
-      const first = !q.answer;
-      if (!PW.answerInquiry(memberId, inqId, t)) return ADM.toast('답변을 저장하지 못했습니다', true);
-      if (first) PW.sendNote(memberId, '1:1문의에 답변이 등록되었습니다', `[${q.title}] 문의에 답변을 남겼습니다. 고객센터 > 1:1 문의에서 확인해 주십시오.`, ADM.ME);
+      if (!PW.answerInquiry(memberId, inqId, t)) return ADM.toast('답변을 저장하지 못했습니다', true);   // 고객 알림은 공용(answerInquiry)이 한 건만 냄 — 화면이 따로 넣지 않음
       ADM.toast('답변을 등록했습니다'); ADM.closeModal(body);
     };
   };
@@ -290,26 +305,26 @@
       render(p) {
         const all = memberFilter(p, left), pg = pager(all, p, 10);
         const rows = pg.rows.map(m => `<tr><td class="l"><label><input type="checkbox" class="ck" value="${m.id}"> <b>${esc(mcode(m))}</b></label></td>
-          <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(m.phone)}</td>
+          <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(String(m.phone || '').replace(/\D/g, ''))}</td>
           <td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
-          <td class="l">${left ? '' : `<button class="btn" data-act="edit" data-id="${m.id}">수정</button> <button class="btn red" data-act="leave" data-id="${m.id}">탈퇴</button>`}</td></tr>`).join('');
-        return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${goBtn}<button class="btn" data-xls>엑셀다운로드</button></div>
+          <td class="l">${left ? `<span class="muted">${m.finalLeft ? '최종탈퇴' : '탈퇴'} ${esc(String(m.leftAt || '').slice(0, 10))}${m.leftReason ? ' · ' + esc(m.leftReason) : ''}</span>` : `<button class="btn" data-act="edit" data-id="${m.id}">수정</button> <button class="btn red" data-act="leave" data-id="${m.id}">탈퇴</button>`}</td></tr>`).join('');
+        return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${goBtn}</div>
           ${tbl([ckAll('회원코드'), '회원이름', '아이디', '사서함번호', '휴대폰번호', '예치금(￦)', '마지막 접속일', '가입일', '-'], rows || empty(9))}
           <div class="btnrow between"><div class="btnrow">${left
-            ? '<button class="btn" id="reGo">탈퇴취소</button><button class="btn red" id="finGo">최종탈퇴</button>'
-            : `<select id="gradeTo">${ADM.opts(gradeOpts(), '', '= 등급선택')}</select><button class="btn" id="gradeGo">등급변경</button><button class="btn" id="noteSel">선택 회원에게 알림메시지</button>`}</div></div>${pg.html}`;
+            ? '<button class="btn" id="reGo">탈퇴취소</button><button class="btn red" id="finGo">최종탈퇴</button><button class="btn green" data-xls>엑셀다운로드</button>'
+            : `<select id="gradeTo">${ADM.opts(gradeOpts(), '', '= 등급선택')}</select><button class="btn" id="gradeGo">등급변경</button><button class="btn" id="noteSel">선택 회원에게 알림메시지</button><button class="btn green" data-xls>엑셀다운로드</button>`}</div></div>${pg.html}`;
       },
       after(p, root) {
         bind(root);
         root.onclick = e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b.dataset.id); };
         const g = $('#gradeGo', root); if (g) g.onclick = () => {
           const ids = checked(root), to = +$('#gradeTo', root).value; if (!ids.length) return ADM.toast('변경할 회원을 선택해 주십시오', true); if (!to) return ADM.toast('등급을 선택해 주십시오', true);
-          if (!confirm('선택 회원의 등급을 변경시키시겠습니까?')) return; ids.forEach(id => PW.upgradeMember(id, to, ADM.ME)); ADM.toast(`${ids.length}명의 등급을 ${lvl(to)}(으)로 바꿨습니다`);
+          if (!confirm('선택 회원의 등급을 변경시키시겠습니까?')) return; batch(ids, id => PW.upgradeMember(id, to, ADM.ME), n => `${n}명의 등급을 ${lvl(to)}(으)로 바꿨습니다`);
         };
         const ns = $('#noteSel', root); if (ns) ns.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); ADM.pop.noteSend(ids[0]); };
-        const re = $('#reGo', root); if (re) re.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원의 탈퇴를 취소하시겠습니까?')) return; ids.forEach(id => ADM.say(PW.restoreMember(id, ADM.ME))); ADM.toast('탈퇴를 취소했습니다. 다시 로그인할 수 있습니다'); };
-        const fi = $('#finGo', root); if (fi) fi.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원을 최종 탈퇴시키시겠습니까?')) return; ids.forEach(id => ADM.say(PW.finalLeaveMember(id, ADM.ME))); ADM.toast('최종 탈퇴 처리했습니다'); };
-        $('[data-xls]', root).onclick = () => ADM.download(left ? '탈퇴회원.csv' : '회원목록.csv', [['회원코드', '이름', '영문이름', '아이디', '등급', '사서함', '휴대폰', '이메일', '예치금', '포인트', '가입일', '마지막접속']].concat(memberFilter(p, left).map(m => [m.id, m.name, m.nameEn, m.loginId, lvl(m.grade), m.box, m.phone, m.email, m.balance, m.point, m.joined, m.lastLogin])));
+        const re = $('#reGo', root); if (re) re.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원의 탈퇴를 취소하시겠습니까?')) return; batch(ids, id => PW.restoreMember(id, ADM.ME), n => `${n}명의 탈퇴를 취소했습니다. 다시 로그인할 수 있습니다`); };
+        const fi = $('#finGo', root); if (fi) fi.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원을 최종 탈퇴시키시겠습니까?')) return; batch(ids, id => PW.finalLeaveMember(id, ADM.ME), n => `${n}명을 최종 탈퇴 처리했습니다`); };
+        $('[data-xls]', root).onclick = () => ADM.download(left ? '탈퇴회원.csv' : '회원목록.csv', [['회원코드', '이름', '영문이름', '아이디', '등급', '사서함', '휴대폰', '이메일', '예치금', '포인트', '가입일', '마지막접속']].concat(memberFilter(p, left).map(m => [mcode(m), m.name, m.nameEn, m.loginId, lvl(m.grade), m.box, m.phone, m.email, m.balance, m.point, m.joined, m.lastLogin])));
       }
     };
   }
@@ -317,9 +332,12 @@
 
   /* ================= 예치금신청내역 (신청 + 환불) ================= */
   const acct = () => (PW.db.settings.company || {}).bank || '';
+  /* 고객이 고른 입금 계좌: 공용이 남기는 bankId(설정의 계좌 id) → 은행·번호·예금주, 없으면 고객 화면이 얹은 r.bank 글자, 그것도 없으면 회사 기본 계좌 */
+  const acctOf = r => PW.depositReqView(r).bankText;
+  const acctOf0 = r => { const b = r.bankId && (PW.db.settings.banks || []).filter(x => x.id === r.bankId)[0]; return b ? `${b.bank} ${b.no} (${b.holder})` : (typeof r.bank === 'string' && r.bank ? r.bank : acct()); };
   function reqRows(p) {
-    const rows = PW.db.depositReqs.map(r => ({ t: 'D', id: r.id, memberId: r.memberId, amount: r.amount, who: r.depositor, acct: acct(), state: r.state, at: r.at, doneAt: r.doneAt, orderIds: r.orderIds || [] }))
-      .concat(PW.db.refundReqs.map(r => ({ t: 'R', id: r.id, memberId: r.memberId, amount: r.amount, who: r.holder, acct: r.bank + ' ' + r.account, state: r.state === 'REJECT' ? 'CANCEL' : r.state, at: r.at, doneAt: r.doneAt, orderIds: [] })))
+    const rows = PW.db.depositReqs.map(r => ({ t: 'D', id: r.id, memberId: r.memberId, amount: r.amount, who: r.depositor, acct: acctOf(r), state: r.state, at: r.at, doneAt: r.doneAt, orderIds: r.orderIds || [], payDate: r.payDate || '', memo: r.memo || '' }))
+      .concat(PW.db.refundReqs.map(r => ({ t: 'R', id: r.id, memberId: r.memberId, amount: r.amount, who: r.holder, acct: r.bank + ' ' + r.account, state: r.state === 'REJECT' ? 'CANCEL' : r.state, rejected: r.state === 'REJECT', at: r.at, doneAt: r.doneAt, orderIds: [] })))
       .sort((a, b) => a.at.localeCompare(b.at)).map((r, i) => Object.assign({ no: i + 1 }, r));
     const st = { N: 'WAIT', Y: 'DONE' }[p.state] || p.state;
     return rows.filter(r => inR(r.at, p) && (!p.kind || (p.kind === '1') === (r.t === 'D')) && (!st || r.state === st) && has(r.no, p.no) && has(memberOf(r.memberId).name, p.name) && has(r.who, p.depositor) && has(r.acct, p.acct)).reverse();
@@ -330,7 +348,7 @@
       const pg = pager(reqRows(p), p), S = { WAIT: '<span class="blue">신청</span>', DONE: '완료', CANCEL: '<span class="muted">취소</span>' };
       const body = pg.rows.map(r => { const m = memberOf(r.memberId), refund = r.t === 'R';
         return `<tr><td class="l">${r.state === 'WAIT' ? `<label><input type="checkbox" class="ck" value="${r.t}|${r.id}"> <b>${r.no}</b></label>` : `<b style="margin-left:21px">${r.no}</b>`}</td><td><a data-mem="${m.id}"><b>${esc(m.name)}</b></a> (${won(m.balance)})</td><td>${refund ? '<b class="red">환불</b>' : '신청'}</td>
-          <td><b>${refund ? '' : num(r.amount)}</b></td><td><b class="red">${refund ? num(r.amount) : ''}</b></td><td>${esc(r.who)}</td><td>${esc(r.acct)}</td><td>${S[r.state]}</td><td></td><td class="muted">${esc(r.at)}</td>
+          <td><b>${refund ? '' : num(r.amount)}</b></td><td><b class="red">${refund ? num(r.amount) : ''}</b></td><td>${esc(r.who)}</td><td>${esc(r.acct)}</td><td${r.memo ? ` title="${esc(r.memo)}"` : ''}>${r.rejected ? '<span class="muted">거절</span>' : S[r.state]}</td><td>${esc(r.payDate || '')}</td><td class="muted">${esc(r.at)}</td>
           <td>${r.state === 'WAIT' ? `<button class="btn" data-ok="${r.t}|${r.id}">완료</button> <button class="btn red" data-no="${r.t}|${r.id}">취소</button>` : ''}</td></tr>`; }).join('');
       return `<div class="search mem-tight">${sizeF(p)}${dateF(p)}${lab('신청구분', sel('kind', p, [['1', '신청'], ['2', '환불']], '= 선택'))}${lab('완료여부', sel('state', p, [['N', '신청'], ['Y', '완료']], '= 선택'))}${lab('신청번호', inp('no', p))}${lab('회원이름', inp('name', p))}${lab('입금자(예금주)', inp('depositor', p))}${lab('계좌번호', inp('acct', p, 'w-l'))}${goBtn}</div>
         ${tbl([ckAll('No'), '회원이름', '신청구분', '입금(￦)', '환불(￦)', '입금자(예금주)', '계좌정보', '완료여부', '입금예정일', '신청일자', '-'], body || empty(11))}
@@ -343,7 +361,7 @@
       $$('[data-ok]', root).forEach(b => (b.onclick = () => { if (confirm('해당 신청 건을 완료 하시겠습니까?')) one(b.dataset.ok, done); }));
       $$('[data-no]', root).forEach(b => (b.onclick = () => { if (!confirm('해당 신청 건을 취소 하시겠습니까?')) return; one(b.dataset.no, (t, id) => (t === 'R' ? ADM.say(PW.rejectRefund(id, ADM.ME, '관리자 취소')) : PW.cancelDeposit(id))); }));
       $('#allOk', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 완료 하시겠습니까?')) return; ids.forEach(v => one(v, done)); };
-      $('#allDel', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 삭제하시겠습니까?')) return; let n = 0; ids.forEach(v => one(v, (t, id) => { if (t === 'R') return; PW.db.depositReqs = PW.db.depositReqs.filter(x => x.id !== id); n++; })); PW.save(); ADM.toast(`${n}건 삭제했습니다` + (ids.length > n ? ' (환불 건은 [취소]로 처리해 주십시오)' : '')); };
+      $('#allDel', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 삭제하시겠습니까?\n※ 걸린 주문이 있으면 결제대기로 남고, 고객에게 삭제 알림이 갑니다.')) return; let n = 0, od = 0; ids.forEach(v => one(v, (t, id) => { if (t === 'R') return; const r = PW.db.depositReqs.filter(x => x.id === id)[0]; if (!r) return; od += (r.orderIds || []).length; PW.sendNote(r.memberId, '예치금 입금 신청이 삭제되었습니다', `${won(r.amount)} 입금 신청을 삭제했습니다.${(r.orderIds || []).length ? ' 걸린 주문 ' + r.orderIds.join(', ') + ' 은(는) 결제대기로 남아 있습니다. 다시 결제해 주십시오.' : ''}`, ADM.ME); PW.db.depositReqs = PW.db.depositReqs.filter(x => x.id !== id); n++; })); PW.save(); ADM.toast(`${n}건 삭제했습니다` + (od ? ` · 걸린 주문 ${od}건은 결제대기로 남음` : '') + (ids.length > n ? ' (환불 건은 [취소]로 처리해 주십시오)' : '')); };
     }
   });
 
@@ -391,7 +409,7 @@
           ${tbl(head, cands.map(r => { const m = memberOf(r.memberId); return `<tr><td class="l"><input type="checkbox" class="ck" value="${r.id}"><br>${no}</td><td>${esc(r.at)}</td><td>${esc(m.name)}(${esc(m.loginId)})</td><td><b>${esc(r.depositor)}</b></td><td><b class="${r.amount === b.amount ? 'blue' : 'red'}">${num(r.amount)} 원</b></td><td>${kind === 'pay' ? '미결제' : '미확인'}</td>${kind === 'pay' ? '' : `<td>${esc(r.at)}</td>`}<td><button class="btn" data-link="${r.id}">수동처리</button></td></tr>`; }).join('') || empty(head.length, kind === 'pay' ? '검색된 결제 건이 없습니다' : '검색된 예치금 건이 없습니다'))}
           <div style="margin-top:8px"><button class="btn" id="linkMany">무통장입금 수동처리</button></div>`;
       } else right = '<div class="mem-ttl">※ 우측 : 무통장 입금 및 예치금 신청 건 목록</div>';
-      return `<div class="mem-split"><div class="mem-bk"><div class="search mem-tight"><div class="mem-col">${sizeF(p, 10)}</div><div class="mem-col">${lab('시작일 ~ 종료일', `<input name="from" value="${esc(from)}" maxlength="10"><input name="to" value="${esc(to)}" maxlength="10">`)}</div>
+      return `<div class="mem-split"><div class="mem-bk"><div class="search mem-tight"><div class="mem-col">${sizeF(p, 10)}</div><div class="mem-col">${lab('시작일 ~ 종료일', `<input type="date" name="from" value="${esc(from)}"><input type="date" name="to" value="${esc(to)}">`)}</div>
         ${lab('상태', sel('state', p, Object.entries(PW.BANK_STATE).map(([k, v]) => [k, v]), '전체'))}${lab('완료여부', sel('done', p, [['N', '미완료'], ['Y', '완료']], '전체'))}${lab('계좌번호', inp('account', p))}${lab('입금인', inp('depositor', p, 'w-l'))}${lab('금액', inp('amount', p))}
         <div class="mem-col">${goBtn}<button class="btn green" data-xls>엑셀 다운로드</button></div></div>
         ${tbl(['No', '입금일', '계좌번호', '입금인', '금액', '완료여부', '상태', '처리일', '-'], body || empty(9))}${pg.html}<div class="btnrow"><button class="btn" id="bkNew">입금 내역 추가(목업)</button></div></div><div>${right}</div></div>`;
@@ -407,7 +425,7 @@
         if (!confirm(`선택 결제(예치금)을 무통장입금 번호(${PW.db.bankIn.indexOf(b) + 1})에 연결시키시겠습니까?` + (sum !== b.amount ? `\n※ 입금 ${won(b.amount)} 과 신청 합계 ${won(sum)} 이 다릅니다.` : ''))) return;
         let paid = 0;
         for (const r of reqs) { const x = PW.linkBankIn(b.id, r.id, ADM.ME, true); if (!ADM.say(x)) return; paid += x.paidOrders.length; }
-        ADM.toast('연결해 입금 확인했습니다' + (paid ? ` · 걸린 주문 ${paid}건 결제됨` : '')); ADM.setParams({ sel: '' });
+        ADM.toast('연결해 입금 확인했습니다' + (paid ? ` · 걸린 주문 ${paid}건 결제됨` : '') + (sum !== b.amount ? ` · 입금 ${won(b.amount)} / 신청 ${won(sum)} — 입금액만큼 충전` : '')); ADM.setParams({ sel: '' });
       };
       $$('[data-link]', root).forEach(b => (b.onclick = () => link([b.dataset.link])));
       const lm = $('#linkMany', root); if (lm) lm.onclick = () => link(checked(root));
@@ -423,9 +441,9 @@
   ADM.screen({
     id: 'member/note', menu: M, sub: '알림메시지', order: 6,
     render(p) {
-      const rows = PW.db.notices.map((n, i) => Object.assign({ no: i + 1 }, n)).filter(n => inR(n.at, p) && (!p.read || (p.read === 'Y') === !!n.read) && has(n.orderId, p.orderNo) && has(memberOf(n.memberId).name, p.name) && has(noteTitle(n), p.title) && has(fillNote(n), p.cont)).sort((a, b) => b.at.localeCompare(a.at));
+      const rows = PW.db.notices.map((n, i) => Object.assign({ no: i + 1 }, n)).filter(n => PW.isNote(n) && inR(n.at, p) && (!p.read || (p.read === 'Y') === !!n.read) && has(n.orderId, p.orderNo) && has(memberOf(n.memberId).name, p.name) && has(noteTitle(n), p.title) && has(fillNote(n), p.cont)).sort((a, b) => b.at.localeCompare(a.at));
       const pg = pager(rows, p), body = pg.rows.map(n => { const m = memberOf(n.memberId);
-        return `<tr><td class="l"><label><input type="checkbox" class="ck" value="${n.id}"> ${n.no}</label></td><td class="l">${esc(m.name)} (${esc(m.loginId)})</td><td><b class="blue">${esc(n.orderId || '')}</b></td><td class="l"><a data-v="${n.id}"><b>${esc(noteTitle(n))}</b></a></td><td>${esc(n.from || '시스템')}</td><td>${n.hidden ? '<span class="muted">고객 삭제</span>' : n.read ? esc(n.readAt || '읽음') : '읽지않음'}</td><td class="muted">${esc(n.at)}</td></tr>`; }).join('');
+        return `<tr><td class="l"><label><input type="checkbox" class="ck" value="${n.id}"> ${n.no}</label></td><td class="l">${esc(m.name)} (${esc(m.loginId)})</td><td><b class="blue">${esc(n.orderId || '')}</b></td><td class="l"><a data-v="${n.id}"><b>${esc(noteTitle(n))}</b></a></td><td>${esc(n.from || (n.kind === 'note' ? '관리자' : '시스템'))}</td><td${n.read && n.readAt ? ` title="${esc(n.readAt)}"` : ''}>${n.read ? '읽음' : '읽지않음'}${n.hidden ? ' <span class="muted">(고객 삭제)</span>' : ''}</td><td class="muted">${esc(n.at)}</td></tr>`; }).join('');
       return `<div class="search mem-tight">${sizeF(p)}${dateF(p)}${lab('읽음여부', sel('read', p, [['Y', '읽음'], ['N', '읽지않음']], '= 선택'))}${lab('주문번호', inp('orderNo', p))}${lab('회원이름', inp('name', p))}${lab('제목', inp('title', p, 'w-l'))}${lab('내용', inp('cont', p, 'w-l'))}${goBtn}<button class="btn" id="ntNew">알림메시지발송</button></div>
         ${tbl([ckAll('No'), '회원이름', '주문번호', '제목', '보낸사람', '읽음', '보낸일자'], body || empty(7))}
         <div class="btnrow between"><button class="btn red" id="ntDel">삭제</button></div>${pg.html}`;
@@ -444,7 +462,8 @@
     render(p) {
       const days = p.period === undefined ? 365 : +p.period;
       const list = PW.gradeCandidates(days).filter(c => !p.grade || c.member.grade === +p.grade);
-      const gi = g => `배송건수 ${g.from}~${g.to >= 999999 ? '' : g.to} / 구매수수료 ${g.buyFee}% / 포인트적립 ${g.pointRate || 0}% / 등업쿠폰 ${g.upCouponAmt ? '￦' + num(g.upCouponAmt) + ' ' + g.upCouponQty + '개' : '없음'}`;
+      const cpA = g => PW.gradeCoupon(g).amt, cpQ = g => PW.gradeCoupon(g).cnt;   // 환경설정 > 회원등급관리에서 저장한 값
+      const gi = g => `배송건수 ${g.from}~${g.to >= 999999 ? '' : g.to} / 구매수수료 ${g.buyFee}% / 포인트적립 ${g.pointRate || 0}% / 등업쿠폰 ${cpA(g) ? '￦' + num(cpA(g)) + ' ' + cpQ(g) + '개' : '없음'}`;
       const body = list.map(c => `<tr><td class="l"><label><input type="checkbox" class="ck" value="${c.member.id}"> ${esc(mcode(c.member))}</label></td><td>${esc(c.member.name)}</td><td>${esc(lvl(c.member.grade))}</td><td><b>${c.done}</b></td><td><b class="blue">${esc(lvl(c.next.no))}</b></td><td class="l">${esc(gi(c.next))}</td></tr>`).join('');
       return `<div class="search mem-tight mem-narrow">${lab('회원등급', sel('grade', p, gradeOpts(), '= 전체', 'w-s'))}${lab('일수', `<select name="period">${ADM.opts([['180', '6개월'], ['365', '1년'], ['0', '누적']], days)}</select>`)}${goBtn}<span style="width:70px"></span>${lab('발급여부', `<select name="cpn" class="w-l">${ADM.opts([['Y', '등업쿠폰 발급'], ['N', '등업쿠폰 미발급']], p.cpn || 'Y')}</select>`)}${lab('유효일', `<select name="valid" class="w-s">${ADM.opts([[30, '30일'], [60, '60일'], [90, '90일'], [120, '120일']], p.valid || 30)}</select>`)}<button class="btn" id="guGo">회원등업처리</button></div>
         ${tbl([ckAll('회원코드'), '회원이름', '현재등급', '완료건수', '다음등급', '다음등급정보'], body || empty(6), 'mem-narrow')}`;
@@ -454,9 +473,11 @@
       $('#guGo', root).onclick = () => {
         const ids = checked(root); if (!ids.length) return ADM.toast('등업할 회원을 선택해 주십시오', true);
         if (!confirm('선택 회원을 등업처리하시겠습니까?')) return;
-        const days = p.period === undefined ? 365 : +p.period; let cp = 0;
-        ids.forEach(id => { const nx = PW.gradeByCount(PW.doneCount(id, days)); if (nx) { const r = PW.upgradeMember(id, nx.no, ADM.ME, { withCoupon: (p.cpn || 'Y') === 'Y', days: +(p.valid || 30) }); cp += r.issued || 0; } });
-        ADM.toast(`${ids.length}명 등업 처리했습니다` + (cp ? ` · 등업쿠폰 ${cp}장 발급` : ''));
+        /* 누르는 순간 화면의 선택값을 읽음(검색을 다시 누르지 않아도 고른 값대로) */
+        const days = p.period === undefined ? 365 : +p.period, withCoupon = $('[name=cpn]', root).value === 'Y', valid = +$('[name=valid]', root).value || 30; let cp = 0, ok = 0; const why = [];
+        ids.forEach(id => { const nx = PW.gradeByCount(PW.doneCount(id, days)); if (!nx) { why.push(memberOf(id).name + ': 올라갈 등급이 없습니다'); return; } const r = PW.upgradeMember(id, nx.no, ADM.ME, { withCoupon, days: valid }); if (r && r.ok === false) why.push(memberOf(id).name + ': ' + (r.why || '실패')); else { ok++; cp += (r && r.issued) || 0; } });
+        if (ok) ADM.toast(`${ok}명 등업 처리했습니다` + (cp ? ` · 등업쿠폰 ${cp}장 발급` : withCoupon ? '' : ' · 등업쿠폰 미발급'));
+        if (why.length) ADM.toast(`${why.length}건 처리하지 못했습니다 — ${why.slice(0, 3).join(' / ')}`, true);
       };
     }
   });
@@ -519,7 +540,7 @@
     const out = [], usable = p.usable || 'Y';
     PW.db.members.forEach(m => (m.coupons || []).forEach(c => out.push({ m, c })));
     return out.filter(({ m, c }) => { const ok = PW.couponState(c) === 'OK';
-      return inR(c.issuedAt, p) && (usable === 'A' || (usable === 'Y') === ok) && (!p.issue || c.src === p.issue) && has(m.name, p.name) && has(m.loginId, p.loginId) && has(m.box, p.box) && has(c.orderId, p.orderNo); })
+      return inR(c.issuedAt, p) && (usable === 'A' || (usable === 'Y') === ok) && (!p.issue || c.src === p.issue) && (!p.ckind || p.ckind === 'ship') && has(m.name, p.name) && has(m.loginId, p.loginId) && has(m.box, p.box) && has(c.orderId, p.orderNo); })
       .sort((a, b) => b.c.issuedAt.localeCompare(a.c.issuedAt));
   }
   ADM.screen({
@@ -548,7 +569,7 @@
       <tr><th>쿠폰종류</th><td><select id="dfKind"><option value="FIXED">배송비용 정액(￦)</option><option value="RATE">배송비용 정률(%)</option></select></td></tr>
       <tr><th>금액 *</th><td><input id="dfVal" type="number" min="1" style="width:120px"> <span id="dfUnit">원</span> &nbsp; <select id="dfQty">${ADM.opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1)}</select> 개(1인당)</td></tr>
       <tr><th>쿠폰 번호</th><td><input id="dfCode" style="width:200px" placeholder="고객이 번호로 등록할 때 쓰는 글자(선택)"> &nbsp; 등록 한도 <input id="dfLimit" type="number" min="0" value="0" style="width:80px"> 명(0 = 제한 없음)</td></tr>
-      <tr><th>이벤트기간</th><td><input id="dfFrom" maxlength="10" placeholder="YYYY-MM-DD"> ~ <input id="dfTo" maxlength="10" placeholder="YYYY-MM-DD"></td></tr>
+      <tr><th>이벤트기간</th><td><input type="date" id="dfFrom"> ~ <input type="date" id="dfTo"></td></tr>
       <tr><th>유효일 *</th><td>발급일로 부터 <input id="dfDays" type="number" min="1" value="60" style="width:70px"> 일</td></tr>
       <tr><th>사용여부</th><td><select id="dfUse"><option value="Y">사용</option><option value="N">중지</option></select></td></tr>
       <tr id="dfTgtRow"><th>대상</th><td><label><input type="radio" name="dfT" value="all" checked> 회원 전체</label> <label><input type="radio" name="dfT" value="grade"> 등급</label> <label><input type="radio" name="dfT" value="members"> 회원 고르기</label>
@@ -579,7 +600,7 @@
         ${lab('발급구분', '<select id="evSrc" style="width:120px"><option value="">= 선택</option><option value="SIGNUP">회원가입 이벤트</option><option value="EVENT">이벤트 발급(전체 회원)</option></select>')}
         ${lab('쿠폰종류', '<select id="evKind" class="w-s"><option value="">= 선택</option><option value="ship">배송비용</option></select>')}
         ${lab('금액', `<span><select id="evCur" style="width:64px"><option value="">= 선택</option><option value="FIXED">￦</option><option value="RATE">%</option></select> <input id="evVal" type="number" style="width:108px"> <select id="evQty" style="width:44px">${ADM.opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1)}</select> 개</span>`)}
-        ${lab('이벤트기간', '<span><input id="evFrom" style="width:80px" maxlength="10"> ~ <input id="evTo" style="width:80px" maxlength="10"></span>')}
+        ${lab('이벤트기간', '<span><input type="date" id="evFrom"> ~ <input type="date" id="evTo"></span>')}
         ${lab('유효일', '<span>발급일로 부터 <input id="evDays" type="number" value="60" style="width:44px"> 일</span>')}
         ${lab('사용여부', '<select id="evUse" class="w-s"><option value="Y">사용</option><option value="N">중지</option></select>')}
         <button class="btn fill" id="evSave">저장</button><button class="btn" id="dfNew">쿠폰 만들기(상세)</button></div>

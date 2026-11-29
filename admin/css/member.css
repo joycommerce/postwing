@@ -46,3 +46,9 @@
 .mem-bk .search.mem-tight .w-l{width:110px}
 .mem-bk .search.mem-tight .mem-col input{width:80px}
 .mem-bk .search.mem-tight .mem-col .btn{width:120px}
+
+/* 일자 칸은 달력 선택(input type=date) — 아름의 달력 선택과 같은 쓰임새 */
+.search.mem-tight input[type=date],.mem-tight .mem-dt input[type=date],.mem-bk .search.mem-tight input[type=date],.mem-bk .search.mem-tight .mem-col input[type=date]{width:128px;padding:0 4px}
+.mem-bk .search.mem-tight input[type=date]{width:118px}
+.mem-note .mem-pick{margin:0 0 4px}
+.mem-sec table.list td.l{white-space:normal}
