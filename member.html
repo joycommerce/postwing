@@ -3,31 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>회원정보 | 포스트윙</title>
+<title>회원정보 수정 | 포스트윙</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=11300114">
-<link rel="stylesheet" href="app.css?v=11300114">
-<style>[hidden]{display:none!important}.side-layout>*{min-width:0}</style>
+<link rel="stylesheet" href="styles.css?v=11300153">
+<link rel="stylesheet" href="app.css?v=11300153">
+<style>
+[hidden]{display:none!important}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr) 130px minmax(0,1fr);margin:0;font-size:14px;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-bottom:0}
+.kv dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:9px 12px;font-weight:700;border-bottom:1px solid color-mix(in srgb,var(--ink) 14%,#fff);display:flex;align-items:center}
+.kv dd{margin:0;padding:5px 12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 14%,#fff);min-width:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:40px}
+.kv dd.is-wide{grid-column:2/-1}
+.kv input[type=text],.kv input[type=tel],.kv input[type=email]{width:100%;font:inherit;font-size:14px;padding:5px 9px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;min-height:30px;min-width:0}
+.kv input[aria-invalid="true"]{border-color:#C62828}
+.kv .err{color:#C62828;font-size:12.5px;width:100%;margin:0}
+.kv .req{color:#C62828}
+.kv label{display:inline-flex;gap:6px;align-items:center}
+.kv small{color:var(--mute);font-size:12.5px}
+.sub-h{font-size:14.5px;font-weight:800;margin:22px 0 8px}
+.go{display:flex;gap:4px;justify-content:center;margin-top:30px}
+@media (max-width:760px){.kv{grid-template-columns:104px minmax(0,1fr)}.kv dd.is-wide{grid-column:auto}}
+</style>
 </head>
 <body data-page="member" data-auth="required">
 <main id="main" class="page"><div class="wrap">
-  <div class="page__head"><div><h1 class="page__title">회원정보</h1></div></div>
-  <div class="side-layout"><div id="side"></div>
-  <div>
-    <div class="panel" id="summary"></div>
-    <form id="f" novalidate>
-      <div class="panel">
-        <div class="panel__title">정보 고치기</div>
-        <div class="form-grid" id="fields"></div>
-        <div class="actions"><button class="btn" type="submit">저장</button></div>
-      </div>
-    </form>
-  </div></div>
+  <div id="top"></div>
+  <form id="f" novalidate>
+    <dl class="kv" id="base"></dl>
+    <h2 class="sub-h">통관·배송 정보</h2>
+    <dl class="kv" id="more"></dl>
+    <div class="go"><button class="btn" type="submit" id="save">정보수정</button><button class="btn btn--ink" type="button" id="leave">탈퇴하기</button></div>
+  </form>
 </div></main>
-<script src="../shared/store.js?v=11300114"></script>
-<script src="shell.js?v=11300114"></script>
-<script src="js/member.js?v=11300114"></script>
+<script src="../shared/store.js?v=11300153"></script>
+<script src="shell.js?v=11300153"></script>
+<script src="js/mytop.js?v=11300153"></script>
+<script src="js/member.js?v=11300153"></script>
 </body>
 </html>

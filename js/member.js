@@ -1,67 +1,114 @@
-/* 회원정보 보기·고치기 */
+/* 회원정보 수정: 아름 칸(아이디·사서함·이름·영문이름·비밀번호·휴대폰·이메일·마지막 로그인·수신동의) + 통관·배송 정보 + 탈퇴 */
 (function () {
   'use strict';
   var $ = UI.$, $$ = UI.$$, esc = UI.esc;
   var me = PW.me(); if (!me) return;
-  UI.$('#side').innerHTML = UI.side();
+  MY.head('#top', '회원정보 수정');
   var SHOPS = ['쿠팡 로켓그로스', '네이버 N배송', '기타'];
 
-  function summary() {
-    var g = PW.db.settings.grades.filter(function (x) { return x.no === me.grade; })[0];
-    $('#summary').innerHTML = '<dl class="dl">' +
-      '<dt>아이디</dt><dd>' + esc(me.loginId) + '</dd>' +
-      '<dt>사서함 번호</dt><dd><b>' + esc(me.box) + '</b></dd>' +
-      '<dt>회원 구분</dt><dd>' + (me.kind === 'biz' ? '사업자' : '개인') + '</dd>' +
-      '<dt>등급</dt><dd>' + esc(g ? g.name : '일반') + (g ? ' <span style="color:var(--mute)">구매대행 수수료 ' + g.buyFee + '%</span>' : '') + '</dd>' +
-      '<dt>가입일</dt><dd>' + esc(String(me.joined || '').slice(0, 10)) + '</dd></dl>';
-  }
+  function inp(id, val, type, attr) { return '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(val == null ? '' : val) + '"' + (attr ? ' ' + attr : '') + '>'; }
+  function row(label, html, wide, req) { return '<dt>' + label + (req ? ' <span class="req">*</span>' : '') + '</dt><dd' + (wide ? ' class="is-wide"' : '') + '>' + html + '</dd>'; }
 
   function render() {
-    var biz = me.kind === 'biz', h = '';
-    h += '<div class="f"><label for="name">' + (biz ? '상호' : '이름') + ' <span class="req">*</span></label><input type="text" id="name" value="' + esc(me.name) + '"></div>';
-    h += '<div class="f"><label for="nameEn">영문 이름 <span class="req">*</span></label><input type="text" id="nameEn" value="' + esc(me.nameEn) + '"></div>';
+    me = PW.me(); var biz = me.kind === 'biz';
+    $('#base').innerHTML =
+      row('아이디', '<b>' + esc(me.loginId) + '</b>') + row('사서함 번호', '<b>' + esc(me.box) + '</b>') +
+      row(biz ? '상호' : '이름', inp('name', me.name), 0, 1) + row('영문이름', inp('nameEn', me.nameEn), 0, 1) +
+      row('비밀번호', '<button type="button" class="btn btn--xs btn--ink" id="pwBtn">비밀번호변경</button>') + row('휴대폰', inp('phone', me.phone, 'tel'), 0, 1) +
+      row('이메일', inp('email', me.email, 'email', 'placeholder="name@example.com"')) + row('마지막 로그인', esc(me.lastLogin || '')) +
+      row('수신동의(필수)', '<label><input type="checkbox" id="smsOk"' + (me.smsOk === false ? '' : ' checked') + '> SMS/카카오 알림톡 : 지속적인 현황을 알 수 있습니다(견적, 입고, 출고, 배송, 오류)</label>', 1);
+    var h = row('회원 구분', (biz ? '사업자' : '개인') + ' · ' + esc(PW.gradeName ? PW.gradeName(me.grade) : '') + ' <small>가입일 ' + esc(String(me.joined || '').slice(0, 10)) + '</small>');
     if (biz) {
-      h += '<div class="f"><label for="bizNo">사업자등록번호 <span class="req">*</span></label><input type="text" id="bizNo" value="' + esc(me.bizNo) + '" placeholder="000-00-00000"></div>';
-      h += '<div class="f"><label for="manager">담당자</label><input type="text" id="manager" value="' + esc(me.manager || '') + '"></div>';
+      h += row('사업자등록번호', inp('bizNo', me.bizNo, 'text', 'placeholder="000-00-00000"'), 0, 1) +
+        row('영문 상호', inp('bizNameEn', me.bizNameEn || me.nameEn, 'text', 'placeholder="예: MONO LIVING CO., LTD."')) + row('담당자', inp('manager', me.manager || '')) +
+        row('영문 주소', inp('bizAddrEn', me.bizAddrEn || '', 'text', 'placeholder="인보이스에 적는 영문 사업장 주소"'), 1) +
+        row('사업자등록증', '<input type="file" id="bizFile" accept=".pdf,.jpg,.jpeg,.png" aria-label="사업자등록증 파일"><small id="bizFileName">' + (me.bizFile ? '올린 파일 : ' + esc(me.bizFile) : '아직 올린 파일이 없습니다') + '</small>', 1) +
+        row('세금계산서 이메일', inp('taxEmail', me.taxEmail || me.email, 'email'), 1);
     } else {
-      h += '<div class="f"><label for="pccc">개인통관고유부호 <span class="req">*</span></label><input type="text" id="pccc" value="' + esc(me.pccc) + '" placeholder="P123456789012"></div>';
+      h += row('개인통관고유부호', inp('pccc', me.pccc, 'text', 'placeholder="P123456789012"'), 0, 1);
     }
-    h += '<div class="f"><label for="phone">휴대폰 <span class="req">*</span></label><input type="tel" id="phone" value="' + esc(me.phone) + '"></div>';
-    h += '<div class="f"><label for="email">이메일</label><input type="email" id="email" value="' + esc(me.email) + '" placeholder="name@example.com"></div>';
-    h += '<div class="f f--4"><label for="zip">우편번호 <span class="req">*</span></label><input type="text" id="zip" value="' + esc(me.zip) + '" maxlength="5"></div>';
-    h += '<div class="f f--8"><label for="addr">주소 <span class="req">*</span></label><input type="text" id="addr" value="' + esc(me.addr) + '"></div>';
-    h += '<div class="f f--12"><span class="label">주로 쓰는 판매처</span><div class="seg">' + SHOPS.map(function (s) {
-      return '<label><input type="checkbox" name="shop" value="' + esc(s) + '"' + ((me.shops || []).indexOf(s) >= 0 ? ' checked' : '') + '><span>' + esc(s) + '</span></label>';
-    }).join('') + '</div></div>';
-    h += '<div class="f f--12"><label class="check"><input type="checkbox" id="smsOk"' + (me.smsOk === false ? '' : ' checked') + '><span>입고·출고·결제 알림을 문자로 받습니다</span></label></div>';
-    $('#fields').innerHTML = h;
+    h += row('우편번호', inp('zip', me.zip, 'text', 'maxlength="5" inputmode="numeric" style="max-width:140px"'), 1, 1) + row('주소', inp('addr', me.addr), 1, 1) +
+      row('주로 쓰는 판매처', SHOPS.map(function (s) { return '<label><input type="checkbox" name="shop" value="' + esc(s) + '"' + ((me.shops || []).indexOf(s) >= 0 ? ' checked' : '') + '> ' + esc(s) + '</label>'; }).join(''), 1);
+    $('#more').innerHTML = h;
   }
 
-  function req(id, test, msg) {
-    var inp = $('#' + id), v = inp.value.trim(), bad = !v ? '필수 항목입니다.' : (test && !test(v) ? msg : '');
-    UI.fieldError(inp, bad); return !bad;
+  function fe(inpEl, text) {
+    var box = inpEl.parentNode, old = $('.err', box); if (old) old.remove();
+    inpEl.setAttribute('aria-invalid', text ? 'true' : 'false');
+    if (text) { var p = document.createElement('p'); p.className = 'err'; p.textContent = text; box.appendChild(p); }
   }
-  $('#f').addEventListener('submit', function (e) {
-    e.preventDefault();
+  function req(id, test, msg) {
+    var i = $('#' + id), v = i.value.trim(), bad = !v ? '필수 항목입니다.' : (test && !test(v) ? msg : '');
+    fe(i, bad); return !bad;
+  }
+  function save() {
     var ok = true; function chk(r) { if (!r) ok = false; }
+    var biz = me.kind === 'biz';
     chk(req('name'));
-    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z .'-]*$/.test(v); }, '영문 이름은 영문자로 적어 주십시오.'));
-    if (me.kind === 'biz') chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
-    else chk(req('pccc', function (v) { return /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
-    chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오.'));
+    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z0-9 .,'&-]*$/.test(v); }, '영문이름은 영문자로 적어 주십시오.'));
+    chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9~11자리로 적어 주십시오.'));
     var em = $('#email'), ev = em.value.trim(), eb = ev && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev) ? '이메일 주소 모양이 맞지 않습니다.' : '';
-    UI.fieldError(em, eb); if (eb) ok = false;
+    fe(em, eb); if (eb) ok = false;
+    if (biz) chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
+    else chk(req('pccc', function (v) { return /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
     chk(req('zip', function (v) { return /^\d{5}$/.test(v); }, '우편번호는 숫자 5자리입니다.'));
     chk(req('addr'));
     if (!ok) { var first = $('[aria-invalid="true"]', $('#f')); if (first) first.focus(); return; }
-    me.name = $('#name').value.trim(); me.nameEn = $('#nameEn').value.trim().toUpperCase();
-    if (me.kind === 'biz') { me.bizNo = $('#bizNo').value.trim(); me.manager = $('#manager').value.trim(); }
-    else me.pccc = $('#pccc').value.trim().toUpperCase();
-    me.phone = $('#phone').value.trim(); me.email = ev; me.zip = $('#zip').value.trim(); me.addr = $('#addr').value.trim();
-    me.shops = $$('input[name=shop]:checked').map(function (c) { return c.value; });
-    me.smsOk = $('#smsOk').checked;
-    PW.save(); UI.toast('회원정보를 저장했습니다.');
+    var patch = { name: $('#name').value.trim(), nameEn: $('#nameEn').value.trim().toUpperCase(), email: ev, zip: $('#zip').value.trim(), addr: $('#addr').value.trim(),
+      shops: $$('input[name=shop]:checked').map(function (c) { return c.value; }), smsOk: $('#smsOk').checked, kakaoOk: $('#smsOk').checked };
+    if ($('#phone').value.trim() !== me.phone) patch.phone = $('#phone').value.trim();
+    if (biz) {
+      patch.bizNo = $('#bizNo').value.trim(); patch.manager = $('#manager').value.trim(); patch.bizNameEn = $('#bizNameEn').value.trim(); patch.bizAddrEn = $('#bizAddrEn').value.trim(); patch.taxEmail = $('#taxEmail').value.trim();
+      var f = $('#bizFile').files && $('#bizFile').files[0]; if (f) patch.bizFile = f.name;
+    } else patch.pccc = $('#pccc').value.trim().toUpperCase();
+    var r;
+    if (PW.updateMember) r = PW.updateMember(me.id, patch, '회원');
+    else { Object.keys(patch).forEach(function (k) { me[k] = patch[k]; }); PW.save(); r = { ok: true }; }
+    if (!r.ok) { UI.toast('저장하지 못했습니다. ' + (r.why || '')); if (/휴대폰/.test(r.why || '')) fe($('#phone'), r.why); return; }
+    render(); UI.refreshHeader(); UI.toast('회원정보를 수정했습니다.');
+  }
+  $('#f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!$('#smsOk').checked) {
+      var m = UI.modal('수신동의', '<p>수신동의를 끄면 무게측정·출고완료 문자를 받지 못합니다. 그래도 수정하시겠습니까?</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="smsGo">정보수정</button></div>');
+      $('#smsGo', m).addEventListener('click', function () { m.close(); save(); }); return;
+    }
+    save();
   });
 
-  summary(); render();
+  /* 비밀번호 변경 */
+  $('#f').addEventListener('click', function (e) {
+    if (!e.target.closest('#pwBtn')) return;
+    var m = UI.modal('비밀번호 변경', '<div class="form-grid">' +
+      '<div class="f f--12"><label for="pwOld">기존 비밀번호</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
+      '<div class="f f--12"><label for="pwNew">새 비밀번호</label><input type="password" id="pwNew" autocomplete="new-password"><small>6~20자</small></div>' +
+      '<div class="f f--12"><label for="pwNew2">새 비밀번호 확인</label><input type="password" id="pwNew2" autocomplete="new-password"></div></div>' +
+      '<div class="actions" style="justify-content:center"><button type="button" class="btn btn--sm" id="pwGo">변경</button><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
+    $('#pwGo', m).addEventListener('click', function () {
+      var o = $('#pwOld', m), n = $('#pwNew', m), n2 = $('#pwNew2', m);
+      UI.fieldError(o, ''); UI.fieldError(n, ''); UI.fieldError(n2, '');
+      if (n.value.length < 6 || n.value.length > 20) { UI.fieldError(n, '새 비밀번호는 6~20자로 적어 주십시오'); n.focus(); return; }
+      if (n.value !== n2.value) { UI.fieldError(n2, '새 비밀번호와 확인이 다릅니다'); n2.focus(); return; }
+      if (o.value && o.value === n.value) { UI.fieldError(n, '기존에 사용 중인 비밀번호입니다'); n.focus(); return; }
+      var r = PW.changePassword ? PW.changePassword(me.id, o.value, n.value) : { ok: false, why: '비밀번호 변경은 준비 중입니다' };
+      if (!r.ok) { UI.fieldError(/현재|기존/.test(r.why || '') ? o : n, r.why || '변경하지 못했습니다'); return; }
+      m.close(); UI.toast('비밀번호를 변경했습니다.');
+    });
+  });
+
+  /* 탈퇴 */
+  $('#leave').addEventListener('click', function () {
+    var m = UI.modal('탈퇴하기', '<p style="font-size:14px;line-height:1.7">탈퇴를 신청하면 먼저 로그인이 불가능해지고, 관리자가 확인한 뒤 최종 탈퇴 처리됩니다. 최종 탈퇴 뒤에는 개인정보가 삭제됩니다. 최종 탈퇴 전에는 고객센터에 문의하여 탈퇴를 취소할 수 있습니다.</p>' +
+      '<div class="form-grid" style="margin-top:12px"><div class="f f--12"><label for="lvWhy">탈퇴 사유</label><input type="text" id="lvWhy" maxlength="100"></div></div>' +
+      '<p class="err" id="lvErr" style="color:#C62828;font-size:13.5px;margin-top:8px" hidden></p>' +
+      '<div class="actions" style="justify-content:center"><button type="button" class="btn btn--sm btn--danger" id="lvGo">탈퇴하기</button><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
+    $('#lvGo', m).addEventListener('click', function () {
+      var r = PW.withdraw ? PW.withdraw(me.id, $('#lvWhy', m).value.trim()) : { ok: false, why: '탈퇴는 고객센터로 문의해 주십시오' };
+      if (!r.ok) { var p = $('#lvErr', m); p.textContent = r.why || '탈퇴하지 못했습니다'; p.hidden = false; return; }
+      m.close(); PW.logout(); UI.toast('탈퇴를 신청했습니다.'); setTimeout(function () { location.href = 'index.html'; }, 900);
+    });
+  });
+  $('#f').addEventListener('change', function (e) { if (e.target.id === 'bizFile' && e.target.files[0]) $('#bizFileName').textContent = '고른 파일 : ' + e.target.files[0].name + ' (정보수정을 누르면 저장됩니다)'; });
+
+  render();
 })();

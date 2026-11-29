@@ -10,7 +10,7 @@
   var tab = ({ ret: 'ret', use: 'use' })[UI.qs('tab')] || 'req';
   var uCrit = { kind: '', from: '', to: '' };
 
-  var banks = (PW.db.settings.banks || []).filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return b.bank + ' ' + b.no + ' (' + b.holder + ')'; });
+  var banks = (PW.db.settings.banks || []).filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return b.bank + ' ' + b.no + ' ' + b.holder; });
   if (!banks.length) banks = [PW.db.settings.company.bank];
   $('#bankSel').innerHTML = banks.map(function (b) { return '<option>' + E(b) + '</option>'; }).join('');
   $('#who').value = me0.name; $('#payDate').value = PW.today(); $('#rHolder').value = me0.name;
