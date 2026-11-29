@@ -1,3 +1,5 @@
 .env
 *.log
 node_modules/
+기획/참고캡처/
+기획/참고분석/
