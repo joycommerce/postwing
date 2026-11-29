@@ -162,3 +162,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;
 .rack.used{background:var(--tint);border-color:color-mix(in srgb,var(--accent) 40%,#fff)}
 .rack em{position:absolute;right:8px;top:8px;font-style:normal;background:var(--accent);color:#fff;border-radius:99px;font-size:11px;padding:0 7px;font-weight:700}
 @media (max-width:900px){.packgrid{grid-template-columns:1fr}.side__link{margin:0}}
+
+.inq{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.inq:last-child{border-bottom:0}

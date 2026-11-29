@@ -60,6 +60,7 @@ function counts() {
     ship: by('PAID').length + by('OUT_READY').length,
     quote: by('BUY_QUOTE').length, err: by('ERR_IN').length + by('HOLD').length,
     chat: d.chats.filter(c => c.from === 'member' && !c.read).length,
+    inq: PW.openInquiries().length,
   };
 }
 function render() {
@@ -92,6 +93,7 @@ function viewHome() {
     c.unpaid.length && [c.unpaid.length + '건', `결제 대기 ${won(due)} — 입금 확인`, '#/pay'],
     c.ship && [c.ship + '건', '결제 끝남 — 국내 운송장 넣고 출고', '#/ship'],
     c.chat && [c.chat + '건', '주문 문의 — 답변', '#/orders'],
+    c.inq && [c.inq + '건', '1:1 문의 — 답변', '#/members'],
   ].filter(Boolean);
   const inToday = d.packages.filter(p => p.at.startsWith(t)).length, outToday = d.orders.filter(o => o.shippedAt.startsWith(t)).length;
   const sales = d.payments.filter(p => p.at.slice(0, 7) === t.slice(0, 7)).reduce((s, p) => s + p.amount, 0);
@@ -139,7 +141,7 @@ function viewOrders() {
           <td><input type="checkbox" data-sel="${o.id}" ${ui.sel.has(o.id) ? 'checked' : ''}></td>
           <td class="mono">${esc(o.id)}${n ? ` <span class="tag bad" title="안 읽은 주문 문의">문의 ${n}</span>` : ''}</td>
           <td class="muted">${esc(o.created.slice(5, 10))}</td><td>${mname(o)}</td>
-          <td>${o.type === 'buy' ? '<span class="tag gray">구매</span> ' : ''}${esc(method(o))}</td>
+          <td>${o.type === 'buy' ? '<span class="tag gray">구매</span> ' : ''}${esc(method(o))}${PW.destText(o) ? ` <span class="tag" title="${esc(PW.destText(o))}">${esc(PW.DEST[o.dest.type])}</span>` : ''}</td>
           <td>${esc(o.items[0]?.name)}${o.items.length > 1 ? ` <span class="muted">외 ${o.items.length - 1}</span>` : ''}</td>
           <td>${PW.arrived(o)}/${o.items.length}${o.rack ? ` <span class="muted mono">${esc(o.rack)}</span>` : ''}</td>
           <td class="muted" title="${esc(ad.join(', '))}">${ad.length ? esc(ad[0]) + (ad.length > 1 ? ' 외 ' + (ad.length - 1) : '') : ''}</td>
@@ -199,6 +201,7 @@ function openOrder(id, keep) {
     <dl class="dl">
       <dt>회원</dt><dd>${esc(m.name)} · <span class="mono">${esc(m.box)}</span> · 예치금 ${won(m.balance)} · ${o.autoPay ? '자동결제' : '수동결제'}</dd>
       <dt>운송</dt><dd>${esc(PW.center(o.centerId)?.name)} → ${esc(method(o))}${o.prevOrderIds.length ? ` · 이전 주문 ${o.prevOrderIds.join(', ')}` : ''}</dd>
+      ${PW.destText(o) ? `<dt>받을 곳</dt><dd><b>${esc(PW.destText(o))}</b>${o.dest.memo ? ` <span class="muted">· ${esc(o.dest.memo)}</span>` : ''}</dd>` : ''}
       <dt>수취인</dt><dd>${esc(r.nameKo)} ${r.nameEn ? `(${esc(r.nameEn)})` : ''} · ${esc(r.phone)}</dd>
       <dt>주소</dt><dd>${esc(r.zip)} ${esc(r.addr)}${r.memo ? ` <span class="muted">· ${esc(r.memo)}</span>` : ''}</dd>
       <dt>통관</dt><dd class="mono">${r.kind === 'biz' ? '사업자 ' + esc(r.bizNo) : esc(r.pccc) || '<span class="tag bad">통관부호 없음</span>'}</dd>
@@ -313,7 +316,7 @@ function viewInbound() {
     <div class="tablewrap"><table><thead><tr><th>입고</th><th>송장번호</th><th>사서함 표기</th><th class="num">무게</th><th>랙</th><th>메모</th><th>회원</th><th>붙일 주문</th><th></th></tr></thead>
     <tbody>${open.map(n => {
       const m = PW.member(n.memberId), os = m ? PW.myOrders(m.id).filter(o => ['REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED', 'TEMP'].includes(o.status)) : [];
-      return `<tr><td class="muted">${esc(n.at.slice(5))}</td><td class="mono">${esc(n.tracking)}</td><td class="mono">${esc(n.box) || '<span class="muted">없음</span>'}</td><td class="num">${n.weight}kg</td><td class="mono">${esc(n.rack)}</td><td class="muted">${esc(n.memo)}</td>
+      return `<tr><td class="muted">${esc(n.at.slice(5))}</td><td class="mono">${esc(n.tracking)}</td><td class="mono">${esc(n.box) || '<span class="muted">없음</span>'}</td><td class="num">${n.weight}kg</td><td class="mono">${esc(n.rack)}</td><td class="muted">${esc(n.memo)}${n.claim ? ` <span class="tag warn">${esc(PW.member(n.claim.memberId)?.name)} 회원이 자기 것이라고 신청</span>` : ''}</td>
         <td><select data-nd-m="${n.id}"><option value="">회원 지정…</option>${mopts.replace(`value="${n.memberId}"`, `value="${n.memberId}" selected`)}</select></td>
         <td>${m ? `<select data-nd-o="${n.id}"><option value="">주문 고르기…</option>${os.map(o => `<option value="${o.id}">${o.id} ${esc(o.items[0]?.name)} (${st(o.status)})</option>`).join('')}</select>` : ''}</td>
         <td><button class="btn sm sub" data-nd-x="${n.id}">폐기</button></td></tr>`;
@@ -425,7 +428,7 @@ function viewShip() {
   return `
   <div class="card"><h2>출고할 주문 ${list.length}건 <span class="sub">국내 운송장 번호를 넣고 출고 완료</span></h2>
     ${list.length ? `<div class="tablewrap"><table><thead><tr><th>주문번호</th><th>회원</th><th>받는 곳</th><th class="num">박스·무게</th><th>상태</th><th>택배사</th><th>운송장번호</th><th></th></tr></thead><tbody>${list.map(o => `<tr>
-      <td><a href="#" data-open="${o.id}" class="mono">${o.id}</a></td><td>${mname(o)}</td><td class="muted">${esc(o.receiver.addr)}</td>
+      <td><a href="#" data-open="${o.id}" class="mono">${o.id}</a></td><td>${mname(o)}</td><td class="muted">${PW.destText(o) ? `<span class="tag">${esc(PW.destText(o))}</span> ` : ''}${esc(o.receiver.addr)}</td>
       <td class="num">${o.boxes.length}박스 · ${o.boxes.reduce((s, b) => s + (+b.w || 0), 0).toFixed(1)}kg</td><td>${stTag(o.status)}</td>
       <td><select data-kc="${o.id}">${PW.KR_CARRIERS.map(c => `<option ${c === o.krCarrier ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
       <td><input class="mono w" data-kt="${o.id}" value="${esc(o.krTracking)}" placeholder="운송장번호"></td>
@@ -457,7 +460,9 @@ after.ship = () => {
 /* ---------- 회원 ---------- */
 function viewMembers() {
   const d = db(), q = norm(ui.mq), rows = d.members.filter(m => !q || [m.box, m.name, m.phone, m.pccc, m.loginId].some(v => norm(v).includes(q)));
-  return `<div class="card">
+  const inq = PW.openInquiries();
+  return `${inq.length ? `<div class="card"><h2>답변 기다리는 1:1 문의 ${inq.length}건</h2>${inq.map(x => `<form class="inq" data-inq="${x.member.id}|${x.q.id}"><p><b>${esc(x.q.title || x.q.cat)}</b> <span class="muted">${esc(x.member.name)} · ${esc((x.q.at || '').slice(5))}${x.q.cat ? ' · ' + esc(x.q.cat) : ''}</span></p><p>${esc(x.q.text)}</p><div class="inline"><input name="a" placeholder="답변" required style="flex:1;width:auto"><button class="btn sm">답변 보내기</button></div></form>`).join('')}</div>` : ''}
+  <div class="card">
     <div class="toolbar"><h2 style="margin:0">회원 ${d.members.length}명</h2><input type="search" id="mq" placeholder="사서함·이름·전화" value="${esc(ui.mq)}"></div>
     <div class="tablewrap"><table><thead><tr><th>사서함</th><th>이름</th><th>등급</th><th>전화</th><th>통관부호</th><th class="num">진행 중</th><th class="num">출고 누계</th><th class="num">예치금</th><th>가입일</th></tr></thead>
     <tbody>${rows.map(m => { const os = PW.myOrders(m.id), g = d.settings.grades.find(x => x.no === m.grade);
@@ -467,6 +472,7 @@ function viewMembers() {
 after.members = () => {
   const q = $('#mq'); q.oninput = () => { ui.mq = q.value; const p = q.selectionStart; render(); const n = $('#mq'); n.focus(); n.setSelectionRange(p, p); };
   $$('[data-member]').forEach(tr => tr.onclick = () => openMember(tr.dataset.member));
+  $$('[data-inq]').forEach(f => f.onsubmit = e => { e.preventDefault(); const [m, q] = f.dataset.inq.split('|'); if (PW.answerInquiry(m, q, f.a.value.trim())) toast('답변 보냄'); });
 };
 function openMember(id) {
   const m = PW.member(id), d = db(), led = d.ledger.filter(l => l.memberId === id).reverse(), os = PW.myOrders(id);
@@ -518,6 +524,8 @@ function viewSettings() {
           <td class="muted">${r.methodId === 'LCL' ? '0.5cbm' : '2.4kg·40×30×20'} → ${won(PW.calcFee({ centerId: r.centerId, methodId: r.methodId, boxes: ex }).ship)}</td></tr>`; }).join('')}</tbody></table>
       <div class="form" style="margin-top:14px"><label>위안 환율(원)<input type="number" name="fx" value="${s.fx.CNY}"></label><button class="btn">저장</button></div></form>
       <p class="hint">요금을 바꿔도 이미 청구한 주문은 그대로이고, 앞으로 청구하는 건부터 새 요금을 씁니다.</p>
+      <h2 style="margin-top:22px">출항 일정 <span class="sub">고객 사이트 배송 안내에 그대로 보입니다</span></h2>
+      <form id="schForm"><table><tbody>${s.schedule.map((x, i) => `<tr><td>${PW.METHODS[x.methodId].name}</td><td>${['일', '월', '화', '수', '목', '금', '토'].map((w, n) => `<label class="chk"><input type="checkbox" name="s${i}_${n}" ${x.days.includes(n) ? 'checked' : ''}> ${w}</label>`).join(' ')}</td></tr>`).join('')}</tbody></table><button class="btn" style="margin-top:10px">저장</button></form>
       <h2 style="margin-top:22px">회원 등급</h2><table><thead><tr><th>등급</th><th>출고 건수</th><th>구매대행 수수료</th></tr></thead><tbody>${s.grades.map(g => `<tr><td>${esc(g.name)}</td><td>${g.from}~${g.to > 9999 ? '' : g.to}건</td><td>${g.buyFee}%</td></tr>`).join('')}</tbody></table>`,
     '부가서비스': () => `<h2>부가서비스</h2><form id="addonForm"><table><thead><tr><th>이름</th><th>요금(원)</th><th>수량마다</th><th>신청서에 보임</th></tr></thead><tbody>${s.addons.map((a, i) => `<tr><td>${esc(a.name)}</td><td><input type="number" name="p${i}" value="${a.price}" style="width:110px"></td><td>${a.perQty ? '예' : ''}</td><td><input type="checkbox" name="k${i}" ${a.pick ? 'checked' : ''}></td></tr>`).join('')}</tbody></table><button class="btn" style="margin-top:12px">저장</button></form>`,
     '알림 문구': () => `<h2>알림 문구 <span class="sub">상태가 바뀔 때 회원에게 나가는 글 · 쓸 수 있는 칸: #{이름} #{주문번호} #{사서함} #{금액} #{택배사} #{운송장}</span></h2>
@@ -535,6 +543,7 @@ after.settings = () => {
   $$('[data-st]').forEach(b => b.onclick = () => { ui.setTab = b.dataset.st; render(); });
   const on = (id, fn) => { const f = $(id); if (f) f.onsubmit = e => { e.preventDefault(); fn(e.target); PW.save(); toast('저장'); }; };
   on('#rateForm', f => { s.rates.forEach((r, i) => ['base', 'per', 'min', 'step'].forEach(k => { const v = +f[k + i].value; if (v > 0 || (k === 'base' && v >= 0)) r[k] = v; })); if (+f.fx.value > 0) s.fx.CNY = +f.fx.value; });
+  on('#schForm', f => s.schedule.forEach((x, i) => (x.days = [0, 1, 2, 3, 4, 5, 6].filter(n => f[`s${i}_${n}`].checked))));
   on('#addonForm', f => s.addons.forEach((a, i) => { a.price = Math.max(0, +f['p' + i].value || 0); a.pick = f['k' + i].checked; }));
   on('#noticeForm', f => Object.keys(s.notices).forEach(k => { s.notices[k].text = f['t_' + k].value; s.notices[k].on = f['o_' + k].checked; }));
   const r = $('#reset'); if (r) r.onclick = () => { if (confirm('지금까지 넣은 자료를 지우고 처음 가짜 자료로 되돌립니다. 고객 사이트 쪽 자료도 함께 돌아갑니다.')) { PW.reset(); toast('처음 상태로 되돌림'); } };

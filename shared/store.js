@@ -65,12 +65,21 @@
     var d = null;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
     if (!d || d.v !== 2) { d = seed(); localStorage.setItem(KEY, JSON.stringify(d)); }
+    // 예전에 저장된 자료에 나중에 생긴 칸 채우기
+    if (!d.settings.schedule) d.settings.schedule = defaultSchedule();
+    d.members.forEach(function (m) { m.addrBook = m.addrBook || []; m.inquiries = m.inquiries || []; });
+    d.orders.forEach(function (o) { if (o.dest === undefined) o.dest = null; });
     PW.db = d; return d;
   };
   PW.save = function () { PW.db.rev = (PW.db.rev || 0) + 1; localStorage.setItem(KEY, JSON.stringify(PW.db)); emit(); };
   PW.reset = function () { localStorage.removeItem(KEY); PW.load(); emit(); };
   // 다른 탭(고객 ↔ 관리자)이 저장하면 다시 읽음
   if (root.addEventListener) root.addEventListener('storage', function (e) { if (e.key === KEY) { PW.load(); emit(); } });
+
+  function defaultSchedule() { return [{ methodId: 'SEA', days: [2, 4, 6] }, { methodId: 'AIR', days: [1, 2, 3, 4, 5] }, { methodId: 'LCL', days: [5] }]; }
+  /* 받을 곳 종류: 로켓그로스·네이버 N배송 창고로 바로 보내는 직출고가 포스트윙의 차별점 */
+  PW.DEST = { HOME: '일반 배송지', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL 창고' };
+  PW.destText = function (o) { var d = o.dest; if (!d || !d.type || d.type === 'HOME') return ''; return PW.DEST[d.type] + (d.centerName ? ' ' + d.centerName : '') + (d.bookingDate ? ' · 입고예약 ' + d.bookingDate : ''); };
 
   /* ================= 찾기 ================= */
   PW.member = function (id) { return PW.db.members.filter(function (m) { return m.id === id; })[0]; };
@@ -102,7 +111,8 @@
   PW.register = function (f) {
     var db = PW.db; db.seq.box += 1;
     var m = { id: uid('m'), loginId: f.loginId, box: 'PW' + db.seq.box, name: f.name, nameEn: f.nameEn || '', phone: f.phone || '', email: f.email || '',
-      kind: f.kind || 'person', bizNo: f.bizNo || '', pccc: (f.pccc || '').toUpperCase(), zip: f.zip || '', addr: f.addr || '', grade: 1, balance: 0, point: 0, joined: PW.now(), addrBook: [] };
+      kind: f.kind || 'person', bizNo: f.bizNo || '', pccc: (f.pccc || '').toUpperCase(), zip: f.zip || '', addr: f.addr || '', grade: 1, balance: 0, point: 0, joined: PW.now(), addrBook: [], inquiries: [],
+      manager: f.manager || '', shops: f.shops || [], smsOk: f.smsOk !== false };
     db.members.push(m); PW.save(); return m;
   };
 
@@ -141,7 +151,7 @@
   function notify(o, tpl, extra) {
     var t = PW.db.settings.notices[tpl]; if (!t || !t.on) return;
     var m = PW.member(o.memberId) || {};
-    var text = t.text.replace(/#\{(\w+)\}/g, function (_, k) {
+    var text = t.text.replace(/#\{([^}]+)\}/g, function (_, k) {
       return ({ 이름: m.name, 주문번호: o.id, 사서함: m.box, 금액: PW.won(extra && extra.amount), 운송장: o.krTracking, 택배사: o.krCarrier })[k] || '';
     });
     PW.db.notices.push({ id: uid('n'), at: PW.now(), memberId: o.memberId, orderId: o.id, tpl: tpl, text: text, read: false });
@@ -157,7 +167,7 @@
       type: type, memberId: draft.memberId, centerId: draft.centerId || db.settings.centers[0].id, methodId: draft.methodId || 'SEA',
       status: type === 'buy' ? 'BUY_QUOTE' : submit ? 'REQ' : 'TEMP',
       receiver: draft.receiver || {}, items: (draft.items || []).map(function (i) { var c = clone(i); c.state = c.state || 'WAIT'; return c; }),
-      addons: draft.addons || [], centerMemo: draft.centerMemo || '', adminMemo: '', autoPay: !!draft.autoPay, coupon: draft.coupon || '',
+      addons: draft.addons || [], centerMemo: draft.centerMemo || '', adminMemo: '', autoPay: !!draft.autoPay, coupon: draft.coupon || '', dest: draft.dest || null,
       boxes: [], charges: [], fees: { ship: 0, addon: 0, extra: 0, total: 0 }, rack: '', photos: [],
       krCarrier: '', krTracking: '', subTrackings: [], prevOrderIds: [], created: PW.now(), updated: PW.now(), shippedAt: '', log: []
     };
@@ -287,6 +297,10 @@
     var r = { id: uid('d'), at: PW.now(), memberId: memberId, amount: Math.round(+amount || 0), depositor: depositor || (PW.member(memberId) || {}).name, state: 'WAIT', doneAt: '' };
     PW.db.depositReqs.push(r); PW.save(); return r;
   };
+  PW.cancelDeposit = function (reqId) { var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false; r.state = 'CANCEL'; r.doneAt = PW.now(); PW.save(); return true; };
+  /* 1:1 문의 답변 (회원 inquiries[{id,at,cat,title,text,answer,answeredAt}]) */
+  PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); PW.save(); return true; };
+  PW.openInquiries = function () { var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (!q.answer) out.push({ member: m, q: q }); }); }); return out; };
   PW.confirmDeposit = function (reqId, actor) {
     var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false;
     r.state = 'DONE'; r.doneAt = PW.now(); ledger(PW.member(r.memberId), 'CHARGE', r.amount, null, '무통장 입금 확인 (' + (actor || '관리자') + ')');
@@ -402,7 +416,8 @@
         ERR_IN:    { on: true, text: '[포스트윙] 주문 #{주문번호} 입고 상품에 확인할 점이 있습니다. 주문 문의를 봐 주십시오.' },
         BUY_PAY_WAIT: { on: true, text: '[포스트윙] 구매대행 #{주문번호} 견적 #{금액} 결제를 기다립니다.' }
       },
-      workers: ['관리자', '王芳', '李强']
+      workers: ['관리자', '王芳', '李强'],
+      schedule: defaultSchedule()
     };
     var members = [
       mem('m1', 'test1', 1001, '김민지', 'KIM MINJI', '010-2381-4402', 'P230011223344', '04001', '서울 마포구 월드컵북로 12, 302호', 1, 50000),
@@ -413,7 +428,7 @@
     ];
     function mem(id, loginId, box, name, nameEn, phone, pccc, zip, addr, grade, balance, kind, bizNo) {
       return { id: id, loginId: loginId, box: 'PW' + box, name: name, nameEn: nameEn, phone: phone, email: '', kind: kind || 'person', bizNo: bizNo || '', pccc: pccc, zip: zip, addr: addr,
-        grade: grade, balance: balance, point: 0, joined: ago(20 + box % 30), addrBook: [] };
+        grade: grade, balance: balance, point: 0, joined: ago(20 + box % 30), addrBook: [], inquiries: [] };
     }
     var db = { v: 2, rev: 0, settings: settings, members: members, orders: [], packages: [], nodata: [], payments: [], ledger: [], depositReqs: [], chats: [], notices: [], racks: [], merged: [], seq: { order: 0, box: 1005 } };
     ['A', 'B', 'C'].forEach(function (z) { for (var i = 1; i <= 8; i++) db.racks.push({ code: z + '-' + String(i).padStart(3, '0'), centerId: 'WH', kind: z === 'C' ? '노데이타' : '일반', size: i <= 4 ? '소' : i <= 6 ? '중' : '대' }); });
@@ -439,6 +454,7 @@
     // 2) 결제완료 → 출고 기다림 (사업자, 박스 2개)
     var b = mk('m3', 6, 'SEA', [['ZT7738291044', '수납 바구니 (대)', 'Storage basket L', 12, 32, '1688', '中通(ZTO)', '생활용품'], ['ZT7738291052', '원목 트레이', 'Wood tray', 6, 45, '1688', '中通(ZTO)', '주방용품']], [{ code: 'REPACK' }], { autoPay: true });
     scan(4, 'ZT7738291044', 4.1, 'B-005'); scan(4, 'ZT7738291052', 4.0, 'B-005');
+    PW.order(b).dest = { type: 'ROCKET', centerName: '인천26센터', bookingDate: realNow().slice(0, 10), barcodeFile: '', memo: '쿠팡 바코드 부착' };
     clock = ago(2, 10); PW.startPack(b, '王芳'); PW.addCharge(b, { type: 'SHIP', boxes: [{ w: 4.4, l: 60, wd: 45, h: 40 }, { w: 4.0, l: 50, wd: 40, h: 30 }], actor: '王芳' });
     // 3) 결제대기 (수동결제, 예치금 없음)
     var c = mk('m2', 5, 'AIR', [['YT5520391877', '블루투스 키보드', 'Bluetooth keyboard', 1, 159, 'JD', '圆通(YTO)', '전자기기']], []);
