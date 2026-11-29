@@ -272,10 +272,10 @@
   /* ================= 도서산간·택배 추가비용 ================= */
   PW.islandFee = function (zip) {
     var z = String(zip || '').replace(/\D/g, '').slice(0, 5); if (z.length < 5) return null;
-    var hit = S().island.filter(function (r) { return z >= r.zip && z <= (r.zipTo || r.zip); })[0];
+    var hit = (S().island || []).filter(function (r) { return z >= r.zip && z <= (r.zipTo || r.zip); })[0];
     return hit ? { fee: +hit.fee, region: hit.region } : null;
   };
-  function lookup(kind, v) { var r = S().parcelExtra.filter(function (x) { return x.kind === kind && v >= x.from && v < x.to; })[0]; return r ? +r.fee : 0; }
+  function lookup(kind, v) { var r = (S().parcelExtra || []).filter(function (x) { return x.kind === kind && v >= x.from && v < x.to; })[0]; return r ? +r.fee : 0; }
   /* 박스 하나의 택배 추가비용. 경동(화물) 조건: 3변 합 160 초과 또는 20kg 초과 또는 한 변 100 이상 */
   PW.parcelExtra = function (b) {
     var w = +b.w || 0, sum = (+b.l || 0) + (+b.wd || 0) + (+b.h || 0), side = Math.max(+b.l || 0, +b.wd || 0, +b.h || 0);

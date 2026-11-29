@@ -305,6 +305,45 @@
     PW.save(); return { ok: true };
   };
 
+  /* 재고 상품 줄 고치기. patch: {name, nameEn, barcode, qty, price, tracking, carrier, category, color, size, img, memo}
+     재고신청 단계에서는 전부, 입고 뒤에는 이름·바코드·메모 같은 글자 칸만(수량·송장은 관리자 PW.adjustStock 으로) */
+  PW.updateStock = function (stockOrderId, itemIdx, patch, actor) {
+    var s = PW.order(stockOrderId), it = s && s.items[itemIdx]; patch = patch || {};
+    if (!s || s.type !== 'stock' || !it) return fail('재고 상품 없음');
+    var early = s.status === 'STOCK_REQ' && it.state === 'WAIT';
+    var free = ['name', 'nameEn', 'barcode', 'category', 'color', 'size', 'img', 'memo', 'price'], lock = ['qty', 'tracking', 'carrier'], changed = [];
+    for (var i = 0; i < lock.length; i++) if (patch[lock[i]] !== undefined && String(patch[lock[i]]) !== String(it[lock[i]] == null ? '' : it[lock[i]]) && !early) return fail('입고된 재고는 수량·송장번호를 바꿀 수 없습니다. 고객센터에 문의해 주십시오');
+    if (patch.tracking !== undefined && PW.norm(patch.tracking) !== PW.norm(it.tracking) && String(patch.tracking).trim()) { var hit = PW.findByTracking(patch.tracking); if (hit && hit.item !== it) return fail('다른 주문(' + hit.order.id + ')에 이미 있는 송장번호입니다'); }
+    free.concat(lock).forEach(function (k) {
+      if (patch[k] === undefined) return;
+      var v = k === 'qty' ? Math.max(1, Math.floor(+patch[k] || 1)) : k === 'price' ? (+patch[k] || 0) : String(patch[k]).trim();
+      if (String(it[k] == null ? '' : it[k]) === String(v)) return;
+      changed.push(k + ' ' + (it[k] == null || it[k] === '' ? '없음' : it[k]) + ' → ' + (v === '' ? '없음' : v)); it[k] = v;
+      if (k === 'qty') it.remain = v;
+    });
+    if (!changed.length) return { ok: true };
+    var text = '재고 상품 수정 (' + (it.name || it.nameEn || '') + '): ' + changed.join(', ');
+    U().log(s, actor || '회원', text); itemLog(it, actor || '회원', text);
+    if (early && it.tracking) U().linkNodata(s, it);
+    recalc(s, actor || '회원'); PW.save(); return { ok: true };
+  };
+  /* 재고 삭제(재고신청 단계에서만). itemIdx 가 숫자면 그 줄만(마지막 한 줄이면 신청 전체), 'all'·없음이면 신청 전체 */
+  PW.deleteStock = function (stockOrderId, itemIdx, actor) {
+    var s = PW.order(stockOrderId); if (!s || s.type !== 'stock') return fail('재고 주문이 아닙니다');
+    if (s.status !== 'STOCK_REQ') return fail('재고신청 단계에서만 지울 수 있습니다');
+    var whole = itemIdx == null || itemIdx === 'all' || itemIdx === '' || (s.items.length < 2 && s.items[+itemIdx]);
+    if (whole) {
+      if (s.items.some(function (i) { return i.state !== 'WAIT'; })) return fail('이미 도착한 상품이 있어 지울 수 없습니다');
+      U().log(s, actor || '회원', '재고 신청 삭제'); s.deletedAt = PW.now(); s.deletedBy = actor || '회원';
+      PW.db.orders = PW.db.orders.filter(function (x) { return x !== s; }); PW.db.deleted = (PW.db.deleted || []).concat([s]);
+      PW.save(); return { ok: true, all: true };
+    }
+    var it = s.items[+itemIdx]; if (!it) return fail('재고 상품 없음');
+    if (it.state !== 'WAIT') return fail('이미 도착한 상품은 지울 수 없습니다');
+    s.items.splice(+itemIdx, 1); U().log(s, actor || '회원', '재고 상품 삭제: ' + (it.name || it.nameEn || '')); recalc(s, actor || '회원');
+    PW.save(); return { ok: true, all: false };
+  };
+
   /* ================= 고객이 고칠 수 있는 범위 ================= */
   PW.canCustomerEdit = function (o) {
     var st = o && o.status;

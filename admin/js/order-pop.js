@@ -26,6 +26,11 @@
     const ord = o || (p.orderId && PW.order(p.orderId)) || null, kind = ord ? '일반' : '노데이터', cid = ord ? ord.centerId : p.centerId;
     const r = PW.freeRack(cid, size, kind); if (!r) return { ok: false, why: kind + '용 빈 랙이 없습니다 (크기 ' + size + ')' };
     const before = ord ? ord.rack : p.rack;
+    if (PW.setRack) {   // 랙관리(설정)의 랙 기록에 남게 그쪽 함수로 넣음
+      const x = PW.setRack(ord ? { orderId: ord.id } : { tracking: p.tracking }, r.code, actor); if (x && x.ok === false) return x;
+      db.packages.forEach(k => { if (k === p || (ord && k.orderId === ord.id && (!k.rack || k.rack === before))) k.rack = r.code; });
+      PW.save(); return { ok: true, rack: r.code };
+    }
     if (ord) { ord.items.forEach(i => { if (i.state === 'ARRIVED' && (!i.rack || i.rack === before)) i.rack = r.code; }); ord.rack = r.code; PW._.log(ord, actor || '관리자', '랙지정 / 랙번호 : ' + (before || '') + ' → ' + r.code + ' (' + size + ')'); db.packages.forEach(x => { if (x.orderId === ord.id && (!x.rack || x.rack === before)) x.rack = r.code; }); }
     if (p) p.rack = r.code;
     if (!ord) db.nodata.forEach(x => { if (PW.norm(x.tracking) === n) x.rack = r.code; });
@@ -937,8 +942,9 @@
       $$('[data-del]', body).forEach(b => (b.onclick = () => { if (!confirm('삭제하시겠습니까?')) return; PW.db.chats = PW.db.chats.filter(c => c.id !== b.dataset.del); PW.save(); draw($('[data-sms]', body).value); }));
       $('[data-save]', body).onclick = () => {
         const t = $('[data-text]', body).value.trim(), sv = $('[data-sms]', body).value; if (!t) return ADM.toast('내용을 입력해 주십시오', true);
-        draft = ''; PW.addChat(id, 'admin', t); const last = PW.chats(id).slice(-1)[0]; if (last) last.by = ADM.ME;
-        if (sv === 'Y') sendSms(PW.order(id), 'CHAT', '[포스트윙] 주문 ' + id + ' 문의에 답변이 등록되었습니다.'); else PW.save();
+        draft = ''; const n0 = PW.db.notices.length;
+        withSms(sv === 'Y', () => PW.addChat(id, 'admin', t)); const last = PW.chats(id).slice(-1)[0]; if (last) last.by = ADM.ME;   // 알림 확장이 답변 알림을 맡고 있으면 그쪽에서 나감
+        if (sv === 'Y' && PW.db.notices.length === n0) sendSms(PW.order(id), 'CHAT', '[포스트윙] 주문 ' + id + ' 문의에 답변이 등록되었습니다.'); else PW.save();
         ADM.toast('전송했습니다'); draw(sv);
       };
     }
@@ -1017,7 +1023,8 @@
       $('[data-init]', body).onclick = () => {
         if (!cur) return ADM.toast('지정된 랙이 없습니다');
         if (!confirm('랙번호를 초기화하시겠습니까?')) return;
-        if (ord && (isOrder || ord.rack === cur)) { ord.items.forEach(i => { if (i.rack === cur) i.rack = ''; }); if (ord.rack === cur) ord.rack = ''; PW._.log(ord, ADM.ME, '랙 초기화 / 랙번호 : ' + cur + ' → '); db.packages.forEach(x => { if (x.orderId === ord.id && x.rack === cur) x.rack = ''; }); }
+        if (PW.clearRack) PW.clearRack(ord ? { orderId: ord.id } : { tracking: key }, ADM.ME);
+        if (ord && (isOrder || ord.rack === cur || !ord.rack)) { ord.items.forEach(i => { if (i.rack === cur) i.rack = ''; }); if (ord.rack === cur) ord.rack = ''; if (!PW.clearRack) PW._.log(ord, ADM.ME, '랙 초기화 / 랙번호 : ' + cur + ' → '); db.packages.forEach(x => { if (x.orderId === ord.id && x.rack === cur) x.rack = ''; }); }
         if (p) p.rack = '';
         if (!ord) db.nodata.forEach(x => { if (PW.norm(x.tracking) === n) x.rack = ''; });
         PW.save(); draw();
@@ -1050,7 +1057,7 @@
         ${lastHtml()}
         <div class="op-scanfind"><input type="date" data-from value="${esc(S.from)}" aria-label="시작일" title="시작일"><input type="date" data-to value="${esc(S.to)}" aria-label="종료일" title="종료일"><button class="btn gray" data-find>검색</button><input type="text" data-key class="mono" placeholder="트래킹번호" value="${esc(S.key)}"></div>
         <div class="op-cards">${list.slice(0, 100).map(p => { const o = p.orderId && PW.order(p.orderId), m = !o && p.memberId && PW.member(p.memberId);
-          return `<div class="op-card"><div class="op-card__h">주문번호 : <b class="red">${o ? esc(o.id) + '(' + esc(method(o)) + '-' + ((o.prevOrderIds || []).length > 1 ? '묶음' : '단독') + ')' : '노데이터' + (m ? ' (' + esc(m.box) + ')' : p.box ? ' (' + esc(p.box) + ')' : '')}</b><button class="btn fill red" data-delscan="${esc(p.tracking)}" title="입고스캔 삭제" aria-label="입고스캔 삭제">🗑</button></div>
+          return `<div class="op-card"><div class="op-card__h"><span>주문번호 : <b class="red">${o ? esc(o.id) + '(' + esc(method(o)) + '-' + ((o.prevOrderIds || []).length > 1 ? '묶음' : '단독') + ')' : '노데이터' + (m ? ' (' + esc(m.box) + ')' : p.box ? ' (' + esc(p.box) + ')' : '')}</b></span><button class="btn fill red" data-delscan="${esc(p.tracking)}" title="입고스캔 삭제" aria-label="입고스캔 삭제">🗑</button></div>
             <table class="form op-c"><tr><th>트래킹번호</th><td class="l"><a href="#" class="mono" data-photo="${esc(p.tracking)}">${esc(p.tracking)}</a>${(p.photos || []).length ? ' <span class="muted">실사 ' + p.photos.length + '</span>' : ''}</td></tr><tr><th>수취시간</th><td class="l">${esc(p.at)}</td></tr><tr><th>착불금</th><td class="l red bold">¥${r2(p.cod).toFixed(2)}</td></tr><tr><th>랙번호</th><td class="l bold">${esc(p.rack || (o ? o.rack : '') || '')}</td></tr><tr><th>작업자</th><td class="l">${esc(p.worker || '')}</td></tr></table>
             <div class="modal__foot"><button class="btn fill" data-rack="${esc(p.tracking)}">랙지정</button>${o ? `<button class="btn gray" data-label="${esc(o.id)}">접수라벨</button>` : ''}</div></div>`; }).join('')}</div>`;
       $$('[data-tab]', body).forEach(b => (b.onclick = () => { S.tab = b.dataset.tab; S.last = null; draw(true); }));

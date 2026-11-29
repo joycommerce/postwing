@@ -537,6 +537,10 @@
 
     PW.db = db; // 아래부터는 실제 함수로 흐름을 밟아 자료를 만든다(저장은 마지막에 한 번)
     var realSave = PW.save, realNow = PW.now, clock = null; PW.save = function () {}; PW.now = function () { return clock || realNow(); };
+    // 확장 파일이 쓰는 칸(알림 문구·요율·랙 등)을 먼저 채워야 아래 흐름에서 확장 함수가 멈추지 않는다(되돌리기 때)
+    db.seedOrder2 = true; // 주문 확장의 시험 주문은 기본 주문을 다 만든 뒤(load 의 ensure 차례)에 넣게 잠깐 막아 둠
+    ensures.forEach(function (f) { try { f(db); } catch (e) { console.error(e); } });
+    delete db.seedOrder2;
     function mk(memberId, days, method, items, addons, opt) {
       opt = opt || {}; clock = ago(days, 9, 30);
       var m = PW.member(memberId);
@@ -588,6 +592,6 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=11300140"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=11300147"><\/script>'); });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,63 +1,139 @@
-/* 주문 팝업(order-pop.js) 꾸밈 — 구역 띠 · 입력 칸 · 라벨 인쇄 */
-.op .op-sec{background:var(--tint);border:1px solid #BFD9F6;border-bottom:0;padding:6px 10px;font-weight:700;color:var(--ink);margin-top:14px;display:flex;align-items:center;gap:8px}
+/* 주문 팝업(order-pop.js) 꾸밈 — 아름 팝업과 같은 배치(구역 띠 · 가운데 머리칸 · 분홍 입력칸), 색은 포스트윙 */
+.op{font-size:12.5px}
+.modal__box:has(> .modal__body.op) > .modal__head h3::before{content:"■ "}
+.op .op-sec{background:var(--tint);border:1px solid #9CC4F2;padding:6px 10px;font-weight:700;color:#222;margin-top:18px;display:flex;align-items:center;gap:8px;letter-spacing:.04em}
 .op .op-sec:first-child{margin-top:0}
 .op .op-sec .btn{padding:1px 8px}
-.op table.form th{width:150px;text-align:center}
+.op table.form th{width:17%;text-align:center;background:#FAFAFA;font-weight:700}
 .op table.form td{vertical-align:middle}
-.op .op-info td.op-big,.op .op-big{font-size:14.5px;font-weight:600}
+.op table.form td.l{text-align:left}
+.op table.op-c th{width:22%}
+.op table.op-info td{font-weight:600}
+.op .op-big{font-size:15px;font-weight:600}
+.op .op-big small{font-size:11.5px;font-weight:400}
 .op .op-warn{background:var(--bad-bg);color:var(--bad);border:1px solid #F3B9C0;padding:7px 10px;margin-bottom:10px;font-weight:600}
 .op .op-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .op .op-gap{margin-bottom:4px}
-.op .op-chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600}
+.op .op-chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700}
+.op .op-chk.op-plainlab{font-weight:400}
+.op .op-addon th .op-chk:has(input:not(:checked)){color:#9AA1AE}
 .op input[type=number],.op input[type=text],.op input[type=date],.op select{height:26px}
-.op .op-m{width:110px} .op .op-n{width:58px} .op .op-wide{width:100%}
+.op .op-m{width:150px} .op .op-n{width:58px} .op .op-n2{width:100px} .op .op-wide{width:100%}
 .op textarea{width:100%;resize:vertical}
-.op input:disabled,.op .op-lock{background:#EEF0F4;color:#8A92A3}
-.op input[readonly]{background:#F6F7F9;color:#444;width:84px}
-.op .op-must,.op .op-box input:not([readonly]),.op .op-addon input[type=number]:not(:disabled){background:#FFF3F3;border-color:#F0B4B4}
-.op .op-box input{width:84px}
-.op .op-total{font-size:17px;color:var(--bad)}
-.op .op-thumb{width:54px;height:54px;object-fit:cover;border:1px solid var(--line);display:inline-grid;place-items:center;color:var(--mute);background:#F6F7F9;vertical-align:middle}
-.op table.list td .l{text-align:left}
-.op .modal__foot select{height:28px}
-.op .modal__foot .btn{padding:4px 14px}
+.op input:disabled,.op .op-lock{background:#F1F1F1;color:#8A92A3;border-color:#C9CED8}
+.op input[readonly]{background:#FFF0F0;border-color:#F0B4B4;color:#222;font-weight:700}
+.op .op-must,.op .op-box input{background:#FFF0F0;border-color:#F0B4B4;font-weight:700}
+.op .op-box input{width:92px}
+.op .op-def{font-size:11.5px;color:#333}
+.op .op-thumb{width:100px;height:100px;object-fit:cover;border:0;display:inline-grid;place-items:center;color:#555;background:#fff;vertical-align:middle;font-size:9px;font-weight:700}
+.op table.list .op-thumb{width:64px;height:64px}
+.op .modal__foot{margin-top:16px}
+.op .modal__foot select{height:27px}
+.op .modal__foot .btn{padding:3px 9px;font-size:12.5px}
+.op .modal__foot.op-left{justify-content:flex-start}
 .op .btn.fill.red{background:var(--bad);border-color:var(--bad);color:#fff}
+.op .btn.op-green{background:#3CB31E;border-color:#3CB31E;color:#fff}
+.op .op-x{border:0;background:var(--bad);color:#fff;border-radius:50%;width:17px;height:17px;line-height:15px;padding:0;cursor:pointer;font-weight:700}
+.op .op-star{font-weight:700;margin:10px 0 6px}
+
+/* 밝은 머리칸 표(아름 상품정보·실사·비용정보) */
+.op table.op-plain th{background:#FAFAFA;color:#222;font-weight:700;border:1px solid var(--line2)}
+.op table.op-plain td{border:1px solid var(--line2)}
+.op table.op-plain td.l{text-align:left}
 
 /* 결제 상세 */
-.op .op-charge tr.op-chead th{background:#F1F3F6;color:#222;font-weight:600;border:1px solid var(--line);white-space:normal}
-.op .op-charge td{border:1px solid var(--line2)}
-.op .op-act{width:210px}
+.op .op-charge td{border:1px solid var(--line2);padding:8px}
+.op .op-charge tr.op-chead td{background:#FAFAFA;font-weight:700;text-align:center}
+.op .op-charge td:first-child{width:25%} .op .op-charge td:last-child{width:15%}
+.op .op-payopt{margin:8px 0}
 
-/* 묶음 · 나눔 */
+/* 묶음 · 나눔 · 주문문의 머리 표 */
 .op .op-base{margin-bottom:0}
-.op .op-base .op-sub td{background:#F6F7F9;font-weight:600}
-.op .op-base td.op-big{background:#F6F7F9}
+.op .op-base td{border:1px solid var(--line2)}
+.op .op-base .op-sub td{background:#FAFAFA;font-weight:700}
+.op .op-base td.op-big{background:#FAFAFA;font-weight:400;letter-spacing:.04em}
+
+/* 수취인 · 반품정보 */
+.op .op-adrs .op-line{display:flex;align-items:center;gap:6px;margin:3px 0}
+.op .op-adrs .op-line span.w{width:84px;flex:none}
+.op .op-found{list-style:none;margin:4px 0 6px 90px;padding:6px 8px;border:1px solid var(--line);background:#FAFCFF}
+.op .op-found li{margin:3px 0}
+
+/* 상품 수정 · 추가 · 사전 주문 */
+.op .op-pro th{width:10%}
+.op .op-pro{margin-bottom:8px}
+.op .op-noti{text-align:center;background:#FAFAFA;font-weight:700;padding:9px}
+.op .op-imgcell{width:13%;text-align:center}
+.op .op-imgcell .btn{margin-top:14px;padding:1px 10px}
+.op .op-sumbar{border:4px solid #D5D5D5;padding:16px 14px 6px;font-size:14px;font-weight:700}
+.op .op-sumbar b{font-size:24px;font-weight:400}
+.op .op-opts{display:flex;flex-wrap:wrap;gap:6px 26px}
+.op .op-opts .op-chk{white-space:nowrap}
+.op .op-price{color:#F25C05}
 
 /* 붙여넣기 등록 */
-.op .op-paste{min-height:150px;font-size:12px;white-space:pre}
+.op .op-paste{min-height:120px;font-size:12px;white-space:pre}
 .op .op-result{margin:10px 0 6px;font-size:14px}
 
-/* 문의 */
-.op .op-chat{border:1px solid var(--line);background:#F6F7F9;padding:10px;max-height:300px;overflow-y:auto;display:grid;gap:8px;margin-bottom:8px}
-.op .op-msg{max-width:72%;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;justify-self:start}
-.op .op-msg.is-admin{justify-self:end;background:var(--tint);border-color:#BFD9F6}
-.op .op-msg small{color:var(--mute);font-size:11px}
-.op .op-msg .btn{padding:0 6px;font-size:11px;margin-top:3px}
+/* 로그 */
+.op .op-log td.op-log__c{padding:0}
+.op .op-log__h{font-weight:700;padding:5px 6px}
+.op .op-log__b{border-top:1px solid var(--line2);padding:5px 6px;line-height:1.5}
+
+/* 주문문의 */
+.op .op-chat{margin:10px 0 20px}
+.op .op-msg{border:1px solid var(--line2);border-top:0;padding:0 6px 8px}
+.op .op-msg__d{background:var(--head);color:#fff;text-align:center;padding:5px;margin:0 -6px}
+.op .op-msg__n{font-size:14.5px;font-weight:600;padding:5px 0}
+.op .op-msg p{padding:4px 10px}
+.op .op-msg .btn{padding:2px 8px}
+.op .op-editor{min-height:300px;border:1px solid #B5B5B5}
+
+/* 통관조회 */
+.op .op-ctms{max-width:1000px;margin:0 auto}
+.op .op-ctms__h{background:#E3EEF9;border:1px solid var(--line);padding:9px 10px;font-weight:700;font-size:14px;margin-top:20px}
+.op .op-ctms__h:first-child{margin-top:0}
+.op .op-ctms__b{border:1px solid var(--line);border-top:0;background:#FAFAFA;padding:10px;min-height:20px}
+.op .op-ctms__order{display:flex;align-items:center;gap:14px}
+.op .op-ctms__order .op-thumb{width:80px;height:80px;background:#EEE}
+.op .op-ctms__no{font-size:18px;font-weight:700}
+.op .op-ctms__chip{background:#EEE;border-radius:3px;padding:5px 9px;font-weight:700}
+.op .op-ctms__sum{margin-left:auto;font-size:15px;font-weight:700;color:#555}
 
 /* 실사 */
-.op .op-photo{width:120px;height:90px;object-fit:cover;cursor:zoom-in;border:1px solid var(--line)}
+.op .op-photos{margin-bottom:10px}
+.op .op-photos td.op-big{background:#FAFAFA;font-weight:400}
+.op .op-photo{max-width:100%;max-height:560px;cursor:zoom-in}
 .op .op-photo-big{display:block;max-width:100%;margin:0 auto}
 
+/* 랙지정 */
+.op .op-rackh{font-size:16px;font-weight:700;margin:6px 0 10px}
+.op .op-widebtn{width:100%;background:#6E6E6E;color:#fff;border-color:#6E6E6E;padding:6px}
+.op .op-rack{max-width:300px;display:grid;justify-items:center;gap:4px;text-align:center}
+.op .op-rack__code{font-size:30px;letter-spacing:.04em}
+
 /* 입고스캔 */
+.op .op-scantop{display:flex;justify-content:space-between;align-items:flex-start}
+.op .op-scanform td{padding:6px 10px}
+.op .op-scanform input{width:100%;height:36px;font-size:15px}
+.op .op-reg{width:100%;height:38px;font-size:15px;font-weight:700;background:#2B40E6;border-color:#2B40E6;margin:12px 0}
 .op .op-scan{padding:8px 12px;margin-bottom:10px;font-size:14px;border:1px solid var(--line)}
 .op .op-scan.ok{background:var(--ok-bg);color:var(--ok);border-color:#A9DCC0}
 .op .op-scan.warn{background:var(--warn-bg);color:var(--warn);border-color:#F2CF9A}
 .op .op-scan.bad{background:var(--bad-bg);color:var(--bad);border-color:#F3B9C0}
-.op .op-scanform input[data-trk]{width:260px;height:30px;font-size:14px}
-.op .op-scanform .btn{height:30px}
+.op .op-scanfind{background:#EEE;padding:10px;display:grid;grid-template-columns:1fr 1fr auto;gap:0 10px}
+.op .op-scanfind input{height:36px}
+.op .op-scanfind input[data-key]{grid-column:1 / 3}
+.op .op-scanfind .btn{height:36px;background:#6E6E6E;color:#fff;border-color:#6E6E6E;padding:0 18px;font-weight:700}
+.op .op-cards{border-top:1px solid var(--line);margin-top:14px}
+.op .op-card{border-bottom:1px solid var(--line);padding:16px 0}
+.op .op-card__h{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px;font-weight:700;margin-bottom:8px}
+.op .op-card table.form th{background:#F3F3F3;text-align:left;width:28%}
+.op .op-card .modal__foot .btn{padding:6px 14px;font-size:14px;font-weight:700}
+.op .op-card .modal__foot .btn.gray{background:#6E6E6E;color:#fff;border-color:#6E6E6E}
 
 /* 라벨 (운송장 · 접수라벨 · 랙) */
-.op .op-labels{display:grid;gap:12px;justify-items:center;background:#E9ECF1;padding:14px}
+.op .op-labels{display:grid;gap:12px;justify-items:center;background:#E9ECF1;padding:14px;margin-top:10px}
 .op .op-label{background:#fff;border:1px solid #333;color:#000;padding:10px 12px;width:100%}
 .op .op-bar{display:block;fill:#000}
 .op .op-way{max-width:520px}
@@ -68,14 +144,13 @@
 .op .op-way dt{font-weight:700;padding:5px 0;border-bottom:1px solid #999}
 .op .op-way dd{margin:0;padding:5px 0;border-bottom:1px solid #999}
 .op .op-way__name{font-size:16px}
-.op .op-in{max-width:400px;font-size:12.5px;font-weight:600}
-.op .op-in p{margin:2px 0}
-.op .op-in__name{font-size:15px;margin-left:8px}
-.op .op-in__bar{display:grid;justify-items:center;margin:4px 0}
-.op .op-in__rack{display:flex;align-items:flex-end;gap:8px;margin-top:8px}
-.op .op-in__rack b{font-size:18px}
-.op .op-rack{max-width:300px;display:grid;justify-items:center;gap:4px;text-align:center}
-.op .op-rack__code{font-size:30px;letter-spacing:.04em}
+.op .op-in{max-width:400px;font-size:12px;font-weight:700;border:0}
+.op .op-in p{margin:1px 0}
+.op .op-in .op-in__ctr{margin-top:14px}
+.op .op-in__name{font-size:14px}
+.op .op-in__bar{display:grid;justify-items:center;margin:2px 0 6px}
+.op .op-in__rack{display:flex;align-items:flex-end;gap:8px;margin-top:4px;min-height:40px}
+.op .op-in__rack b{font-size:17px}
 
 @media print{
   body:has(.op-print) > :not(.modal){display:none !important}
