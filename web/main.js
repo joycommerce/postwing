@@ -44,3 +44,9 @@ function setTheme(t) {
 }
 btns.forEach(b => b.addEventListener('click', () => setTheme(b.dataset.t)));
 setTheme(new URLSearchParams(location.search).get('theme') || 'sky');
+
+// 펼침 메뉴: 아래 메뉴를 누르면 닫힘
+document.querySelectorAll('.nav__item').forEach(it => {
+  it.addEventListener('click', e => { if (e.target.closest('.nav__sub a')) { it.classList.add('is-shut'); document.activeElement && document.activeElement.blur(); } });
+  it.addEventListener('mouseleave', () => it.classList.remove('is-shut'));
+});
