@@ -8,9 +8,9 @@ const norm = PW.norm, won = PW.won;
 
 /* ---------- 말 (한국어 / 中文) ---------- */
 const L = {
-  ko: { app: '포스트윙 작업자', worker: '작업자', in: '입고 스캔', inSub: '도착한 택배 송장을 찍습니다', pack: '포장·무게', packSub: '입고 끝난 주문', out: '출고 스캔', outSub: '결제 끝난 주문', rack: '랙 이동', rackSub: '보관 자리 바꾸기', nodata: '주인 모르는 화물', nodataSub: '주문을 못 찾은 택배',
+  ko: { app: '포스트윙 작업자', worker: '작업자', in: '입고 스캔', inSub: '도착한 택배 송장을 찍습니다', pack: '포장·무게', packSub: '입고 끝난 주문', out: '출고 스캔', outSub: '결제 끝난 주문', rack: '랙 이동', rackSub: '보관 자리 바꾸기', nodata: '노데이터', nodataSub: '주인을 찾는 택배',
     scanPh: '송장 바코드', cont: '찍자마자 저장(연속)', weight: '무게(kg)', cod: '착불비(¥)', rackL: '랙', boxNo: '운송장의 사서함', memo: '메모', photo: '실사 사진', save: '입고 저장', saved: '입고 저장', dup: '이미 입고된 송장입니다',
-    found: '주문 찾음', notFound: '주문 없음 → 주인 모르는 화물', nth: '번째', allIn: '모두 도착 → 입고완료', today: '오늘 찍은 것', none: '없음', startPack: '포장 시작', items: '담을 상품', box: '박스', addBox: '+ 박스 추가', real: '실무게', vol: '부피무게', apply: '적용', fee: '배송비', total: '합계',
+    found: '주문 찾음', notFound: '주문 없음 → 노데이터', nth: '번째', allIn: '모두 도착 → 입고완료', today: '오늘 찍은 것', none: '없음', startPack: '포장 시작', items: '담을 상품', box: '박스', addBox: '+ 박스 추가', real: '실무게', vol: '부피무게', apply: '적용', fee: '배송비', total: '합계',
     bill: '무게 저장 · 운임 청구', needW: '박스마다 실무게를 넣어 주십시오', needDim: '가로·세로·높이를 넣어 주십시오', needItems: '상품을 모두 담았는지 체크해 주십시오', billed: '운임 청구', outPh: '주문번호 또는 송장', krPh: '국내 운송장 바코드', toReady: '출고대기로', outDone: '출고대기', notPaid: '결제 전이라 출고할 수 없습니다', noOrder: '주문을 못 찾았습니다', waitOut: '출고 기다림', readyList: '출고대기', boxes: '박스', req: '요청', move: '옮기기', moved: '랙 옮김', errL: '상품 상태', eOk: '정상', e1: '파손', e2: '수량 부족', e3: '다른 상품', e4: '기타 이상', errSaved: '오류 표시 → 관리자 확인', camHint: '바코드를 네모 안에 맞춰 주십시오', camNo: '이 휴대폰은 카메라 스캔이 안 됩니다. 스캐너나 손 입력을 써 주십시오', offline: '오프라인', w: '가로', d: '세로', h: '높이', kg: 'kg', del: '빼기', member: '회원', wait: '기다림', order: '주문' },
   zh: { app: 'POSTWING 仓库', worker: '操作员', in: '入库扫描', inSub: '扫描到货快递单号', pack: '打包·称重', packSub: '已入库订单', out: '出库扫描', outSub: '已付款订单', rack: '货架移动', rackSub: '更换存放位置', nodata: '无主包裹', nodataSub: '未找到订单的快递',
     scanPh: '快递单条码', cont: '扫描后立即保存(连续)', weight: '重量(kg)', cod: '到付(¥)', rackL: '货架', boxNo: '面单上的会员号', memo: '备注', photo: '实拍照片', save: '保存入库', saved: '已入库', dup: '该单号已入库',
@@ -258,7 +258,7 @@ function vRack() {
   };
 }
 
-/* ---------- 주인 모르는 화물 ---------- */
+/* ---------- 노데이터 ---------- */
 function vNodata() {
   const list = PW.db.nodata.filter(n => n.state === 'OPEN');
   $('#view').innerHTML = list.length ? `<ul class="list">${list.map(n => `<li><div class="row"><b>${esc(n.tracking)}</b><small>${esc(n.at.slice(5))}</small></div><small>${n.weight ? n.weight + 'kg · ' : ''}${n.rack ? t('rackL') + ' ' + esc(n.rack) + ' · ' : ''}${esc(n.box || '')} ${esc(n.memo)}</small>${n.photos && n.photos.length ? `<div class="photos">${n.photos.map(x => `<img src="${x}" alt="">`).join('')}</div>` : ''}</li>`).join('')}</ul>` : `<p class="empty">${t('none')}</p>`;

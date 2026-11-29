@@ -1,0 +1,48 @@
+/* 회원관리·쿠폰관리 화면 꾸밈 */
+.mem-split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.mem-split .tablewrap{max-width:100%}
+.mem-bub{display:grid;gap:0}
+.mem-bub a{display:block;padding:8px 12px;border-bottom:1px solid var(--line2);cursor:pointer;color:#333}
+.mem-bub a:hover{background:var(--tint);text-decoration:none}
+.mem-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.mem-chips .tag{padding:2px 4px 2px 8px;display:inline-flex;gap:4px;align-items:center}
+.mem-chips .tag button{border:0;background:none;cursor:pointer;color:inherit;font-weight:700}
+.mem-pick{border:1px solid var(--line);background:#FAFBFC;padding:8px;margin:4px 0}
+.mem-pick .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mem-sec{margin-top:14px}
+.mem-sec > h4{font-size:13px;margin:0 0 6px;padding:4px 8px;background:var(--tint);border-left:3px solid var(--accent)}
+.mem-form textarea{width:100%;min-height:70px}
+.mem-wide{width:100%}
+.mem-tpl{max-height:300px;overflow:auto}
+.mem-tpl a{display:block;padding:5px 8px;border-bottom:1px solid var(--line2);cursor:pointer}
+.mem-hl > td{background:#FFF8E1 !important}
+.mem-cmp{display:flex;gap:6px;align-items:center}
+@media (max-width:1100px){.mem-split{grid-template-columns:1fr}}
+.mem-menu{list-style:disc;margin:0;padding-left:22px;line-height:1.9}
+.mem-menu a{color:#1a0dab;text-decoration:underline;cursor:pointer}
+.mem-arum th{text-align:center;background:#FAFAFA;font-weight:700}
+.mem-arum th.req{color:#E8590C}
+.mem-arum th.mem-head{text-align:center;width:auto}
+.mem-4 th{width:150px}
+.mem-4 td{width:35%}
+.mem-nm{color:#00008B}
+.mem-note{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.mem-note .modal__foot{justify-content:center}
+.mem-dt{display:flex;gap:2px;align-items:center}
+.mem-x{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#E8451E;color:#fff;font-size:12px;line-height:1;cursor:pointer}
+.mem-tot{align-self:center;margin-left:6px;font-size:12.5px}
+.mem-ttl{font-size:12.5px;margin:0 0 4px;color:#444}
+.mem-col{display:grid;gap:4px;align-content:end}
+.mem-narrow{max-width:1100px}
+.mem-split{grid-template-columns:minmax(0,860px) minmax(0,1fr)}
+.btn.green{background:#fff}
+.btn.gfill{background:#2DA82D;border-color:#2DA82D;color:#fff}
+.mem-note table.list th{background:#EEE;color:#222}
+.search.mem-tight input,.search.mem-tight select{width:82px}
+.search.mem-tight select.w-s,.search.mem-tight .w-s{width:64px}
+.search.mem-tight .w-l{width:120px}
+.mem-tight .mem-dt input{width:80px}
+.mem-bk .search.mem-tight input,.mem-bk .search.mem-tight select{width:74px}
+.mem-bk .search.mem-tight .w-l{width:110px}
+.mem-bk .search.mem-tight .mem-col input{width:80px}
+.mem-bk .search.mem-tight .mem-col .btn{width:120px}

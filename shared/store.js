@@ -58,6 +58,13 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   /* ================= 저장 ================= */
+  /* 확장 파일(shared/store.*.js)을 위한 자리
+     PW.ensure(fn)  : fn(db) — 자료에 새 칸을 채움. 등록할 때 한 번, 그 뒤 자료를 다시 읽을 때마다 불림. 이미 있으면 건드리지 않게 쓸 것
+     PW.hooks.status: [fn(order, from, to, opt, actor)] 상태가 바뀔 때마다
+     PW.hooks.notify: [fn(order, tpl, extra) → true 면 기본 알림 대신 처리함] */
+  PW.hooks = PW.hooks || { status: [], notify: [] };
+  var ensures = [];
+  PW.ensure = function (fn) { ensures.push(fn); if (PW.db) fn(PW.db); };
   var listeners = [];
   PW.on = function (fn) { listeners.push(fn); };
   function emit() { listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
@@ -69,7 +76,7 @@
     if (!d.settings.schedule) d.settings.schedule = defaultSchedule();
     d.members.forEach(function (m) { m.addrBook = m.addrBook || []; m.inquiries = m.inquiries || []; });
     d.orders.forEach(function (o) { if (o.dest === undefined) o.dest = null; });
-    PW.db = d; return d;
+    PW.db = d; ensures.forEach(function (f) { try { f(d); } catch (e) { console.error(e); } }); return d;
   };
   PW.save = function () { PW.db.rev = (PW.db.rev || 0) + 1; localStorage.setItem(KEY, JSON.stringify(PW.db)); emit(); };
   PW.reset = function () { localStorage.removeItem(KEY); PW.load(); emit(); };
@@ -149,6 +156,8 @@
   PW.log = function (orderId, actor, text) { var o = PW.order(orderId); if (o) { log(o, actor, text); PW.save(); } };
   // 알림톡 대신 장부에만 남김(목업). tpl 은 settings.notices 의 열쇠
   function notify(o, tpl, extra) {
+    // 확장 파일(store.notify.js)이 알림을 맡으면 그쪽으로 넘김(true 를 돌려주면 여기서 끝)
+    for (var i = 0; i < PW.hooks.notify.length; i++) { try { if (PW.hooks.notify[i](o, tpl, extra || {}) === true) return; } catch (e) { console.error(e); } }
     var t = PW.db.settings.notices[tpl]; if (!t || !t.on) return;
     var m = PW.member(o.memberId) || {};
     var text = t.text.replace(/#\{([^}]+)\}/g, function (_, k) {
@@ -173,11 +182,34 @@
     };
     log(o, draft.actor || '회원', '신청서 작성 (' + PW.STATUS(o.status) + ')');
     db.orders.push(o);
-    // 이미 도착해 있던 주인 모르는 화물과 송장이 같으면 연결
+    // 이미 도착해 있던 노데이터과 송장이 같으면 연결
     o.items.forEach(function (it) {
-      db.nodata.forEach(function (n) { if (n.state === 'OPEN' && PW.norm(n.tracking) === PW.norm(it.tracking) && it.tracking) { n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId; receive(o, it, n, '시스템'); } });
+      linkNodata(o, it);
     });
     PW.save(); return o.id;
+  };
+  /* 먼저 도착해 있던 노데이터과 송장이 같으면 연결. 다른 회원 사서함으로 들어온 화물이면 연결하지 않고 관리자 확인 대기(claim) */
+  function linkNodata(o, it) {
+    var linked = false; if (!it.tracking) return false;
+    PW.db.nodata.forEach(function (n) {
+      if (n.state !== 'OPEN' || PW.norm(n.tracking) !== PW.norm(it.tracking)) return;
+      if (n.memberId && n.memberId !== o.memberId) { n.claim = { memberId: o.memberId, orderId: o.id, at: PW.now() }; return; }
+      n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId;
+      PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(n.tracking)) { p.orderId = o.id; p.memberId = o.memberId; } });
+      receive(o, it, n, '시스템'); linked = true;
+    });
+    return linked;
+  }
+  /* 송장번호를 나중에 넣기(고객·관리자 공용). 다른 주문이 이미 쓰는 송장이면 거부, 먼저 와 있던 화물이 있으면 바로 입고 처리 */
+  PW.setItemTracking = function (orderId, itemIndex, tracking, actor) {
+    var o = PW.order(orderId), it = o && o.items[itemIndex], trk = String(tracking || '').trim();
+    if (!it) return { ok: false, why: '상품 없음' };
+    if (it.state === 'ARRIVED') return { ok: false, why: '이미 입고된 상품은 송장번호를 바꿀 수 없습니다' };
+    if (trk) { var hit = PW.findByTracking(trk); if (hit && hit.item !== it) return { ok: false, why: '다른 주문(' + hit.order.id + ')에 이미 있는 송장번호입니다' }; }
+    var before = it.tracking; it.tracking = trk;
+    log(o, actor || '회원', '송장번호 ' + (before || '없음') + ' → ' + (trk || '없음') + ' (' + it.name + ')');
+    var linked = linkNodata(o, it); PW.save();
+    return { ok: true, linked: linked };
   };
   PW.updateOrder = function (id, patch, actor) {
     var o = PW.order(id); if (!o) return null;
@@ -197,6 +229,7 @@
     if (to === 'HOLD') o.holdReason = opt.memo || '';
     if (to === 'CANCEL') o.cancelReason = opt.memo || '';
     log(o, actor, PW.STATUS(from) + ' → ' + PW.STATUS(to) + (opt.force ? ' (강제)' : '') + (opt.memo ? ' · ' + opt.memo : ''));
+    PW.hooks.status.forEach(function (f) { try { f(o, from, to, opt, actor); } catch (e) { console.error(e); } });
     if (opt.notify !== false) notify(o, to, opt);
     if (!opt.noSave) PW.save();
     return { ok: true };
@@ -232,12 +265,12 @@
     db.nodata.push(n); PW.save();
     return { kind: 'nodata', nodata: n, member: m || null };
   };
-  /* 주인 모르는 화물 처리: state OPEN 미매칭 → MATCHED 매칭완료 / DISCARD 폐기 */
+  /* 노데이터 처리: state OPEN 미매칭 → MATCHED 매칭완료 / DISCARD 폐기 */
   PW.matchNodata = function (nodataId, orderId, itemIndex, actor) {
     var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0], o = PW.order(orderId);
     if (!n || !o) return false;
     var it = o.items[itemIndex];
-    if (!it) { it = { name: '(노데이타 연결 화물)', nameEn: '', qty: 1, price: 0, tracking: n.tracking, state: 'WAIT' }; o.items.push(it); }
+    if (!it) { it = { name: '(노데이터 연결 화물)', nameEn: '', qty: 1, price: 0, tracking: n.tracking, state: 'WAIT' }; o.items.push(it); }
     else if (!it.tracking) it.tracking = n.tracking;
     n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId;
     PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(n.tracking)) { p.orderId = o.id; p.memberId = o.memberId; } });
@@ -499,11 +532,15 @@
         grade: grade, balance: balance, point: 0, joined: ago(20 + box % 30), addrBook: [], inquiries: [] };
     }
     var db = { v: 2, rev: 0, settings: settings, members: members, orders: [], packages: [], nodata: [], payments: [], ledger: [], depositReqs: [], chats: [], notices: [], racks: [], merged: [], seq: { order: 0, box: 1005 } };
-    ['A', 'B', 'C'].forEach(function (z) { for (var i = 1; i <= 8; i++) db.racks.push({ code: z + '-' + String(i).padStart(3, '0'), centerId: 'WH', kind: z === 'C' ? '노데이타' : '일반', size: i <= 4 ? '소' : i <= 6 ? '중' : '대' }); });
+    ['A', 'B', 'C'].forEach(function (z) { for (var i = 1; i <= 8; i++) db.racks.push({ code: z + '-' + String(i).padStart(3, '0'), centerId: 'WH', kind: z === 'C' ? '노데이터' : '일반', size: i <= 4 ? '소' : i <= 6 ? '중' : '대' }); });
     members.forEach(function (m) { if (m.balance) db.ledger.push({ id: uid('l'), at: m.joined, memberId: m.id, kind: 'CHARGE', amount: m.balance, balance: m.balance, orderId: null, memo: '무통장 입금 확인' }); });
 
     PW.db = db; // 아래부터는 실제 함수로 흐름을 밟아 자료를 만든다(저장은 마지막에 한 번)
     var realSave = PW.save, realNow = PW.now, clock = null; PW.save = function () {}; PW.now = function () { return clock || realNow(); };
+    // 확장 파일이 쓰는 칸(알림 문구·요율·랙 등)을 먼저 채워야 아래 흐름에서 확장 함수가 멈추지 않는다(되돌리기 때)
+    db.seedOrder2 = true; // 주문 확장의 시험 주문은 기본 주문을 다 만든 뒤(load 의 ensure 차례)에 넣게 잠깐 막아 둠
+    ensures.forEach(function (f) { try { f(db); } catch (e) { console.error(e); } });
+    delete db.seedOrder2;
     function mk(memberId, days, method, items, addons, opt) {
       opt = opt || {}; clock = ago(days, 9, 30);
       var m = PW.member(memberId);
@@ -539,7 +576,7 @@
     mk('m4', 0, 'SEA', [['', '러그 (트래킹 아직 없음)', 'Rug', 1, 210, 'Taobao', '', '가구·인테리어']], [], { temp: true });
     // 7) 구매대행 견적요청
     mk('m2', 0, 'SEA', [['', '스탠드 조명', 'Floor lamp', 1, 268, 'Taobao', '', '가구·인테리어']], [], { type: 'buy' });
-    // 8) 주인 모르는 화물 2건, 무통장 충전 신청 1건, 주문 문의 1건
+    // 8) 노데이터 2건, 무통장 충전 신청 1건, 주문 문의 1건
     scan(1, 'ZT9011847720', 2.3, 'C-001', { memo: '운송장에 사서함 번호 없음, 수취인 "金"' });
     scan(0, 'YT8802201193', 0.5, 'C-002', { box: 'PW1O08', memo: '사서함 번호 오기 추정' });
     clock = ago(0, 0, 40); PW.requestDeposit('m2', PW.due(PW.order(c)), '이준호', [c]);
@@ -549,4 +586,12 @@
   }
 
   PW.load();
+  /* 확장 파일이 쓰는 안쪽 함수 */
+  PW._ = { uid: uid, log: log, ledger: ledger, receive: receive, refreshFees: refreshFees, notify: notify, ago: ago, clone: clone, linkNodata: linkNodata };
+  /* 확장 파일: 브라우저에서는 store.js 한 줄만 넣으면 아래 파일들이 차례로 따라 불린다(같은 폴더). node 에서는 따로 require */
+  PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
+  if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
+    var base = document.currentScript.src.replace(/[^\/]*$/, '');
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js"><\/script>'); });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

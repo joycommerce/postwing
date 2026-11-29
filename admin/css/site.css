@@ -1,0 +1,62 @@
+/* 게시판관리 · 홈페이지관리 · 미니몰 · 통계관리 (admin/js/site.js) */
+.st-th{display:inline-block;width:64px;height:48px;object-fit:cover;border:1px solid var(--line);background:#fff;vertical-align:middle}
+.st-th--none{font-size:9px;color:#999;line-height:48px;text-align:center;background:#F4F5F7}
+.st-ban{display:inline-flex;align-items:center;justify-content:center;width:140px;height:48px;color:#fff;font-weight:700;font-size:12px;background:linear-gradient(120deg,var(--ink),var(--accent));padding:0 6px;text-align:center}
+.st-body{white-space:pre-wrap;line-height:1.7;padding:12px 4px;min-height:80px}
+.st-cmt{border-bottom:1px solid var(--line2);padding:8px 4px;display:flex;gap:10px;align-items:flex-start}
+.st-cmt p{margin:2px 0 0;white-space:pre-wrap}
+.st-cmt .st-x{margin-left:auto}
+.st-tabs{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.st-tabs button{border:1px solid var(--line);border-bottom:0;background:#F1F3F6;padding:6px 14px;cursor:pointer;font-size:12.5px;color:#333}
+.st-tabs button.on{background:#fff;color:var(--accent-dk);font-weight:700;border-top:2px solid var(--accent)}
+.st-tabs button small{color:var(--mute);margin-left:3px}
+.st-cats{display:flex;flex-wrap:wrap;gap:0;margin-bottom:10px;background:#fff;border:1px solid var(--line)}
+.st-cats button{border:0;border-right:1px solid var(--line2);background:#fff;padding:7px 12px;cursor:pointer;font-size:12.5px}
+.st-cats button.on{background:var(--accent);color:#fff;font-weight:700}
+.st-cats button small{opacity:.7;margin-left:2px}
+.st-in{width:100%}
+textarea.st-in{min-height:110px;resize:vertical}
+textarea.st-big{min-height:320px;font-family:Consolas,ui-monospace,monospace;font-size:12px}
+.st-days{display:flex;gap:10px;flex-wrap:wrap}
+.st-days label{display:inline-flex;gap:3px;align-items:center}
+.st-pv{margin-top:6px}
+.st-pv img{max-width:240px;max-height:120px;border:1px solid var(--line)}
+.st-preview{border:1px solid var(--line);padding:14px;background:#fff;max-height:340px;overflow:auto;margin-top:8px}
+.st-tree td.l{white-space:nowrap}
+.st-ind{display:inline-block;color:#aaa}
+.st-mv button{border:1px solid #C9CED8;background:#fff;width:22px;height:22px;cursor:pointer;border-radius:2px;margin:0 1px}
+.st-mv button:disabled{opacity:.3;cursor:default}
+.st-pinned td{background:#FFFBEA}
+.st-hide td{color:#999}
+.st-off{opacity:.55}
+/* 달력 */
+.st-cal{width:100%;border-collapse:collapse;background:#fff;table-layout:fixed}
+.st-cal th{background:var(--head);color:#fff;padding:6px;font-weight:500}
+.st-cal td{border:1px solid var(--line);height:92px;vertical-align:top;padding:4px;font-size:12px}
+.st-cal td.out{background:#F7F8FA;color:#bbb}
+.st-cal td.today{outline:2px solid var(--accent);outline-offset:-2px}
+.st-cal b{display:block;font-weight:600;margin-bottom:2px}
+.st-cal .sun b{color:var(--bad)} .st-cal .sat b{color:var(--accent-dk)}
+.st-sail{display:block;width:100%;text-align:left;border:1px solid var(--accent);background:var(--tint);color:var(--accent-dk);border-radius:2px;padding:1px 5px;margin-top:2px;cursor:pointer;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-sail small{opacity:.8;margin-left:3px}
+.st-sail.closed{border-color:#bbb;background:#EEE;color:#888;text-decoration:line-through}
+.st-calnav{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.st-calnav h3{font-size:15px;margin:0 8px}
+.st-legend{color:var(--mute);font-size:12px;margin:6px 0}
+/* 통계 */
+.st-note{background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);padding:7px 12px;margin-bottom:10px;color:#444;font-size:12px}
+.st-chart{background:#fff;border:1px solid var(--line);padding:10px 12px;margin:10px 0;overflow-x:auto}
+.st-chart h4{font-size:13px;margin:0 0 6px}
+.st-chart svg{display:block}
+.st-leg{display:flex;gap:14px;font-size:12px;color:#444;margin:0 0 4px}
+.st-leg i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
+table.list tr.st-total td{background:#EEF5FD;font-weight:700}
+table.list tr.st-zero td{color:#aaa}
+.st-bar{display:inline-block;height:10px;background:var(--accent);vertical-align:middle;margin-right:4px}
+.st-rank{font-weight:700;color:var(--accent-dk)}
+.st-small th,.st-small td{padding:5px 3px !important;font-size:11.5px}
+.st-sel{display:flex;gap:6px;align-items:center;margin:12px 0;flex-wrap:wrap}
+.st-sel select{height:26px}
+.st-form th{width:120px}
+.st-mname{text-align:center;vertical-align:middle;background:#fff;min-width:90px}
+.st-cats.st-sub{background:var(--tint)}

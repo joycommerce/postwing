@@ -4,46 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>포스트윙 관리자</title>
-<link rel="icon" href="m/icon.svg">
+<title>포스트관리자</title>
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-<div class="app">
-  <aside class="side">
-    <a class="brand" href="#/">POST<i>WING</i><small>관리자</small></a>
-    <nav class="menu" id="menu">
-      <a href="#/" data-r="">현황</a>
-      <a href="#/orders" data-r="orders">주문 <b class="cnt" id="c-orders"></b></a>
-      <a href="#/inbound" data-r="inbound">입고 <b class="cnt" id="c-inbound"></b></a>
-      <a href="#/pack" data-r="pack">포장·운임 <b class="cnt" id="c-pack"></b></a>
-      <a href="#/pay" data-r="pay">결제·입금 <b class="cnt" id="c-pay"></b></a>
-      <a href="#/ship" data-r="ship">출고 <b class="cnt" id="c-ship"></b></a>
-      <a href="#/members" data-r="members">회원</a>
-      <a href="#/settle" data-r="settle">정산</a>
-      <a href="#/settings" data-r="settings">설정</a>
-    </nav>
-    <a class="side__link" href="m/">작업자 모바일 →</a>
-    <p class="side__note">목업 · 가짜 자료 · 이 브라우저에만 저장</p>
-  </aside>
-  <main class="main">
-    <header class="head">
-      <h1 id="title">현황</h1>
-      <span class="head__time" id="now"></span>
-    </header>
-    <section id="view"></section>
-  </main>
-</div>
-<div class="drawer" id="drawer" hidden>
-  <div class="drawer__bg" data-close></div>
-  <div class="drawer__panel" role="dialog" aria-modal="true">
-    <button class="drawer__x" data-close aria-label="닫기">×</button>
-    <div id="drawerBody"></div>
-  </div>
-</div>
+<header class="top">
+  <a class="top__brand" href="#/">배송대행 관리 – <b>POSTWING</b></a>
+  <button class="top__nav" id="navToggle" aria-label="메뉴 접기">☰</button>
+  <span class="top__who" id="who"></span>
+  <nav class="top__counts" id="topcounts"></nav>
+  <span class="top__right"><a href="#" id="myinfo">⚙ 정보수정</a> | <a href="#" id="logout">Logout</a> <a class="top__m" href="m/">작업자 모바일</a> <select class="top__lang" id="lang" aria-label="언어"><option>Korean</option><option>Chinese</option></select></span>
+</header>
+<nav class="gnb" id="gnb"></nav>
+<nav class="snb" id="snb"></nav>
+<main class="page">
+  <div class="page__head"><h1 id="title"></h1><span class="crumb" id="crumb"></span></div>
+  <section id="view"></section>
+</main>
+<footer class="foot">©Copyright 2026 주식회사 포스트윙 · 목업(가짜 자료, 이 브라우저에만 저장)</footer>
 <div class="toast" id="toast" hidden></div>
+
+<!-- 자료·규칙: store.js 가 shared/store.*.js 확장 파일을 차례로 불러온다 -->
 <script src="../shared/store.js"></script>
-<script src="app.js"></script>
+<!-- 틀 -->
+<script src="core.js"></script>
+<!-- 화면 (메뉴별 파일) -->
+<script src="js/order-all.js"></script>
+<script src="js/order-pop.js"></script>
+<script src="js/order-etc.js"></script>
+<script src="js/member.js"></script>
+<script src="js/sms.js"></script>
+<script src="js/setup.js"></script>
+<script src="js/site.js"></script>
+<script>ADM.start();</script>
 </body>
 </html>

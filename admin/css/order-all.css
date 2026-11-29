@@ -1,0 +1,86 @@
+/* 주문전체 · 주문보기 전용 꾸밈 (admin/js/order-all.js) — 배치는 아름, 색은 포스트윙 */
+.bd-ic{font-style:normal;color:var(--accent-dk);margin-right:2px}
+.ol-fold{text-align:center;margin:-6px 0 8px}
+.ol-fold .btn{padding:0 14px;font-size:11.5px}
+.ol-brk{flex-basis:100%;height:0}
+.ol-date{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--mute)}
+.xbtn{border:0;background:var(--bad);color:#fff;width:16px;height:16px;border-radius:50%;line-height:14px;padding:0;cursor:pointer;font-size:12px}
+.ol-more{margin-left:14px;font-size:11.5px;color:var(--mute)}
+.ol-more summary{cursor:pointer;line-height:26px}
+.ol-more__in{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;padding-top:4px}
+.ol-open{margin:0 0 8px}
+.ol-foot{position:relative;min-height:48px}
+.ol-foot .pager{padding:12px 0}
+.ol-bulk{position:absolute;left:0;top:10px;z-index:1;align-items:center}
+.ol-bulk select{height:26px}
+table.ol-list{min-width:1380px}
+table.ol-list > tbody > tr.ol-row > td{border-top:2px solid #C9CED8;vertical-align:middle}
+table.ol-list > tbody > tr.sub > td{background:#fff}
+table.ol-list tr.ol-in > td{background:#EEF6FF}
+table.ol-list tr.ol-in:hover > td,table.ol-list tr.sub.ol-in > td{background:#EEF6FF}
+table.ol-list .ono{font-size:13px}
+.ol-no{width:118px}
+.ol-dt{font-size:11.5px;white-space:nowrap}
+.plus{border:0;background:#444;color:#fff;width:18px;height:18px;border-radius:3px;line-height:16px;padding:0;cursor:pointer;font-weight:700;margin:5px 0}
+.ol-btns{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:3px}
+.ol-btns .btn{padding:0 5px;font-size:11.5px}
+.btn.fillred{background:var(--bad);color:#fff}
+.ol-act{width:214px;vertical-align:top !important;background:#fff !important}
+.ol-act .ol-btns{justify-content:flex-start}
+.ol-act select.rowstate{width:120px;margin-top:6px;height:24px;display:block}
+.ol-mreq{margin-top:4px}
+.paybtn{display:block;width:100%;border:0;background:none;color:var(--ink);cursor:pointer;font-size:12px;font-weight:700;line-height:1.4;padding:1px 0}
+.paybtn:hover{text-decoration:underline}
+button.link{border:0;background:none;color:var(--ink);cursor:pointer;font-weight:700;padding:0}
+button.link:hover{text-decoration:underline}
+.ol-boxn{margin-top:4px;white-space:nowrap}
+.ol-boxn select{height:22px;padding:0 2px}
+.cam{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 6px;font-size:11.5px;cursor:pointer;color:#333;white-space:nowrap}
+.cam:hover{background:var(--tint);border-color:var(--accent)}
+.ol-sub{display:flex;gap:6px;align-items:center;margin:3px 0}
+.ol-sub > span:first-child{width:120px;flex:none}
+.ol-sub input{flex:1;height:22px;color:var(--bad)}
+table.ol-items{margin:8px 0 4px;border:1px solid var(--line)}
+table.ol-items th{background:#D6D9DF;color:#222}
+table.ol-items td{background:#fff !important}
+table.ol-items tr.imemo td{background:#fff !important;padding:4px 8px;border-bottom:1px solid #C9CED8}
+table.ol-items input{height:22px}
+table.ol-items select{height:24px;margin:3px 0}
+.imemo__h{display:inline-block;width:90px}
+.ph{width:46px;height:46px;object-fit:cover;border:1px solid var(--line);display:inline-block}
+.ph--none{display:inline-grid;place-items:center;background:#E3E6EB;color:var(--mute);font-size:10px}
+.ph--lg{width:100px;height:100px;margin:6px 0}
+.ph-big{max-width:300px;max-height:230px;border:1px solid var(--line)}
+.fm-ck{display:inline-flex;align-items:center;gap:4px;margin:2px 14px 2px 0}
+
+/* 주문보기 */
+.vsec{margin-bottom:26px}
+.vsec > h2{background:#EAF7F0;border:1px solid #3DB58A;color:#111;font-size:13.5px;font-weight:700;padding:6px 10px;letter-spacing:.08em}
+.vsec .empty{padding:14px 0}
+table.vform th{width:234px;text-align:center;background:#fff;font-weight:700}
+table.vform td{background:#fff}
+.vbig{font-size:15px}
+.vbtns{justify-content:center;padding:18px 0 0}
+.vpro{margin-top:10px}
+table.vpro th{width:156px;text-align:center;background:#fff}
+table.vpro td{background:#fff}
+table.vpro td.vpro__l{width:188px;text-align:center;vertical-align:top}
+.vsum{display:flex;justify-content:space-between;align-items:center;border:4px solid #D3D6DC;background:#fff;margin-top:12px;padding:8px 14px;font-size:15px;font-weight:700}
+.vsum b{color:var(--bad);font-size:25px;font-weight:500;margin:0 4px}
+.vctms{border:1px solid var(--line);background:#fff;color:var(--accent-dk);font-size:15px;font-weight:700;padding:2px 20px;cursor:pointer}
+.vctms:hover{background:var(--tint)}
+.vcharge{line-height:1.9}
+.vact{width:230px;text-align:center}
+.vact .btn{margin:1px}
+.thumbs{display:flex;gap:3px;justify-content:center;margin:4px 0}
+.thumb{border:1px solid var(--line);padding:0;background:#fff;cursor:pointer;width:44px;height:44px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.vphotos{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#fff}
+.vphotos img{width:150px;height:112px;object-fit:cover;border:1px solid var(--line)}
+.vchat{padding:10px 12px;display:grid;gap:6px;max-height:320px;overflow-y:auto;background:#fff}
+.vchat__msg{max-width:70%;background:#F1F3F6;padding:6px 10px;border-radius:6px;justify-self:start}
+.vchat__msg.is-adm{background:var(--tint);justify-self:end}
+.vchat__msg small{color:var(--mute);font-size:11px}
+.vchat__in{display:flex;gap:6px;align-items:flex-end}
+.vchat__in textarea{flex:1}
+.vextra{margin-top:34px;border-top:2px dashed var(--line);padding-top:20px}
