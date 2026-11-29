@@ -31,6 +31,13 @@
   ];
 
   /* ---------- 탭 ---------- */
+  /* 관리자 게시판 관리에서 쓴 글이 있으면 그것을 씀 (없으면 위의 예비 글) */
+  (function () {
+    if (!PW.publicPosts) return;
+    var f = PW.publicPosts('faq'), n = PW.publicPosts('notice');
+    if (f && f.length) FAQ = f.map(function (p) { var c = CATS.indexOf(p.cls); if (c < 0) c = +p.cls >= 0 && +p.cls < CATS.length ? +p.cls : 0; return { c: c, q: p.title, a: p.body }; });
+    if (n && n.length) NOTICES = n.map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, n: !!p.pinned }; });
+  })();
   var TABS = ['faq', 'notice', 'inquiry'];
   function showTab() {
     var h = (location.hash || '').replace('#', '');

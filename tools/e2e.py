@@ -20,15 +20,19 @@ with sync_playwright() as p:
     before=cu.evaluate("PW.myOrders(PW.me().id).length")
     # 2. 신청서(화면): 받을 곳 로켓그로스
     cu.goto(B+'/web/apply.html'); cu.wait_for_timeout(900)
-    cu.evaluate("document.querySelector('input[value=ROCKET]').click()"); cu.wait_for_timeout(300)
-    def fill_label(label,val,nth=0):
-        loc=cu.locator(f".f:has(> label:text-is('{label}')) input, .f:has(> label:has-text('{label}')) input").nth(nth); loc.fill(val)
-    fill_label('쿠팡 물류센터','인천26센터'); fill_label('입고 예약번호','12345678')
-    fill_label('중국 송장번호','E2E'+'7788990011'); 
-    cu.locator(".f:has(> label:has-text('품목')) select").first.select_option(index=1)
-    fill_label('상품명(영문)','Storage basket'); fill_label('수량','10'); fill_label('단가(위안)','32'); fill_label('쿠팡 상품 바코드','S0012345678')
+    # 새 신청서(아름 구성): 유의사항 동의 → 운송방식 → 받을 곳 → 받는 사람 → 상품 줄(칸 이름은 placeholder)
+    cu.check('#agree'); cu.evaluate("document.querySelector('input[name=method][value=SEA]').click()")
+    cu.evaluate("document.querySelector('input[name=dest][value=ROCKET]').click()"); cu.wait_for_timeout(300)
+    cu.select_option('#d_centerName',index=1); cu.fill('#d_bookingNo','12345678')
+    cu.fill('#r_phone','01062031188')
+    row=cu.locator('#items .it').first
+    def fill_ph(ph,val): row.locator(f"input[placeholder='{ph}'], input[aria-label='{ph}']").first.fill(val)
+    fill_ph('트래킹번호(Tracking No)','E2E'+'7788990011')
+    row.locator("select[data-k='customsId']").select_option(label='[목록통관] 생활용품> 수납 바구니')
+    fill_ph('상품명 영문','Storage basket'); fill_ph('수량','10'); fill_ph('단가(¥)','32'); fill_ph('색상','white'); fill_ph('사이즈','free')
+    fill_ph('이미지URL','https://postwing.co.kr/img/og-logo.png'); fill_ph('쿠팡 상품 바코드','S0012345678')
     cu.screenshot(path=OUT+'/1_apply.png',full_page=True)
-    cu.locator("button:has-text('접수 신청')").first.click(); cu.wait_for_timeout(1500)
+    cu.locator("button:text-is('접수신청')").first.click(); cu.wait_for_timeout(1500)
     oid=cu.evaluate("(()=>{const l=PW.myOrders(PW.me().id); return l.length?l[0].id:null})()")
     after=cu.evaluate("PW.myOrders(PW.me().id).length"); o=cu.evaluate(f"PW.order('{oid}')")
     ok('접수 신청으로 주문 1건 생김',after==before+1,f'{oid} {o and o["status"]}')
@@ -49,6 +53,8 @@ with sync_playwright() as p:
     # 5. 고객: 결제(화면, 예치금)
     cu.goto(B+f'/web/pay.html?id={oid}'); cu.wait_for_timeout(900); bal0=cu.evaluate("PW.me().balance")
     cu.screenshot(path=OUT+'/2_pay.png',full_page=True)
+    full=cu.locator("button:has-text('예치금 전액 사용'), label:has-text('예치금 전액 사용')")   # 새 결제 화면: 예치금 전액 사용을 먼저 누름
+    if full.count(): full.first.click(); cu.wait_for_timeout(300)
     cu.locator('#payBtn').click(); cu.wait_for_timeout(500); cu.locator('#payGo').click(); cu.wait_for_timeout(1200)
     st=cu.evaluate(f"PW.order('{oid}').status"); bal1=cu.evaluate("PW.me().balance")
     ok('예치금 결제 뒤 결제완료·잔액 차감',st=='PAID' and bal0-bal1==due,f'{st} {bal0}->{bal1} (청구 {due})')

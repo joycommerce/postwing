@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니몰 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300147">
+<link rel="stylesheet" href="app.css?v=11300147">
+<style>
+.page__head{justify-content:center;text-align:center}.page__title::before{content:"";display:block;width:28px;height:3px;background:var(--ink);margin:0 auto 16px}
+.mlayout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:28px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:16px}
+.pcard{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);background:#fff;padding:14px;display:grid;gap:7px;align-content:start;color:inherit;text-decoration:none}
+.pcard__img{aspect-ratio:1/1;background:#f3f4f6;display:grid;place-items:center;color:#777;font-size:14px;font-weight:600;width:100%;overflow:hidden}
+.pcard__img img{width:100%;height:100%;object-fit:cover;display:block}
+.pcard__cat{font-size:13px;font-weight:700;margin-top:6px}
+.pcard__name{font-size:13.5px;color:var(--mute);line-height:1.45;height:39px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pcard__price{font-size:12px;color:var(--mute)}
+.pcard__price b{font-size:16px;color:var(--ink);margin-left:6px}
+.pcard__state{font-size:12px;color:var(--mute)}
+.pcard .btn{width:100%}
+.pager{display:flex;justify-content:center;gap:4px;margin-top:22px}
+.pager button{min-width:34px;height:34px;border:0;background:none;font-weight:700;cursor:pointer;color:var(--ink)}
+.pager button[aria-current=page]{background:color-mix(in srgb,var(--ink) 8%,#fff)}
+.pager button[disabled]{opacity:.3;cursor:default}
+.listbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 10px;border-bottom:2px solid var(--ink);margin-top:14px}
+.listbar select{height:36px;padding:0 10px;min-width:150px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);background:#fff;font:inherit}
+.mcats{align-self:start;border-top:1px solid color-mix(in srgb,var(--ink) 16%,#fff)}
+.mcats h2{font-size:13px;letter-spacing:.04em;color:var(--mute);margin:14px 0 8px}
+.mcats button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.mcats button small{font-weight:500;color:var(--mute)}
+.mcats button[aria-current=true]{color:var(--accent)}
+.mcats .d1{padding-left:14px;font-weight:500}
+.msearch{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);background:color-mix(in srgb,var(--ink) 2%,#fff);padding:18px;display:flex;justify-content:center;gap:8px}
+.msearch input{height:36px;width:min(300px,100%);padding:0 10px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);font:inherit}
+.mview{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);padding:14px 16px 24px}
+.pdetail{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px;align-items:start}
+.pdetail h2{font-size:22px;margin:0 0 14px}
+.vtab{width:100%;border-collapse:collapse;font-size:14px}
+.vtab th{width:150px;text-align:left;background:color-mix(in srgb,var(--ink) 4%,#fff);padding:9px 12px;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}
+.vtab td{padding:7px 12px;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}
+.vtab select{width:100%}
+.vbtn{display:flex;justify-content:center;gap:4px;margin-top:20px}
+.vdesc{margin-top:26px;font-size:13px;font-weight:700}
+.mprice s{color:var(--mute)}.mprice b{color:#E00000}
+.qtybox{display:inline-flex}
+.qtybox button{width:32px;height:36px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);background:#fff;cursor:pointer;font-weight:800}
+.qtybox input{width:64px;height:36px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);border-left:0;border-right:0;text-align:center;font:inherit}
+.pdetail select{height:36px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);background:#fff;font:inherit;min-width:180px}
+.pdetail .err{color:#C62828;font-size:13px;margin:4px 0 0}
+@media (max-width:900px){
+  .mlayout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .pdetail{grid-template-columns:minmax(0,1fr)}
+  .mcats{display:flex;flex-wrap:wrap;gap:6px}.mcats h2{display:none}
+  .mcats button{width:auto;border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);padding:6px 10px;border-radius:3px}.mcats .d1{padding-left:10px}
+}
+@media (max-width:640px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pcard{padding:10px}.listbar{flex-wrap:wrap}}
+</style>
+</head>
+<body data-page="mall">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head"><div><h1 class="page__title">미니몰</h1></div></div>
+  <div id="view"></div>
+</div></main>
+<script src="../shared/store.js?v=11300147"></script>
+<script src="shell.js?v=11300147"></script>
+<script src="js/mall.js?v=11300147"></script>
+</body>
+</html>

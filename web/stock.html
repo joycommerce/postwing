@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재고 관리 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300147">
+<link rel="stylesheet" href="app.css?v=11300147">
+<style>
+.side-layout>*{min-width:0}
+.srow{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:12px;padding:0 12px 12px}
+.srow__bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0}
+.srow__bar b{color:#D32F2F}.srow__bar small{color:#D32F2F;font-weight:500}
+.srow__tools{display:flex;gap:6px;flex-wrap:wrap}
+.srow__body{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;align-items:start}
+.srow__img{display:grid;gap:8px;justify-items:center}
+.srow__pic{width:120px;height:120px;background:#EEE;display:grid;place-items:center;color:#aaa;font-size:44px;overflow:hidden}
+.srow__pic img{width:100%;height:100%;object-fit:cover}
+.srow .rq input,.srow .rq select{border-color:#E8837E!important}
+.srow .rq input[aria-invalid="true"],.srow .rq select[aria-invalid="true"]{border-color:#C62828!important}
+.st-info b.no{font-size:15.5px}
+.st-tag{display:inline-block;background:#E4F4DA;color:#2E7D32;padding:0 7px;font-weight:700;font-size:12.5px;margin-left:6px}
+.st-chip{display:inline-block;background:#EEF0F3;padding:1px 8px;margin:3px 4px 0 0;font-weight:700;font-size:12.5px}
+.st-img{width:56px;height:56px;border-radius:50%;background:#eee;display:inline-grid;place-items:center;color:#aaa;font-size:24px;overflow:hidden}
+.st-img img{width:100%;height:100%;object-fit:cover}
+.st-ship{display:flex;gap:4px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.st-ship input[type=number]{width:70px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid var(--line);text-align:center}
+.pager{display:flex;justify-content:center;gap:4px;margin-top:16px}
+.pager button{min-width:32px;height:32px;border:0;background:none;font:inherit;font-weight:700;cursor:pointer}
+.pager button[aria-current="true"]{background:#EEF0F3}
+.lbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;gap:8px;flex-wrap:wrap}
+@media(max-width:640px){.srow__body{grid-template-columns:minmax(0,1fr)}.srow__img{justify-items:start;grid-template-columns:auto 1fr;align-items:end}}
+</style>
+</head>
+<body data-page="stock" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout">
+    <div id="side"></div>
+    <div>
+      <div class="page__head"><div><h1 class="page__title" id="ptitle">재고 신청</h1></div></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tab_apply" aria-selected="true" data-tab="apply">재고 신청</button><button role="tab" id="tab_list" aria-selected="false" data-tab="list">재고 관리</button></div>
+
+      <section id="pane_apply">
+        <div id="editnote"></div>
+        <section class="panel"><h2 class="panel__title">물류센터 선택</h2><div id="centers" class="seg" role="radiogroup" aria-label="물류센터"></div></section>
+        <section class="panel"><h2 class="panel__title">상품정보 입력</h2><div id="rows"></div></section>
+        <section class="panel"><h2 class="panel__title">요청사항</h2>
+          <div class="f f--12"><label for="memo" class="sr">요청사항</label><textarea id="memo" maxlength="200" placeholder="센터에 전할 말을 적어 주십시오. 예: 박스 개봉 없이 보관"></textarea></div></section>
+        <div class="actions" style="justify-content:center"><button type="button" class="btn" id="submit" style="min-width:160px">재고신청</button><button type="button" class="btn btn--ink" id="cancelEdit" hidden style="min-width:120px">수정 취소</button></div>
+      </section>
+
+      <section id="pane_list" hidden>
+        <div id="flow" class="flow" role="group" aria-label="재고 상태"></div>
+        <div class="panel" style="margin-top:14px;padding-top:18px"><form id="sf" class="form-grid">
+          <div class="f f--3"><select id="s_center" aria-label="센터"><option value="">= 센터</option></select></div>
+          <div class="f f--3"><select id="s_state" aria-label="주문상태"><option value="">= 주문상태</option><option value="REQ">재고신청</option><option value="ERR">오류입고</option><option value="IN">입고완료</option><option value="READY">사용가능</option><option value="OUT">재고소진</option></select></div>
+          <div class="f f--3"><select id="s_goods" aria-label="상품상태"><option value="">= 상품상태</option><option value="before">검수전</option><option value="done">검수완료</option><option value="out">재고소진</option></select></div>
+          <div class="f f--3"><input type="date" id="s_from" aria-label="시작일"></div>
+          <div class="f f--3"><input type="date" id="s_to" aria-label="종료일"></div>
+          <div class="f f--3"><input type="text" id="s_no" placeholder="재고번호" aria-label="재고번호"></div>
+          <div class="f f--3"><input type="text" id="s_trk" placeholder="트래킹번호" aria-label="트래킹번호"></div>
+          <div class="f f--3"><input type="text" id="s_name" placeholder="상품명" aria-label="상품명"></div>
+          <div class="f f--12" style="justify-items:end"><button class="btn btn--sm" type="submit">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></div>
+        </form></div>
+        <div class="lbar"><span id="total"></span><button type="button" class="btn btn--sm" id="shipBtn" disabled>선택 재고 배송 신청</button></div>
+        <div id="list"></div>
+        <div id="pager" class="pager"></div>
+      </section>
+    </div>
+  </div>
+</div></main>
+<script src="../shared/store.js?v=11300147"></script>
+<script src="shell.js?v=11300147"></script>
+<script src="js/regpro-pick.js?v=11300147"></script>
+<script src="js/stock.js?v=11300147"></script>
+</body>
+</html>

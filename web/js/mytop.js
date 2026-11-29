@@ -1,0 +1,122 @@
+/* 마이페이지 공통 윗부분(제목 · 단추 3개 · 요약 띠)과 여러 화면이 같이 쓰는 팝업(비용 상세 · 묶음배송 · 실사)
+   쓰는 화면: mypage · order · pay · deposit · member.  MY.head('#top', '주문 신청 현황') */
+(function () {
+  'use strict';
+  var E = UI.esc, $ = UI.$, $$ = UI.$$;
+  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL·자사 창고', HOME: '직접 수령(택배)' };
+  var CSS = '.my-title{text-align:center;margin:0 0 26px}.my-title h1{display:inline-block;font-size:21px;font-weight:800;letter-spacing:-.03em;padding-top:14px;position:relative}' +
+    '.my-title h1::before{content:"";position:absolute;top:0;left:50%;width:30px;height:3px;margin-left:-15px;background:var(--ink)}' +
+    '.my-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:20px}' +
+    '.my-3 a{display:block;text-align:center;padding:5px 8px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13.5px;font-weight:600;text-decoration:none;background:#fff}.my-3 a:hover{background:var(--tint)}' +
+    'body[data-page] .my-band{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:20px}.my-band .stat{gap:2px}.my-band .stat a{display:grid;gap:2px;color:inherit;text-decoration:none}.my-band .stat b.is-grade{color:#8FE3E8}' +
+    '.pop-tbl{width:100%;border-collapse:collapse;font-size:13.5px}.pop-tbl th,.pop-tbl td{border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);padding:8px 10px;text-align:left}.pop-tbl th{background:color-mix(in srgb,var(--ink) 4%,#fff);font-weight:700;white-space:nowrap}.pop-tbl td.num{text-align:right}.pop-tbl tr.is-total td,.pop-tbl tr.is-total th{font-weight:800;color:#C62828}' +
+    '.pop-h{font-size:14px;font-weight:800;margin:14px 0 6px}.pop-h:first-child{margin-top:0}.pop-scroll{overflow-x:auto}.pop-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.pop-photos img{width:100%;display:block;border-radius:3px}' +
+    '@media (max-width:640px){.my-3{gap:8px}.my-3 a span{display:none}body[data-page] .my-band{grid-template-columns:repeat(6,minmax(0,1fr))}.my-band .stat{grid-column:span 2}.my-band .stat:nth-child(n+4){grid-column:span 3}.my-band .stat:nth-child(odd){border-left:1px solid color-mix(in srgb,#fff 16%,transparent)}.my-band .stat:nth-child(1),.my-band .stat:nth-child(4){border-left:0}.my-band .stat:nth-child(3){border-top:0}}';
+  var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  function itemName(it) { return it.name || it.nameEn || '상품'; }
+  function sumYuan(o) { return o.items.reduce(function (s, i) { return s + (+i.qty || 0) * (+i.price || 0); }, 0); }
+  function sumQty(o) { return o.items.reduce(function (s, i) { return s + (+i.qty || 0); }, 0); }
+  function usd(yuan) { var c = (PW.db.settings.customs || {}).usdCny || 0; return c ? Math.round(yuan / c * 100) / 100 : 0; }
+  function fix2(n) { return (Math.round((+n || 0) * 100) / 100).toFixed(2); }
+  function trkCount(o) { var m = {}; o.items.forEach(function (i) { (PW.itemTrackings ? PW.itemTrackings(i) : [i.tracking]).forEach(function (t) { if (t) m[PW.norm(t)] = 1; }); }); return Object.keys(m).length; }
+  function unpaid(me) { var n = 0; PW.myOrders(me.id).forEach(function (o) { n += PW.openCharges(o).length; }); return n; }
+  function centerName(o) { return (PW.center(o.centerId) || {}).name || ''; }
+  function methodName(o) { return (PW.METHODS[o.methodId] || {}).name || ''; }
+
+  var MY = window.MY = {
+    DEST: DEST, itemName: itemName, sumYuan: sumYuan, sumQty: sumQty, usd: usd, fix2: fix2, trkCount: trkCount, centerName: centerName, methodName: methodName,
+    destType: function (o) { return (o.dest && o.dest.type) || 'HOME'; },
+    itemNo: function (o, i) { return o.id + '-' + (i + 1); },
+    wareState: function (o) { return PW.wareState ? PW.wareState(o) : (PW.arrived(o) === o.items.length && o.items.length ? '입고완료' : PW.arrived(o) ? '부분입고' : '입고예정'); },
+    chargeName: function (c) { return ({ SHIP: '국제 배송비용', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' })[c.type] || PW.CHARGE_TYPE[c.type] || c.type; },
+    /* 입금 확인을 기다리는 무통장 신청(주문이 걸린 것) → {주문번호: 신청} */
+    waitMap: function (me) { var m = {}; PW.db.depositReqs.forEach(function (r) { if (r.memberId === me.id && r.state === 'WAIT') (r.orderIds || []).forEach(function (id) { m[id] = r; }); }); return m; },
+    photosOf: function (o, it) {
+      var list = (it.photos || []).slice();
+      PW.db.packages.forEach(function (p) { if (p.orderId === o.id && it.tracking && PW.norm(p.tracking) === PW.norm(it.tracking)) list = list.concat(p.photos || []); });
+      return list;
+    },
+    allPhotos: function (o) { var l = (o.photos || []).slice(); o.items.forEach(function (it) { l = l.concat(MY.photosOf(o, it)); }); return l; },
+
+    /* 제목 + 단추 3개 + 요약 띠 */
+    head: function (sel, title) {
+      var box = $(sel); if (!box) return;
+      function draw() {
+        var me = PW.me(); if (!me) return;
+        var cp = PW.myCoupons ? PW.myCoupons(me.id, true).length : 0, w = unpaid(me);
+        box.innerHTML = '<div class="my-title"><h1>' + E(title) + '</h1></div>' +
+          '<div class="my-3"><a href="address.html"><span>나의 </span>배송대행지</a><a href="rates.html"><span>나의 </span>배송 요율표</a><a href="addrbook.html"><span>나의 </span>주소록</a></div>' +
+          '<div class="stats my-band">' +
+          '<div class="stat"><span>' + E(me.name) + '</span><b class="is-grade">' + E(PW.gradeName ? PW.gradeName(me.grade) : '') + '</b></div>' +
+          '<div class="stat"><span>나의 사서함</span><b>' + E(me.box) + '</b></div>' +
+          '<div class="stat"><a href="deposit.html"><span>예치금(₩)</span><b>' + Math.round(me.balance || 0).toLocaleString('ko-KR') + '</b></a></div>' +
+          '<div class="stat"><a href="coupon.html"><span>쿠폰</span><b>' + cp + '</b></a></div>' +
+          '<div class="stat"><a href="pay.html"><span>미결제</span><b>' + w + '</b></a></div></div>';
+      }
+      draw(); PW.on(draw);
+    },
+
+    /* 비용 상세 팝업 */
+    chargeRows: function (o, c) {
+      var rows = [];
+      if (c.calc) {
+        rows.push(['배송비용', UI.won(c.calc.ship)]);
+        rows.push(['적용 무게', E(c.calc.applyW + ' ' + c.calc.unit)]);
+        (o.boxes || []).forEach(function (b, i) {
+          rows.push(['#' + (i + 1) + ' Box', '부피 : ' + fix2(b.l) + ' + ' + fix2(b.wd) + ' + ' + fix2(b.h) + ' = ' + fix2((+b.l || 0) + (+b.wd || 0) + (+b.h || 0)) + ' cm · 중량 ' + E(b.w) + ' kg']);
+        });
+      }
+      (c.lines || []).forEach(function (l) { rows.push([E(l.name) + (l.qty > 1 ? ' × ' + E(l.qty) : ''), UI.won(l.amount)]); });
+      if (!rows.length) rows.push([E(MY.chargeName(c)), UI.won(c.origAmount || c.amount)]);
+      if (c.discount) rows.push(['쿠폰 할인', '-' + UI.won(c.discount)]);
+      if (c.memo) rows.push(['메모', E(c.memo)]);
+      return rows;
+    },
+    chargeDetail: function (o, c) {
+      var rows = MY.chargeRows(o, c);
+      return UI.modal('비용 상세', '<p class="pop-h">' + E(MY.chargeName(c)) + ' · 주문번호 : ' + E(o.id) + '</p><table class="pop-tbl"><tbody>' +
+        rows.map(function (r) { return '<tr><th>' + r[0] + '</th><td class="num">' + r[1] + '</td></tr>'; }).join('') +
+        '<tr class="is-total"><th>총 결제비용</th><td class="num">' + UI.won(c.amount) + '</td></tr></tbody></table>' +
+        '<div class="actions" style="margin-top:14px;justify-content:center"><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
+    },
+
+    /* 실사보기 */
+    photos: function (o) {
+      var l = MY.allPhotos(o);
+      return UI.modal('실사보기', l.length ? '<div class="pop-photos">' + l.map(function (s) { return '<img src="' + E(s) + '" alt="실사 사진">'; }).join('') + '</div>' : '<div class="empty"><b>실사 사진이 없습니다</b></div>');
+    },
+
+    /* 묶음배송 팝업: 같은 센터·운송방식·받을 곳의 내 주문(비용 청구 전)을 골라 묶음 신청 */
+    canBundle: function (o) { return ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED'].indexOf(o.status) >= 0 && !(o.charges || []).length && o.type !== 'stock' && o.type !== 'return'; },
+    bundle: function (o) {
+      var me = PW.me();
+      function line(x) { return sumQty(x) + ' 개 / ¥' + fix2(sumYuan(x)) + ' ($' + fix2(usd(sumYuan(x))) + ')'; }
+      var list = PW.myOrders(me.id).filter(function (x) { return x.id !== o.id && MY.canBundle(x) && x.centerId === o.centerId && x.methodId === o.methodId && MY.destType(x) === MY.destType(o); });
+      var req = o.mergeReq;
+      var html = '<p class="pop-h">현재 주문정보</p><div class="pop-scroll"><table class="pop-tbl"><thead><tr><th>주문번호</th><th>수취인</th><th>센터/운송방식</th><th>총수량/가격</th><th>트래킹수/입고수</th><th>신청일자</th></tr></thead><tbody><tr>' +
+        '<td>' + E(o.id) + '</td><td>' + E((o.receiver || {}).nameKo) + '</td><td>' + E(centerName(o)) + ' / ' + E(methodName(o)) + '</td><td>' + line(o) + '</td><td>' + trkCount(o) + ' 개 / ' + PW.arrived(o) + ' 개</td><td>' + E(o.created.slice(0, 10)) + '</td></tr></tbody></table></div>';
+      if (req) {
+        html += '<div class="note" style="margin-top:14px"><i class="ph ph-info" aria-hidden="true"></i><span>묶음 신청 중입니다 (' + E((req.ids || []).join(', ')) + '). 센터에서 확인한 뒤 한 건으로 합칩니다.</span></div>' +
+          '<div class="actions" style="margin-top:14px;justify-content:center"><button type="button" class="btn btn--sm btn--danger" id="bdCancel">묶음 취소</button><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>';
+      } else {
+        html += '<p class="pop-h">주문목록</p>' + (list.length
+          ? '<div class="pop-scroll"><table class="pop-tbl"><thead><tr><th></th><th>주문번호</th><th>주문상태 (입고상태)</th><th>총수량/가격</th><th>트래킹수/입고수</th></tr></thead><tbody>' + list.map(function (x) {
+            return '<tr><td><input type="checkbox" data-bd="' + E(x.id) + '" aria-label="' + E(x.id) + ' 고르기"></td><td>' + E(x.id) + '</td><td>' + E(PW.STATUS(x.status)) + ' (' + E(MY.wareState(x)) + ')</td><td>' + line(x) + '</td><td>' + trkCount(x) + ' / ' + PW.arrived(x) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+          : '<div class="empty" style="padding:20px"><b>묶을 수 있는 주문이 없습니다</b>같은 센터·운송방식·받을 곳이고 비용이 청구되기 전인 주문만 묶을 수 있습니다.</div>') +
+          '<div class="actions" style="margin-top:14px;justify-content:center">' + (list.length ? '<button type="button" class="btn btn--sm" id="bdGo">묶음</button>' : '') + '<button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>';
+      }
+      var m = UI.modal('묶음배송', html);
+      var go = $('#bdGo', m), cc = $('#bdCancel', m);
+      if (go) go.addEventListener('click', function () {
+        var ids = [o.id].concat($$('[data-bd]:checked', m).map(function (c) { return c.dataset.bd; }));
+        if (ids.length < 2) { UI.toast('묶을 주문을 골라 주십시오'); return; }
+        var r = PW.requestMerge(ids, me.id); m.close();
+        UI.toast(r.ok ? '묶음을 신청했습니다 (' + ids.join(', ') + ')' : '묶음을 신청하지 못했습니다. ' + (r.why || ''));
+      });
+      if (cc) cc.addEventListener('click', function () { PW.cancelMerge([o.id]); m.close(); UI.toast('묶음 신청을 취소했습니다'); });
+      return m;
+    }
+  };
+})();

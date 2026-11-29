@@ -140,8 +140,8 @@ ul,ol{padding:0;list-style:none}
 .tile{position:relative;border-radius:var(--r-lg);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;isolation:isolate}
 .tile--a{grid-column:1 / span 7;grid-row:1 / span 2}
 .tile--b{grid-column:8 / span 5}
-.tile--c{grid-column:8 / span 2}
-.tile--d{grid-column:10 / span 3}
+.tile--c{grid-column:8 / span 3}
+.tile--d{grid-column:11 / span 2}
 .tile--photo{color:#fff}
 .tile--photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform 1.2s var(--ease)}
 .tile--photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,color-mix(in srgb,var(--ink) 88%,transparent))}

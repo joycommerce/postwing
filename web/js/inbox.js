@@ -5,7 +5,7 @@
   UI.$('#side').innerHTML = UI.side();
   var OLD_DAYS = 5;
 
-  function mine() { return PW.db.notices.filter(function (n) { return n.memberId === me0.id; }).sort(function (a, b) { return b.at.localeCompare(a.at); }); }
+  function mine() { return PW.db.notices.filter(function (n) { return n.memberId === me0.id && n.kind !== 'note' && !n.title && !n.hidden; }).sort(function (a, b) { return b.at.localeCompare(a.at); }); }
   function isOld(n) { return (Date.now() - new Date(n.at.replace(' ', 'T')).getTime()) > OLD_DAYS * 864e5; }
 
   /* store.js 가 알림 글의 #{주문번호} 같은 자리를 못 채우고 저장하므로(정규식이 한글을 못 잡음) 화면에서 채운다 */

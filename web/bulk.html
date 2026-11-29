@@ -3,91 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>엑셀 대량 신청 | 포스트윙</title>
+<title>엑셀 대량 등록 | 포스트윙</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=11300114">
-<link rel="stylesheet" href="app.css?v=11300114">
+<link rel="stylesheet" href="styles.css?v=11300147">
+<link rel="stylesheet" href="app.css?v=11300147">
 <style>
-.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13.5px;font-weight:800;margin-right:10px;flex:none}
-.panel__title>span:first-child{display:flex;align-items:center}
-.tpl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
-.tpl p{font-size:15px;color:var(--mute);max-width:44em}
-.cols{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.cols span{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--tint)}
-.cols span.must{background:var(--ink);color:#fff}
-.f input[type=file]{font:inherit;font-size:14.5px;padding:10px;border-radius:var(--r-sm);border:1.5px dashed var(--line);background:var(--bg);width:100%;min-width:0}
-.f textarea.paste{min-height:150px;font-family:ui-monospace,Consolas,monospace;font-size:13.5px;white-space:pre;overflow:auto}
-.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13.5px;font-weight:700;grid-column:1 / -1}
-.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.page__head--c{justify-content:center;text-align:center}
+.bk-star{font-size:12.5px;color:var(--mute);line-height:1.6;padding-left:10px;text-indent:-10px}.bk-star::before{content:"* ";color:#D32F2F;font-weight:700}
+.bk-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.bk-two .btn{background:#6B6F76;color:#fff;justify-content:center;width:100%}.bk-two .btn:hover{background:#565A61}
+.bk-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bk .f{grid-column:auto}.bk .form-grid .f--4{grid-column:span 4}.bk .form-grid .f--12{grid-column:1 / -1}
+.bk-hr{border:0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);margin:14px 0}
+.bk-file{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;min-height:36px;border:1px solid var(--accent);color:var(--accent);background:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:3px}
+.bk-file:hover{background:var(--tint)}
+.bk-lbl{font-weight:800;font-size:14px;display:block;margin-bottom:6px}
+.f textarea.paste{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre;overflow:auto}
+.cols{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.cols span{font-size:12px;font-weight:600;padding:2px 8px;background:var(--tint)}
+.cols span.must{background:#FDE8E8;color:#D32F2F}
 tr.is-bad{background:#FFF8F7}
 tr.is-bad:hover{background:#FDECEC!important}
 .rowerr{display:block;color:#B3261E;font-size:13px;font-weight:600;line-height:1.5;margin-top:2px}
-.pv-head{margin-bottom:14px;font-size:15px}
-#pv td{font-size:14.5px}
+.pv-head{margin-bottom:12px;font-size:14px}
+.bk-btns{display:flex;justify-content:center;gap:4px;margin-top:28px}
+body[data-page] .bk-btns .btn{padding:12px 18px;font-size:17px}
 .done{display:grid;gap:8px;justify-items:center;text-align:center;padding:36px 16px}
 .done i{font-size:44px;color:#1B6B3A}
 .done b{font-size:20px}
 @media (max-width:640px){
+  .bk-two,.bk-three{grid-template-columns:minmax(0,1fr)}
+  .bk .form-grid .f--4{grid-column:1 / -1}
   .rowerr{text-align:right}
 }
 </style>
 </head>
 <body data-page="bulk" data-auth="required">
 <main id="main" class="page"><div class="wrap">
-  <div class="page__head">
-    <div>
-      <nav class="crumb" aria-label="위치"><a href="apply.html">배송대행 신청</a><span aria-hidden="true">/</span><span>엑셀 대량 신청</span></nav>
-      <h1 class="page__title">엑셀 대량 신청</h1>
-      <p class="page__desc">상품 줄이 많을 때 양식에 적어 한 번에 올립니다. 파일 하나가 신청서 한 건이 됩니다.</p>
-    </div>
-  </div>
+  <div class="page__head page__head--c"><h1 class="page__title">엑셀 대량 등록</h1></div>
 
-  <div id="body">
-    <section class="panel" aria-labelledby="b1">
-      <h2 class="panel__title" id="b1"><span><span class="step">1</span>양식 받기</span></h2>
-      <div class="tpl">
-        <p>양식을 엑셀에서 열어 둘째 줄부터 상품을 적어 주십시오. 진한 칸은 꼭 적어야 합니다.</p>
-        <button type="button" class="btn btn--line btn--sm" id="btnTpl"><i class="ph ph-download-simple" aria-hidden="true"></i>&nbsp;양식 내려받기</button>
+  <div id="body" class="bk">
+    <section class="panel">
+      <h2 class="panel__title">엑셀 샘플</h2>
+      <div class="bk-two">
+        <button type="button" class="btn btn--sm" id="btnTpl">대량등록 엑셀업로드 샘플다운&nbsp;<i class="ph ph-download-simple" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn--sm" id="btnCtms">통관품목 목록다운&nbsp;<i class="ph ph-download-simple" aria-hidden="true"></i></button>
       </div>
+      <p class="bk-star">대량등록 엑셀업로드 샘플다운 받아 작성 후 등록해주세요.</p>
+      <p class="bk-star">엑셀업로드 양식 업데이트 : <b>2026.11.30일 수정</b> (붉은 칸은 필수)</p>
       <div class="cols" id="cols" aria-label="양식 열"></div>
     </section>
 
-    <section class="panel" aria-labelledby="b2">
-      <h2 class="panel__title" id="b2"><span><span class="step">2</span>센터·운송방식·받을 곳</span></h2>
-      <div class="form-grid">
-        <div class="f"><label for="center">센터 <span class="req">*</span></label><select id="center"></select></div>
-        <div class="f"><label for="method">운송방식 <span class="req">*</span></label><select id="method"></select><small id="rateLine"></small></div>
-        <div class="f f--12"><span class="label">받을 곳 <span class="req">*</span></span><div class="seg" id="destSeg" role="radiogroup" aria-label="받을 곳"></div></div>
+    <section class="panel">
+      <h2 class="panel__title">엑셀 대량 등록</h2>
+      <div class="bk-three">
+        <div class="f"><select id="reqType" aria-label="대행신청 구분"><option value="">= 대행신청 구분 선택</option><option value="delivery">배송대행</option><option value="buy">구매대행</option></select></div>
+        <div class="f"><select id="center" aria-label="센터"></select></div>
+        <div class="f"><select id="method" aria-label="운송방식"></select></div>
       </div>
-      <div class="form-grid" id="destFields" style="margin-top:16px"></div>
-      <p class="note" style="margin-top:18px" id="recvNote"></p>
+      <hr class="bk-hr">
+      <span class="bk-lbl">받을 곳</span>
+      <div class="seg" id="destSeg" role="radiogroup" aria-label="받을 곳"></div>
+      <div class="form-grid" id="destFields" style="margin-top:10px"></div>
+      <p class="bk-star" style="margin-top:10px" id="recvNote"></p>
+      <hr class="bk-hr">
+      <button type="button" class="bk-file" id="btnFile">파일찾기 <i class="ph ph-upload-simple" aria-hidden="true"></i></button>
+      <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
+      <p style="font-size:13px;color:var(--mute);margin-top:8px"><span id="fileName"></span>파일 최대 크기 : 10 MB</p>
+      <div class="f" style="margin-top:10px"><label for="paste">엑셀 표를 복사해 붙여넣기</label><textarea id="paste" class="paste" spellcheck="false" placeholder="엑셀에서 상품 줄을 골라 복사한 뒤 여기에 붙여넣어도 됩니다. 머리글 줄은 있어도 되고 없어도 됩니다."></textarea></div>
     </section>
 
-    <section class="panel" aria-labelledby="b3">
-      <h2 class="panel__title" id="b3"><span><span class="step">3</span>상품 올리기</span></h2>
-      <div class="form-grid">
-        <div class="f f--12"><label for="file">양식 파일 올리기</label><input type="file" id="file" accept=".csv,.txt,text/csv"><small>양식 그대로 CSV로 저장한 파일</small></div>
-        <div class="or">또는</div>
-        <div class="f f--12"><label for="paste">엑셀 표를 복사해 붙여넣기</label><textarea id="paste" class="paste" spellcheck="false" placeholder="엑셀에서 상품 줄을 골라 복사한 뒤 여기에 붙여넣으십시오. 머리글 줄은 있어도 되고 없어도 됩니다."></textarea></div>
-      </div>
-    </section>
-
-    <section class="panel" aria-labelledby="b4" id="pvPanel" hidden>
-      <h2 class="panel__title" id="b4"><span><span class="step">4</span>미리보기</span></h2>
+    <section class="panel" id="pvPanel" hidden>
+      <h2 class="panel__title">미리보기</h2>
       <p class="pv-head" id="pvSum"></p>
       <div id="pvErr"></div>
       <div class="table-wrap"><table class="table table--cards" id="pv"></table></div>
-      <div class="actions">
-        <button type="button" class="btn btn--line" id="btnClear">지우고 다시</button>
-        <button type="button" class="btn" id="btnSubmit" disabled>접수 신청</button>
-      </div>
+      <div class="actions"><button type="button" class="btn btn--line btn--sm" id="btnClear">지우고 다시</button></div>
     </section>
+
+    <div class="bk-btns"><button type="button" class="btn" id="btnSubmit">등록</button></div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=11300114"></script>
-<script src="shell.js?v=11300114"></script>
-<script src="js/bulk.js?v=11300114"></script>
+<script src="../shared/store.js?v=11300147"></script>
+<script src="shell.js?v=11300147"></script>
+<script src="js/bulk.js?v=11300147"></script>
 </body>
 </html>
