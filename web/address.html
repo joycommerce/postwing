@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 중국 창고 주소 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app.css">
+<style>
+[hidden]{display:none!important}
+.side-layout>*{min-width:0}
+.arow{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.arow:first-of-type{border-top:0}
+.arow>label{font-size:14px;font-weight:700;color:var(--mute)}
+.arow input{font:inherit;font-size:15.5px;padding:10px 13px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-width:0}
+.arow.is-key input{font-weight:800;color:var(--accent)}
+.howto{display:grid;gap:12px;counter-reset:s;list-style:none;padding:0;margin:0}
+.howto li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;font-size:15.5px;line-height:1.6}
+.howto li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-weight:800;font-size:14px}
+@media (max-width:640px){.arow{grid-template-columns:1fr auto}.arow>label{grid-column:1 / -1}}
+</style>
+</head>
+<body data-page="address" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head"><div><h1 class="page__title">내 중국 창고 주소</h1><p class="page__desc">타오바오·1688 에서 물건을 살 때 배송지로 아래 주소를 그대로 넣어 주세요.</p></div></div>
+  <div class="side-layout"><div id="side"></div>
+  <div>
+    <div class="panel" id="addrPanel"></div>
+    <div class="panel panel--tint">
+      <div class="panel__title">타오바오·1688 에 주소 넣는 법</div>
+      <ol class="howto">
+        <li><span>앱의 내 정보에서 <b>주소 관리</b>를 열고 새 주소를 추가합니다.</span></li>
+        <li><span>위 칸을 하나씩 복사해 같은 이름의 칸에 붙여 넣습니다. 받는 사람에는 <b>이름과 사서함 번호</b>가 같이 들어가야 화물 주인을 찾을 수 있습니다.</span></li>
+        <li><span>주문이 끝나면 판매자가 보낸 중국 운송장 번호를 <a href="apply.html" style="color:var(--accent);font-weight:700">배송대행 신청</a>에 적어 주세요.</span></li>
+      </ol>
+    </div>
+  </div></div>
+</div></main>
+<script src="../shared/store.js"></script>
+<script src="shell.js"></script>
+<script src="js/address.js"></script>
+</body>
+</html>

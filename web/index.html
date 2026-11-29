@@ -45,13 +45,14 @@
       <a href="#service">서비스</a><a href="#direct">직출고</a><a href="#flow">이용 절차</a><a href="#price">요금</a><a href="#faq">자주 묻는 질문</a>
     </nav>
     <div class="top__act">
-      <a class="link" href="#login">로그인</a>
+      <a class="link" href="track.html">배송 조회</a>
+      <a class="link" href="login.html">로그인</a>
       <a class="btn btn--sm" href="#quote">견적 받기</a>
     </div>
     <button class="menu" aria-expanded="false" aria-controls="mnav"><i class="ph ph-list" aria-hidden="true"></i><span class="sr">메뉴</span></button>
   </div>
   <nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>
-    <a href="#service">서비스</a><a href="#direct">직출고</a><a href="#flow">이용 절차</a><a href="#price">요금</a><a href="#faq">자주 묻는 질문</a><a href="#login">로그인</a>
+    <a href="#service">서비스</a><a href="#direct">직출고</a><a href="#flow">이용 절차</a><a href="#price">요금</a><a href="#faq">자주 묻는 질문</a><a href="track.html">배송 조회</a><a href="apply.html">배송대행 신청</a><a href="login.html">로그인</a>
   </nav>
 </header>
 
@@ -88,6 +89,22 @@
       <div class="fact"><i class="ph ph-buildings" aria-hidden="true"></i><p><b>현지 물류부터 관세사까지</b><span>한 회사가 직접 운영</span></p></div>
       <div class="fact"><i class="ph ph-truck" aria-hidden="true"></i><p><b>보세창고 직출고</b><span>쿠팡 로켓그로스 · 네이버 N배송</span></p></div>
       <div class="fact"><i class="ph ph-percent" aria-hidden="true"></i><p><b>결제대행 수수료 0%</b><span>오픈 특가</span></p></div>
+    </div>
+  </section>
+
+  <!-- 배송 조회 · 바로 가기 -->
+  <section class="quick" aria-label="배송 조회와 바로 가기">
+    <div class="wrap quick__in">
+      <form class="quick__track" action="track.html" method="get">
+        <label for="qt">내 화물 어디쯤 왔나</label>
+        <div class="quick__row"><input id="qt" name="q" placeholder="중국 송장번호 또는 주문번호" required><button class="btn btn--sm" type="submit">조회</button></div>
+      </form>
+      <nav class="quick__links" aria-label="바로 가기">
+        <a href="apply.html"><i class="ph ph-note-pencil" aria-hidden="true"></i>배송대행 신청</a>
+        <a href="rates.html"><i class="ph ph-calculator" aria-hidden="true"></i>배송비 계산</a>
+        <a href="address.html"><i class="ph ph-map-pin" aria-hidden="true"></i>내 중국 창고 주소</a>
+        <a href="guide.html#direct"><i class="ph ph-rocket-launch" aria-hidden="true"></i>로켓 직출고 안내</a>
+      </nav>
     </div>
   </section>
 

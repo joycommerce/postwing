@@ -11,6 +11,7 @@
 .crumb span[aria-hidden]{opacity:.5}
 
 /* 옆 메뉴가 있는 틀 (마이페이지·안내) */
+.side-layout>*{min-width:0}
 .side-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;align-items:start}
 .side{position:sticky;top:96px;display:grid;gap:2px}
 .side__group{font-size:13px;font-weight:700;color:var(--mute);padding:14px 12px 6px}
@@ -84,7 +85,7 @@
 .table td{padding:14px 16px;border-top:1px solid var(--line);vertical-align:middle}
 .table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .table tbody tr:hover{background:color-mix(in srgb,var(--tint) 45%,#fff)}
-.table a{font-weight:700;text-decoration:none;color:var(--accent)}
+.table a:not(.btn){font-weight:700;text-decoration:none;color:var(--accent)}
 .empty{padding:56px 20px;text-align:center;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
 .empty .btn{margin-top:18px}
@@ -151,7 +152,7 @@
 
 /* 모바일 */
 @media (max-width:900px){
-  .side-layout{grid-template-columns:1fr;gap:20px}
+  .side-layout{grid-template-columns:minmax(0,1fr);gap:20px}
   .side{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
   .side__group{display:none}
   .side a{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
@@ -175,3 +176,5 @@
   .table--cards td[data-th=""]::before{display:none}
   .actions .btn{flex:1}
 }
+
+[hidden]{display:none!important}

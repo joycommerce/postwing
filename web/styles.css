@@ -101,6 +101,19 @@ ul,ol{padding:0;list-style:none}
 .fact b{font-size:17px}
 .fact span{font-size:14.5px;color:var(--mute)}
 
+/* 배송 조회 띠 */
+.quick{padding:24px 0 0}
+.quick__in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:stretch}
+.quick__track{background:var(--ink);color:#fff;border-radius:var(--r-md);padding:22px 24px;display:grid;gap:10px}
+.quick__track label{font-size:16px;font-weight:800}
+.quick__row{display:flex;gap:8px}
+.quick__row input{flex:1;min-width:0;font:inherit;font-size:15.5px;padding:11px 14px;border-radius:var(--r-sm);border:0;background:#fff;color:var(--ink)}
+.quick__links{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.quick__links a{min-width:0;display:grid;gap:10px;align-content:center;padding:18px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--white);text-decoration:none;font-weight:700;font-size:15.5px;transition:border-color .2s}
+.quick__links a:hover{border-color:var(--ink)}
+.quick__links .ph{font-size:26px;color:var(--accent)}
+@media (max-width:900px){.quick__in{grid-template-columns:minmax(0,1fr)}.quick__links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* 구역 공통 */
 .sec{padding:112px 0}
 .sec--tint{background:var(--tint)}

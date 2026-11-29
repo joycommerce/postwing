@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예치금 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app.css">
+<style>
+.side-layout>*{min-width:0}
+.dep-quick{display:flex;flex-wrap:wrap;gap:8px}
+.dep-bank{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dep-bank b{font-variant-numeric:tabular-nums}
+.amt-plus{color:#1B6B3A;font-weight:700}
+.amt-minus{color:#B3261E;font-weight:700}
+</style>
+</head>
+<body data-page="deposit" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout">
+    <div id="side"></div>
+    <div>
+      <div class="page__head"><div><h1 class="page__title">예치금</h1><p class="page__desc">미리 충전해 두면 배송비와 구매비용을 한 번에 결제할 수 있습니다.</p></div></div>
+
+      <div class="stats" style="grid-template-columns:1fr"><div class="stat"><span>현재 예치금</span><b id="bal"></b></div></div>
+
+      <section class="panel" style="margin-top:16px">
+        <h2 class="panel__title">충전 신청</h2>
+        <div class="form-grid">
+          <div class="f f--12"><span class="label">충전 금액</span>
+            <div class="dep-quick" id="quick"></div></div>
+          <div class="f"><label for="amt">직접 입력(원)<span class="req">*</span></label><input id="amt" type="number" min="1000" step="1000" inputmode="numeric" placeholder="예: 300000"></div>
+          <div class="f"><label for="who">입금자명<span class="req">*</span></label><input id="who" type="text" maxlength="30"></div>
+          <div class="f f--12"><span class="label">입금 계좌</span><div class="note"><i class="ph ph-bank" aria-hidden="true"></i><span id="bank"></span></div>
+            <small>위 계좌로 입금하신 뒤 신청해 주십시오. 입금을 확인하면 예치금에 반영됩니다.</small></div>
+        </div>
+        <div class="actions"><button type="button" class="btn" id="go">충전 신청</button></div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel__title">입금 확인을 기다리는 신청</h2>
+        <div id="reqs"></div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel__title">사용 내역</h2>
+        <div id="ledger"></div>
+      </section>
+    </div>
+  </div>
+</div></main>
+<script src="../shared/store.js"></script>
+<script src="shell.js"></script>
+<script src="js/deposit.js"></script>
+</body>
+</html>

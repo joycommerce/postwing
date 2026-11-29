@@ -1,0 +1,145 @@
+/* 이용안내: 탭 6개, 주소의 #이름 으로 바로 열림. 글만 있고 요금·한도 숫자는 쓰지 않음(요금은 요금 화면 링크) */
+(function () {
+  'use strict';
+  var $ = UI.$, esc = UI.esc;
+
+  function steps(list) { return '<ol class="g-steps">' + list.map(function (s) { return '<li><h3>' + s[0] + '</h3><p>' + s[1] + '</p></li>'; }).join('') + '</ol>'; }
+  function cards(list) { return '<div class="g-cards">' + list.map(function (c) { return '<div class="g-card"><i class="ph ph-' + c[0] + '" aria-hidden="true"></i><h3>' + c[1] + '</h3><p>' + c[2] + '</p></div>'; }).join('') + '</div>'; }
+  function list(items, icon, ok) { return '<ul class="g-list' + (ok ? ' g-list--ok' : '') + '">' + items.map(function (t) { return '<li><i class="ph ph-' + icon + '" aria-hidden="true"></i><span>' + t + '</span></li>'; }).join('') + '</ul>'; }
+  function flow(tag, nodes, us) { return '<div class="g-cmp__row' + (us ? ' g-cmp__row--us' : '') + '"><span class="g-cmp__tag">' + tag + '</span>' + nodes.map(function (n) { return '<span class="n">' + n + '</span>'; }).join('<i class="ph ph-caret-right" aria-hidden="true"></i>') + '</div>'; }
+
+  var TABS = [
+    { id: 'delivery', name: '배송대행 이용 순서', intro: '중국 쇼핑몰에서 산 상품을 포스트윙 창고로 받아, 한국으로 보내 드립니다.',
+      html: function () {
+        return steps([
+          ['회원가입', '개인 또는 사업자로 가입하면 나만의 사서함 번호가 생깁니다.'],
+          ['내 중국 창고 주소 확인', '<a href="address.html">내 중국 창고 주소</a>를 복사해 중국 쇼핑몰의 받는 곳에 넣습니다. 사서함 번호를 꼭 함께 적어 주십시오.'],
+          ['중국 쇼핑몰에서 구매', '타오바오, 1688 등에서 상품을 사고 받는 곳을 위 주소로 합니다. 판매자가 보낸 중국 송장 번호를 확인해 둡니다.'],
+          ['배송대행 신청서 작성', '상품 정보와 중국 송장 번호, 받는 곳, 통관부호를 적어 접수합니다. 송장 번호가 있어야 도착한 상품이 내 신청서로 연결됩니다.'],
+          ['입고·검품', '창고에 도착하면 수량과 상태를 확인하고 사진을 남깁니다. 문제가 있으면 신청서의 문의로 알려 드립니다.'],
+          ['배송비 결제', '실제로 잰 무게와 크기로 배송비가 정해지면 결제합니다. 예치금, 무통장, 카드 중에서 고릅니다. 계산 방법은 <a href="rates.html">요금</a>에서 볼 수 있습니다.'],
+          ['통관', '결제가 끝나면 수입 통관 절차를 진행합니다. 통관에 필요한 내용은 <a href="#tax">관세·부가세 안내</a>를 확인해 주십시오.'],
+          ['국내 배송 또는 직출고', '개인은 택배로 받고, 사업자는 쿠팡·네이버 물류센터나 내 창고로 바로 보낼 수 있습니다. 자세한 내용은 <a href="#direct">직출고 안내</a>에 있습니다.']
+        ]);
+      }, next: ['배송대행 신청', 'apply.html', '준비가 되셨다면 바로 신청서를 쓰실 수 있습니다.'] },
+
+    { id: 'direct', name: '로켓그로스·N배송 직출고', intro: '판매 채널에 넣을 상품을 국내 창고에 한 번 더 내리지 않고, 보세창고에서 라벨 작업 후 바로 입고합니다.',
+      html: function () {
+        return '<div class="g-cmp">' +
+          flow('일반 배대지', ['중국 창고', '보세창고', '국내 창고', '재포장', '판매 창고']) +
+          flow('포스트윙 직출고', ['중국 창고', '보세창고에서 라벨 작업', '판매 창고'], true) + '</div>' +
+          '<h2 class="g-h">진행 순서</h2>' +
+          steps([
+            ['신청서에서 받을 곳 고르기', '쿠팡 로켓그로스, 네이버 N배송, 3PL·자사 창고 중 하나를 고릅니다.'],
+            ['준비물 올리기', '로켓그로스는 쿠팡 윙에서 받은 바코드 파일을 올립니다. 입고 예약이 필요한 경우 예약일과 물류센터 이름도 적습니다.'],
+            ['보세창고에서 라벨 작업', '통관이 끝난 상품에 바코드와 필요한 라벨을 붙이고, 박스는 쿠팡 입고 기준을 따라 포장합니다.'],
+            ['판매 창고로 바로 입고', '준비된 박스를 예약한 물류센터나 내 창고로 보냅니다. 진행은 신청 현황에서 확인합니다.']
+          ]) +
+          '<h2 class="g-h">받을 곳별 준비물</h2>' +
+          cards([
+            ['package', '쿠팡 로켓그로스', '쿠팡 바코드 파일, 입고 예약일, 물류센터 이름이 필요합니다. 박스 규격과 입고 조건은 쿠팡 입고 기준을 따릅니다.'],
+            ['storefront', '네이버 N배송', 'N배송 물류센터 입고 기준에 맞춰 포장합니다. 필요한 서류는 신청 때 안내해 드립니다.'],
+            ['warehouse', '3PL · 자사 창고', '쓰고 계신 창고 주소와 담당자 연락처를 적으면 그대로 보냅니다.']
+          ]) +
+          '<div class="note" style="margin-top:20px"><i class="ph ph-info" aria-hidden="true"></i><span>직출고는 사업자 통관이 필요합니다. 입고 기준은 채널에서 바뀔 수 있어, 신청 전에 담당자가 최신 기준을 확인해 안내합니다.</span></div>';
+      }, next: ['직출고로 배송대행 신청', 'apply.html', '신청서에서 받을 곳을 쿠팡 로켓그로스나 네이버 N배송으로 고르세요.'] },
+
+    { id: 'buy', name: '구매대행 이용 순서', intro: '중국 쇼핑몰 결제가 어려울 때, 상품 링크만 주시면 대신 사서 보내 드립니다.',
+      html: function () {
+        return steps([
+          ['구매대행 신청', '상품 링크, 옵션, 수량을 적어 견적을 요청합니다.'],
+          ['견적 확인', '상품 대금과 수수료가 적힌 견적이 나옵니다. 내용을 확인하고 결제합니다.'],
+          ['결제 후 구매', '결제가 확인되면 판매자에게 구매합니다. 견적 요청 뒤에는 상품 정보를 바꾸기 어렵습니다.'],
+          ['입고·검품', '구매한 상품이 창고에 도착하면 수량과 상태를 확인합니다.'],
+          ['배송비 결제', '무게와 크기로 정해진 국제 배송비와 부가서비스를 한 번 더 결제합니다.'],
+          ['배송·통관', '통관을 거쳐 받는 곳으로 보냅니다.']
+        ]) + '<div class="note" style="margin-top:20px"><i class="ph ph-percent" aria-hidden="true"></i><span>오픈 특가 기간에는 결제대행 수수료가 0%입니다. 자세한 내용은 <a href="rates.html#fee"><b>요금</b></a>에서 볼 수 있습니다.</span></div>';
+      }, next: ['구매대행 신청', 'buy.html', '링크와 수량만 적으면 견적이 나옵니다.'] },
+
+    { id: 'tax', name: '관세·부가세 안내', intro: '중국에서 들어오는 물품에는 세금이 붙을 수 있습니다. 통관 방식에 따라 필요한 서류가 다릅니다.',
+      html: function () {
+        return '<div class="g-formula"><span><b>관세</b> = 과세가격 × 해당 품목의 관세율</span><span><b>부가세</b> = (과세가격 + 관세) × 10%</span></div>' +
+          '<h2 class="g-h">통관 방식</h2>' +
+          cards([
+            ['user', '목록통관', '개인이 쓰려고 사는 소량 물품에 쓰는 간단한 방식입니다. 총 물품가가 기준 금액 이하일 때 가능하고, 개인통관고유부호가 필요합니다. 기준 금액과 대상 품목은 관세청 제도에 따르며 바뀔 수 있어, 선적 전에 관세사가 확인해 안내합니다.'],
+            ['stamp', '일반통관', '목록통관 대상이 아니거나 기준 금액을 넘는 물품에 쓰는 방식입니다. 수입 신고를 하고 관세와 부가세를 냅니다. 식품, 액체, 분말처럼 목록통관이 안 되는 품목도 이 방식을 따릅니다.'],
+            ['buildings', '사업자 통관', '판매용 상품은 사업자등록번호로 통관합니다. 쿠팡 로켓그로스, 네이버 N배송 직출고도 사업자 통관입니다.']
+          ]) +
+          '<h2 class="g-h">알아 두실 점</h2>' +
+          list([
+            '세금은 배송비와 별개입니다. 세관에 내는 세금은 포스트윙 배송비에 포함되지 않습니다.',
+            '세율은 품목마다 다릅니다. 같은 분류여도 상품에 따라 달라질 수 있습니다.',
+            '세금 계산에 쓰는 환율은 세관 고시환율이며, 상품을 살 때 적용된 환율과 다를 수 있습니다.',
+            '품목에 따라 개별소비세 같은 다른 세금이 더 붙을 수 있습니다.',
+            '받는 곳 주소는 도로명 주소로 적어 주십시오. 지번 주소는 통관이 늦어지는 원인이 됩니다.',
+            '품목별 세율과 기준 금액은 관세사가 선적 전에 확인해 안내합니다.'
+          ], 'check-circle', true);
+      }, next: ['세금이 궁금한 상품 문의', 'help.html', '상품명과 가격을 알려 주시면 관세사가 확인합니다.'] },
+
+    { id: 'banned', name: '수입 금지·주의 품목', intro: '아래 품목은 한국으로 들어올 수 없거나 통관이 막힐 수 있습니다. 신청 전에 확인해 주십시오.',
+      html: function () {
+        return '<h2 class="g-h" style="margin-top:0">반입이 금지된 품목</h2>' +
+          list([
+            '야생 동식물, 씨앗, 종자',
+            '금괴, 화폐, 수표, 유가증권과 그 위조품',
+            '폭발성, 인화성 등 위험한 물품',
+            '마약류와 불법 의약품',
+            '총기, 도검, 화약류와 그 부품',
+            '준 무기류(모의 총기류 등)',
+            '성인용품, 음란물 등 사회 풍속을 해치는 물품',
+            '식품의약품안전처 수입 불허 의약품과 유해 성분이 든 제품',
+            '핵·방사선 물질과 장치',
+            '의료기기',
+            '상표권, 지식재산권을 침해하는 위조품'
+          ], 'prohibit') +
+          '<h2 class="g-h">미리 확인이 필요한 품목</h2>' +
+          list([
+            '식품, 건강기능식품, 농산물(가공이 안 된 것 포함): 성분과 수량에 따라 검역이나 별도 요건이 필요할 수 있습니다.',
+            '액체, 분말, 화장품: 목록통관이 안 되고 일반 통관으로 진행될 수 있습니다.',
+            '전자담배 등 특수 품목: 별도 보관과 확인이 필요할 수 있습니다.',
+            '인증이 필요한 전기·전자·어린이 제품: 선적 전에 관세사가 요건을 확인해 알려 드립니다.',
+            '항공 반입이 제한되는 품목: 항공으로 보낼 수 없으면 다른 운송방식을 안내합니다.'
+          ], 'warning') +
+          '<div class="note note--warn" style="margin-top:20px"><i class="ph ph-warning" aria-hidden="true"></i><span>목록에 없어도 성분에 따라 반입이 막힐 수 있습니다. 판단이 어려우면 신청 전에 상품 링크와 함께 문의해 주십시오.</span></div>';
+      }, next: ['반입 가능 여부 문의', 'help.html', '상품 링크를 보내 주시면 확인해 드립니다.'] },
+
+    { id: 'return', name: '교환·반품·폐기', intro: '창고에 도착한 뒤 상품에 문제가 있거나 보내지 않기로 했을 때의 안내입니다.',
+      html: function () {
+        return '<h2 class="g-h" style="margin-top:0">교환·반품</h2>' +
+          steps([
+            ['판매자와 먼저 협의', '교환·반품은 중국 판매자가 동의해야 진행됩니다. 동의를 받으신 뒤 신청해 주십시오.'],
+            ['반품 신청', '신청 현황의 해당 주문에서 반품할 상품을 골라 반품을 신청합니다. 판매자의 반품 주소와 받는 사람 정보를 함께 적습니다.'],
+            ['비용 결제', '반품 대행 수수료와 중국 내 배송비는 결제 후 진행합니다. 금액은 요금 확정 후 안내합니다.'],
+            ['반품 완료', '판매자에게 발송되면 반품 완료로 바뀌고, 환불 대상이면 환불이 이어집니다.']
+          ]) +
+          '<div class="note" style="margin-top:16px"><i class="ph ph-info" aria-hidden="true"></i><span>한국으로 출고된 뒤에는 대행 반품이 어렵고, 직접 해외로 보내셔야 할 수 있습니다.</span></div>' +
+          '<h2 class="g-h">폐기·검역</h2>' +
+          cards([
+            ['trash', '폐기', '반입이 금지된 물품이거나 통관 요건을 맞출 수 없는 상품은 폐기 처분될 수 있습니다. 진행 전에 관세사가 설명해 드립니다.'],
+            ['package', '박스 나눔', '통관 과정에서 박스를 나누어 진행해야 하는 경우가 있습니다. 필요하면 먼저 알려 드립니다.'],
+            ['magnifying-glass', '검역', '식품, 동식물 관련 상품은 검역을 거칠 수 있습니다. 소요 시간은 상품에 따라 다릅니다.']
+          ]);
+      }, next: ['반품이 필요한 주문 보기', 'mypage.html', '신청 현황에서 해당 주문을 골라 반품을 신청하세요.'] }
+  ];
+
+  var tabsEl = $('#g-tabs'), bodyEl = $('#g-body');
+  tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#' + t.id + '" role="tab" id="tab-' + t.id + '" aria-controls="panel-' + t.id + '">' + esc(t.name) + '</a>'; }).join('');
+  bodyEl.innerHTML = TABS.map(function (t) {
+    return '<section class="panel" role="tabpanel" id="panel-' + t.id + '" aria-labelledby="tab-' + t.id + '" hidden>' +
+      '<h2 class="panel__title">' + esc(t.name) + '</h2><p class="g-intro">' + esc(t.intro) + '</p>' + t.html() +
+      '<div class="g-next"><p>' + esc(t.next[2]) + '</p><a class="btn" href="' + t.next[1] + '">' + esc(t.next[0]) + '</a></div></section>';
+  }).join('');
+
+  function show() {
+    var id = location.hash.replace('#', ''), ok = TABS.some(function (t) { return t.id === id; });
+    if (!ok) id = TABS[0].id;
+    TABS.forEach(function (t) {
+      var sel = t.id === id;
+      var a = $('#tab-' + t.id); a.setAttribute('aria-selected', String(sel)); if (sel) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      $('#panel-' + t.id).hidden = !sel;
+    });
+    var cur = $('#tab-' + id); if (cur && cur.scrollIntoView) { try { tabsEl.scrollTo({ left: cur.offsetLeft - 16 }); } catch (e) {} }
+  }
+  window.addEventListener('hashchange', function () { show(); window.scrollTo(0, 0); });
+  show();
+})();

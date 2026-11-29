@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신청 현황 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app.css">
+<style>
+.my-gap{display:grid;gap:16px}
+.todo{display:grid;gap:8px}
+.todo .note{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.todo .note>span{display:flex;gap:10px;align-items:center;min-width:0}
+.flow button.is-zero{opacity:.5}
+.search{padding:20px 24px}
+.cell-sub{display:block;font-size:13.5px;color:var(--mute);font-weight:500}
+.due{color:#B26A00;font-weight:800}
+.row-btns{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.stat a{display:grid;gap:2px}
+.table a.btn{color:#fff}.table a.btn--line{color:var(--ink)}
+@media (max-width:640px){.search .f--3{grid-column:span 6}.search #q,.search #from,.search #to{min-width:0}.table--cards td .cell-sub{display:inline;margin-left:6px}.table--cards td>div{min-width:0}}
+</style>
+</head>
+<body data-page="mypage" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout"><div id="side"></div><div class="my-gap">
+    <div class="page__head" style="margin-bottom:8px">
+      <h1 class="page__title">신청 현황</h1>
+      <div class="actions" style="margin:0">
+        <a class="btn btn--sm btn--line" href="buy.html">구매대행 신청</a>
+        <a class="btn btn--sm" href="apply.html">배송대행 신청</a>
+      </div>
+    </div>
+    <div id="stats"></div>
+    <div id="todo" class="todo" hidden></div>
+    <div id="flow" class="flow" role="group" aria-label="단계별로 보기"></div>
+    <form id="search" class="panel search" onsubmit="return false">
+      <div class="form-grid">
+        <div class="f f--3"><label for="from">신청일 시작</label><input type="date" id="from"></div>
+        <div class="f f--3"><label for="to">신청일 끝</label><input type="date" id="to"></div>
+        <div class="f f--3"><label for="q">검색</label><input type="text" id="q" placeholder="주문번호, 송장번호, 상품명"></div>
+        <div class="f f--3"><label for="dest">받을 곳</label><select id="dest"><option value="">전체</option></select></div>
+      </div>
+    </form>
+    <div id="list"></div>
+  </div></div>
+</div></main>
+<script src="../shared/store.js"></script>
+<script src="shell.js"></script>
+<script src="js/mypage.js"></script>
+</body>
+</html>

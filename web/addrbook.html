@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>받는 곳 주소록 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app.css">
+<style>[hidden]{display:none!important}.side-layout>*{min-width:0}.table td.wrapc{white-space:normal;min-width:200px}.table .acts{display:flex;gap:6px;justify-content:flex-end}</style>
+</head>
+<body data-page="addrbook" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head"><div><h1 class="page__title">받는 곳 주소록</h1><p class="page__desc">쿠팡 물류센터, 네이버 N배송, 내 창고처럼 자주 보내는 곳을 저장해 두면 신청서에서 불러 쓸 수 있습니다.</p></div><button class="btn" type="button" id="add"><i class="ph ph-plus" aria-hidden="true"></i> 주소 추가</button></div>
+  <div class="side-layout"><div id="side"></div>
+  <div id="list"></div></div>
+</div></main>
+<script src="../shared/store.js"></script>
+<script src="shell.js"></script>
+<script src="js/addrbook.js"></script>
+</body>
+</html>

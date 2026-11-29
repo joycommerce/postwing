@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로그인 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app.css">
+<style>[hidden]{display:none!important}.auth{max-width:440px;margin:0 auto}.auth .panel{padding:32px}.trial{display:grid;gap:8px;margin-top:8px}.trial .btn{justify-content:space-between;text-align:left}.auth__foot{margin-top:18px;text-align:center;font-size:15px;color:var(--mute)}.auth__foot a{color:var(--accent);font-weight:700}</style>
+</head>
+<body data-page="login">
+<main id="main" class="page"><div class="wrap"><div class="auth">
+  <div class="page__head" style="display:block;text-align:center"><h1 class="page__title">로그인</h1><p class="page__desc" style="margin:8px auto 0">사서함 번호와 신청 내역을 확인하세요.</p></div>
+  <form class="panel" id="f" novalidate>
+    <div class="form-grid">
+      <div class="f f--12"><label for="id">아이디</label><input type="text" id="id" autocomplete="username" autocapitalize="off" placeholder="아이디"></div>
+      <div class="f f--12"><label for="pw">비밀번호</label><input type="password" id="pw" autocomplete="current-password" placeholder="비밀번호"></div>
+    </div>
+    <p class="err" id="msg" role="alert" style="color:#C62828;font-weight:600;font-size:14px;margin-top:12px" hidden></p>
+    <div class="actions" style="margin-top:20px"><button class="btn" style="width:100%" type="submit">로그인</button></div>
+    <p class="auth__foot">아직 회원이 아니신가요? <a href="join.html">회원가입</a></p>
+  </form>
+  <div class="panel panel--tint" style="margin-top:16px">
+    <div class="panel__title" style="font-size:16px;margin-bottom:12px">시험 계정으로 들어가기</div>
+    <div class="trial" id="trial"></div>
+  </div>
+</div></div></main>
+<script src="../shared/store.js"></script>
+<script src="shell.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
