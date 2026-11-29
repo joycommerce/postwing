@@ -19,7 +19,7 @@
 
   var centerId = S.centers[0].id, methodId = PW.center(centerId).methods[0];
   var dest = { type: me.kind === 'biz' ? 'ROCKET' : 'HOME' };
-  var parsed = [], busy = false;
+  var parsed = [], busy = false, timer;
   function customsNo() { return me.kind === 'biz' ? me.bizNo : me.pccc; }
 
   /* ---------- 고르기 ---------- */
@@ -153,6 +153,7 @@
   /* ---------- 접수 ---------- */
   function submit() {
     if (busy) return;
+    clearTimeout(timer); reparse();   // 붙여넣은 값을 지금 다시 읽어 검증
     $$('#destFields [aria-invalid="true"]').forEach(function (x) { UI.fieldError(x, ''); });
     var he = headErrors();
     if (he.length) { he.forEach(function (x) { UI.fieldError(x[0], x[1]); }); he[0][0].focus(); UI.toast('받을 곳 칸을 채워 주십시오'); return; }
@@ -197,7 +198,7 @@
     };
     rd.readAsArrayBuffer(f);
   });
-  var timer; $('#paste').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(reparse, 250); });
+  $('#paste').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(reparse, 250); });
   $('#btnClear').addEventListener('click', function () { $('#paste').value = ''; $('#file').value = ''; parsed = []; render(); $('#paste').focus(); });
   $('#btnSubmit').addEventListener('click', submit);
 })();

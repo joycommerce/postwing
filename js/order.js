@@ -10,6 +10,7 @@
   var PAY_NAME = { deposit: '예치금', bank: '무통장', card: '카드' };
   var TRK_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'];
   var ROCKET_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'];   // 입고완료 전까지만 쿠팡 입고 정보를 고침
+  var BUY_OPEN = ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE'];   // 구매대행은 구매 뒤에도 받을 곳을 고칠 수 있음
   var GUIDE = {
     ERR_IN: ['err', '입고한 상품에 확인할 점이 있습니다. 아래 주문 문의에서 내용을 보고 답을 남겨 주십시오.'],
     NOT_ARRIVED: ['warn', '상품이 아직 센터에 도착하지 않았습니다. 송장번호가 맞는지 확인해 주십시오.'],
@@ -48,9 +49,16 @@
       if (o.status === 'EXTRA_WAIT') html += '<div class="note note--warn" style="margin-top:12px"><i class="ph ph-warning" aria-hidden="true"></i><span>출고 뒤 추가비용이 생겼습니다. 아래 비용에서 내역을 보고 결제해 주십시오.</span></div>';
     } else {
       var g = GUIDE[o.status] || ['', PW.STATUS(o.status) + ' 상태입니다.'];
-      html = '<div class="note' + (g[0] ? ' note--' + g[0] : '') + '"><i class="ph ph-info" aria-hidden="true"></i><span>' + E(g[1]) + '</span></div>';
+      html = '<div class="note' + (g[0] ? ' note--' + g[0] : '') + '"><i class="ph ph-info" aria-hidden="true"></i><span>' + E(g[1]) + reasonText(o) + '</span></div>';
     }
     return html;
+  }
+  function reasonText(o) {
+    var r = '';
+    if (o.status === 'ERR_IN') r = o.items.filter(function (it) { return it.state === 'ERR' && it.errReason; }).map(function (it) { return itemName(it) + ': ' + it.errReason; }).join(' / ');
+    else if (o.status === 'HOLD') r = o.holdReason || '';
+    else if (o.status === 'CANCEL') r = o.cancelReason || '';
+    return r ? ' 사유: ' + r : '';
   }
   function headButtons(o) {
     var b = [];
@@ -62,13 +70,13 @@
 
   /* ---------- 구역 ---------- */
   function yes(v) { return v === true ? '신청함' : v === false || v == null ? '' : E(v); }
-  function canEditRocket(o) { return (o.dest || {}).type === 'ROCKET' && ROCKET_OPEN.indexOf(o.status) >= 0; }
+  function canEditRocket(o) { var t = (o.dest || {}).type; return (t === 'ROCKET' && ROCKET_OPEN.indexOf(o.status) >= 0) || (o.type === 'buy' && !!t && t !== 'HOME' && BUY_OPEN.indexOf(o.status) >= 0); }
   function secDest(o) {
-    var d = o.dest || {}, type = d.type || 'HOME', edit = canEditRocket(o), rocket = type === 'ROCKET';
+    var d = o.dest || {}, type = d.type || 'HOME', edit = canEditRocket(o), rocket = type === 'ROCKET', buyEdit = edit && o.type === 'buy';
     var bar = o.items.filter(function (it) { return it.barcode; });
     var body = dl([
       ['받는 방식', E(DEST[type] || DEST.HOME)],
-      ['물류센터', E(d.centerName)],
+      ['물류센터', buyEdit ? '' : E(d.centerName)],
       ['입고 예약번호', edit ? '' : E(d.bookingNo)],
       ['입고 예약일', edit ? '' : E(d.bookingDate)],
       ['바코드 파일', E(d.barcodeFile)],
@@ -81,12 +89,13 @@
     ]);
     if (edit) {
       body += '<div class="form-grid" style="margin-top:20px">' +
-        '<div class="f"><label for="rkNo">입고 예약번호</label><input type="text" id="rkNo" data-keep="rkNo" value="' + E(d.bookingNo) + '"><small>쿠팡 윙에서 입고를 예약하고 받은 번호</small></div>' +
+        (buyEdit ? '<div class="f"><label for="rkCenter">물류센터</label><input type="text" id="rkCenter" data-keep="rkCenter" maxlength="60" value="' + E(d.centerName) + '"></div>' : '') +
+        (rocket ? '<div class="f"><label for="rkNo">입고 예약번호</label><input type="text" id="rkNo" data-keep="rkNo" value="' + E(d.bookingNo) + '"><small>쿠팡 윙에서 입고를 예약하고 받은 번호</small></div>' : '') +
         '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>' +
-        o.items.map(function (it, i) {
+        (rocket ? o.items.map(function (it, i) {
           return '<div class="f"><label for="rkBar' + i + '">' + E(itemName(it)) + ' 바코드</label><input type="text" id="rkBar' + i + '" data-keep="rkBar' + i + '" data-bar="' + i + '" value="' + E(it.barcode) + '" placeholder="쿠팡 상품 바코드"></div>';
-        }).join('') + '</div>' +
-        '<div class="actions" style="margin-top:14px"><button type="button" class="btn btn--sm" id="rkSave">쿠팡 입고 정보 저장</button></div>';
+        }).join('') : '') + '</div>' +
+        '<div class="actions" style="margin-top:14px"><button type="button" class="btn btn--sm" id="rkSave">' + (rocket ? '쿠팡 입고 정보 저장' : '받을 곳 저장') + '</button></div>';
     } else if (rocket) {
       if (bar.length) body += '<div style="margin-top:18px">' + dl(bar.map(function (it) { return [E(itemName(it)) + ' 바코드', E(it.barcode)]; })) + '</div>';
       if (o.status !== 'CANCEL') body += '<div class="note" style="margin-top:16px"><i class="ph ph-info" aria-hidden="true"></i><span>입고완료 뒤에는 예약번호·예약일·바코드를 여기서 바꿀 수 없습니다. 바꿔야 하면 아래 주문 문의로 요청해 주십시오.</span></div>';
@@ -151,14 +160,22 @@
     if (!rows.length) return '';
     return '<details><summary>계산 내역</summary><dl class="sum">' + rows.map(function (r) { return '<div><dt>' + E(r[0]) + '</dt><dd>' + (r[1] == null ? '' : UI.won(r[1])) + '</dd></div>'; }).join('') + '</dl></details>';
   }
+  function secQuote(o) {
+    if (o.type !== 'buy') return '';
+    var q = (o.charges || []).filter(function (c) { return c.type === 'BUY'; }).pop();
+    if (!q) return panel('견적 내역', '<p style="color:var(--mute);font-size:15px">견적을 준비 중입니다.</p>');
+    var rows = (q.lines || []).map(function (l) { return '<div><dt>' + E(l.name) + (l.qty > 1 ? ' × ' + E(l.qty) : '') + '</dt><dd>' + UI.won(l.amount) + '</dd></div>'; }).join('');
+    return panel('견적 내역', (rows ? '<dl class="sum">' + rows + '<div class="sum__total"><dt>견적 합계</dt><dd>' + UI.won(q.amount) + '</dd></div></dl>' : '<p style="color:var(--mute);font-size:15px">견적 합계 ' + UI.won(q.amount) + '</p>') + (q.memo ? '<p style="margin-top:12px;font-size:14px;color:var(--mute)">' + E(q.memo) + '</p>' : ''));
+  }
   function secCharges(o) {
     var list = o.charges || [], due = PW.due(o);
+    if (!list.length && o.type === 'buy') return '';
     if (!list.length) return panel('비용', '<p style="color:var(--mute);font-size:15px">' + (o.type === 'buy' ? '견적이 나오면 구매비용이 표시됩니다.' : '센터에서 무게를 잰 뒤 배송비가 표시됩니다.') + '</p>');
     var body = list.map(function (c) {
       var paid = c.state === 'PAID';
       return '<div class="charge"><div class="charge__head"><span>' + E(PW.CHARGE_TYPE[c.type] || c.type) + '</span><span>' + UI.won(c.amount) + '</span></div>' +
         '<div class="charge__state">' + (paid ? '결제완료 · ' + E(PAY_NAME[c.method] || c.method) + ' · ' + E(c.paidAt) : '<span class="chip chip--wait">결제대기</span>') +
-        (c.type === 'BUY' ? ' · 결제대행 수수료 0% (오픈 특가)' : '') + '</div>' + chargeLines(c) + '</div>';
+        (c.type === 'BUY' ? ' · 결제대행 수수료 0% (오픈 특가)' : '') + '</div>' + (c.type === 'BUY' ? '' : chargeLines(c)) + '</div>';
     }).join('');
     if (due > 0) body += '<dl class="sum"><div class="sum__total"><dt>결제할 금액</dt><dd>' + UI.won(due) + '</dd></div></dl>' +
       '<a class="btn btn--block" style="margin-top:16px" href="pay.html?id=' + encodeURIComponent(o.id) + '" id="goPay">결제하기</a>';
@@ -203,7 +220,7 @@
       '<p class="page__desc">' + (o.type === 'buy' ? '구매대행' : '배송대행') + ' · ' + E(o.created) + ' 신청</p></div>' +
       '<div class="actions" style="margin:0">' + headButtons(o) + '</div></div>' +
       progress(o) +
-      '<div class="detail"><aside>' + secCharges(o) + secKr(o) + '</aside>' +
+      '<div class="detail"><aside>' + secQuote(o) + secCharges(o) + secKr(o) + '</aside>' +
       '<div class="detail__main">' + secDest(o) + secReceiver(o) + secItems(o) + secAddons(o) + secBoxes(o) + secChat(o) + secLog(o) + '</div></div>';
     Object.keys(keep).forEach(function (k) { var i = $('[data-keep="' + k + '"]', view); if (i) i.value = keep[k]; });
   }
@@ -230,10 +247,12 @@
   function saveRocket(o) {
     if (!canEditRocket(o)) { UI.toast('입고완료 뒤에는 주문 문의로 요청해 주십시오'); return; }
     var dest = JSON.parse(JSON.stringify(o.dest)), items = JSON.parse(JSON.stringify(o.items));
-    dest.bookingNo = $('#rkNo').value.trim(); dest.bookingDate = $('#rkDate').value;
+    if ($('#rkNo')) dest.bookingNo = $('#rkNo').value.trim();
+    if ($('#rkCenter')) dest.centerName = $('#rkCenter').value.trim();
+    dest.bookingDate = $('#rkDate').value;
     $$('[data-bar]', view).forEach(function (i) { if (items[+i.dataset.bar]) items[+i.dataset.bar].barcode = i.value.trim(); });
     PW.updateOrder(o.id, { dest: dest, items: items }, '회원');
-    UI.toast('쿠팡 입고 정보를 저장했습니다');
+    UI.toast(dest.type === 'ROCKET' ? '쿠팡 입고 정보를 저장했습니다' : '받을 곳을 저장했습니다');
   }
   function showPhotos(o, idx) {
     var it = o.items[idx];

@@ -194,7 +194,7 @@
     var later = $('[data-k="trackingLater"]', el).checked;
     var o = {}; Object.keys(el._base).forEach(function (k) { o[k] = el._base[k]; });
     o.shop = g('shop'); o.shopOrderNo = g('shopOrderNo'); o.tracking = later ? '' : g('tracking'); o.trackingLater = later;
-    o.nameEn = g('nameEn'); o.name = o.name || o.nameEn; o.category = g('category'); o.hs = o.hs || '';
+    var oldEn = o.nameEn || ''; o.nameEn = g('nameEn'); if (!o.name || o.nameEn !== oldEn) o.name = o.nameEn || o.name; o.category = g('category'); o.hs = o.hs || '';
     o.qty = g('qty') === '' ? 0 : Number(g('qty')); o.price = g('price') === '' ? 0 : Number(g('price'));
     o.color = g('color'); o.size = g('size'); o.url = g('url'); o.img = g('img');
     if (dest.type === 'ROCKET') o.barcode = g('barcode'); o.state = o.state || 'WAIT';

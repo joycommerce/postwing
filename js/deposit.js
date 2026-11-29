@@ -21,7 +21,7 @@
       : '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>신청일</th><th>입금자명</th><th class="num">금액</th><th>상태</th><th></th></tr></thead><tbody>' +
         reqs.map(function (r) {
           var s = REQ[r.state] || ['mute', r.state];
-          return '<tr><td data-th="신청일">' + UI.esc(r.at) + '</td><td data-th="입금자명">' + UI.esc(r.depositor) + '</td><td class="num" data-th="금액">' + UI.won(r.amount) + '</td>' +
+          return '<tr><td data-th="신청일">' + UI.esc(r.at) + '</td><td data-th="입금자명">' + UI.esc(r.depositor) + ((r.orderIds || []).length ? ' <span class="cell-sub">주문 ' + r.orderIds.map(UI.esc).join(', ') + ' 결제용</span>' : '') + '</td><td class="num" data-th="금액">' + UI.won(r.amount) + '</td>' +
             '<td data-th="상태"><span class="chip chip--' + s[0] + '">' + s[1] + '</span></td>' +
             '<td data-th=""><button type="button" class="btn btn--danger btn--xs" data-cancel="' + UI.esc(r.id) + '">신청 취소</button></td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -55,8 +55,7 @@
   });
   UI.$('#reqs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-cancel]'); if (!b) return;
-    var r = PW.db.depositReqs.filter(function (x) { return x.id === b.dataset.cancel; })[0];
-    if (r && r.state === 'WAIT') { r.state = 'CANCEL'; PW.save(); UI.toast('충전 신청을 취소했습니다.'); }
+    if (PW.cancelDeposit(b.dataset.cancel)) UI.toast('충전 신청을 취소했습니다.');
   });
   PW.on(render); render();
 })();
