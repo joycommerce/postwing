@@ -55,7 +55,7 @@ with sync_playwright() as p:
     cu.screenshot(path=OUT+'/2_pay.png',full_page=True)
     full=cu.locator("button:has-text('예치금 전액 사용'), label:has-text('예치금 전액 사용')")   # 새 결제 화면: 예치금 전액 사용을 먼저 누름
     if full.count(): full.first.click(); cu.wait_for_timeout(300)
-    cu.locator('#payBtn').click(); cu.wait_for_timeout(500); cu.locator('#payGo').click(); cu.wait_for_timeout(1200)
+    cu.locator('#useAll').click(); cu.wait_for_timeout(300); cu.locator('#payBtn').click(); cu.wait_for_timeout(500); cu.locator('#payGo').click(); cu.wait_for_timeout(1200)
     st=cu.evaluate(f"PW.order('{oid}').status"); bal1=cu.evaluate("PW.me().balance")
     ok('예치금 결제 뒤 결제완료·잔액 차감',st=='PAID' and bal0-bal1==due,f'{st} {bal0}->{bal1} (청구 {due})')
     # 6. 관리자: 출고 스캔 → 출고완료

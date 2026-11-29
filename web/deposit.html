@@ -3,57 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>예치금 | 포스트윙</title>
+<title>예치금 내역 | 포스트윙</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=11300114">
-<link rel="stylesheet" href="app.css?v=11300114">
+<link rel="stylesheet" href="styles.css?v=11300153">
+<link rel="stylesheet" href="app.css?v=11300153">
 <style>
-.side-layout>*{min-width:0}
-.dep-quick{display:flex;flex-wrap:wrap;gap:8px}
-.dep-bank{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.dep-bank b{font-variant-numeric:tabular-nums}
-.amt-plus{color:#1B6B3A;font-weight:700}
-.amt-minus{color:#B3261E;font-weight:700}
+[hidden]{display:none!important}
+.dform{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dform.is-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dform>div{min-width:0}
+.dform input,.dform select{width:100%;font:inherit;font-size:14px;min-height:34px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;background:#fff;min-width:0}
+.dform .is-all{grid-column:1/-1;background:#FDFBE3;padding:8px}
+.dform .err{color:#C62828;font-size:12.5px;margin-top:3px}
+.dnote{font-size:12.5px;margin:12px 0 0}.dnote::before{content:"* ";color:#D32020}
+.go{text-align:center;margin:22px 0 6px}
+.total{font-size:13px;margin:6px 0 10px}
+.dlist{border-top:2px solid var(--ink)}
+.dlist__h,.drow{display:grid;gap:10px;align-items:center;padding:13px 10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff);grid-template-columns:70px minmax(0,1fr) 120px 120px 110px}
+.dlist.is-ret .dlist__h,.dlist.is-ret .drow{grid-template-columns:70px minmax(0,1fr) 130px 120px}
+.dlist.is-use .dlist__h,.dlist.is-use .drow{grid-template-columns:70px minmax(0,1fr) 150px 120px 120px 130px}
+.dlist__h{font-weight:800;font-size:13.5px}
+.dlist__h span:nth-child(n+3),.drow>:nth-child(n+3){text-align:center;font-size:13px}
+.drow>:first-child,.dlist__h>:first-child{text-align:center;font-size:13px}
+.drow b.t{display:block;color:var(--mute)}
+.drow .s{font-size:13px;font-weight:700;margin-top:3px}
+.red{color:#D32020;font-weight:800}
+.xbtn{border:0;background:none;color:#D32020;font-weight:900;font-size:15px;cursor:pointer;padding:2px 8px}
+.srch{display:flex;gap:8px;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);padding:12px 14px;margin-bottom:12px}
+.srch input,.srch select{font:inherit;font-size:13.5px;min-height:32px;padding:5px 9px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;background:#fff;min-width:0;flex:1 1 150px}
+.amt-plus{color:#1B6B3A;font-weight:700}.amt-minus{color:#B3261E;font-weight:700}
+@media (max-width:760px){
+  .dform,.dform.is-4{grid-template-columns:1fr}
+  .dlist__h{display:none}
+  .dlist .drow,.dlist.is-ret .drow,.dlist.is-use .drow{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px}
+  .drow>:nth-child(2){grid-column:2/-1}
+  .drow>:nth-child(n+3){text-align:left;grid-column:2}
+  .drow>:last-child{grid-column:3;grid-row:2;text-align:right}
+  .drow>[data-th]::before{content:attr(data-th) " ";color:var(--mute)}
+}
 </style>
 </head>
 <body data-page="deposit" data-auth="required">
 <main id="main" class="page"><div class="wrap">
-  <div class="side-layout">
-    <div id="side"></div>
-    <div>
-      <div class="page__head"><div><h1 class="page__title">예치금</h1><p class="page__desc">미리 충전해 두면 배송비와 구매비용을 한 번에 결제할 수 있습니다.</p></div></div>
+  <div id="top"></div>
+  <div class="tabs" role="tablist" id="tabs"><button type="button" role="tab" data-tab="req" aria-selected="true">적립 신청</button><button type="button" role="tab" data-tab="ret" aria-selected="false">환불 신청</button><button type="button" role="tab" data-tab="use" aria-selected="false">사용 내역</button></div>
 
-      <div class="stats" style="grid-template-columns:1fr"><div class="stat"><span>현재 예치금</span><b id="bal"></b></div></div>
-
-      <section class="panel" style="margin-top:16px">
-        <h2 class="panel__title">충전 신청</h2>
-        <div class="form-grid">
-          <div class="f f--12"><span class="label">충전 금액</span>
-            <div class="dep-quick" id="quick"></div></div>
-          <div class="f"><label for="amt">직접 입력(원)<span class="req">*</span></label><input id="amt" type="number" min="1000" step="1000" inputmode="numeric" placeholder="예: 300000"></div>
-          <div class="f"><label for="who">입금자명<span class="req">*</span></label><input id="who" type="text" maxlength="30"></div>
-          <div class="f f--12"><span class="label">입금 계좌</span><div class="note"><i class="ph ph-bank" aria-hidden="true"></i><span id="bank"></span></div>
-            <small>위 계좌로 입금하신 뒤 신청해 주십시오. 입금을 확인하면 예치금에 반영됩니다.</small></div>
-        </div>
-        <div class="actions"><button type="button" class="btn" id="go">충전 신청</button></div>
-      </section>
-
-      <section class="panel">
-        <h2 class="panel__title">입금 확인을 기다리는 신청</h2>
-        <div id="reqs"></div>
-      </section>
-
-      <section class="panel">
-        <h2 class="panel__title">사용 내역</h2>
-        <div id="ledger"></div>
-      </section>
+  <section id="tab-req">
+    <div class="dform">
+      <div><input id="amt" type="number" min="1" step="1000" inputmode="numeric" placeholder="예치금액(₩)" aria-label="예치금액(₩)"></div>
+      <div><input id="who" type="text" maxlength="30" placeholder="입금자명" aria-label="입금자명"></div>
+      <div><input id="payDate" type="date" aria-label="입금일" title="입금일"></div>
+      <div class="is-all"><select id="bankSel" aria-label="입금계좌"></select></div>
     </div>
-  </div>
+    <p class="dnote">예치금은 무통장입금으로만 적립할 수 있으며, 신청 후 1일 이내에 확인하여 예치금에 반영해 드립니다.</p>
+    <div class="go"><button type="button" class="btn" id="go">예치금 신청</button></div>
+    <p class="total" id="reqTotal"></p>
+    <div id="reqs"></div>
+  </section>
+
+  <section id="tab-ret" hidden>
+    <div class="dform is-4">
+      <div><input id="rAmt" type="number" min="1" step="1000" inputmode="numeric" placeholder="환불금액(₩)" aria-label="환불금액(₩)"></div>
+      <div><input id="rHolder" type="text" maxlength="30" placeholder="예금주" aria-label="예금주"></div>
+      <div><input id="rBank" type="text" maxlength="30" placeholder="은행명" aria-label="은행명"></div>
+      <div><input id="rAcct" type="text" maxlength="40" placeholder="환불금 수령 계좌번호" aria-label="환불금 수령 계좌번호"></div>
+    </div>
+    <p class="dnote">환불금액은 보유하신 예치금액 내로만 가능합니다. 신청한 금액은 바로 예치금에서 빠지고, 확인 뒤 계좌로 보내 드립니다.</p>
+    <div class="go"><button type="button" class="btn" id="rGo">환불 신청</button></div>
+    <p class="total" id="retTotal"></p>
+    <div id="rets"></div>
+  </section>
+
+  <section id="tab-use" hidden>
+    <form class="srch" id="uSearch" onsubmit="return false">
+      <select id="uKind" aria-label="사용구분"><option value="">= 사용구분</option></select>
+      <input type="date" id="uFrom" aria-label="시작일" title="시작일"><input type="date" id="uTo" aria-label="종료일" title="종료일">
+      <button type="submit" class="btn btn--sm" style="flex:0 0 auto">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button>
+    </form>
+    <p class="total" id="useTotal"></p>
+    <div id="ledger"></div>
+  </section>
 </div></main>
-<script src="../shared/store.js?v=11300114"></script>
-<script src="shell.js?v=11300114"></script>
-<script src="js/deposit.js?v=11300114"></script>
+<script src="../shared/store.js?v=11300153"></script>
+<script src="shell.js?v=11300153"></script>
+<script src="js/mytop.js?v=11300153"></script>
+<script src="js/deposit.js?v=11300153"></script>
 </body>
 </html>
