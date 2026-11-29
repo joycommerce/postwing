@@ -1,0 +1,75 @@
+/* SMS관리 화면 전용 꾸밈 (admin/js/sms.js) — 배치는 아름 SMS관리 화면을 따른다 */
+.smshead{background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 12px;margin-bottom:10px;font-size:13.5px}
+.pre{white-space:pre-wrap;word-break:break-all}
+.smsempty{padding:9px 8px !important;color:#333}
+.search__more{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;border-top:1px dashed var(--line);padding-top:7px;margin-top:3px}
+
+/* SMS 발송: 왼쪽 양식(폭 고정) + 오른쪽 문자보관함·회원목록 */
+.smsc{display:grid;grid-template-columns:642px 1fr;gap:12px;align-items:start}
+.smsc__top{margin-bottom:8px}
+table.smsc__form th{width:192px;text-align:center;padding:13px 10px}
+table.smsc__form td{padding:11px 8px}
+table.smsc__form #smsTo{width:106px;margin-left:20px;height:26px}
+table.smsc__form select{margin-left:20px;height:26px}
+table.smsc__form textarea{width:140px;height:90px;resize:both;border:2px solid #222;border-radius:4px}
+.smsc__bytes{font-weight:700;margin-top:14px}
+.smsc__bytes b{display:inline-block;min-width:26px}
+.smsc__note{border:1px solid var(--line);border-top:0;padding:8px 8px 14px;line-height:1.3;background:#fff;margin-bottom:8px}
+.smsc__note #smsInfo{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mute)}
+.smsc__h{font-size:13px;font-weight:700;color:var(--accent-dk);margin:10px 0 8px}
+.smsc__h::before{content:"> "}
+.smsbox{display:grid;grid-template-columns:repeat(3,minmax(140px,200px));gap:14px 44px}
+.smsbox__it{display:grid;gap:5px;text-align:left;border:0;background:none;padding:0;cursor:pointer;align-content:start}
+.smsbox__it b{font-size:12.5px;letter-spacing:.04em}
+.smsbox__it span{display:block;width:140px;height:90px;overflow:auto;border:1px solid #C9CED8;border-radius:2px;background:#F9F9F9;padding:6px 8px;color:#222;font-size:12.5px;white-space:pre-wrap;line-height:1.45}
+.smsbox__it:hover span{border-color:var(--accent);background:var(--tint)}
+
+/* 발송내역 */
+.smslog td{vertical-align:middle}
+.smslog .pre{margin-top:3px;color:#333}
+.smslog td:nth-child(3){width:38%}
+
+/* 알림톡(SMS) 관리 */
+.smstpl td{padding:4px 6px}
+.smstpl td:nth-child(1){width:7%}
+.smstpl td:nth-child(2){width:14%}
+.smstpl td:nth-child(3){width:35%}
+.smstpl td:nth-child(4){width:25%}
+.smstpl td:nth-child(5){width:6%;font-size:12px}
+.smstpl textarea{width:100%;height:86px;resize:vertical;font-size:12px}
+.smstpl [data-bytes]{width:28px;height:18px;padding:0 3px;font-size:12px;margin-bottom:2px;background:#fff}
+.smstpl select{width:68px;height:22px;padding:0 4px}
+.smstpl__more{margin-top:5px}
+.varbtns{display:flex;flex-wrap:wrap;gap:3px}
+.varbtns .btn{padding:1px 6px;font-size:11.5px;font-family:Consolas,ui-monospace,monospace}
+.tbtn{margin-bottom:4px}
+
+/* SMS 문구관리 */
+.smstext td{padding:9px 6px}
+.smstext .btn{padding:0 5px;font-size:11.5px}
+table.smstextw th{width:15%;text-align:center}
+table.smstextw #stTitle{width:392px;height:26px}
+table.smstextw #stText{width:392px;height:100px}
+
+/* 보기·수정 팝업: 왼쪽 양식 + 오른쪽 말풍선 */
+.smsview{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+.smsview--2{grid-template-columns:1fr 1fr}
+.smsview textarea{width:100%;resize:vertical}
+.phone{background:#B2C7D9;border-radius:10px;padding:14px 12px 18px;min-height:200px}
+.phone__from{font-size:12px;color:#333;margin-bottom:5px}
+.phone__meta{font-size:11px;color:#555;margin-top:6px}
+.kko{background:#fff;border-radius:10px;overflow:hidden;max-width:260px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.kko__head{background:#FEE500;color:#191919;font-weight:700;padding:8px 12px;font-size:12.5px}
+.kko__body{padding:12px;white-space:pre-wrap;word-break:break-all;font-size:13px;line-height:1.55}
+.kko__btn{margin:0 12px 8px;background:#F5F5F5;border-radius:5px;text-align:center;padding:7px 0;font-size:12.5px;color:#191919}
+.phone--sms{background:#F1F3F6}
+.sms__b{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;max-width:260px;font-size:13px;line-height:1.55}
+
+/* 포인트내역 아래 덧붙임 */
+.smsextra{margin-top:18px}
+.smspoint__n{font-size:15px;margin:4px 0 10px}
+.smspoint__n b{font-size:30px;font-weight:700;color:var(--ink)}
+.smspoint__n.red b{color:var(--bad)}
+.smssteps{margin:0;padding-left:18px;line-height:1.8;color:#333}
+
+@media (max-width:1100px){.smsc,.smsview{grid-template-columns:1fr}}

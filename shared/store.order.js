@@ -210,7 +210,7 @@
     return PW.setStatus(o.id, 'RET_DONE', actor || '관리자');
   };
   /* 환불완료: amount 가 있으면 그만큼 회원 예치금으로 돌려줌 */
-  PW.completeRefund = function (orderId, amount, actor) {
+  PW.refundReturn = function (orderId, amount, actor) {
     var o = PW.order(orderId), m = o && PW.member(o.memberId); if (!o || o.type !== 'return') return fail('반품 주문이 아닙니다');
     if (o.status !== 'RET_DONE') return fail('반품완료 주문만 환불완료로 넘길 수 있습니다');
     amount = Math.round(+amount || 0);
@@ -375,6 +375,12 @@
     var o = PW.order(id); if (!o) return fail('주문 없음');
     o.autoPay = !!on; U().log(o, actor || '관리자', '결제 방식 → ' + (o.autoPay ? '자동결제' : '수동결제')); PW.save(); return { ok: true };
   };
+  /* 통관 방식 손으로 정하기: 'list' 목록통관 / 'general' 일반통관 */
+  PW.setCustomsType = function (id, type, actor) {
+    var o = PW.order(id); if (!o) return fail('주문 없음');
+    if (type !== 'list' && type !== 'general') return fail('없는 통관 방식입니다');
+    o.customsType = type; U().log(o, actor || '관리자', '통관 방식 → ' + (type === 'list' ? '목록통관' : '일반통관')); PW.save(); return { ok: true };
+  };
   PW.setDestWork = function (id, patch, actor) {
     var o = PW.order(id); if (!o || !o.dest) return fail('받을 곳 정보가 없습니다');
     o.dest.work = o.dest.work || {}; Object.keys(patch || {}).forEach(function (k) { o.dest.work[k] = patch[k]; });
@@ -386,7 +392,8 @@
     var due = PW.due(o); if (due <= 0) return fail('결제할 비용이 없는 주문입니다 (' + o.id + ')');
     var text = '[포스트윙] 주문 ' + o.id + ' 결제 ' + PW.won(due) + ' 을 기다립니다. 마이페이지에서 결제해 주십시오.';
     var sent = false;
-    if (PW.sendNotice) { try { sent = PW.sendNotice(o, 'PAY_REQ', { amount: due, text: text, actor: actor }) !== false; } catch (e) { sent = false; } }
+    // 알림 확장(store.notify.js)이 있으면 그 문구 틀(PAY_ASK 입금요청)로 보냄. 직원이 직접 누른 것이라 중복 막기는 건너뜀
+    if (PW.sendNotice) { try { var r = PW.sendNotice(o.memberId, 'PAY_ASK', { '금액': PW.won(due), amount: due }, { orderId: o.id, by: actor || '관리자', force: true, noSave: true }); sent = !!(r && (r.ok || r.notice)); } catch (e) { sent = false; } }
     if (!sent) PW.db.notices.push({ id: U().uid('n'), at: PW.now(), memberId: o.memberId, orderId: o.id, tpl: 'PAY_REQ', text: text, read: false });
     U().log(o, actor || '관리자', '입금요청 알림 ' + PW.won(due)); PW.save(); return { ok: true, amount: due };
   };

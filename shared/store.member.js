@@ -1,1 +1,499 @@
-/* 포스트윙 공용 자료 확장 (member) — 준비 중 */
+/* 포스트윙 공용 자료 — 회원 확장: 등급 칸·쿠폰·포인트·탈퇴·쪽지·무통장 자동확인 (store.js 뒤에 자동으로 불림)
+   회원에 얹는 칸: coupons[] · left/leftAt/leftReason/finalLeft · approved · lastLogin · memo · smsOk/kakaoOk/emailOk
+   db 에 얹는 칸 : coupons(쿠폰 정의=이벤트) · points(포인트 장부) · bankIn(은행 입금 내역) · noteTpls(쪽지 문구 보관함) */
+(function (root) {
+  'use strict';
+  var PW = root.PW;
+  var U = PW._;
+
+  var ISSUE = { SIGNUP: '회원가입 이벤트', EVENT: '이벤트 발급', ADMIN: '관리자 발급', GRADEUP: '회원등업 쿠폰발급' };
+  var KIND = { FIXED: '배송비 할인(정액)', RATE: '배송비 할인(정률)' };
+  var BANK_STATE = { '1': '미확인', '2': '완료', '3': '수동처리', '4': '보류', '5': '취소' };
+  PW.COUPON_ISSUE = ISSUE; PW.COUPON_KIND = KIND; PW.BANK_STATE = BANK_STATE;
+
+  function addDays(dateStr, n) {
+    var d = new Date(String(dateStr).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + (+n || 0));
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  PW.addDays = addDays;
+
+  function fillMember(m) {
+    if (m.coupons === undefined) m.coupons = [];
+    if (m.left === undefined) { m.left = false; m.leftAt = ''; m.leftReason = ''; m.finalLeft = false; }
+    if (m.approved === undefined) m.approved = true;
+    if (m.lastLogin === undefined) m.lastLogin = '';
+    if (m.memo === undefined) m.memo = '';
+    if (m.smsOk === undefined) m.smsOk = true;
+    if (m.kakaoOk === undefined) m.kakaoOk = true;
+    if (m.emailOk === undefined) m.emailOk = true;
+    if (m.point === undefined) m.point = 0;
+    m.addrBook = m.addrBook || []; m.inquiries = m.inquiries || [];
+  }
+
+  PW.ensure(function (db) {
+    db.points = db.points || [];
+    db.coupons = db.coupons || [];
+    db.bankIn = db.bankIn || [];
+    db.noteTpls = db.noteTpls || [];
+    db.refundReqs = db.refundReqs || [];
+    db.members.forEach(fillMember);
+    // 등급 칸: 아름의 배송건수 구간(from~to)·구매수수료·포인트적립·등업쿠폰·사용여부
+    var DEF = { 1: { pointRate: 0, upCouponAmt: 0, upCouponQty: 0 }, 2: { pointRate: 1, upCouponAmt: 1000, upCouponQty: 1 }, 3: { pointRate: 2, upCouponAmt: 2000, upCouponQty: 1 } };
+    (db.settings.grades || []).forEach(function (g) {
+      var d = DEF[g.no] || { pointRate: 0, upCouponAmt: 0, upCouponQty: 0 };
+      if (g.pointRate === undefined) g.pointRate = d.pointRate;
+      if (g.upCouponAmt === undefined) g.upCouponAmt = d.upCouponAmt;
+      if (g.upCouponQty === undefined) g.upCouponQty = d.upCouponQty;
+      if (g.use === undefined) g.use = 'Y';
+    });
+    if (db.memberSeeded) return;
+    db.memberSeeded = true;
+    var ago = U.ago;
+    // 가짜 시험 자료: 탈퇴 회원 1명, 포인트·쿠폰, 이벤트 쿠폰, 은행 입금 줄, 쪽지 문구
+    var left = { id: 'm6', loginId: 'test6', box: 'PW1006', name: '정하늘', nameEn: 'JUNG HANEUL', phone: '010-3345-8821', email: 'haneul@example.com', kind: 'person', bizNo: '', pccc: 'P250011002233', zip: '06236', addr: '서울 강남구 테헤란로 152, 1203호', grade: 1, balance: 0, point: 0, joined: ago(60, 11), addrBook: [], inquiries: [] };
+    fillMember(left); left.left = true; left.leftAt = ago(3, 15); left.leftReason = '회원 요청';
+    db.members.push(left);
+    db.members.forEach(function (m, i) { if (!m.lastLogin && !m.left) m.lastLogin = ago(i % 5, 9 + i, 10); });
+    var m1 = db.members.filter(function (m) { return m.id === 'm1'; })[0], m3 = db.members.filter(function (m) { return m.id === 'm3'; })[0];
+    if (m3) { m3.point = 3000; db.points.push({ id: U.uid('pt'), at: ago(5, 10), memberId: 'm3', amount: 3000, balance: 3000, memo: '가입 감사 적립', by: '관리자' }); }
+    if (m1) m1.coupons.push({ id: U.uid('cp'), defId: '', name: '첫 주문 감사 쿠폰', kind: 'FIXED', value: 1000, src: 'ADMIN', issuedAt: ago(4, 11), expires: addDays(PW.today(), 56), usedAt: '', orderId: '', cancelled: false });
+    db.coupons.push({ id: 'ev1', name: '회원가입 이벤트', src: 'SIGNUP', kind: 'FIXED', value: 1000, qty: 5, from: '2023-07-05', to: '2023-08-31', days: 60, use: 'N', target: { type: 'new' }, created: ago(30), issuedCount: 0, issuedTo: {} });
+    var par = db.members.filter(function (m) { return m.id === 'm4'; })[0];
+    if (par && !db.members.some(function (m) { return (m.inquiries || []).length; })) {
+      par.inquiries.push({ id: 'iq' + Date.now().toString(36), at: ago(1, 14, 20), cat: '배송', title: '샌들 박스를 빼고 보내 주실 수 있나요?', text: '샌들 박스를 제거하고 포장해 주시면 부피가 줄 것 같은데 가능한지 궁금합니다.', answer: '' });
+    }
+    var req = db.depositReqs.filter(function (r) { return r.state === 'WAIT'; })[0];
+    var acct = (db.settings.company || {}).bank || '기업은행 000-000000-00-000';
+    db.bankIn.push({ id: U.uid('bk'), at: ago(0, 10, 40), account: acct, depositor: req ? req.depositor : '이준호', amount: req ? req.amount : 50000, state: '1', doneAt: '', reqId: '' });
+    db.bankIn.push({ id: U.uid('bk'), at: ago(0, 9, 5), account: acct, depositor: '김민지', amount: 30000, state: '1', doneAt: '', reqId: '' });
+    db.bankIn.push({ id: U.uid('bk'), at: ago(2, 16, 30), account: acct, depositor: '홍길동', amount: 24160, state: '1', doneAt: '', reqId: '' });
+    db.bankIn.push({ id: U.uid('bk'), at: ago(3, 11, 15), account: acct, depositor: '박서연', amount: 100000, state: '4', doneAt: ago(3, 12), reqId: '' });
+    db.noteTpls.push({ id: U.uid('nt'), title: '휴무 안내', text: '센터 휴무로 입고·출고가 쉬는 날이 있습니다. 일정은 공지사항을 확인해 주십시오.' });
+    db.noteTpls.push({ id: U.uid('nt'), title: '서비스 점검 안내', text: '오늘 밤 서비스 점검이 있습니다. 점검 중에는 신청과 결제가 어렵습니다.' });
+  });
+
+  /* ---------- 공통 도우미 ---------- */
+  PW.grade = function (no) { return (PW.db.settings.grades || []).filter(function (g) { return g.no === no; })[0]; };
+  PW.gradeName = function (no) { var g = PW.grade(no); return g ? g.name : '등급' + no; };
+  PW.activeMembers = function () { return PW.db.members.filter(function (m) { return !m.left; }); };
+
+  /* ---------- 쪽지 ---------- */
+  /* 회원 알림함(notices)에 글 한 건 넣음. 고객 알림함(inbox)에 '[제목] 내용' 으로 보임 */
+  PW.sendNote = function (memberId, title, text, from, orderId) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (!String(title || '').trim()) return { ok: false, why: '제목을 적어 주십시오' };
+    pushNote(memberId, title, text, from, orderId);
+    PW.save(); return { ok: true };
+  };
+  /* 고객 알림함(db.notices)에 쪽지 한 건: kind 'note', title, text(본문만) */
+  function pushNote(memberId, title, text, from, orderId) {
+    PW.db.notices.push({ id: U.uid('n'), at: PW.now(), memberId: memberId, orderId: orderId || null, tpl: '', kind: 'note', title: title, text: text || '', from: from || '관리자', read: false });
+  }
+  /* 고객이 알림을 지움: 자료는 남기고 hidden. 관리자 알림메시지 화면에는 '고객 삭제'로 보임 */
+  PW.hideNotice = function (id) {
+    var n = PW.db.notices.filter(function (x) { return x.id === id; })[0]; if (!n) return { ok: false, why: '알림 없음' };
+    n.hidden = true; n.hiddenAt = PW.now(); PW.save(); return { ok: true };
+  };
+  /* gradeNo 0 = 회원 전체 */
+  PW.sendNoteToGroup = function (gradeNo, title, text, from) {
+    var list = PW.activeMembers().filter(function (m) { return !gradeNo || m.grade === +gradeNo; });
+    if (!String(title || '').trim()) return { ok: false, why: '제목을 적어 주십시오' };
+    if (!list.length) return { ok: false, why: '받을 회원이 없습니다' };
+    list.forEach(function (m) { pushNote(m.id, title, text, from); });
+    PW.save(); return { ok: true, count: list.length };
+  };
+
+  /* ---------- 회원 정보 ---------- */
+  PW.updateMember = function (memberId, patch, actor) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (patch.phone !== undefined) {
+      var ph = PW.norm(patch.phone);
+      if (!ph) return { ok: false, why: '휴대폰 번호를 적어 주십시오' };
+      if (PW.db.members.some(function (x) { return x.id !== m.id && PW.norm(x.phone) === ph; })) return { ok: false, why: '이미 있는 휴대폰 번호입니다' };
+    }
+    if (patch.box !== undefined) {
+      var bx = PW.norm(patch.box);
+      if (!bx) return { ok: false, why: '사서함 번호를 적어 주십시오' };
+      if (PW.db.members.some(function (x) { return x.id !== m.id && PW.norm(x.box) === bx; })) return { ok: false, why: '이미 쓰는 사서함 번호입니다' };
+      patch.box = bx;
+    }
+    if (patch.name !== undefined && !String(patch.name).trim()) return { ok: false, why: '이름을 적어 주십시오' };
+    Object.keys(patch).forEach(function (k) { m[k] = patch[k]; });
+    PW.save(); return { ok: true };
+  };
+  PW.leaveMember = function (memberId, reason, actor) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (m.left) return { ok: false, why: '이미 탈퇴한 회원입니다' };
+    m.left = true; m.leftAt = PW.now(); m.leftReason = reason || ''; m.leftBy = actor || '관리자'; PW.save(); return { ok: true };
+  };
+  PW.restoreMember = function (memberId, actor) {
+    var m = PW.member(memberId); if (!m || !m.left) return { ok: false, why: '탈퇴 회원이 아닙니다' };
+    if (m.finalLeft) return { ok: false, why: '최종 탈퇴한 회원은 복구할 수 없습니다' };
+    m.left = false; m.leftAt = ''; m.leftReason = ''; PW.save(); return { ok: true };
+  };
+  PW.finalLeaveMember = function (memberId, actor) {
+    var m = PW.member(memberId); if (!m || !m.left) return { ok: false, why: '탈퇴 회원이 아닙니다' };
+    m.finalLeft = true; PW.save(); return { ok: true };
+  };
+  /* 로그인: 탈퇴 회원은 막고, 들어오면 마지막 접속일을 남김 */
+  var baseLogin = PW.login;
+  PW.login = function (loginId) {
+    var m = PW.db.members.filter(function (x) { return x.loginId === loginId || x.id === loginId; })[0];
+    if (m && m.left) return null;
+    var r = baseLogin(loginId);
+    if (r) { r.lastLogin = PW.now(); PW.save(); }
+    return r;
+  };
+
+  /* ---------- 등급 ---------- */
+  /* 회원 등급 올리기/내리기. withCoupon 이면 그 등급의 등업쿠폰(금액·개수)을 days 일 유효로 발급 */
+  PW.upgradeMember = function (memberId, gradeNo, actor, opt) {
+    opt = opt || {};
+    var m = PW.member(memberId), g = PW.grade(+gradeNo);
+    if (!m || !g) return { ok: false, why: '회원 또는 등급 없음' };
+    var before = m.grade; m.grade = g.no;
+    var issued = 0;
+    if (opt.withCoupon && g.upCouponAmt > 0 && g.upCouponQty > 0 && g.no > before) {
+      for (var i = 0; i < g.upCouponQty; i++) { PW.issueCoupon(m.id, { name: g.name + ' 등업 쿠폰', kind: 'FIXED', value: g.upCouponAmt, days: opt.days || 60, src: 'GRADEUP', quiet: true }, actor); issued++; }
+    }
+    PW.sendNote(m.id, '회원 등급이 ' + g.name + '(으)로 바뀌었습니다', (g.no > before ? '축하드립니다. ' : '') + '구매대행 수수료 ' + g.buyFee + '%' + (issued ? ', 등업 쿠폰 ' + issued + '장이 발급되었습니다.' : '.'), actor);
+    PW.save(); return { ok: true, issued: issued };
+  };
+  PW.DONE_STATUS = ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'];
+  /* 기간(days, 0=누적) 안에 출고 끝난 주문 수 */
+  PW.doneCount = function (memberId, days) {
+    var cut = days ? PW.addDays(PW.today(), -days) : '';
+    return PW.db.orders.filter(function (o) { return o.memberId === memberId && PW.DONE_STATUS.indexOf(o.status) >= 0 && (!cut || String(o.shippedAt || o.created).slice(0, 10) >= cut); }).length;
+  };
+  PW.gradeByCount = function (n) {
+    var hit = null; (PW.db.settings.grades || []).forEach(function (g) { if (g.use !== 'N' && n >= g.from && n <= g.to) hit = g; }); return hit;
+  };
+  /* 등업 대상: [{member, done, cur, next}] — 배송건수 구간이 지금 등급보다 높은 회원 */
+  PW.gradeCandidates = function (days) {
+    var out = [];
+    PW.activeMembers().forEach(function (m) {
+      var done = PW.doneCount(m.id, days), nx = PW.gradeByCount(done);
+      if (nx && nx.no > m.grade) out.push({ member: m, done: done, cur: PW.grade(m.grade), next: nx });
+    });
+    return out;
+  };
+
+  /* ---------- 포인트 ---------- */
+  PW.addPoint = function (memberId, amount, memo, actor) {
+    var m = PW.member(memberId); amount = Math.round(+amount || 0);
+    if (!m) return { ok: false, why: '회원 없음' };
+    if (!amount) return { ok: false, why: '금액을 적어 주십시오' };
+    if ((m.point || 0) + amount < 0) return { ok: false, why: '포인트가 모자랍니다 (현재 ' + (m.point || 0) + 'P)' };
+    m.point = (m.point || 0) + amount;
+    PW.db.points.push({ id: U.uid('pt'), at: PW.now(), memberId: m.id, amount: amount, balance: m.point, memo: memo || '', by: actor || '관리자' });
+    PW.save(); return { ok: true, balance: m.point };
+  };
+
+  /* ---------- 쿠폰 ---------- */
+  PW.couponState = function (c) {
+    if (c.cancelled) return 'CANCEL';
+    if (c.usedAt) return 'USED';
+    if (c.expires && c.expires < PW.today()) return 'EXPIRED';
+    return 'OK';
+  };
+  PW.COUPON_STATE = { OK: '사용가능', USED: '사용', EXPIRED: '만료', CANCEL: '발급취소' };
+  PW.couponValue = function (c, amount) {
+    if (c.kind === 'RATE') return Math.round((+amount || 0) * c.value / 100);
+    return Math.min(c.value, Math.max(0, +amount || 0));
+  };
+  PW.couponText = function (c) { return c.kind === 'RATE' ? c.value + '%' : '₩' + Math.round(c.value).toLocaleString('ko-KR'); };
+  PW.myCoupons = function (memberId, onlyUsable) {
+    var m = PW.member(memberId); if (!m) return [];
+    return (m.coupons || []).filter(function (c) { return !onlyUsable || PW.couponState(c) === 'OK'; });
+  };
+  /* spec: {name, kind:'FIXED'|'RATE', value, days(발급일로부터), src, defId, quiet} */
+  PW.issueCoupon = function (memberId, spec, actor) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    var value = +spec.value || 0;
+    if (value <= 0) return { ok: false, why: '쿠폰 금액을 적어 주십시오' };
+    if (spec.kind === 'RATE' && value > 100) return { ok: false, why: '정률 쿠폰은 100% 를 넘을 수 없습니다' };
+    var c = { id: U.uid('cp'), defId: spec.defId || '', name: spec.name || '배송비 쿠폰', kind: spec.kind === 'RATE' ? 'RATE' : 'FIXED', value: value, src: spec.src || 'ADMIN',
+      issuedAt: PW.now(), expires: addDays(PW.today(), spec.days == null ? 60 : spec.days), usedAt: '', orderId: '', cancelled: false, by: actor || '관리자' };
+    m.coupons = m.coupons || []; m.coupons.push(c);
+    if (!spec.quiet) PW.sendNote(m.id, '쿠폰이 발급되었습니다', c.name + ' ' + PW.couponText(c) + ' (유효 ' + c.expires + ' 까지)', actor || '관리자');
+    PW.save(); return { ok: true, coupon: c };
+  };
+  /* 비용 건(charge)에 쿠폰 적용: charge.discount·couponId 를 남기고 charge.amount 를 줄임(원래 금액은 origAmount). 결제 전인 건만 */
+  function findCoupon(memberId, couponId) { var m = PW.member(memberId); return m && (m.coupons || []).filter(function (x) { return x.id === couponId; })[0]; }
+  PW.useCoupon = function (memberId, couponId, orderId, chargeId) {
+    var m = PW.member(memberId), c = findCoupon(memberId, couponId), o = PW.order(orderId);
+    if (!m || !c) return { ok: false, why: '쿠폰 없음' };
+    if (!o || o.memberId !== memberId) return { ok: false, why: '주문 없음' };
+    var ch = (o.charges || []).filter(function (x) { return x.id === chargeId; })[0];
+    if (!ch) return { ok: false, why: '비용 건이 없습니다' };
+    if (ch.state !== 'WAIT') return { ok: false, why: '결제 전인 비용에만 쿠폰을 쓸 수 있습니다' };
+    if (['SHIP', 'EXTRA', 'CUSTOMS'].indexOf(ch.type) < 0) return { ok: false, why: '배송 관련 비용에만 쿠폰을 쓸 수 있습니다' };
+    if (ch.couponId) return { ok: false, why: '이미 쿠폰을 적용한 비용입니다' };
+    if (ch.paidPart > 0) return { ok: false, why: '일부 결제된 비용에는 쿠폰을 쓸 수 없습니다' };
+    var st = PW.couponState(c); if (st !== 'OK') return { ok: false, why: '사용할 수 없는 쿠폰입니다 (' + PW.COUPON_STATE[st] + ')' };
+    var d = Math.min(ch.amount, PW.couponValue(c, ch.amount));
+    ch.origAmount = ch.amount; ch.discount = d; ch.couponId = c.id; ch.amount = ch.amount - d;
+    c.usedAt = PW.now(); c.orderId = o.id; c.chargeId = ch.id;
+    U.refreshFees(o);
+    U.log(o, '회원', PW.CHARGE_TYPE[ch.type] + ' 쿠폰 적용 (' + c.name + ' -' + PW.won(d) + ') ' + PW.won(ch.origAmount) + ' → ' + PW.won(ch.amount));
+    PW.save(); return { ok: true, discount: d, amount: ch.amount };
+  };
+  function reviveCoupon(o, ch) {
+    var c = ch.couponId && findCoupon(o.memberId, ch.couponId);
+    if (c) { c.usedAt = ''; c.orderId = ''; c.chargeId = ''; }
+    return !!c;
+  }
+  PW.unuseCoupon = function (orderId, chargeId) {
+    var o = PW.order(orderId), ch = o && (o.charges || []).filter(function (x) { return x.id === chargeId; })[0];
+    if (!ch || !ch.couponId) return { ok: false, why: '쿠폰을 적용한 비용이 아닙니다' };
+    if (ch.state !== 'WAIT') return { ok: false, why: '결제 전인 비용만 쿠폰을 되돌릴 수 있습니다' };
+    if (ch.paidPart > 0) return { ok: false, why: '일부 결제된 비용은 쿠폰을 되돌릴 수 없습니다' };
+    reviveCoupon(o, ch);
+    ch.amount = ch.origAmount; ch.discount = 0; ch.couponId = ''; delete ch.origAmount;
+    U.refreshFees(o); U.log(o, '회원', PW.CHARGE_TYPE[ch.type] + ' 쿠폰 적용 취소 → ' + PW.won(ch.amount)); PW.save(); return { ok: true, amount: ch.amount };
+  };
+  /* 청구 취소·다시 청구될 때 쿠폰 되살림, 부분 결제분은 예치금으로 돌려줌 */
+  var baseCancelCharge = PW.cancelCharge;
+  PW.cancelCharge = function (orderId, chargeId, actor, memo) {
+    var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0], m = o && PW.member(o.memberId);
+    var part = ch && ch.state === 'WAIT' ? (ch.paidPart || 0) : 0, had = ch && ch.couponId;
+    var r = baseCancelCharge(orderId, chargeId, actor, memo);
+    if (r && r.ok) {
+      if (had) reviveCoupon(o, ch);
+      if (part > 0 && m) U.ledger(m, 'REFUND', part, o.id, '청구 취소 · 일부 결제분 환급');
+      if (had || part > 0) PW.save();
+    }
+    return r;
+  };
+  var baseAddCharge = PW.addCharge;
+  PW.addCharge = function (orderId, c) {
+    var o = PW.order(orderId);
+    if (o && c && c.type === 'SHIP') o.charges.forEach(function (x) { if (x.type === 'SHIP' && x.state === 'WAIT') { if (x.couponId) reviveCoupon(o, x); if (x.paidPart > 0) { var m = PW.member(o.memberId); if (m) U.ledger(m, 'REFUND', x.paidPart, o.id, '운임 재청구 · 일부 결제분 환급'); } } });
+    return baseAddCharge(orderId, c);
+  };
+  var baseCancelPay = PW.cancelPay;
+  PW.cancelPay = function (orderId, chargeId, actor, memo) {
+    var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0];
+    var r = baseCancelPay(orderId, chargeId, actor, memo);
+    if (r && r.ok && ch && ch.paidPart) { ch.paidPart = 0; PW.save(); }
+    return r;
+  };
+  /* ---------- 일부 결제(예치금 + 무통장) ---------- */
+  PW.due = function (o) { return PW.openCharges(o).reduce(function (s, c) { return s + Math.max(0, c.amount - (c.paidPart || 0)); }, 0); };
+  var basePay = PW.pay;
+  PW.pay = function (orderId, p) {
+    var o = PW.order(orderId), m = o && PW.member(o.memberId); p = p || {};
+    if (!o) return { ok: false, why: '주문 없음' };
+    var list = PW.openCharges(o).filter(function (c) { return !p.chargeId || c.id === p.chargeId; });
+    if (!list.some(function (c) { return c.paidPart > 0; })) return basePay(orderId, p);
+    var sum = list.reduce(function (s, c) { return s + c.amount - (c.paidPart || 0); }, 0), method = p.method || 'deposit';
+    var what = list.map(function (c) { return PW.CHARGE_TYPE[c.type]; }).join('·') + ' (나머지)';
+    if (method === 'deposit') { if (m.balance < sum) return { ok: false, why: '예치금이 ' + PW.won(sum - m.balance) + ' 모자랍니다' }; if (sum > 0) U.ledger(m, 'USE', -sum, o.id, what); }
+    else if (method === 'bank') { U.ledger(m, 'CHARGE', sum, o.id, '무통장 받음 처리' + (p.depositor ? ' (' + p.depositor + ')' : '')); U.ledger(m, 'USE', -sum, o.id, what); }
+    list.forEach(function (c) {
+      var rest = c.amount - (c.paidPart || 0);
+      c.state = 'PAID'; c.method = method; c.paidAt = PW.now();
+      PW.db.payments.push({ id: U.uid('p'), at: PW.now(), memberId: m.id, orderId: o.id, chargeId: c.id, type: c.type, method: method, amount: rest });
+    });
+    U.log(o, p.actor || '회원', '결제 ' + PW.won(sum) + ' (나머지, ' + ({ deposit: '예치금', bank: '무통장', card: '카드' })[method] + ')');
+    var to = { PAY_WAIT: 'PAID', EXTRA_WAIT: 'EXTRA_PAID', BUY_PAY_WAIT: 'BUY_PAID', RET_PAY_WAIT: 'RET_PAID' }[o.status];
+    if (to && !PW.openCharges(o).length) PW.setStatus(o.id, to, p.actor || '회원', { system: true, noSave: true, amount: sum });
+    PW.save(); return { ok: true, amount: sum };
+  };
+  /* 예치금 일부 + 나머지 무통장. opt: {deposit: 예치금으로 쓸 금액, depositor}
+     예치금 사용분은 바로 빠지고(장부 USE) 비용 건에 paidPart 로 쌓임. 남은 금액은 입금 확인 대기(PW.requestDeposit)로 걸림 */
+  PW.payMixed = function (orderId, chargeIds, opt) {
+    var o = PW.order(orderId), m = o && PW.member(o.memberId); opt = opt || {};
+    if (!o) return { ok: false, why: '주문 없음' };
+    var list = PW.openCharges(o).filter(function (c) { return !(chargeIds && chargeIds.length) || chargeIds.indexOf(c.id) >= 0; });
+    if (!list.length) return { ok: false, why: '결제할 비용이 없습니다' };
+    var total = list.reduce(function (s, c) { return s + c.amount - (c.paidPart || 0); }, 0), use = Math.round(+opt.deposit || 0);
+    if (use < 0) return { ok: false, why: '예치금 사용액이 올바르지 않습니다' };
+    if (use > m.balance) return { ok: false, why: '예치금 잔액(' + PW.won(m.balance) + ')보다 많이 쓸 수 없습니다' };
+    if (use >= total) { var rr = PW.pay(orderId, { method: 'deposit', actor: opt.actor, chargeId: chargeIds && chargeIds.length === 1 ? chargeIds[0] : undefined }); return rr.ok ? { ok: true, paid: total, wait: 0 } : rr; }
+    var left = use;
+    list.forEach(function (c) {
+      var rest = c.amount - (c.paidPart || 0), part = Math.min(rest, left); if (part <= 0) return;
+      left -= part; c.paidPart = (c.paidPart || 0) + part;
+      U.ledger(m, 'USE', -part, o.id, PW.CHARGE_TYPE[c.type] + ' 일부 결제(예치금)');
+      PW.db.payments.push({ id: U.uid('p'), at: PW.now(), memberId: m.id, orderId: o.id, chargeId: c.id, type: c.type, method: 'deposit', amount: part });
+      if (c.paidPart >= c.amount) { c.state = 'PAID'; c.method = 'deposit'; c.paidAt = PW.now(); }
+    });
+    var wait = total - use;
+    U.log(o, opt.actor || '회원', '일부 결제: 예치금 ' + PW.won(use) + ' 사용, 나머지 ' + PW.won(wait) + ' 무통장 입금 대기');
+    var req = PW.requestDeposit(m.id, wait, opt.depositor || m.name, [o.id]);
+    PW.save(); return { ok: true, paid: use, wait: wait, req: req };
+  };
+  PW.cancelCoupon = function (memberId, couponId, actor) {
+    var m = PW.member(memberId), c = m && (m.coupons || []).filter(function (x) { return x.id === couponId; })[0];
+    if (!c) return { ok: false, why: '쿠폰 없음' };
+    if (c.usedAt) return { ok: false, why: '이미 사용한 쿠폰은 취소할 수 없습니다' };
+    if (c.cancelled) return { ok: false, why: '이미 취소한 쿠폰입니다' };
+    c.cancelled = true; c.cancelledAt = PW.now(); PW.save(); return { ok: true };
+  };
+  /* 이벤트 쿠폰(정의) 만들기: {name, src:'SIGNUP'|'EVENT', kind, value, qty, from, to, days, use, target:{type:'all'|'grade'|'members'|'new', grades:[], ids:[]}} */
+  PW.addCouponDef = function (d) {
+    if (!String(d.name || '').trim()) return { ok: false, why: '쿠폰 이름을 적어 주십시오' };
+    if (!(+d.value > 0)) return { ok: false, why: '금액을 적어 주십시오' };
+    if (d.kind === 'RATE' && +d.value > 100) return { ok: false, why: '정률은 100% 를 넘을 수 없습니다' };
+    if (!(+d.days > 0)) return { ok: false, why: '유효일을 적어 주십시오' };
+    if (d.from && d.to && d.from > d.to) return { ok: false, why: '이벤트 기간의 시작이 끝보다 늦습니다' };
+    var t = d.target || { type: 'all' };
+    if (d.src !== 'SIGNUP' && t.type === 'grade' && !(t.grades || []).length) return { ok: false, why: '대상 등급을 골라 주십시오' };
+    if (d.src !== 'SIGNUP' && t.type === 'members' && !(t.ids || []).length) return { ok: false, why: '대상 회원을 골라 주십시오' };
+    var code = String(d.code || '').trim().toUpperCase();
+    if (code && PW.db.coupons.some(function (x) { return x.code === code; })) return { ok: false, why: '이미 있는 쿠폰 번호입니다' };
+    var def = { id: U.uid('ev'), code: code, limit: Math.max(0, +d.limit || 0), regCount: 0, name: d.name.trim(), src: d.src || 'EVENT', kind: d.kind === 'RATE' ? 'RATE' : 'FIXED', value: +d.value, qty: Math.min(10, Math.max(1, +d.qty || 1)), from: d.from || '', to: d.to || '',
+      days: +d.days, use: d.use === 'N' ? 'N' : 'Y', target: d.src === 'SIGNUP' ? { type: 'new' } : t, created: PW.now(), issuedCount: 0, issuedTo: {} };
+    PW.db.coupons.push(def); PW.save(); return { ok: true, def: def };
+  };
+  PW.toggleCouponDef = function (defId) { var d = PW.db.coupons.filter(function (x) { return x.id === defId; })[0]; if (!d) return { ok: false, why: '이벤트 없음' }; d.use = d.use === 'Y' ? 'N' : 'Y'; PW.save(); return { ok: true, use: d.use }; };
+  PW.deleteCouponDef = function (defId) { var n = PW.db.coupons.length; PW.db.coupons = PW.db.coupons.filter(function (x) { return x.id !== defId; }); PW.save(); return { ok: n !== PW.db.coupons.length }; };
+  PW.couponTargets = function (def) {
+    var t = def.target || { type: 'all' }, all = PW.activeMembers();
+    if (t.type === 'grade') return all.filter(function (m) { return (t.grades || []).indexOf(m.grade) >= 0; });
+    if (t.type === 'members') return all.filter(function (m) { return (t.ids || []).indexOf(m.id) >= 0; });
+    if (t.type === 'new') return [];
+    return all;
+  };
+  /* 일괄 발급: 대상 회원 모두에게 qty 장씩. 이미 이 이벤트로 받은 회원은 건너뜀 */
+  PW.issueCouponDef = function (defId, actor) {
+    var d = PW.db.coupons.filter(function (x) { return x.id === defId; })[0];
+    if (!d) return { ok: false, why: '이벤트 없음' };
+    if (d.use !== 'Y') return { ok: false, why: '중지된 이벤트입니다. 먼저 사용으로 바꿔 주십시오' };
+    if ((d.target || {}).type === 'new') return { ok: false, why: '회원가입 이벤트는 가입할 때 자동으로 발급됩니다' };
+    var list = PW.couponTargets(d); if (!list.length) return { ok: false, why: '대상 회원이 없습니다' };
+    var n = 0, skip = 0;
+    list.forEach(function (m) {
+      if (d.issuedTo[m.id]) { skip++; return; }
+      for (var i = 0; i < d.qty; i++) PW.issueCoupon(m.id, { name: d.name, kind: d.kind, value: d.value, days: d.days, src: d.src === 'SIGNUP' ? 'SIGNUP' : 'EVENT', defId: d.id, quiet: i > 0 }, actor);
+      d.issuedTo[m.id] = PW.now(); d.issuedCount += d.qty; n++;
+    });
+    PW.save(); return { ok: true, members: n, skipped: skip, coupons: n * d.qty };
+  };
+  /* 고객이 쿠폰 번호를 넣어 등록: 이벤트 쿠폰(정의)의 code 와 맞으면 qty 장 발급. 기간·사용여부·한도·중복 검사 */
+  PW.registerCoupon = function (memberId, code) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    var c = String(code || '').trim().toUpperCase(); if (!c) return { ok: false, why: '쿠폰 번호를 적어 주십시오' };
+    var d = PW.db.coupons.filter(function (x) { return x.code && x.code === c; })[0];
+    if (!d) return { ok: false, why: '없는 쿠폰 번호입니다' };
+    var today = PW.today();
+    if (d.use !== 'Y') return { ok: false, why: '사용할 수 없는 쿠폰 번호입니다' };
+    if ((d.from && today < d.from) || (d.to && today > d.to)) return { ok: false, why: '사용 기간이 아닙니다 (' + (d.from || '') + ' ~ ' + (d.to || '') + ')' };
+    if (d.issuedTo[m.id]) return { ok: false, why: '이미 등록한 쿠폰 번호입니다' };
+    if (d.limit > 0 && (d.regCount || 0) >= d.limit) return { ok: false, why: '발급 수량이 모두 소진된 쿠폰입니다' };
+    for (var i = 0; i < d.qty; i++) PW.issueCoupon(m.id, { name: d.name, kind: d.kind, value: d.value, days: d.days, src: d.src === 'SIGNUP' ? 'SIGNUP' : 'EVENT', defId: d.id, quiet: i > 0 }, '쿠폰 번호 등록');
+    d.issuedTo[m.id] = PW.now(); d.issuedCount += d.qty; d.regCount = (d.regCount || 0) + 1; PW.save();
+    return { ok: true, count: d.qty, name: d.name };
+  };
+  /* 가입하면 사용 중인 회원가입 이벤트 쿠폰 자동 발급 */
+  var baseRegister = PW.register;
+  PW.register = function (f) {
+    var m = baseRegister(f); fillMember(m);
+    var today = PW.today();
+    PW.db.coupons.forEach(function (d) {
+      if (d.src !== 'SIGNUP' || d.use !== 'Y') return;
+      if ((d.from && today < d.from) || (d.to && today > d.to)) return;
+      for (var i = 0; i < d.qty; i++) PW.issueCoupon(m.id, { name: d.name, kind: d.kind, value: d.value, days: d.days, src: 'SIGNUP', defId: d.id, quiet: i > 0 }, '시스템');
+      d.issuedCount += d.qty; d.issuedTo[m.id] = PW.now();
+    });
+    PW.save(); return m;
+  };
+
+  /* ---------- 은행 입금 · 무통장 자동확인 ---------- */
+  PW.addBankIn = function (q) {
+    var amount = Math.round(+q.amount || 0); if (!(amount > 0)) return { ok: false, why: '금액을 적어 주십시오' };
+    if (!String(q.depositor || '').trim()) return { ok: false, why: '입금인을 적어 주십시오' };
+    var b = { id: U.uid('bk'), at: q.at || PW.now(), account: q.account || ((PW.db.settings.company || {}).bank || ''), depositor: q.depositor.trim(), amount: amount, state: '1', doneAt: '', reqId: '' };
+    PW.db.bankIn.push(b); PW.save(); return { ok: true, bank: b };
+  };
+  /* 후보: by 'name'|'amount', kind 'pay'(주문에 건 입금 신청)|'dep'(예치금 충전 신청) — 아직 대기 중인 신청 */
+  PW.bankCandidates = function (bankId, by, kind) {
+    var b = PW.db.bankIn.filter(function (x) { return x.id === bankId; })[0]; if (!b) return [];
+    return PW.db.depositReqs.filter(function (r) {
+      if (r.state !== 'WAIT') return false;
+      var isPay = (r.orderIds || []).length > 0;
+      if (kind === 'pay' && !isPay) return false;
+      if (kind === 'dep' && isPay) return false;
+      if (by === 'amount') return r.amount === b.amount;
+      var a = PW.norm(r.depositor), c = PW.norm(b.depositor);
+      var mem = PW.member(r.memberId); var mn = mem ? PW.norm(mem.name) : '';
+      return !!c && (a === c || mn === c || (a && (a.indexOf(c) >= 0 || c.indexOf(a) >= 0)));
+    });
+  };
+  /* 입금 줄을 신청 건에 연결 → 입금 확인(예치금 충전·걸린 주문 결제). 금액이 다르면 force 가 있어야 함 */
+  PW.linkBankIn = function (bankId, reqId, actor, force) {
+    var b = PW.db.bankIn.filter(function (x) { return x.id === bankId; })[0], r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0];
+    if (!b || !r) return { ok: false, why: '입금 내역 또는 신청 건이 없습니다' };
+    if (b.state === '2') return { ok: false, why: '이미 완료된 입금입니다' };
+    if (r.state !== 'WAIT') return { ok: false, why: '대기 중인 신청 건이 아닙니다' };
+    if (b.amount !== r.amount && !force) return { ok: false, why: '입금 금액(' + PW.won(b.amount) + ')과 신청 금액(' + PW.won(r.amount) + ')이 다릅니다' };
+    var before = (r.orderIds || []).filter(function (id) { var o = PW.order(id); return o && PW.due(o) > 0; });
+    if (!PW.confirmDeposit(r.id, actor || '관리자')) return { ok: false, why: '입금 확인을 하지 못했습니다' };
+    b.state = '2'; b.doneAt = PW.now(); b.reqId = r.id; b.memberId = r.memberId; r.bankId = b.id;
+    var paid = before.filter(function (id) { var o = PW.order(id); return o && PW.due(o) === 0; });
+    PW.save(); return { ok: true, paidOrders: paid };
+  };
+  PW.setBankState = function (bankId, state) {
+    var b = PW.db.bankIn.filter(function (x) { return x.id === bankId; })[0]; if (!b) return { ok: false, why: '입금 내역 없음' };
+    if (b.state === '2') return { ok: false, why: '완료된 입금은 상태를 바꿀 수 없습니다' };
+    if (!BANK_STATE[state] || state === '2') return { ok: false, why: '고를 수 없는 상태입니다' };
+    b.state = state; b.doneAt = state === '1' ? '' : PW.now(); PW.save(); return { ok: true };
+  };
+
+  /* ---------- 고객이 부르는 것: 탈퇴·비밀번호·예치금 환불 ---------- */
+  var END_STATUS = ['OUT_DONE', 'EXTRA_PAID', 'CANCEL', 'RET_DONE', 'REFUND_DONE', 'TEMP'];
+  PW.openOrdersOf = function (memberId) { return PW.db.orders.filter(function (o) { return o.memberId === memberId && END_STATUS.indexOf(o.status) < 0; }); };
+  /* 고객 탈퇴: 진행 중 주문·예치금 잔액이 있으면 막음. 관리자 탈퇴회원에 보이고 복구 가능 */
+  PW.withdraw = function (memberId, reason) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    var open = PW.openOrdersOf(memberId);
+    if (open.length) return { ok: false, why: '진행 중인 주문이 ' + open.length + '건 있어 탈퇴할 수 없습니다. 주문이 끝난 뒤 다시 신청해 주십시오.' };
+    if ((m.balance || 0) > 0) return { ok: false, why: '예치금 잔액 ' + PW.won(m.balance) + ' 이 남아 있습니다. 환불 신청 후 탈퇴해 주십시오.' };
+    var pend = PW.db.refundReqs.filter(function (r) { return r.memberId === memberId && r.state === 'WAIT'; });
+    if (pend.length) return { ok: false, why: '처리 중인 예치금 환불 신청이 있습니다' };
+    return PW.leaveMember(memberId, reason || '회원 탈퇴 신청', m.name);
+  };
+  /* 목업: member.pw 에 그대로 둠(화면에는 보이지 않음). 처음 비밀번호가 없는 회원은 현재 비밀번호 검사를 건너뜀 */
+  PW.changePassword = function (memberId, oldPw, newPw) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (m.pw && String(oldPw || '') !== m.pw) return { ok: false, why: '현재 비밀번호가 맞지 않습니다' };
+    newPw = String(newPw || '');
+    if (newPw.length < 6 || newPw.length > 20) return { ok: false, why: '새 비밀번호는 6~20자로 적어 주십시오' };
+    m.pw = newPw; PW.save(); return { ok: true };
+  };
+  /* 예치금 환불 신청: 신청 금액을 바로 잔액에서 빼 두고(장부 HOLD) 완료 때 그 줄을 WITHDRAW 로, 거절 때 REFUND 로 되돌림 */
+  PW.requestRefund = function (memberId, amount, acct) {
+    var m = PW.member(memberId); amount = Math.round(+amount || 0); acct = acct || {};
+    if (!m) return { ok: false, why: '회원 없음' };
+    if (!(amount > 0)) return { ok: false, why: '환불 금액을 적어 주십시오' };
+    if (amount > (m.balance || 0)) return { ok: false, why: '환불 금액이 예치금 잔액(' + PW.won(m.balance) + ')보다 많습니다' };
+    if (!acct.bank || !acct.account || !acct.holder) return { ok: false, why: '은행·계좌번호·예금주를 모두 적어 주십시오' };
+    U.ledger(m, 'HOLD', -amount, null, '예치금 환불 신청 (처리 대기)');
+    var led = PW.db.ledger[PW.db.ledger.length - 1];
+    var r = { id: U.uid('rf'), at: PW.now(), memberId: memberId, amount: amount, bank: acct.bank, account: acct.account, holder: acct.holder, state: 'WAIT', doneAt: '', memo: '', ledgerId: led.id };
+    PW.db.refundReqs.push(r); PW.save(); return { ok: true, req: r };
+  };
+  PW.completeRefund = function (reqId, actor, memo) {
+    var r = PW.db.refundReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return { ok: false, why: '대기 중인 환불 신청이 아닙니다' };
+    var led = PW.db.ledger.filter(function (l) { return l.id === r.ledgerId; })[0];
+    if (led) { led.kind = 'WITHDRAW'; led.memo = '예치금 환불 완료 (' + r.bank + ' ' + r.account + ')'; }
+    r.state = 'DONE'; r.doneAt = PW.now(); r.memo = memo || r.memo;
+    PW.sendNote(r.memberId, '예치금 환불이 완료되었습니다', PW.won(r.amount) + ' 을 ' + r.bank + ' ' + r.account + ' 으로 보냈습니다.', actor);
+    PW.save(); return { ok: true };
+  };
+  PW.rejectRefund = function (reqId, actor, memo) {
+    var r = PW.db.refundReqs.filter(function (x) { return x.id === reqId; })[0], m = r && PW.member(r.memberId); if (!r || r.state !== 'WAIT') return { ok: false, why: '대기 중인 환불 신청이 아닙니다' };
+    U.ledger(m, 'REFUND', r.amount, null, '예치금 환불 거절 · 잔액으로 되돌림' + (memo ? ' (' + memo + ')' : ''));
+    r.state = 'REJECT'; r.doneAt = PW.now(); r.memo = memo || '';
+    PW.sendNote(r.memberId, '예치금 환불 신청이 거절되었습니다', (memo || '사유는 고객센터에 문의해 주십시오.') + ' 신청 금액은 예치금 잔액으로 되돌렸습니다.', actor);
+    PW.save(); return { ok: true };
+  };
+  /* 세금계산서 발행 요청: 주문의 taxInvoice{req, email, done, doneAt} */
+  PW.taxRequests = function () { return PW.db.orders.filter(function (o) { return o.taxInvoice && o.taxInvoice.req; }); };
+  PW.setTaxDone = function (orderId, done, actor) {
+    var o = PW.order(orderId); if (!o || !o.taxInvoice || !o.taxInvoice.req) return { ok: false, why: '세금계산서 요청이 없는 주문입니다' };
+    o.taxInvoice.done = !!done; o.taxInvoice.doneAt = done ? PW.now() : '';
+    U.log(o, actor || '관리자', '세금계산서 ' + (done ? '발행 처리' : '발행 취소')); PW.save(); return { ok: true };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

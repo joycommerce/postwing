@@ -30,3 +30,21 @@ tr.oe-wait > td{background:#FFF8F0}
 .oe-two{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 table.list th select{color:#222;height:24px}
 .search select[data-del-kind]{width:190px}
+.oe-br{flex-basis:100%;height:0}
+.oe-rng{display:inline-flex;align-items:center;gap:2px}
+.oe-rng i{font-style:normal;margin:0 2px}
+.oe-x{width:16px;height:16px;border-radius:50%;border:0;background:#E5484D;color:#fff;font-size:12px;line-height:16px;padding:0;cursor:pointer}
+.oe-or{color:#E8590C}
+.oe-trk{color:var(--bad) !important;background:#FAFBFC !important;font-weight:500}
+.oe-sumh{background:#FAFBFC !important;color:#222 !important;font-size:14px}
+.oe-memorow{display:flex;gap:4px;align-items:center}
+.oe-memorow input{flex:1;height:24px;border:1px solid #C9CED8;padding:0 6px}
+.oe-memo{text-align:left}
+.oe-logh{font-weight:700;padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid var(--line2)}
+.oe-logc{vertical-align:top}
+.oe-img small{font-size:9px;color:#999}
+.oe-msg.adm{text-align:right}
+.oe-msg.adm p{padding-right:0}
+.oe-msg .btn{position:static;margin-top:6px}
+.oe-msg p{padding-right:0}
+table.list td.l{vertical-align:middle}

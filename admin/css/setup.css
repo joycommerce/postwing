@@ -1,0 +1,37 @@
+/* 환경설정·랙관리 화면 꾸밈 */
+.ratecols{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
+.ratecol{flex:1;min-width:0}
+.ratecol table.list td{padding:3px 6px}
+.ratedel{margin-left:auto;font-size:12px;color:var(--mute)}
+.ratedel select{height:26px}
+table.perm td{text-align:center}
+table.perm td.l{text-align:left}
+.rackcells{max-height:420px;overflow:auto}
+.mapgrp{margin-bottom:12px}
+.mapgrp h4{margin:0 0 5px;font-size:13px}
+.mapcells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{display:inline-block;min-width:32px;padding:3px 2px;text-align:center;font-style:normal;font-size:11px;border-radius:2px;border:1px solid var(--line);cursor:default}
+.cell.free{background:var(--ok-bg);color:var(--ok)}
+.cell.used{background:var(--warn-bg);color:var(--warn);font-weight:700;cursor:pointer}
+.cell.off{background:#EEF0F4;color:var(--mute)}
+.box label{margin-right:8px}
+.unit{color:var(--mute)}
+
+/* 아름 팝업 양식: 칸 이름(가운데·연한 바탕) + 값 2쌍 */
+table.form2{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px;table-layout:fixed}
+table.form2 th{background:#FAFAFA;font-weight:700;text-align:center;padding:10px 8px;border:1px solid var(--line);width:15%;color:#333}
+table.form2 td{padding:7px 10px;border:1px solid var(--line);text-align:left;word-break:break-all}
+table.form2 input[type=text],table.form2 input[type=number],table.form2 input[type=date],table.form2 select{height:26px}
+table.form2 input[type=text]{width:210px}
+table.form2 input[type=number]{width:106px}
+.wideth table.form2 th{width:40%}
+.modal__foot .btn{padding:3px 12px}
+.sortrow{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);padding:3px 8px;margin:3px 0;font-size:13px}
+.fxbig{font-size:28px;margin:22px 0 8px;color:#333}
+.ratetbl td.wt{background:#F2F5FA;font-weight:700}
+.ratetbl td{padding:5px 6px}
+.navy{color:#00008B}
+.rn{font-weight:700}
+td.usedrow{background:#F3F8FF}
+.rackcells td.l .btn{margin-top:3px}
+.rlog{max-width:1250px}

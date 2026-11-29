@@ -24,7 +24,7 @@
     size = size || 20; const total = rows.length, pages = Math.max(1, Math.ceil(total / size)); page = Math.min(Math.max(1, +page || 1), pages);
     let nums = ''; for (let i = Math.max(1, page - 4); i <= Math.min(pages, page + 4); i++) nums += `<button data-page="${i}" class="${i === page ? 'on' : ''}">${i}</button>`;
     return { rows: rows.slice((page - 1) * size, page * size), page, pages, total,
-      html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">total count ${total} / ${page} Page / ${pages}</span></div>` };
+      html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">total count ${total} / page ${page} / total ${pages}</span></div>` };
   };
   /* 엑셀로 내려받기(쉼표 파일, 엑셀에서 바로 열림). rows = [[칸,…],…] 첫 줄이 머리글 */
   ADM.download = function (name, rows) {
@@ -62,7 +62,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=11300140'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */

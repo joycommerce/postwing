@@ -135,3 +135,5 @@ table.form input[type=text],table.form input[type=number],table.form select{heig
 @media (max-width:1100px){.board{grid-template-columns:repeat(3,1fr)}.top__counts{display:none}.gnb a{font-size:13px}}
 
 /* 화면 파일별 꾸밈은 admin/css/<파일이름>.css 에 두고 그 파일의 js 가 맨 위에서 ADM.css('이름') 으로 불러온다 */
+
+.top__lang{height:22px;padding:0 4px;border-radius:2px;border:0;font-size:12px;color:#222;margin-left:6px}
