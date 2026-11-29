@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0C2357">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>포스트윙 작업자</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<link rel="stylesheet" href="m.css">
+</head>
+<body>
+<header class="bar">
+  <button class="bar__back" id="back" hidden aria-label="뒤로">‹</button>
+  <h1 id="title">POSTWING</h1>
+  <span class="bar__net" id="net" hidden></span>
+  <button class="bar__lang" id="lang">中文</button>
+</header>
+<main id="view"></main>
+<div class="flash" id="flash" hidden></div>
+<div class="cam" id="cam" hidden>
+  <video id="camVideo" playsinline muted></video>
+  <div class="cam__frame"></div>
+  <p class="cam__hint" id="camHint"></p>
+  <button class="cam__x" id="camClose">×</button>
+</div>
+<script src="../../shared/store.js"></script>
+<script src="m.js"></script>
+</body>
+</html>

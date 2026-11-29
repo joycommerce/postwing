@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>알림함 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.side-layout>*{min-width:0}
+.nt{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:start;padding:16px 4px;border-top:1px solid var(--line)}
+.nt:first-child{border-top:0}
+.nt__dot{width:9px;height:9px;border-radius:50%;margin-top:8px;background:transparent}
+.nt--new .nt__dot{background:var(--accent)}
+.nt__text{font-size:15.5px;line-height:1.6;overflow-wrap:anywhere}
+.nt--new .nt__text{font-weight:700}
+.nt__meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;font-size:13.5px;color:var(--mute)}
+.nt__meta a{font-weight:700;color:var(--accent);text-decoration:none}
+.nt--old{opacity:.55}
+@media (max-width:640px){.nt{grid-template-columns:auto 1fr}.nt>.nt__go{grid-column:2}}
+</style>
+</head>
+<body data-page="inbox" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout">
+    <div id="side"></div>
+    <div>
+      <div class="page__head"><div><h1 class="page__title">알림함</h1><p class="page__desc">신청한 주문의 진행과 결제 안내가 최신순으로 쌓입니다.</p></div>
+        <button type="button" class="btn btn--line btn--sm" id="readAll" hidden>모두 읽음으로 표시</button></div>
+      <section class="panel" id="list"></section>
+    </div>
+  </div>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/inbox.js?v=11300109"></script>
+</body>
+</html>

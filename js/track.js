@@ -1,0 +1,126 @@
+/* 배송 조회 + 이번 주 출항 일정 */
+(function () {
+  'use strict';
+  var esc = UI.esc, $ = UI.$;
+  var DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var CARRIER_URL = {
+    'CJ대한통운': 'https://www.cjlogistics.com/ko/tool/parcel/tracking',
+    '한진택배': 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038',
+    '경동화물': 'https://kdexp.com/',
+    '대신화물': 'https://www.ds3211.co.kr/'
+  };
+  /* 흐름 밖 상태가 진행 막대 어디에 서는지: 숫자 = FLOW 칸, null = 막대 없음 */
+  var OFFFLOW = { ERR_IN: 'IN_PROG', NOT_ARRIVED: 'IN_PROG', ERR_IGN: 'IN_PROG', HOLD: 'PAID', EXTRA_WAIT: 'OUT_DONE', EXTRA_PAID: 'OUT_DONE', CANCEL: null };
+
+  function mask(t) { t = String(t || ''); return t.length > 4 ? '****' + t.slice(-4) : t; }
+
+  function find(q) {
+    var hit = PW.findByTracking(q);
+    if (hit) return { order: hit.order, item: hit.item };
+    var o = PW.order(PW.norm(q));
+    return o ? { order: o, item: null } : null;
+  }
+
+  function stepIndex(o) {
+    var code = o.status;
+    if (PW.FLOW.indexOf(code) >= 0) return PW.FLOW.indexOf(code);
+    if (OFFFLOW.hasOwnProperty(code)) return OFFFLOW[code] ? PW.FLOW.indexOf(OFFFLOW[code]) : -1;
+    return -1;
+  }
+
+  function render(q) {
+    var box = $('#result');
+    if (!q) { box.innerHTML = ''; return; }
+    var r = find(q), me = PW.me();
+    if (!r) {
+      var nd = PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && PW.norm(n.tracking) === PW.norm(q); })[0];
+      box.innerHTML = nd
+        ? '<div class="panel panel--tint"><h2 class="panel__title">창고에 도착해 주인을 찾는 화물입니다</h2><p>이 송장번호는 신청서에 연결되지 않은 채 창고에 도착해 있습니다. 내 화물이라면 신청서의 중국 송장번호를 이 번호로 맞춰 주십시오.</p><div class="actions" style="justify-content:flex-start"><a class="btn" href="nodata.html">주인 찾는 화물 화면으로</a></div></div>'
+        : '<div class="panel"><div class="empty" style="padding:28px 8px"><b>신청서에 없는 송장번호입니다</b>번호를 다시 확인하시거나, 배송대행 신청서에 이 송장번호를 적어 주십시오.<br><a class="btn btn--line" href="apply.html">배송대행 신청</a></div></div>';
+      return;
+    }
+    var o = r.order, mine = !!(me && o.memberId === me.id), idx = stepIndex(o);
+    var arrived = PW.arrived(o), total = o.items.length;
+    var h = '<div class="panel"><div class="tk-top"><h2>' + (mine ? esc(o.id) : '조회 결과') + '</h2>' + UI.chip(o.status) +
+      '<span style="color:var(--mute)">상품 ' + total + '개 중 ' + arrived + '개 입고' + (o.updated ? ' · ' + esc(o.updated.slice(0, 10)) + ' 갱신' : '') + '</span></div>';
+    if (idx >= 0) {
+      h += '<ol class="tk-bar" aria-label="진행 단계">' + PW.FLOW.map(function (c, i) {
+        return '<li class="' + (i < idx || (i === idx && o.status === 'OUT_DONE') ? 'is-done' : i === idx ? 'is-now' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + esc(PW.STATUS(c)) + '</li>';
+      }).join('') + '</ol>';
+    }
+    if (OFFFLOW.hasOwnProperty(o.status) || idx < 0) {
+      var why = { ERR_IN: '입고한 상품에 확인할 점이 있습니다.', NOT_ARRIVED: '아직 창고에 도착하지 않았습니다.', HOLD: '출고가 잠시 보류되었습니다.', EXTRA_WAIT: '출고 뒤 추가 비용 결제를 기다립니다.', CANCEL: '취소된 신청입니다.' }[o.status];
+      h += '<div class="note ' + (o.status === 'CANCEL' ? '' : 'note--warn') + '" style="margin-top:14px"><i class="ph ph-info" aria-hidden="true"></i><span>' + esc(why || '지금 단계는 ' + PW.STATUS(o.status) + '입니다.') + (mine && why && o.status !== 'CANCEL' ? ' 주문 문의에서 안내를 확인해 주십시오.' : '') + '</span></div>';
+    }
+    if (mine) h += '<div class="actions" style="justify-content:flex-start;margin-top:16px"><a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(o.id) + '">주문 상세</a><a class="btn btn--sm btn--line" href="help.html?order=' + encodeURIComponent(o.id) + '#inquiry">이 주문 문의하기</a></div>';
+    h += '</div>';
+
+    h += '<div class="panel"><h2 class="panel__title">상품별 입고</h2><div class="tk-items">' + o.items.map(function (it, i) {
+      var hit = r.item === it;
+      var st = PW.ITEM_STATE[it.state] || it.state;
+      var title = mine ? (it.name || '상품 ' + (i + 1)) : '상품 ' + (i + 1);
+      var trk = it.tracking ? (mine || hit ? it.tracking : mask(it.tracking)) : '송장번호 미입력';
+      return '<div class="tk-item' + (hit ? ' is-hit' : '') + '"><div><b>' + esc(title) + '</b><small>' + esc(trk) + (it.arrivedAt ? ' · 입고 ' + esc(it.arrivedAt) : '') + '</small></div>' +
+        '<span class="chip ' + (it.state === 'ARRIVED' ? 'chip--done' : it.state === 'ERR' ? 'chip--err' : 'chip--mute') + '">' + esc(st) + '</span></div>';
+    }).join('') + '</div></div>';
+
+    if (o.krTracking) {
+      var url = CARRIER_URL[o.krCarrier];
+      h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><div class="tk-carrier"><span><b>' + esc(o.krCarrier) + '</b> ' + esc(o.krTracking) + '</span>' +
+        (url ? '<a class="btn btn--sm btn--line" href="' + esc(url) + '" target="_blank" rel="noopener">택배사 사이트에서 조회</a>' : '') + '</div>' +
+        '<p style="margin-top:10px;font-size:14px;color:var(--mute)">택배사 사이트에서 운송장번호를 붙여 넣으면 배달 위치를 볼 수 있습니다.</p></div>';
+    } else if (['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0) {
+      h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><p>출고했습니다. 국내 운송장번호는 등록되는 대로 여기에 나옵니다.</p></div>';
+    }
+
+    var logs = (o.log || []).slice();
+    if (!mine) {
+      logs = logs.filter(function (l) { return l.text.indexOf('→') >= 0 && l.text.indexOf('묶음') !== 0 && l.text.indexOf('나눔') !== 0; })
+        .map(function (l) { return { at: l.at, text: l.text.split(' · ')[0].replace(' (강제)', '') }; });
+    }
+    logs.reverse();
+    h += '<div class="panel"><h2 class="panel__title">진행 기록</h2>' + (logs.length ? '<ul class="tk-log">' + logs.map(function (l) {
+      return '<li><time>' + esc(l.at) + '</time><span>' + esc(l.text) + '</span></li>';
+    }).join('') + '</ul>' : '<p style="color:var(--mute)">아직 기록이 없습니다.</p>') + '</div>';
+
+    if (!mine) h += '<div class="note"><i class="ph ph-lock-simple" aria-hidden="true"></i><span>' + (me ? '내 주문이 아니어서' : '로그인하지 않아') + ' 받는 사람, 주소, 금액은 보이지 않고 단계와 날짜만 보여 드립니다.' + (me ? '' : ' <a href="login.html?next=' + encodeURIComponent('track.html?q=' + q) + '"><b>로그인</b></a>하면 내 주문은 전체를 볼 수 있습니다.') + '</span></div>';
+    box.innerHTML = h;
+  }
+
+  /* ---------- 이번 주 출항 일정 ---------- */
+  function schedule() {
+    var set = PW.db.settings, real = set.schedule, rows;
+    var temp = !(real && real.length);
+    if (temp) rows = [{ methodId: 'SEA', days: [1, 4] }, { methodId: 'AIR', days: [1, 2, 3, 4, 5] }, { methodId: 'LCL', days: [2, 5] }];
+    else rows = real;
+    var now = new Date(), sun = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+    var cells = '<div></div>';
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + i);
+      cells += '<div class="h' + (i === now.getDay() ? ' is-today' : '') + '">' + DAYS[i] + '<small>' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div>';
+    }
+    rows.forEach(function (r) {
+      var name = r.name || (PW.METHODS[r.methodId] || {}).name || r.methodId;
+      cells += '<div class="m">' + esc(name) + '</div>';
+      for (var i = 0; i < 7; i++) {
+        var on = (r.days || []).indexOf(i) >= 0;
+        cells += '<div class="d' + (on ? ' on' : '') + (i === now.getDay() ? ' today' : '') + '" aria-label="' + DAYS[i] + '요일 ' + (on ? '출항' : '출항 없음') + '">' + (on ? '출항' : '·') + '</div>';
+      }
+    });
+    var center = (set.centers && set.centers[0] || {}).name || '';
+    $('#schedule').innerHTML = '<h2 class="panel__title">이번 주 출항 일정<small>' + esc(center) + '</small></h2><div class="tk-sch">' + cells + '</div>' +
+      (temp ? '<p class="note note--warn" style="margin-top:16px"><i class="ph ph-warning" aria-hidden="true"></i><span>일정은 확정 전 임시입니다. 실제 출항 요일은 오픈 때 공지합니다.</span></p>' : '');
+  }
+
+  $('#tkForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = $('#tkQ').value.trim();
+    history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname);
+    render(q);
+  });
+  var q0 = UI.qs('q') || '';
+  $('#tkQ').value = q0;
+  render(q0);
+  schedule();
+  PW.on(function () { render($('#tkQ').value.trim()); schedule(); });
+})();

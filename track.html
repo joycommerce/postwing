@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배송 조회 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.tk-form{display:flex;gap:10px;max-width:640px}
+.tk-form input{flex:1;min-width:0;font:inherit;font-size:16px;padding:14px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--white);color:var(--ink)}
+.tk-form input:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tk-form .btn{flex:none}
+#result{margin-top:28px}
+.tk-top{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-bottom:6px}
+.tk-top h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.tk-bar{list-style:none;display:grid;grid-template-columns:repeat(9,1fr);margin:22px 0 6px;padding:0}
+.tk-bar li{position:relative;text-align:center;font-size:13px;font-weight:600;color:var(--mute);padding-top:30px}
+.tk-bar li::before{content:"";position:absolute;top:8px;left:0;right:0;height:4px;background:var(--line)}
+.tk-bar li::after{content:"";position:absolute;top:2px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--white);border:3px solid var(--line)}
+.tk-bar li.is-done{color:var(--ink)}
+.tk-bar li.is-done::before{background:var(--accent)}
+.tk-bar li.is-done::after{background:var(--accent);border-color:var(--accent)}
+.tk-bar li.is-now{color:var(--accent);font-weight:800}
+.tk-bar li.is-now::before{background:linear-gradient(90deg,var(--accent) 50%,var(--line) 50%)}
+.tk-bar li.is-now::after{background:var(--white);border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tk-bar li:first-child::before{left:50%}.tk-bar li:last-child::before{right:50%}
+.tk-items{display:grid;gap:8px}
+.tk-item{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.tk-item.is-hit{border-color:var(--accent);background:var(--tint)}
+.tk-item b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tk-item small{display:block;color:var(--mute);font-weight:500;margin-top:2px}
+.tk-log{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.tk-log li{display:grid;grid-template-columns:140px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.tk-log li:first-child{border-top:0}
+.tk-log time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+.tk-carrier{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.tk-sch{display:grid;grid-template-columns:96px repeat(7,minmax(0,1fr));gap:6px;font-size:14px;align-items:center}
+.tk-sch .h{text-align:center;color:var(--mute);font-weight:700;font-size:13px;line-height:1.3}
+.tk-sch .h.is-today{color:var(--accent)}
+.tk-sch .h small{display:block;font-weight:500}
+.tk-sch .m{font-weight:700}
+.tk-sch .d{text-align:center;padding:9px 0;border-radius:10px;background:var(--bg);color:var(--line);font-weight:700;border:1.5px solid transparent}
+.tk-sch .d.on{background:color-mix(in srgb,var(--accent) 14%,#fff);color:var(--accent)}
+.tk-sch .d.today{border-color:var(--ink)}
+@media (max-width:900px){
+  .tk-bar{grid-template-columns:1fr;gap:0}
+  .tk-bar li{text-align:left;padding:8px 0 8px 36px;min-height:38px}
+  .tk-bar li::before{top:0;bottom:0;left:9px;right:auto;width:4px;height:auto}
+  .tk-bar li::after{top:9px;left:2px;margin-left:0}
+  .tk-bar li:first-child::before{left:9px;top:50%}.tk-bar li:last-child::before{right:auto;bottom:50%}
+  .tk-bar li.is-now::before{background:linear-gradient(180deg,var(--accent) 50%,var(--line) 50%)}
+}
+@media (max-width:640px){
+  .tk-form{flex-direction:column}
+  .tk-log li{grid-template-columns:1fr;gap:2px}
+  .tk-sch{grid-template-columns:62px repeat(7,minmax(0,1fr));gap:4px;font-size:12.5px}
+  .tk-sch .d{padding:8px 0}
+}
+</style>
+</head>
+<body data-page="track">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head">
+    <div>
+      <h1 class="page__title">배송 조회</h1>
+      <p class="page__desc">중국 송장번호나 주문번호를 넣으면 지금 어느 단계인지 바로 보여 드립니다.</p>
+    </div>
+  </div>
+
+  <form class="tk-form" id="tkForm" role="search">
+    <input type="search" id="tkQ" placeholder="중국 송장번호 또는 주문번호" aria-label="중국 송장번호 또는 주문번호" autocomplete="off">
+    <button class="btn" type="submit">조회</button>
+  </form>
+
+  <div id="result" aria-live="polite"></div>
+
+  <section class="panel" id="schedule" style="margin-top:36px"></section>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/track.js?v=11300109"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고객센터 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.hq-search{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:999px;background:var(--white);padding:0 18px;margin-bottom:14px}
+.hq-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.hq-search i{color:var(--mute);font-size:20px}
+.hq-search input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;padding:14px 0;color:var(--ink)}
+.hq-search input:focus{outline:none}
+.hq-list{display:grid;gap:10px;margin-top:18px}
+.hq-list details,.hq-notice details{border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+.hq-list summary,.hq-notice summary{list-style:none;cursor:pointer;padding:18px 20px;display:flex;gap:12px;align-items:center;font-weight:700;font-size:16.5px}
+.hq-list summary::-webkit-details-marker,.hq-notice summary::-webkit-details-marker{display:none}
+.hq-list summary::after,.hq-notice summary::after{content:"\002B";margin-left:auto;font-size:22px;font-weight:500;color:var(--mute);flex:none}
+.hq-list details[open] summary::after,.hq-notice details[open] summary::after{content:"\2212"}
+.hq-list details[open],.hq-notice details[open]{border-color:var(--ink)}
+.hq-cat{flex:none;font-size:12.5px;font-weight:700;color:var(--accent);background:var(--tint);padding:3px 10px;border-radius:999px}
+.hq-body{padding:0 20px 20px;color:var(--ink);line-height:1.75;font-size:15.5px}
+.hq-body p+p{margin-top:8px}
+.hq-notice{display:grid;gap:10px}
+.hq-date{flex:none;font-size:13.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.hq-new{flex:none;font-size:11.5px;font-weight:800;color:#fff;background:#C62828;padding:2px 8px;border-radius:999px}
+.hq-thread{border:1px solid var(--line);border-radius:var(--r-md);background:var(--white);padding:18px 20px}
+.hq-thread+.hq-thread{margin-top:12px}
+.hq-thread__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px;align-items:center}
+.hq-thread__head b{font-size:16px}
+.hq-msg{display:grid;gap:3px;max-width:86%;margin-top:10px}
+.hq-msg span{font-size:12.5px;color:var(--mute)}
+.hq-msg p{padding:10px 14px;border-radius:14px;background:var(--tint);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.hq-msg--me{margin-left:auto}
+.hq-msg--me span{text-align:right}
+.hq-msg--me p{background:var(--ink);color:#fff}
+.hq-tel{display:flex;gap:10px;align-items:center;margin-top:28px;color:var(--mute);font-size:14.5px}
+@media (max-width:640px){
+  .hq-list summary,.hq-notice summary{padding:16px;font-size:15.5px;flex-wrap:wrap}
+  .hq-body{padding:0 16px 16px}
+  .hq-msg{max-width:94%}
+}
+</style>
+</head>
+<body data-page="help">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head">
+    <div>
+      <h1 class="page__title">고객센터</h1>
+      <p class="page__desc">궁금한 것은 먼저 자주 묻는 질문에서 찾아보시고, 없으면 1:1 문의로 남겨 주십시오.</p>
+    </div>
+    <a class="btn btn--line" href="track.html"><i class="ph ph-magnifying-glass" aria-hidden="true" style="margin-right:6px"></i>배송 조회</a>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="고객센터 메뉴">
+    <button role="tab" id="t-faq" data-tab="faq" aria-controls="p-faq">자주 묻는 질문</button>
+    <button role="tab" id="t-notice" data-tab="notice" aria-controls="p-notice">공지사항</button>
+    <button role="tab" id="t-inquiry" data-tab="inquiry" aria-controls="p-inquiry">1:1 문의</button>
+  </div>
+
+  <!-- 자주 묻는 질문 -->
+  <section id="p-faq" role="tabpanel" aria-labelledby="t-faq" hidden>
+    <label class="hq-search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      <input id="faqQ" type="search" placeholder="궁금한 말을 적어 보십시오 (예: 바코드, 결제, 반품)" aria-label="질문 검색"></label>
+    <div class="seg" id="faqCats" role="radiogroup" aria-label="질문 분류"></div>
+    <div class="hq-list" id="faqList"></div>
+  </section>
+
+  <!-- 공지사항 -->
+  <section id="p-notice" role="tabpanel" aria-labelledby="t-notice" hidden>
+    <div class="hq-notice" id="noticeList"></div>
+  </section>
+
+  <!-- 1:1 문의 -->
+  <section id="p-inquiry" role="tabpanel" aria-labelledby="t-inquiry" hidden>
+    <div id="inqForm"></div>
+    <div id="inqList"></div>
+  </section>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/help.js?v=11300109"></script>
+</body>
+</html>

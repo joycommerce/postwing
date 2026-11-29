@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주인 찾는 화물 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.side-layout>*{min-width:0}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}
+.found{margin-top:16px;border:1.5px solid var(--accent);border-radius:var(--r-md);padding:18px;background:var(--tint)}
+</style>
+</head>
+<body data-page="nodata" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout">
+    <div id="side"></div>
+    <div>
+      <div class="page__head"><div><h1 class="page__title">주인 찾는 화물</h1><p class="page__desc">송장번호가 신청서와 맞지 않아 주인을 알 수 없는 채 센터에 도착한 화물입니다. 내 화물이면 송장번호 전체를 입력해 찾아 주십시오.</p></div></div>
+
+      <section class="panel">
+        <h2 class="panel__title">내 화물 찾기</h2>
+        <div class="with-btn"><input class="input" id="trk" type="text" placeholder="송장번호 전체를 입력" aria-label="송장번호" autocomplete="off"><button type="button" class="btn" id="find">내 화물 찾기</button></div>
+        <div id="result"></div>
+      </section>
+
+      <section class="panel" id="mineBox" hidden>
+        <h2 class="panel__title">내 화물로 연결된 화물</h2>
+        <div id="mine"></div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel__title">주인을 찾는 중인 화물 <small id="openCount"></small></h2>
+        <div id="open"></div>
+      </section>
+    </div>
+  </div>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/nodata.js?v=11300109"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이용안내 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+  .g-intro{font-size:17px;color:var(--mute);max-width:44em;margin-bottom:24px;line-height:1.7}
+  .g-steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:s}
+  .g-steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:6px 16px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+  .g-steps li::before{content:counter(s);grid-row:span 2;width:40px;height:40px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-variant-numeric:tabular-nums}
+  .g-steps h3{font-size:17px;font-weight:800;margin:0;align-self:center}
+  .g-steps p{margin:0;color:var(--mute);font-size:15.5px;line-height:1.65;grid-column:2}
+  .g-steps a{color:var(--accent);font-weight:700}
+  .g-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:20px}
+  .g-card{padding:20px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+  .g-card i{font-size:26px;color:var(--accent)}
+  .g-card h3{font-size:16.5px;font-weight:800;margin:10px 0 6px}
+  .g-card p{margin:0;color:var(--mute);font-size:15px;line-height:1.65}
+  .g-h{font-size:18px;font-weight:800;margin:30px 0 12px}
+  .g-cmp{display:grid;gap:10px}
+  .g-cmp__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+  .g-cmp__row--us{border-color:var(--accent);background:var(--tint)}
+  .g-cmp__tag{font-weight:800;min-width:96px}
+  .g-cmp__row span.n{padding:5px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:14.5px;font-weight:600}
+  .g-cmp__row--us span.n{background:var(--white)}
+  .g-cmp__row i{color:var(--mute)}
+  .g-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+  .g-list li{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--white);font-size:15px;line-height:1.55}
+  .g-list i{margin-top:3px;color:#B3261E;flex:none}
+  .g-list--ok i{color:var(--accent)}
+  .g-formula{display:grid;gap:8px;padding:18px 20px;border-radius:var(--r-md);background:var(--tint);font-size:15.5px}
+  .g-formula b{font-weight:800}
+  .g-next{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:32px;padding:20px 24px;border-radius:var(--r-md);background:var(--ink);color:#fff}
+  .g-next p{margin:0;font-weight:700}
+  .g-next .btn{background:#fff;color:var(--ink)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body data-page="guide">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head">
+    <div>
+      <h1 class="page__title">이용안내</h1>
+      <p class="page__desc">처음 쓰시는 분을 위한 순서와, 통관에서 막히기 쉬운 점을 모았습니다.</p>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" id="g-tabs" aria-label="이용안내 목차"></div>
+  <div id="g-body"></div>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/guide.js?v=11300109"></script>
+</body>
+</html>

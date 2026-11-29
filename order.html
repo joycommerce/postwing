@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주문 상세 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.od-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prog{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));list-style:none;padding:0;margin:0}
+.prog li{display:grid;justify-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--mute);position:relative;text-align:center}
+.prog li::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--white);border:2px solid var(--line);position:relative;z-index:1}
+.prog li::after{content:"";position:absolute;top:6px;left:-50%;width:100%;height:2px;background:var(--line)}
+.prog li:first-child::after{display:none}
+.prog li.is-done::before,.prog li.is-now::before{background:var(--accent);border-color:var(--accent)}
+.prog li.is-done::after,.prog li.is-now::after{background:var(--accent)}
+.prog li.is-now{color:var(--ink);font-weight:800}
+.prog li.is-now::before{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent)}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:16px}
+.detail>aside{grid-column:2;grid-row:1;position:sticky;top:96px}
+.detail>.detail__main{grid-column:1;grid-row:1;min-width:0}
+.charge{border-top:1px solid var(--line);padding:14px 0}
+.charge:first-of-type{border-top:0;padding-top:0}
+.charge__head{display:flex;justify-content:space-between;gap:12px;font-weight:700}
+.charge__state{font-size:13.5px;color:var(--mute);margin-top:2px}
+.charge details{margin-top:8px;font-size:14px}
+.charge summary{padding:4px 28px 4px 0;font-size:14px;color:var(--accent);font-weight:600;display:inline-block}
+.charge summary::after{width:7px;height:7px;right:8px}
+.table a.btn{color:#fff}.table a.btn--line{color:var(--ink)}
+.charge details .sum{font-size:14px;margin-top:8px;gap:6px}
+.trk-edit{display:flex;gap:6px;min-width:190px}
+.trk-edit input{font:inherit;font-size:14.5px;padding:7px 10px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--bg);min-width:0;flex:1}
+.cell-sub{display:block;font-size:13.5px;color:var(--mute)}
+.logs{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:14.5px}
+.logs li{display:grid;grid-template-columns:132px 1fr;gap:12px}
+.logs time{color:var(--mute);font-variant-numeric:tabular-nums}
+.chat{display:grid;gap:10px;margin-bottom:16px}
+.chat__msg{max-width:80%;padding:10px 14px;border-radius:14px;background:var(--tint);font-size:15px;line-height:1.55;justify-self:start;overflow-wrap:anywhere}
+.chat__msg.is-me{justify-self:end;background:var(--ink);color:#fff}
+.chat__msg small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.photos img{width:100%;border-radius:var(--r-sm);display:block}
+@media (max-width:900px){.detail{grid-template-columns:1fr}.detail>aside,.detail>.detail__main{grid-column:1;grid-row:auto;position:static}}
+@media (max-width:640px){
+  .prog{padding-bottom:26px}
+  .prog li span{display:none}
+  .prog li.is-now span{display:block;position:absolute;top:24px;left:50%;transform:translateX(-50%);white-space:nowrap}
+  .prog li:first-child.is-now span{left:0;transform:none}
+  .prog li:last-child.is-now span{left:auto;right:0;transform:none}
+  .logs li{grid-template-columns:1fr;gap:0}
+  .trk-edit{min-width:0;flex:1;max-width:230px}
+}
+</style>
+</head>
+<body data-page="order" data-auth="required">
+<main id="main" class="page"><div class="wrap" id="view"></div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/order.js?v=11300109"></script>
+</body>
+</html>

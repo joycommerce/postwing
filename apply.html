@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배송대행 신청 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+/* 신청서 전용 */
+.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13.5px;font-weight:800;margin-right:10px;flex:none}
+.panel__title>span:first-child{display:flex;align-items:center}
+.pick--4{grid-template-columns:repeat(4,1fr)}
+.pick .pick__box i{font-size:24px;color:var(--accent);margin-bottom:4px}
+.sub{margin-top:18px}
+.hint{font-size:14px;color:var(--mute);margin:-8px 0 16px}
+.f input[type=file]{font:inherit;font-size:14.5px;padding:8px;border-radius:var(--r-sm);border:1.5px dashed var(--line);background:var(--bg);width:100%;min-width:0}
+.f input:disabled{background:var(--tint);color:var(--mute)}
+.seg input:disabled+span{opacity:.45;cursor:not-allowed}
+/* 상품 줄 */
+.it{border:1px solid var(--line);border-radius:var(--r-md);padding:18px;background:var(--bg)}
+.it+.it{margin-top:12px}
+.it__head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.it__head b{font-size:16px}
+.it__sub{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
+.it__grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.it__grid .f{grid-column:span 3}
+.it__grid .c2{grid-column:span 2}.it__grid .c4{grid-column:span 4}.it__grid .c6{grid-column:span 6}
+.it__grid .f>label{font-size:13.5px}
+.it__grid .f input,.it__grid .f select{padding:9px 11px;font-size:15px}
+#items:not([data-dest="ROCKET"]) .only-rocket{display:none}
+#items[data-dest="ROCKET"] .it__grid .c6{grid-column:span 4}
+.later{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer}
+.later input{width:15px;height:15px;accent-color:var(--accent)}
+.it-add{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+/* 부가서비스 */
+.addons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.addon{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid var(--line);border-radius:var(--r-sm);background:var(--white);min-height:54px}
+.addon.is-on{border-color:var(--accent);background:var(--tint)}
+.addon label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;font-size:15px;font-weight:600}
+.addon label input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.addon label small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.addon__qty{width:72px;font:inherit;font-size:15px;padding:7px 9px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--white);text-align:right}
+/* 요약 */
+.sum dd small{display:block;font-weight:500;color:var(--mute);font-size:13px;text-align:right}
+.aside-note{font-size:14px;line-height:1.6;margin-top:14px}
+.aside-actions{display:grid;gap:8px;margin-top:20px}
+.addr-list{display:grid;gap:10px}
+.addr-item{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.addr-item p{font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
+.addr-item b{color:var(--ink);font-size:15.5px}
+/* 모바일 붙박이 단추 줄 */
+.apply-bar{display:none}
+@media (max-width:900px){
+  .aside-actions{display:none}
+  .apply-bar{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--white) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  .apply-bar .btn{flex:1;padding:13px 10px;font-size:16px}
+  body{padding-bottom:76px}
+  .toast{bottom:92px}
+}
+@media (max-width:640px){
+  .pick--4{grid-template-columns:1fr 1fr}
+  .pick .pick__box{padding:14px}
+  .it{padding:14px}
+  .it__grid{grid-template-columns:1fr 1fr}
+  .it__grid .f,#items[data-dest="ROCKET"] .it__grid .c6{grid-column:1 / -1}
+  .it__grid .half{grid-column:span 1}
+  .addons{grid-template-columns:1fr}
+  .it__head .btn span{display:none}
+}
+</style>
+</head>
+<body data-page="apply" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head">
+    <div>
+      <h1 class="page__title" id="pageTitle">배송대행 신청</h1>
+      <p class="page__desc">중국에서 산 물건을 포스트윙 센터로 보내고, 한국에서 받을 곳을 알려 주십시오.</p>
+    </div>
+    <a class="btn btn--line btn--sm" href="bulk.html"><i class="ph ph-table" aria-hidden="true"></i>&nbsp;엑셀로 한꺼번에 신청</a>
+  </div>
+
+  <div id="locked" hidden></div>
+
+  <form id="form" class="two-col" novalidate autocomplete="off">
+    <div>
+      <section class="panel" aria-labelledby="t1">
+        <h2 class="panel__title" id="t1"><span><span class="step">1</span>센터와 운송방식</span></h2>
+        <div id="centerBox"></div>
+        <div class="pick" id="methods" role="radiogroup" aria-label="운송방식"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="t2">
+        <h2 class="panel__title" id="t2"><span><span class="step">2</span>받을 곳</span></h2>
+        <div class="pick pick--4" id="destPick" role="radiogroup" aria-label="받을 곳"></div>
+        <div class="sub" id="destFields"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="t3">
+        <h2 class="panel__title" id="t3"><span><span class="step">3</span>받는 사람·통관</span>
+          <button type="button" class="btn btn--line btn--xs" id="btnBook"><i class="ph ph-address-book" aria-hidden="true"></i>&nbsp;주소록에서 고르기</button></h2>
+        <p class="hint" id="recvHint"></p>
+        <div class="form-grid">
+          <div class="f f--12"><span class="label">통관 구분 <span class="req">*</span></span>
+            <div class="seg" role="radiogroup" aria-label="통관 구분">
+              <label><input type="radio" name="kind" value="person"><span>개인</span></label>
+              <label><input type="radio" name="kind" value="biz"><span>사업자</span></label>
+            </div>
+            <small id="kindHelp" hidden>LCL 해운은 사업자 통관만 됩니다.</small>
+          </div>
+          <div class="f"><label for="r_nameKo" id="l_nameKo">이름(한글) <span class="req">*</span></label><input type="text" id="r_nameKo" maxlength="40"></div>
+          <div class="f"><label for="r_nameEn" id="l_nameEn">이름(영문) <span class="req">*</span></label><input type="text" id="r_nameEn" maxlength="40" placeholder="예: HONG GILDONG"></div>
+          <div class="f"><label for="r_phone">휴대폰 <span class="req">*</span></label><input type="tel" id="r_phone" maxlength="20" inputmode="tel" placeholder="010-0000-0000"></div>
+          <div class="f"><label for="r_no" id="l_no">개인통관고유부호 <span class="req">*</span></label><input type="text" id="r_no" maxlength="20"><small id="noHelp"></small></div>
+          <div class="f f--3"><label for="r_zip">우편번호 <span class="req">*</span></label><input type="text" id="r_zip" maxlength="5" inputmode="numeric"></div>
+          <div class="f" style="grid-column:span 9"><label for="r_addr">주소 <span class="req">*</span></label><input type="text" id="r_addr" maxlength="200"><small>도로명 주소로 적어 주십시오. 지번 주소는 통관이 늦어질 수 있습니다.</small></div>
+          <div class="f f--12"><label for="r_memo">배송 요청</label><input type="text" id="r_memo" maxlength="100" list="memoList" placeholder="예: 부재 시 문 앞에 놓아 주세요">
+            <datalist id="memoList"><option value="배송 전 연락 바랍니다"><option value="부재 시 휴대폰으로 연락 주세요"><option value="부재 시 경비실에 맡겨 주세요"><option value="부재 시 문 앞에 놓아 주세요"><option value="택배함에 넣어 주세요"></datalist></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="t4">
+        <h2 class="panel__title" id="t4"><span><span class="step">4</span>상품</span><small id="itemCount"></small></h2>
+        <div id="items"></div>
+        <div class="it-add">
+          <button type="button" class="btn btn--line btn--sm" id="btnAdd"><i class="ph ph-plus" aria-hidden="true"></i>&nbsp;상품 줄 추가</button>
+          <span>줄이 많으면 <a href="bulk.html">엑셀 대량 신청</a>이 빠릅니다.</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="t5">
+        <h2 class="panel__title" id="t5"><span><span class="step">5</span>부가서비스</span><small>필요한 것만 고르십시오</small></h2>
+        <div class="addons" id="addons"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="t6">
+        <h2 class="panel__title" id="t6"><span><span class="step">6</span>요청사항과 결제</span></h2>
+        <div class="form-grid">
+          <div class="f f--12"><label for="centerMemo">센터 요청사항</label><textarea id="centerMemo" maxlength="300" placeholder="예: 깨지기 쉬운 물건이라 완충 포장을 꼼꼼히 부탁드립니다. 착불로 오는 송장번호: …"></textarea></div>
+          <div class="f f--12"><label class="check"><input type="checkbox" id="autoPay"><span><b>예치금 자동결제</b><br><span id="autoPayHelp" style="color:var(--mute);font-size:14px"></span></span></label></div>
+        </div>
+      </section>
+    </div>
+
+    <aside aria-label="신청 요약">
+      <div class="panel">
+        <h2 class="panel__title">신청 요약</h2>
+        <dl class="sum" id="sum"></dl>
+        <p class="note aside-note"><i class="ph ph-scales" aria-hidden="true"></i><span>배송비는 센터에 입고된 뒤 실제 무게로 계산해 알려 드립니다.</span></p>
+        <div id="customs"></div>
+        <div class="aside-actions">
+          <button type="button" class="btn btn--block" data-save="1">접수 신청</button>
+          <button type="button" class="btn btn--line btn--block" data-save="0">임시 저장</button>
+        </div>
+      </div>
+    </aside>
+  </form>
+</div></main>
+<div class="apply-bar" id="applyBar">
+  <button type="button" class="btn btn--line" data-save="0">임시 저장</button>
+  <button type="button" class="btn" data-save="1">접수 신청</button>
+</div>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/apply.js?v=11300109"></script>
+</body>
+</html>

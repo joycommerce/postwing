@@ -1,0 +1,124 @@
+/* 포스트윙 고객 사이트 — 안쪽 화면 공통 틀 (머리·메뉴·바닥·도구)
+   쓰는 법: <body data-page="apply" data-auth="required"> … <main id="main" class="page"><div class="wrap">…</div></main>
+   불러오는 순서: ../shared/store.js → shell.js → 화면별 js
+   자료는 전부 PW(shared/store.js)에서 읽고 씀. 이 파일은 화면 틀과 UI 도구만 맡음. */
+(function () {
+  'use strict';
+  /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
+  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 순서", "guide.html#delivery"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["구매대행 이용 순서", "guide.html#buy"], ["관세·부가세", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["교환·반품", "guide.html#return"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 신청", "bulk.html"], ["내 중국 창고 주소", "address.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"]]], ["rates", "요금", "rates.html", [["배송비 계산기", "rates.html"], ["부가서비스 요금", "rates.html#addons"]]], ["help", "고객센터", "help.html", [["자주 묻는 질문", "help.html#faq"], ["공지사항", "help.html#notice"], ["1:1 문의", "help.html#inquiry"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["신청 현황", "mypage.html"], ["결제하기", "pay.html"], ["예치금", "deposit.html"], ["주인 찾는 화물", "nodata.html"], ["알림함", "inbox.html"], ["회원정보", "member.html"]]]];
+  var GROUP = { bulk: 'apply', address: 'apply', track: 'help', pay: 'mypage', deposit: 'mypage', nodata: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
+  /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
+  var MY = [
+    ['주문', [['mypage', '신청 현황', 'mypage.html'], ['pay', '결제하기', 'pay.html'], ['nodata', '주인 찾는 화물', 'nodata.html']]],
+    ['지갑', [['deposit', '예치금', 'deposit.html']]],
+    ['내 정보', [['address', '내 중국 창고 주소', 'address.html'], ['addrbook', '받는 곳 주소록', 'addrbook.html'], ['inbox', '알림함', 'inbox.html'], ['member', '회원정보', 'member.html']]]
+  ];
+  var WAIT = ['TEMP', 'PAY_WAIT', 'EXTRA_WAIT', 'BUY_PAY_WAIT', 'RET_PAY_WAIT'];
+  var ERR = ['ERR_IN', 'NOT_ARRIVED', 'HOLD'];
+  var DONE = ['OUT_DONE', 'EXTRA_PAID', 'BUY_DONE', 'RET_DONE', 'REFUND_DONE'];
+  var MUTE = ['CANCEL', 'ERR_IGN'];
+
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+  var page = document.body.dataset.page || '';
+  var here = location.pathname.split('/').pop() || 'index.html';
+
+  var LOGO = '<a class="logo" href="index.html" aria-label="포스트윙 처음으로"><svg class="logo__mark" viewBox="0 0 64 44" aria-hidden="true"><path class="mark-speed" d="M2 30h9M4 35h10M7 40h8"/><path class="mark-wing" d="M10 2c4 9 13 14 24 17l-2 11c-8 3-15 2-19-3 5 1 10 0 14-2-8 0-15-3-18-9 5 3 11 4 16 4C16 17 11 11 10 2z"/><path class="mark-box" d="M32 13l14-6 14 6v19l-14 7-14-6z"/><path class="mark-box" d="M32 13l14 6 14-6M46 19v20" fill="none"/><path class="mark-tape" d="M39 10l14 6v6l-3 1v-5l-14-6z"/></svg><span class="logo__word"><span class="logo__en">POST<i>WING</i></span><span class="logo__ko">포스트윙</span></span></a>';
+
+  function waitCount(me) {
+    return PW.myOrders(me.id).filter(function (o) { return PW.due(o) > 0; }).length;
+  }
+  function header() {
+    var me = PW.me();
+    var cur = GROUP[page] || page;
+    var nav = NAV.map(function (n) {
+      return '<div class="nav__item"><a class="nav__top" href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : '') + '>' + n[1] + '<i class="ph ph-caret-down" aria-hidden="true"></i></a>' +
+        '<div class="nav__sub">' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('') + '</div></div>';
+    }).join('');
+    var act;
+    if (me) {
+      var w = waitCount(me);
+      act = '<div class="me"><span>' + esc(me.name) + ' <b>' + esc(me.box) + '</b></span>' +
+        (w ? '<a class="me__badge" href="pay.html">결제대기 ' + w + '</a>' : '') +
+        '<a href="deposit.html">예치금 <b>' + PW.won(me.balance) + '</b></a></div>' +
+        '<a class="link" href="#" data-logout>로그아웃</a>';
+    } else {
+      act = '<a class="link" href="login.html">로그인</a><a class="btn btn--sm" href="join.html">회원가입</a>';
+    }
+    var m = NAV.map(function (n) {
+      return '<p class="mnav__group">' + n[1] + '</p>' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('');
+    }).join('') + (me ? '<a href="#" data-logout>로그아웃</a>' : '<p class="mnav__group">회원</p><a href="login.html">로그인</a><a href="join.html">회원가입</a>');
+    return '<a class="skip" href="#main">본문으로 건너뛰기</a>' +
+      '<div class="proto">시안입니다. 가짜 자료로 움직이며, 입력한 내용은 이 브라우저에만 저장됩니다.</div>' +
+      '<header class="top"><div class="wrap top__in">' + LOGO +
+      '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav><div class="top__act">' + act + '</div>' +
+      '<button class="menu" aria-expanded="false" aria-controls="mnav"><i class="ph ph-list" aria-hidden="true"></i><span class="sr">메뉴</span></button></div>' +
+      '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>';
+  }
+  function footer() {
+    return '<footer class="foot"><div class="wrap foot__in"><p class="foot__brand">POSTWING 포스트윙</p>' +
+      '<dl class="biz"><div><dt>상호</dt><dd>주식회사 포스트윙</dd></div><div><dt>대표자</dt><dd>김지은</dd></div><div><dt>사업자등록번호</dt><dd>000-00-00000</dd></div></dl>' +
+      '<p><a href="help.html">고객센터</a> · <a href="guide.html">이용안내</a> · <a href="rates.html">요금</a></p></div></footer>' +
+      '<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>';
+  }
+
+  /* ---------- UI 도구 (화면별 js 에서 UI.xxx 로 씀) ---------- */
+  var UI = window.UI = {
+    esc: esc, $: $, $$: $$,
+    won: function (n) { return PW.won(n); },
+    yuan: function (n) { return '¥' + (Math.round((n || 0) * 100) / 100).toLocaleString('ko-KR'); },
+    qs: function (k) { return new URLSearchParams(location.search).get(k); },
+    toast: function (msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(UI._t); UI._t = setTimeout(function () { t.hidden = true; }, 2600); },
+    /* 상태 코드 → 색 알약 */
+    chip: function (code) {
+      var c = WAIT.indexOf(code) >= 0 ? 'wait' : ERR.indexOf(code) >= 0 ? 'err' : DONE.indexOf(code) >= 0 ? 'done' : MUTE.indexOf(code) >= 0 ? 'mute' : 'go';
+      return '<span class="chip chip--' + c + '">' + esc(PW.STATUS(code)) + '</span>';
+    },
+    /* 팝업: UI.modal('제목', html) → 닫는 함수 돌려줌. 안의 [data-close] 를 누르면 닫힘 */
+    modal: function (title, html) {
+      var el = document.createElement('div'); el.className = 'modal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+      el.innerHTML = '<div class="modal__box"><div class="modal__head"><h2>' + esc(title) + '</h2><button class="modal__x" data-close aria-label="닫기">×</button></div><div class="modal__body">' + html + '</div></div>';
+      var last = document.activeElement;
+      function close() { el.remove(); document.removeEventListener('keydown', key); if (last && last.focus) last.focus(); }
+      function key(e) { if (e.key === 'Escape') close(); }
+      el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('[data-close]')) close(); });
+      document.addEventListener('keydown', key);
+      document.body.appendChild(el);
+      var f = $('input,select,textarea,button:not(.modal__x)', el); if (f) f.focus();
+      el.close = close; return el;
+    },
+    /* 마이페이지 옆 메뉴 html */
+    side: function () {
+      return '<nav class="side" aria-label="마이페이지 메뉴">' + MY.map(function (g) {
+        return '<div class="side__group">' + g[0] + '</div>' + g[1].map(function (a) { return '<a href="' + a[2] + '"' + (a[0] === page ? ' aria-current="page"' : '') + '>' + a[1] + '</a>'; }).join('');
+      }).join('') + '</nav>';
+    },
+    /* 칸 오류 표시: UI.fieldError(input, '글') / 글이 없으면 지움 */
+    fieldError: function (input, text) {
+      var box = input.closest('.f') || input.parentNode, old = $('.err', box); if (old) old.remove();
+      input.setAttribute('aria-invalid', text ? 'true' : 'false');
+      if (text) { var p = document.createElement('p'); p.className = 'err'; p.textContent = text; box.appendChild(p); }
+    },
+    /* 로그인 필요한 화면에서 로그인 안 했으면 로그인 화면으로 */
+    requireLogin: function () {
+      var me = PW.me(); if (me) return me;
+      location.replace('login.html?next=' + encodeURIComponent(here + location.search)); return null;
+    },
+    refreshHeader: function () { var h = $('header.top'); if (h) { var tmp = document.createElement('div'); tmp.innerHTML = header(); h.replaceWith($('header.top', tmp)); bindHeader(); } }
+  };
+
+  function bindHeader() {
+    var b = $('.menu'), mnav = $('#mnav');
+    if (b) b.addEventListener('click', function () { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); mnav.hidden = !open; $('i', b).className = open ? 'ph ph-x' : 'ph ph-list'; });
+    $$('[data-logout]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); PW.logout(); location.href = 'index.html'; }); });
+  }
+
+  /* ---------- 붙이기 ---------- */
+  if (document.body.dataset.auth === 'required' && !PW.me()) { UI.requireLogin(); return; }
+  var t = localStorage.getItem('pw_theme'); if (t) document.documentElement.dataset.theme = t;
+  document.body.insertAdjacentHTML('afterbegin', header());
+  document.body.insertAdjacentHTML('beforeend', footer());
+  bindHeader();
+  PW.on(function () { UI.refreshHeader(); });               // 다른 탭(관리자)이 저장하면 머리 숫자 갱신
+})();

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결제하기 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300109">
+<link rel="stylesheet" href="app.css?v=11300109">
+<style>
+.pay-gap{display:grid;gap:16px;min-width:0}
+.pay-gap>.panel+.panel{margin-top:0}
+.due-row{display:flex;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--line);cursor:pointer}
+.due-row:first-child{border-top:0;padding-top:0}
+.due-row:last-child{padding-bottom:0}
+.due-row input{width:20px;height:20px;margin-top:3px;accent-color:var(--accent);flex:none}
+.due-row__body{flex:1;min-width:0;display:grid;gap:6px}
+.due-row__head{display:flex;justify-content:space-between;gap:12px;font-weight:800}
+.due-row__head a{color:var(--accent);text-decoration:none}
+.due-row .sum{font-size:14.5px;gap:4px}
+.cell-sub{font-size:13.5px;color:var(--mute)}
+.bank-box{margin-top:16px;display:grid;gap:14px}
+.result{align-items:flex-start}
+.result b{display:block}
+.panel__title{flex-wrap:wrap}.panel__title span{white-space:nowrap}
+</style>
+</head>
+<body data-page="pay" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout"><div id="side"></div><div class="pay-gap">
+    <div class="page__head" style="margin-bottom:8px"><h1 class="page__title">결제하기</h1></div>
+    <div id="result" hidden></div>
+    <div id="pay"></div>
+    <div id="history"></div>
+  </div></div>
+</div></main>
+<script src="../shared/store.js?v=11300109"></script>
+<script src="shell.js?v=11300109"></script>
+<script src="js/pay.js?v=11300109"></script>
+</body>
+</html>
