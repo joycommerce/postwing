@@ -163,3 +163,17 @@
   .op .op-labels{background:none;padding:0;gap:0}
   .op .op-label{break-after:page;border:0}
 }
+
+/* 검수 뒤 보탬: 잘못된 값 표시 · 업로드 줄별 결과 · 팝업 맨 끝에 덧붙인 칸 · 센터가 하지 않는 운송방식 */
+.op input.op-bad{outline:2px solid var(--bad);background:#FFE3E6}
+.op tr.op-badrow td{background:#FFF5F6}
+.op table.op-tail{margin-top:12px}
+.op table.op-tail .muted{margin-top:4px;font-size:11.5px}
+.op label.op-off{color:#A0A6B2;text-decoration:line-through}
+.op .op-up{margin-top:12px;justify-content:center}
+.op .note .btn{padding:2px 8px}
+.op [data-over]:empty{display:none}
+/* 사전 주문(이전 주문번호): 아름처럼 머리칸은 좁게, 값 칸은 넓게 */
+.op table.op-pre{table-layout:fixed}
+.op table.op-pre th{width:11%}
+.op table.op-pre td.op-imgcell{width:12%}

@@ -1,11 +1,31 @@
 /* 주문전체 · 주문보기 전용 꾸밈 (admin/js/order-all.js) — 배치는 아름, 색은 포스트윙 */
 .bd-ic{font-style:normal;color:var(--accent-dk);margin-right:2px}
-.ol-fold{text-align:center;margin:-6px 0 8px}
-.ol-fold .btn{padding:0 14px;font-size:11.5px}
+/* 아름에 없는 우리 것(상태·단추)은 판 밖 맨 끝에 흐린 글자로 */
+.ol-oursline{display:flex;justify-content:flex-end;gap:14px;margin:-6px 0 8px;font-size:11px}
+.ol-oursline a,.ol-oursline button{color:#A3A9B5;border:0;background:none;padding:0;cursor:pointer;font-size:11px;text-decoration:none}
+.ol-oursline a:hover,.ol-oursline button:hover{color:var(--mute);text-decoration:underline}
+.ol-oursline a.on{color:var(--accent-dk);font-weight:700}
+.ol-ours{color:#A3A9B5;font-weight:400;font-size:11px}
+.ol-btns--ours{margin-top:6px;padding-top:5px;border-top:1px dashed var(--line)}
+.ol-btns--ours:empty{display:none}
+.ol-btns--ours .btn{opacity:.72}
+.btn.ol-ours-btn{opacity:.6;margin-left:10px}
+.ol-guide{margin:0 0 8px;color:var(--mute);font-size:12px}
+mark.ol-hit{background:#FFE86B;color:inherit;padding:0 1px}
+.ol-ix{margin-top:3px;display:flex;flex-wrap:wrap;gap:3px 8px;font-size:11.5px}
+.ol-cq{margin-top:4px;white-space:nowrap}
+.ol-cq select{height:22px;margin:0}
+.btn[disabled]{opacity:.42;cursor:not-allowed}
+select.rowstate[disabled]{opacity:.6}
 .ol-brk{flex-basis:100%;height:0}
-.ol-date{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--mute)}
+.ol-date{display:grid;gap:2px;font-size:11.5px;color:var(--mute)}
+.ol-date > i{font-style:normal}
+.ol-date > span{display:inline-flex;align-items:center;gap:4px}
+.search .ol-date input[type=date]{width:112px;padding:0 3px}
+.ol-xls{margin-left:auto;display:inline-flex;gap:6px;align-self:flex-start}
+.ol-xls .btn{opacity:.8}
 .xbtn{border:0;background:var(--bad);color:#fff;width:16px;height:16px;border-radius:50%;line-height:14px;padding:0;cursor:pointer;font-size:12px}
-.ol-more{margin-left:14px;font-size:11.5px;color:var(--mute)}
+.ol-more{font-size:11.5px;color:#A3A9B5}
 .ol-more summary{cursor:pointer;line-height:26px}
 .ol-more__in{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;padding-top:4px}
 .ol-open{margin:0 0 8px}
@@ -84,3 +104,11 @@ table.vpro td.vpro__l{width:188px;text-align:center;vertical-align:top}
 .vchat__in{display:flex;gap:6px;align-items:flex-end}
 .vchat__in textarea{flex:1}
 .vextra{margin-top:34px;border-top:2px dashed var(--line);padding-top:20px}
+.vpro__ours{margin-top:8px}
+.vpro__ours .btn{opacity:.6;padding:0 5px;font-size:11.5px}
+table.vpro tr.vpro__x th,table.vpro tr.vpro__x td{background:#FAFBFC;font-size:11.5px}
+.vaddr2{margin-left:4px}
+button.link.blue{color:var(--accent-dk)}
+#olSearch > label > input{width:96px}
+#olSearch > label > select{width:auto;max-width:112px}
+#olSearch > label > .w-s{width:72px}

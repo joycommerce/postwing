@@ -8,42 +8,51 @@
   var PW = root.PW = root.PW || {};
 
   /* ================= 코드표 ================= */
-  // 상태: name 한글, group 묶음, next 넘어갈 수 있는 상태(전이표), who 넘기는 사람
+  /* 상태: name 한글, group 묶음, 그리고 넘어갈 수 있는 상태(전이표) 세 칸
+     next      : 상태변경 select 에 나오는 선택지 = 아름 2-6 전이표 그대로(기획/참고분석/아름_1_주문입출고.md)
+     nextExtra : 아름에 없고 우리에게만 있는 길(포장준비중·미도착·환불완료·중국창고 임시보류·오류무시·구매최종완료로 가는 길) — 화면이 select 맨 끝에 덧붙임
+     nextSys   : select 에는 안 나오지만 단추·고객 화면·안쪽 함수가 쓰는 길(출고취소, 고객 신청취소·다시 신청, 청구 취소 뒤 되돌림 등)
+     PW.canMove 는 셋을 모두 본다. 결제대기 3종은 select 로 못 옮긴다(결제 또는 청구 취소만) */
   var S = PW.STATUS_TABLE = {
-    TEMP:        { name: '임시저장',     group: '배송대행', next: ['REQ', 'CANCEL'] },
-    REQ:         { name: '접수신청',     group: '배송대행', next: ['IN_PROG', 'IN_DONE', 'TEMP', 'CANCEL'] },
-    IN_PROG:     { name: '입고처리중',   group: '입출고',   next: ['IN_DONE', 'ERR_IN', 'NOT_ARRIVED', 'CANCEL'] },
-    IN_DONE:     { name: '입고완료',     group: '입출고',   next: ['PACK', 'ERR_IN'] },
-    PACK:        { name: '포장준비중',   group: '입출고',   next: ['IN_DONE'] },            // → PAY_WAIT 는 운임 저장이 넘김
-    PAY_WAIT:    { name: '결제대기',     group: '입출고',   next: ['PACK'] },               // → PAID 는 결제가 넘김
-    PAID:        { name: '결제완료',     group: '입출고',   next: ['OUT_READY', 'HOLD'] },
+    TEMP:        { name: '임시저장',     group: '배송대행', next: ['REQ', 'IN_PROG', 'CANCEL'] },
+    REQ:         { name: '접수신청',     group: '배송대행', next: ['IN_PROG', 'TEMP'], nextSys: ['IN_DONE', 'CANCEL'] },
+    IN_PROG:     { name: '입고처리중',   group: '입출고',   next: ['REQ', 'TEMP', 'ERR_IN', 'IN_DONE'], nextExtra: ['NOT_ARRIVED'], nextSys: ['CANCEL'] },
+    IN_DONE:     { name: '입고완료',     group: '입출고',   next: ['IN_PROG', 'ERR_IN'], nextExtra: ['PACK'] },
+    PACK:        { name: '포장준비중',   group: '입출고',   next: ['IN_DONE'] },            // 우리에게만 있는 상태. → PAY_WAIT 는 운임 저장이 넘김
+    PAY_WAIT:    { name: '결제대기',     group: '입출고',   next: [] },                     // → PAID 는 결제가, 뒤로는 청구 취소(비용 리셋)가 입고완료로 넘김
+    PAID:        { name: '결제완료',     group: '입출고',   next: ['OUT_READY', 'OUT_DONE', 'HOLD'] },
     OUT_READY:   { name: '출고대기',     group: '입출고',   next: ['OUT_DONE', 'PAID', 'HOLD'] },
-    OUT_DONE:    { name: '출고완료',     group: '입출고',   next: ['OUT_READY'] },          // 출고취소. 추가비용은 비용 저장이 넘김
-    EXTRA_WAIT:  { name: '추가비용 결제대기', group: '입출고', next: ['OUT_DONE'] },
+    OUT_DONE:    { name: '출고완료',     group: '입출고',   next: [], nextSys: ['OUT_READY'] },   // 출고취소 단추. 추가비용은 비용 저장이 넘김
+    EXTRA_WAIT:  { name: '추가비용 결제대기', group: '입출고', next: [], nextSys: ['OUT_DONE'] },
     EXTRA_PAID:  { name: '추가비용 결제완료', group: '입출고', next: [] },
-    ERR_IN:      { name: '오류입고',     group: '오류',     next: ['IN_PROG', 'ERR_IGN', 'CANCEL'] },
-    ERR_IGN:     { name: '오류무시',     group: '오류',     next: ['IN_PROG', 'IN_DONE'] },
-    NOT_ARRIVED: { name: '미도착',       group: '오류',     next: ['IN_PROG', 'CANCEL'] },
+    ERR_IN:      { name: '오류입고',     group: '오류',     next: ['IN_PROG'], nextExtra: ['ERR_IGN'], nextSys: ['CANCEL'] },
+    ERR_IGN:     { name: '오류무시',     group: '오류',     next: ['IN_PROG', 'ERR_IN'], nextSys: ['IN_DONE'] },
+    NOT_ARRIVED: { name: '미도착',       group: '오류',     next: ['IN_PROG'], nextSys: ['CANCEL'] },
     HOLD:        { name: '출고보류',     group: '오류',     next: ['PAID', 'OUT_READY'] },
-    CANCEL:      { name: '신청취소',     group: '오류',     next: ['REQ'] },
+    CANCEL:      { name: '신청취소',     group: '오류',     next: [], nextSys: ['REQ'] },    // 고객 '다시 신청'
     BUY_QUOTE:   { name: '구매 견적요청', group: '구매대행', next: ['CANCEL'] },             // → BUY_PAY_WAIT 는 구매비용 저장이 넘김
-    BUY_PAY_WAIT:{ name: '구매 결제대기', group: '구매대행', next: ['BUY_QUOTE'] },
+    BUY_PAY_WAIT:{ name: '구매 결제대기', group: '구매대행', next: ['CANCEL'], nextSys: ['BUY_QUOTE'] },   // 신청취소로 옮기면 미결제 청구를 함께 취소
     BUY_PAID:    { name: '구매 결제완료', group: '구매대행', next: ['BUY_DONE'] },
-    BUY_DONE:    { name: '구매완료',     group: '구매대행', next: ['IN_PROG'] },            // 배송전환
-    RET_REQ:     { name: '반품신청',     group: '반품',     next: ['CANCEL'] },
-    RET_PAY_WAIT:{ name: '반품 결제대기', group: '반품',     next: ['RET_REQ'] },
+    BUY_DONE:    { name: '구매완료',     group: '구매대행', next: ['BUY_PAID', 'IN_PROG'] }, // IN_PROG = 배송전환
+    RET_REQ:     { name: '반품신청',     group: '반품',     next: [], nextSys: ['CANCEL'] },
+    RET_PAY_WAIT:{ name: '반품 결제대기', group: '반품',     next: [], nextSys: ['RET_REQ'] },
     RET_PAID:    { name: '반품 결제완료', group: '반품',     next: ['RET_DONE'] },
-    RET_DONE:    { name: '반품완료',     group: '반품',     next: ['REFUND_DONE'] },
+    RET_DONE:    { name: '반품완료',     group: '반품',     next: ['RET_PAID'], nextExtra: ['REFUND_DONE'] },
     REFUND_DONE: { name: '환불완료',     group: '반품',     next: [] }
   };
+  /* 그 상태에서 갈 수 있는 곳. kind: 'select'(기본: next + nextExtra, 화면 select 순서) | 'all'(nextSys 까지) */
+  PW.nextOf = function (code, kind) { var t = S[code] || {}; return (t.next || []).concat(t.nextExtra || [], kind === 'all' ? (t.nextSys || []) : []); };
   PW.GROUPS = ['구매대행', '배송대행', '입출고', '오류', '반품'];
   PW.FLOW = ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'];
   PW.STATUS = function (code) { return (S[code] || {}).name || code; };
   PW.ITEM_STATE = { WAIT: '입고예정', ARRIVED: '입고완료', ERR: '오류입고', DISCARD: '폐기' };
-  PW.CHARGE_TYPE = { SHIP: '국제 배송비', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' };
-  PW.METHODS = { SEA: { name: '해운', unit: 'kg' }, AIR: { name: '항공', unit: 'kg' }, LCL: { name: 'LCL 해운', unit: 'cbm' } };
+  PW.CHARGE_TYPE = { SHIP: '국제 배송비용', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' };
+  PW.METHODS = { SEA: { name: '해운', unit: 'kg' }, AIR: { name: '항공', unit: 'kg' }, LCL: { name: 'LCL해운', unit: 'cbm' } };
   PW.CN_CARRIERS = ['顺丰(SF)', '中通(ZTO)', '圆通(YTO)', '韵达(Yunda)', '申通(STO)', '京东(JD)', '极兔(J&T)', '德邦(Deppon)', 'EMS'];
-  PW.KR_CARRIERS = ['CJ대한통운', '한진택배', '경동화물', '대신화물'];
+  PW.KR_CARRIERS = ['CJ대한통운', '한진택배', '경동화물', '대신화물'];   // 저장되는 코드값(바꾸지 않음)
+  /* 화면에 보이는 이름은 아름처럼 경동택배·대신택배 */
+  PW.KR_CARRIER_NAME = { '경동화물': '경동택배', '대신화물': '대신택배' };
+  PW.krCarrierName = function (c) { return PW.KR_CARRIER_NAME[c] || c || ''; };
   PW.VOL_DIVISOR = 5000;
 
   /* ================= 도구 ================= */
@@ -52,6 +61,8 @@
   PW.now = function () { return tstr(new Date()); };
   PW.today = function () { return PW.now().slice(0, 10); };
   PW.norm = function (s) { return String(s == null ? '' : s).replace(/[\s-]/g, '').toUpperCase(); };
+  /* 송장번호를 저장할 때의 모양: 빈칸을 빼고 대문자로(고객이 소문자·띄어쓰기로 넣어도 같은 번호로 보이게) */
+  PW.cleanTracking = function (s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); };
   PW.won = function (n) { return Math.round(n || 0).toLocaleString('ko-KR') + '원'; };
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function ago(days, h, m) { var d = new Date(); if (days) { d.setDate(d.getDate() - days); d.setHours(h || 10, m || 0, 0, 0); } else d.setMinutes(d.getMinutes() - (m || 5)); return tstr(d); }
@@ -68,20 +79,47 @@
   var listeners = [];
   PW.on = function (fn) { listeners.push(fn); };
   function emit() { listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
+  /* PW.changeSource : 방금 자료가 바뀐 까닭 — 'local'(이 화면이 저장·되돌림) | 'remote'(다른 탭이 저장해서 다시 읽음). PW.on 으로 등록한 함수가 불릴 때 읽는다
+     PW.gen          : 자료를 다시 읽을 때마다 +1. 다시 읽으면 PW.db 가 통째로 새 객체가 되므로, 열어 둔 팝업이 쥐고 있던 옛 주문 객체는 버려진 것이다
+     PW.fresh(obj)   : 그 객체가 지금 PW.db 안의 것인지(주문·회원·상품 줄·비용 건·노데이터 등). false 면 화면은 저장을 막고 다시 열어야 한다 */
+  PW.gen = 0; PW.changeSource = '';
   PW.load = function () {
-    var d = null;
+    var d = null, fresh = false;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
-    if (!d || d.v !== 2) { d = seed(); localStorage.setItem(KEY, JSON.stringify(d)); }
+    if (!d || d.v !== 2) { d = seed(); fresh = true; }
     // 예전에 저장된 자료에 나중에 생긴 칸 채우기
     if (!d.settings.schedule) d.settings.schedule = defaultSchedule();
     d.members.forEach(function (m) { m.addrBook = m.addrBook || []; m.inquiries = m.inquiries || []; });
     d.orders.forEach(function (o) { if (o.dest === undefined) o.dest = null; });
-    PW.db = d; ensures.forEach(function (f) { try { f(d); } catch (e) { console.error(e); } }); return d;
+    // 노데이터·주문 문의의 바뀌지 않는 번호(no): 지워도 뒤 번호가 당겨지지 않게 한 번 매기고 seq 로 이어 감
+    [['nodata', 'nodata'], ['chats', 'chat']].forEach(function (k) {
+      var max = d.seq[k[1]] || 0; (d[k[0]] || []).forEach(function (x) { if (x.no > max) max = x.no; });
+      (d[k[0]] || []).forEach(function (x) { if (!x.no) x.no = ++max; }); d.seq[k[1]] = max;
+    });
+    PW.db = d; PW.gen += 1; ensures.forEach(function (f) { try { f(d); } catch (e) { console.error(e); } });
+    if (fresh) firstWrite();
+    return d;
   };
-  PW.save = function () { PW.db.rev = (PW.db.rev || 0) + 1; localStorage.setItem(KEY, JSON.stringify(PW.db)); emit(); };
-  PW.reset = function () { localStorage.removeItem(KEY); PW.load(); emit(); };
+  /* 처음 만든 자료는 확장 파일(store.*.js)이 칸을 다 채운 뒤에 한 번만 저장한다 — 반쯤 채워진 자료가 열려 있던 다른 탭으로 넘어가 두 탭의 시험 자료가 달라지던 것을 막음 */
+  function firstWrite() {
+    if (typeof document !== 'undefined' && document.readyState === 'loading' && document.addEventListener) {
+      if (PW._fresh) return; PW._fresh = true;
+      document.addEventListener('DOMContentLoaded', function () { if (!PW._fresh) return; PW._fresh = false; try { localStorage.setItem(KEY, JSON.stringify(PW.db)); } catch (e) { console.error(e); } });
+    } else localStorage.setItem(KEY, JSON.stringify(PW.db));
+  }
+  PW.save = function () { PW.db.rev = (PW.db.rev || 0) + 1; PW._fresh = false; localStorage.setItem(KEY, JSON.stringify(PW.db)); PW.changeSource = 'local'; emit(); };
+  PW.reset = function () { localStorage.removeItem(KEY); PW.load(); PW.changeSource = 'local'; emit(); };
   // 다른 탭(고객 ↔ 관리자)이 저장하면 다시 읽음
-  if (root.addEventListener) root.addEventListener('storage', function (e) { if (e.key === KEY) { PW.load(); emit(); } });
+  if (root.addEventListener) root.addEventListener('storage', function (e) { if (e.key === KEY) { PW.load(); PW.changeSource = 'remote'; emit(); } });
+  PW.fresh = function (x) {
+    if (!x || typeof x !== 'object') return false;
+    var d = PW.db; if (x === d || x === d.settings) return true;
+    if (x.id && d.orders.indexOf(x) < 0 && PW.order(x.id) && PW.order(x.id) !== x && /^PW\d/.test(String(x.id)) && x.items) return false;   // 옛 주문 객체
+    function inArr(obj) { return Object.keys(obj).some(function (k) { return Array.isArray(obj[k]) && obj[k].indexOf(x) >= 0; }); }
+    if (inArr(d) || inArr(d.settings)) return true;
+    if (d.orders.some(function (o) { return o.receiver === x || o.dest === x || o.returnInfo === x || o.fees === x || inArr(o); })) return true;
+    return d.members.some(function (m) { return inArr(m); });
+  };
 
   function defaultSchedule() { return [{ methodId: 'SEA', days: [2, 4, 6] }, { methodId: 'AIR', days: [1, 2, 3, 4, 5] }, { methodId: 'LCL', days: [5] }]; }
   /* 받을 곳 종류: 로켓그로스·네이버 N배송 창고로 바로 보내는 직출고가 포스트윙의 차별점 */
@@ -117,6 +155,7 @@
   PW.me = function () { var id = sessionStorage.getItem(SESSION); return id ? PW.member(id) || null : null; };
   PW.register = function (f) {
     var db = PW.db; db.seq.box += 1;
+    while (db.members.some(function (x) { return x.box === 'PW' + db.seq.box; })) db.seq.box += 1;   // 이미 쓰는 사서함 번호는 건너뜀
     var m = { id: uid('m'), loginId: f.loginId, box: 'PW' + db.seq.box, name: f.name, nameEn: f.nameEn || '', phone: f.phone || '', email: f.email || '',
       kind: f.kind || 'person', bizNo: f.bizNo || '', pccc: (f.pccc || '').toUpperCase(), zip: f.zip || '', addr: f.addr || '', grade: 1, balance: 0, point: 0, joined: PW.now(), addrBook: [], inquiries: [],
       manager: f.manager || '', shops: f.shops || [], smsOk: f.smsOk !== false };
@@ -137,6 +176,7 @@
     boxes.forEach(function (b) { realW += +b.w || 0; volW += PW.volWeight(b); cbm += PW.cbm(b); });
     var basis = q.methodId === 'LCL' ? cbm : q.methodId === 'AIR' ? Math.max(realW, volW) : realW;
     var applyW = basis > 0 ? Math.max(r.min, Math.ceil(basis / r.step - 1e-9) * r.step) : 0;
+    var over = !!(r.max && basis > r.max + 1e-9);   // 요율표 끝(max)을 넘는 무게 — 금액은 같은 식으로 내되 화면이 알릴 수 있게 표시
     applyW = Math.round(applyW * 100) / 100;
     var ship = applyW > 0 ? Math.round(r.base + r.per * applyW) : 0;
     var lines = [], addonSum = 0;
@@ -148,7 +188,7 @@
     if (boxes.length > 1) { var mb = PW.addon('MULTIBOX'); if (mb) { var x = mb.price * (boxes.length - 1); addonSum += x; lines.push({ code: 'MULTIBOX', name: mb.name, qty: boxes.length - 1, amount: x }); } }
     var extraSum = 0; (q.extras || []).forEach(function (e) { extraSum += +e.amount || 0; lines.push({ code: 'ETC', name: e.name, qty: 1, amount: +e.amount || 0 }); });
     return { realW: Math.round(realW * 100) / 100, volW: Math.round(volW * 100) / 100, cbm: Math.round(cbm * 1000) / 1000, applyW: applyW, unit: PW.METHODS[q.methodId] ? PW.METHODS[q.methodId].unit : 'kg',
-      ship: ship, addonSum: addonSum, extraSum: extraSum, total: ship + addonSum + extraSum, lines: lines };
+      ship: ship, addonSum: addonSum, extraSum: extraSum, total: ship + addonSum + extraSum, lines: lines, over: over, max: r.max || 0 };
   };
 
   /* ================= 기록·알림 ================= */
@@ -175,7 +215,7 @@
       id: 'PW' + String(new Date().getFullYear()).slice(2) + String(db.seq.order).padStart(5, '0'),
       type: type, memberId: draft.memberId, centerId: draft.centerId || db.settings.centers[0].id, methodId: draft.methodId || 'SEA',
       status: type === 'buy' ? 'BUY_QUOTE' : submit ? 'REQ' : 'TEMP',
-      receiver: draft.receiver || {}, items: (draft.items || []).map(function (i) { var c = clone(i); c.state = c.state || 'WAIT'; return c; }),
+      receiver: draft.receiver || {}, items: (draft.items || []).map(function (i) { var c = clone(i); c.state = c.state || 'WAIT'; if (c.tracking) c.tracking = PW.cleanTracking(c.tracking); return c; }),
       addons: draft.addons || [], centerMemo: draft.centerMemo || '', adminMemo: '', autoPay: !!draft.autoPay, coupon: draft.coupon || '', dest: draft.dest || null,
       boxes: [], charges: [], fees: { ship: 0, addon: 0, extra: 0, total: 0 }, rack: '', photos: [],
       krCarrier: '', krTracking: '', subTrackings: [], prevOrderIds: [], created: PW.now(), updated: PW.now(), shippedAt: '', log: []
@@ -194,7 +234,7 @@
     PW.db.nodata.forEach(function (n) {
       if (n.state !== 'OPEN' || PW.norm(n.tracking) !== PW.norm(it.tracking)) return;
       if (n.memberId && n.memberId !== o.memberId) { n.claim = { memberId: o.memberId, orderId: o.id, at: PW.now() }; return; }
-      n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId;
+      n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId; it.nodataId = n.id;
       PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(n.tracking)) { p.orderId = o.id; p.memberId = o.memberId; } });
       receive(o, it, n, '시스템'); linked = true;
     });
@@ -202,34 +242,60 @@
   }
   /* 송장번호를 나중에 넣기(고객·관리자 공용). 다른 주문이 이미 쓰는 송장이면 거부, 먼저 와 있던 화물이 있으면 바로 입고 처리 */
   PW.setItemTracking = function (orderId, itemIndex, tracking, actor) {
-    var o = PW.order(orderId), it = o && o.items[itemIndex], trk = String(tracking || '').trim();
+    var o = PW.order(orderId), it = o && o.items[itemIndex], trk = PW.cleanTracking(tracking);
     if (!it) return { ok: false, why: '상품 없음' };
     if (it.state === 'ARRIVED') return { ok: false, why: '이미 입고된 상품은 송장번호를 바꿀 수 없습니다' };
-    if (trk) { var hit = PW.findByTracking(trk); if (hit && hit.item !== it) return { ok: false, why: '다른 주문(' + hit.order.id + ')에 이미 있는 송장번호입니다' }; }
-    var before = it.tracking; it.tracking = trk;
+    if (trk) { var hit = PW.findByTracking(trk); if (hit && hit.item !== it) return { ok: false, why: PW.dupTrackingWhy(o, hit) }; }
+    var before = it.tracking; if (PW.norm(before) === PW.norm(trk) && before === trk) return { ok: true, linked: false };
+    it.tracking = trk;
     log(o, actor || '회원', '송장번호 ' + (before || '없음') + ' → ' + (trk || '없음') + ' (' + it.name + ')');
     var linked = linkNodata(o, it); PW.save();
     return { ok: true, linked: linked };
+  };
+  /* 같은 송장번호가 이미 있을 때의 안내 글(같은 주문의 다른 상품인지, 다른 주문인지) */
+  PW.dupTrackingWhy = function (o, hit) {
+    if (hit.order !== o && hit.order.type === 'stock') return '[' + (hit.item.tracking || '') + '] 트래킹번호는 재고의 트래킹번호와 같습니다. 재고신청한 상품을 배송대행 하시려면 [재고 불러오기]를 통하여 신청해 주십시오';
+    return hit.order === o ? '같은 주문의 다른 상품(' + (hit.index + 1) + '번)에 이미 있는 송장번호입니다' : '다른 주문(' + hit.order.id + ')에 이미 있는 송장번호입니다';
   };
   PW.updateOrder = function (id, patch, actor) {
     var o = PW.order(id); if (!o) return null;
     Object.keys(patch).forEach(function (k) { o[k] = patch[k]; });
     log(o, actor || '회원', '신청서 수정'); PW.save(); return o;
   };
-  PW.canMove = function (o, to) { return (S[o.status].next || []).indexOf(to) >= 0; };
+  PW.canMove = function (o, to) { return PW.nextOf(o.status, 'all').indexOf(to) >= 0; };
   /* 상태 바꾸기. force=true 는 관리자가 전이표 밖으로 옮길 때(기록에 남음) */
   PW.setStatus = function (id, to, actor, opt) {
     var o = PW.order(id); opt = opt || {};
     if (!o || !S[to]) return { ok: false, why: '주문 또는 상태 없음' };
     if (o.status === to) return { ok: true };
     if (!opt.force && !opt.system && !PW.canMove(o, to)) return { ok: false, why: PW.STATUS(o.status) + '에서 ' + PW.STATUS(to) + '(으)로 바로 넘길 수 없습니다' };
+    if (!opt.system) { // 돈·송장 조건은 강제 이동이어도 막는다. 안쪽 함수(결제·청구·입고)가 넘길 때(system)만 그대로
+      if (opt.force && !PW.canMove(o, to) && !String(opt.memo || '').trim()) return { ok: false, why: '강제로 옮길 때는 까닭을 적어 주십시오' }; // 전이표 밖으로 옮길 때만
+      var due = PW.due(o);
+      if (['PAID', 'EXTRA_PAID', 'BUY_PAID', 'RET_PAID'].indexOf(to) >= 0 && due > 0) return { ok: false, why: '결제 안 된 비용 ' + PW.won(due) + ' 이 있어 ' + PW.STATUS(to) + '(으)로 넘길 수 없습니다' };
+      if (to === 'OUT_READY' || to === 'OUT_DONE') {   // 운송장 번호는 결제 전에도 넣을 수 있지만(접수 때 미리 배정) 출고대기·출고완료는 운송장이 있고 결제가 끝난 주문만
+        if (!o.krTracking) return { ok: false, why: '국내 운송장 번호가 없습니다. 운송장번호를 먼저 등록해 주십시오' };
+        if (due > 0) return { ok: false, why: '결제 안 된 비용 ' + PW.won(due) + ' 이 있습니다' };
+        if (['PAID', 'OUT_READY', 'OUT_DONE', 'HOLD', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) < 0) return { ok: false, why: '결제완료 뒤에만 ' + PW.STATUS(to) + '(으)로 넘길 수 있습니다 (' + PW.STATUS(o.status) + ')' };
+      }
+      if (to === 'CANCEL' && PW.openCharges(o).length) {   // 신청취소로 옮기면 결제 안 된 청구를 함께 취소(미결제 청구가 남은 채 끝나지 않게)
+        PW.openCharges(o).slice().forEach(function (c) { PW.cancelCharge(o.id, c.id, actor || '관리자', '신청취소'); });
+        if (PW.openCharges(o).length) return { ok: false, why: '결제 안 된 비용을 취소하지 못해 신청취소로 넘길 수 없습니다' };
+        if (o.status === to) return { ok: true };
+      }
+      if (to === 'RET_DONE' && !(o.status === 'RET_PAID' || (due === 0 && (o.charges || []).some(function (c) { return c.type === 'RETURN' && c.state === 'PAID'; })))) return { ok: false, why: '반품 비용 결제 뒤에만 반품완료로 넘길 수 있습니다' };
+    }
     var from = o.status; o.status = to;
-    if (to === 'OUT_DONE') o.shippedAt = PW.now();
-    if (from === 'OUT_DONE' && to === 'OUT_READY') o.shippedAt = '';
+    if (to === 'OUT_DONE') { o.shippedAt = PW.now(); o.rackBefore = o.rack || ''; }
+    if (from === 'OUT_DONE' && to === 'OUT_READY') { o.shippedAt = ''; delete o.archived; delete o.archivedAt; }
     if (to === 'HOLD') o.holdReason = opt.memo || '';
     if (to === 'CANCEL') o.cancelReason = opt.memo || '';
     log(o, actor, PW.STATUS(from) + ' → ' + PW.STATUS(to) + (opt.force ? ' (강제)' : '') + (opt.memo ? ' · ' + opt.memo : ''));
     PW.hooks.status.forEach(function (f) { try { f(o, from, to, opt, actor); } catch (e) { console.error(e); } });
+    if (from === 'OUT_DONE' && to === 'OUT_READY' && o.rackBefore && !o.rack && PW.setRack) {   // 출고취소: 출고 때 비운 랙을 되돌림(그 사이 다른 화물이 들어갔으면 기록만)
+      var rk = PW.setRack({ orderId: o.id }, o.rackBefore, actor || '관리자');
+      if (!rk || rk.ok === false) log(o, actor, '출고취소: 전에 쓰던 랙 ' + o.rackBefore + ' 을(를) 되돌리지 못했습니다' + (rk && rk.why ? ' (' + rk.why + ')' : '') + ' — 랙을 다시 지정해 주십시오');
+    }
     if (opt.notify !== false) notify(o, to, opt);
     if (!opt.noSave) PW.save();
     return { ok: true };
@@ -246,10 +312,10 @@
     }
   }
   /* 작업자 입고스캔. q: {tracking, centerId, carrier, weight, cod(착불 위안), rack, box(운송장에 적힌 사서함), memo, photos[], worker}
-     결과 kind: 'order'(주문 연결) | 'dup'(이미 입고) | 'nodata'(주인 모름) */
+     결과 kind: 'order'(주문 연결) | 'dup'(이미 입고) | 'nodata'(주문에 없는 송장 → 노데이터) */
   PW.scanInbound = function (q) {
     var db = PW.db, hit = PW.findByTracking(q.tracking), actor = q.worker || '작업자';
-    var rec = { id: uid('k'), at: PW.now(), tracking: String(q.tracking).trim(), centerId: q.centerId || db.settings.centers[0].id, carrier: q.carrier || '',
+    var rec = { id: uid('k'), at: PW.now(), tracking: PW.cleanTracking(q.tracking), centerId: q.centerId || db.settings.centers[0].id, carrier: q.carrier || '',
       weight: +q.weight || 0, cod: +q.cod || 0, rack: q.rack || '', box: (q.box || '').toUpperCase(), memo: q.memo || '', photos: q.photos || [], worker: actor, orderId: null, memberId: null };
     var dupe = db.packages.filter(function (p) { return PW.norm(p.tracking) === PW.norm(q.tracking); })[0];
     if (dupe) return { kind: 'dup', package: dupe, order: dupe.orderId ? PW.order(dupe.orderId) : null };
@@ -260,21 +326,42 @@
     }
     var m = PW.memberByBox(q.box);
     rec.memberId = m ? m.id : null; db.packages.push(rec);
-    var n = { id: uid('nd'), at: rec.at, tracking: rec.tracking, centerId: rec.centerId, carrier: rec.carrier, weight: rec.weight, cod: rec.cod, rack: rec.rack, box: rec.box,
+    db.seq.nodata = (db.seq.nodata || 0) + 1;
+    var n = { id: uid('nd'), no: db.seq.nodata, at: rec.at, tracking: rec.tracking, centerId: rec.centerId, carrier: rec.carrier, weight: rec.weight, cod: rec.cod, rack: rec.rack, box: rec.box,
       memberId: rec.memberId, memo: rec.memo, photos: rec.photos, worker: actor, state: 'OPEN', orderId: null };
     db.nodata.push(n); PW.save();
     return { kind: 'nodata', nodata: n, member: m || null };
   };
   /* 노데이터 처리: state OPEN 미매칭 → MATCHED 매칭완료 / DISCARD 폐기 */
-  PW.matchNodata = function (nodataId, orderId, itemIndex, actor) {
+  /* 붙여도 되는지: 화물에 지정된 회원(사서함 주인)과 주문 회원이 다르면 otherMember — 관리자가 소유 회원 변경을 확인(opt.force)해야 붙는다 */
+  PW.canMatchNodata = function (nodataId, orderId) {
+    var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0], o = PW.order(orderId);
+    if (!n || !o) return { ok: false, why: '노데이터 또는 주문이 없습니다' };
+    if (n.memberId && n.memberId !== o.memberId) return { ok: false, otherMember: true, why: '이 화물은 ' + ((PW.member(n.memberId) || {}).name || n.memberId) + ' 님 사서함으로 들어왔습니다. ' + ((PW.member(o.memberId) || {}).name || '') + ' 님 주문에 붙이려면 소유 회원 변경을 확인해야 합니다' };
+    return { ok: true };
+  };
+  /* opt.force: 관리자가 "소유 회원을 바꿔 연결"을 확인한 경우(기록에 남음). 거부되면 false, 까닭은 PW.matchNodata.why
+     itemIndex: 상품 줄 번호 하나 또는 여러 개([0, 2] — 한 화물에 상품 여러 줄이 든 경우). 없는 번호(-1 등)면 "(노데이터 연결 화물)" 줄을 새로 만든다.
+     붙인 상품에는 nodataId 를 남겨 매칭 해제(PW.unmatchNodata) 때 그 상품을 되돌린다. 무게·착불비는 첫 상품에만 적는다 */
+  PW.matchNodata = function (nodataId, orderId, itemIndex, actor, opt) {
     var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0], o = PW.order(orderId);
     if (!n || !o) return false;
-    var it = o.items[itemIndex];
-    if (!it) { it = { name: '(노데이터 연결 화물)', nameEn: '', qty: 1, price: 0, tracking: n.tracking, state: 'WAIT' }; o.items.push(it); }
-    else if (!it.tracking) it.tracking = n.tracking;
+    var chk = PW.canMatchNodata(nodataId, orderId); opt = opt || {}; PW.matchNodata.why = '';
+    if (!chk.ok && !(chk.otherMember && opt.force)) { PW.matchNodata.why = chk.why; return false; }
+    var idxs = (Array.isArray(itemIndex) ? itemIndex : [itemIndex]).map(function (x) { return x == null || x === '' ? -1 : +x; }).filter(function (x, k, a) { return a.indexOf(x) === k; });
+    var list = idxs.map(function (x) { return o.items[x]; }).filter(Boolean);
+    if (list.some(function (it) { return it.state === 'ARRIVED'; })) { PW.matchNodata.why = '이미 입고완료된 상품에는 매칭할 수 없습니다'; return false; }
+    if (chk.otherMember) { n.ownerChangedFrom = n.memberId; log(o, actor || '관리자', '노데이터 ' + n.tracking + ' 소유 회원을 바꿔 연결 (' + ((PW.member(n.memberId) || {}).name || n.memberId) + ' → ' + ((PW.member(o.memberId) || {}).name || o.memberId) + ')'); }
+    if (!list.length) { var nw = { name: '(노데이터 연결 화물)', nameEn: '', qty: 1, price: 0, tracking: n.tracking, state: 'WAIT', ndNew: true }; o.items.push(nw); list = [nw]; }
     n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId;
     PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(n.tracking)) { p.orderId = o.id; p.memberId = o.memberId; } });
-    receive(o, it, n, actor || '관리자'); PW.save(); return true;
+    list.forEach(function (it, k) {
+      if (!it.tracking && k === 0) { it.tracking = n.tracking; it.ndTrk = true; }   // 매칭이 넣은 송장(해제 때 다시 비움)
+      it.nodataId = n.id;                                                          // 어느 상품에 붙였는지(송장이 달라도 해제 때 이 상품을 되돌림)
+      if (PW.norm(it.tracking) !== PW.norm(n.tracking)) { it.ndTracking = n.tracking; log(o, actor || '관리자', '노데이터 ' + n.tracking + ' 매칭 → ' + (it.name || it.nameEn || '상품') + ' (신청서 송장 ' + (it.tracking || '없음') + ', 실제 도착 송장 ' + n.tracking + ')'); }
+      receive(o, it, k === 0 ? n : { at: n.at, rack: n.rack, weight: 0, cod: 0 }, actor || '관리자');
+    });
+    PW.save(); return true;
   };
   PW.assignNodata = function (nodataId, memberId) { var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0]; if (n) { n.memberId = memberId; n.box = (PW.member(memberId) || {}).box || n.box; PW.save(); } };
   PW.discardNodata = function (nodataId) { var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0]; if (n) { n.state = 'DISCARD'; PW.save(); } };
@@ -287,9 +374,12 @@
     var o = PW.order(orderId); if (!o) return null;
     var actor = c.actor || '관리자', calc = null, amount = +c.amount || 0;
     if (c.type === 'SHIP') {
+      var blocked = PW.shipChargeBlock(o); if (blocked) return { ok: false, why: blocked }; // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
       calc = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: (c.extras || []).concat(PW.codExtras(o)) });
       amount = calc.total; o.boxes = clone(c.boxes);
+      var gone = o.charges.filter(function (x) { return x.type === 'SHIP' && x.state === 'WAIT'; });
       o.charges = o.charges.filter(function (x) { return !(x.type === 'SHIP' && x.state === 'WAIT'); }); // 다시 재면 앞 청구를 바꿈
+      gone.forEach(function (x) { voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
     }
     var ch = { id: uid('c'), type: c.type, amount: Math.round(amount), state: 'WAIT', method: '', paidAt: '', created: PW.now(), memo: c.memo || '', calc: calc, lines: calc ? calc.lines : (c.lines || []) };
     o.charges.push(ch); refreshFees(o);
@@ -299,10 +389,55 @@
     var to = { SHIP: 'PAY_WAIT', BUY: 'BUY_PAY_WAIT', RETURN: 'RET_PAY_WAIT' }[c.type];
     // 추가·통관 비용: 출고 뒤면 추가비용 결제대기, 결제완료·출고대기면 결제대기로 되돌림(미결제가 남으면 출고를 막음), 그 전이면 상태 그대로
     if (c.type === 'EXTRA' || c.type === 'CUSTOMS') to = ['OUT_DONE', 'EXTRA_PAID', 'EXTRA_WAIT'].indexOf(o.status) >= 0 ? 'EXTRA_WAIT' : ['PAID', 'OUT_READY'].indexOf(o.status) >= 0 ? 'PAY_WAIT' : null;
-    if (to) PW.setStatus(o.id, to, actor, { system: true, noSave: true, amount: ch.amount, notify: !auto });
+    var same = to && o.status === to;   // 이미 그 결제대기 상태면 상태가 안 바뀌어 알림이 안 나가므로 아래에서 따로 알림
+    if (to) PW.setStatus(o.id, to, actor, { system: true, noSave: true, amount: ch.amount, notify: !auto, memo: c.memo || '' });
+    if (same && !auto) notify(o, to, { amount: PW.due(o), memo: c.memo || '', added: ch.amount });
     if (auto) { PW.save(); PW.pay(o.id, { method: 'deposit', actor: '자동결제', chargeId: ch.id }); return ch; }
     PW.save(); return ch;
   };
+  /* 결제된 배송비가 있으면 그 까닭(없으면 빈 글) */
+  PW.shipChargeBlock = function (o) { return o && (o.charges || []).some(function (x) { return x.type === 'SHIP' && x.state === 'PAID'; }) ? '이미 결제된 배송비가 있습니다. 결제 취소 뒤 다시 청구하십시오' : ''; };
+  /* 결제 기록은 지우지 않고 취소로 남긴다(state 'CANCEL', cancelAt, cancelBy). 정산·통계는 PW.livePayments() 로 센다 */
+  function voidPayments(chargeId, by, why) {
+    PW.db.payments.forEach(function (p) { if (p.chargeId === chargeId && p.state !== 'CANCEL') { p.state = 'CANCEL'; p.cancelAt = PW.now(); p.cancelBy = by || '관리자'; p.cancelWhy = why || ''; } });
+  }
+  PW.livePayments = function () { return PW.db.payments.filter(function (p) { return p.state !== 'CANCEL'; }); };
+  /* 비용 건이 취소·교체될 때 그 비용에 걸려 있던 대기 입금 신청을 정리: 주문을 신청에서 풀고,
+     남은 주문이 없고 금액이 그 비용 몫뿐이면 신청을 닫음(CANCEL). 금액이 더 크면 신청은 두되 예치금 충전으로만 처리된다 */
+  function unlinkDeposit(o, ch, replace) {
+    var rest = Math.max(0, ch.amount - (ch.paidPart || 0));
+    PW.db.depositReqs.forEach(function (r) {
+      if (r.state !== 'WAIT' || (r.orderIds || []).indexOf(o.id) < 0) return;
+      if (r.chargeIds && r.chargeIds.length) {
+        if (r.chargeIds.indexOf(ch.id) < 0) return;                       // 다른 비용에 건 신청
+        r.chargeIds = r.chargeIds.filter(function (x) { return x !== ch.id; });
+        if (r.chargeIds.some(function (cid) { return o.charges.some(function (c) { return c.id === cid && c.state === 'WAIT'; }); })) { r.memo = PW.CHARGE_TYPE[ch.type] + ' 청구 취소 — 남은 비용만 결제'; return; }
+      } else if (!replace && PW.due(o) > 0) return;                       // 주문 전체에 건 신청이고 낼 비용이 아직 남음
+      r.orderIds = r.orderIds.filter(function (x) { return x !== o.id; });
+      if (!r.orderIds.length && r.amount <= rest) { r.state = 'CANCEL'; r.doneAt = PW.now(); r.memo = '걸린 비용(' + o.id + ' ' + PW.CHARGE_TYPE[ch.type] + ') 청구가 취소되어 닫음'; }
+      else r.memo = '걸린 주문 ' + o.id + ' 청구 취소 — 예치금 충전으로만 처리';
+    });
+  }
+  /* 무통장을 직접 받음 처리했을 때 같은 비용에 걸려 있던 대기 입금 신청을 닫음(이중 충전 막기) */
+  function closeDeposit(o) {
+    PW.db.depositReqs.forEach(function (r) {
+      if (r.state !== 'WAIT' || (r.orderIds || []).indexOf(o.id) < 0) return;
+      var done = r.chargeIds && r.chargeIds.length ? r.chargeIds.every(function (cid) { return !o.charges.some(function (c) { return c.id === cid && c.state === 'WAIT'; }); }) : PW.due(o) === 0;
+      if (!done) return;
+      if (r.orderIds.length === 1) { r.state = 'DONE'; r.doneAt = PW.now(); r.direct = true; r.memo = '직접 입금 확인으로 처리'; }
+      else { r.orderIds = r.orderIds.filter(function (x) { return x !== o.id; }); r.memo = '주문 ' + o.id + ' 은 직접 입금 확인으로 처리'; }
+    });
+  }
+  /* 예치금·카드로 다 낸 뒤에도 그 비용에 걸려 있던 대기 입금 신청: 주문을 신청에서 풀어 "충전만" 으로 둔다(입금이 실제로 들어오면 예치금 충전) */
+  function looseDeposit(o) {
+    PW.db.depositReqs.forEach(function (r) {
+      if (r.state !== 'WAIT' || (r.orderIds || []).indexOf(o.id) < 0) return;
+      var done = r.chargeIds && r.chargeIds.length ? r.chargeIds.every(function (cid) { return !o.charges.some(function (c) { return c.id === cid && c.state === 'WAIT'; }); }) : PW.due(o) === 0;
+      if (!done) return;
+      r.orderIds = r.orderIds.filter(function (x) { return x !== o.id; }); if (r.chargeIds) r.chargeIds = r.chargeIds.filter(function (cid) { return !o.charges.some(function (c) { return c.id === cid; }); });
+      r.memo = '주문 ' + o.id + ' 은 다른 방법으로 결제됨 — 예치금 충전으로만 처리';
+    });
+  }
   function refreshFees(o) {
     var f = { ship: 0, addon: 0, extra: 0, total: 0 };
     o.charges.forEach(function (c) {
@@ -321,10 +456,11 @@
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0];
     if (!ch || ch.state !== 'WAIT') return { ok: false, why: '결제 전인 비용만 취소할 수 있습니다' };
     o.charges = o.charges.filter(function (c) { return c !== ch; }); refreshFees(o);
+    voidPayments(ch.id, actor, '청구 취소'); unlinkDeposit(o, ch, false);
     log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(ch.amount) + ' 청구 취소' + (memo ? ' · ' + memo : ''));
     if (!PW.openCharges(o).length) {
       var paidShip = o.charges.some(function (c) { return c.type === 'SHIP' && c.state === 'PAID'; });
-      var back = { PAY_WAIT: paidShip ? 'PAID' : 'PACK', EXTRA_WAIT: 'OUT_DONE', BUY_PAY_WAIT: 'BUY_QUOTE', RET_PAY_WAIT: 'RET_REQ' }[o.status];
+      var back = { PAY_WAIT: paidShip ? 'PAID' : 'IN_DONE', EXTRA_WAIT: 'OUT_DONE', BUY_PAY_WAIT: 'BUY_QUOTE', RET_PAY_WAIT: 'RET_REQ' }[o.status];
       if (back) PW.setStatus(o.id, back, actor || '관리자', { system: true, noSave: true, notify: false });
     }
     PW.save(); return { ok: true };
@@ -335,8 +471,8 @@
     if (!ch || ch.state !== 'PAID') return { ok: false, why: '결제된 비용만 취소할 수 있습니다' };
     if (ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0) return { ok: false, why: '출고대기 뒤에는 배송비 결제를 취소할 수 없습니다' };
     ledger(m, 'REFUND', ch.amount, o.id, '결제 취소 · ' + PW.CHARGE_TYPE[ch.type]);
-    PW.db.payments = PW.db.payments.filter(function (p) { return p.chargeId !== ch.id; });
-    ch.state = 'WAIT'; ch.method = ''; ch.paidAt = '';
+    voidPayments(ch.id, actor, memo || '결제 취소');
+    ch.state = 'WAIT'; ch.method = ''; ch.paidAt = ''; delete ch.depositor; delete ch.via;
     log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(ch.amount) + ' 결제 취소 → 예치금으로 돌려줌' + (memo ? ' · ' + memo : ''));
     var back = { PAID: 'PAY_WAIT', EXTRA_PAID: 'EXTRA_WAIT', BUY_PAID: 'BUY_PAY_WAIT', RET_PAID: 'RET_PAY_WAIT' }[o.status];
     if (back) PW.setStatus(o.id, back, actor || '관리자', { system: true, noSave: true, notify: false });
@@ -348,7 +484,13 @@
     if (!it) return { ok: false, why: '상품 없음' };
     it.state = 'ERR'; it.errReason = q.reason || ''; it.errMemo = q.memo || ''; if (q.photos && q.photos.length) it.errPhotos = q.photos;
     log(o, q.worker || '관리자', '오류 표시: ' + it.name + ' — ' + (q.reason || '') + (q.memo ? ' · ' + q.memo : ''));
-    if (o.status !== 'ERR_IN') PW.setStatus(o.id, 'ERR_IN', q.worker || '관리자', { system: true, noSave: true, memo: q.reason });
+    // 아름: 오류입고는 상품 단위 상태. 주문 상태 '오류입고'는 관리자가 따로 옮길 때만(q.moveOrder 를 주면 여기서 함께 옮김)
+    if (q.moveOrder && o.status !== 'ERR_IN') PW.setStatus(o.id, 'ERR_IN', q.worker || '관리자', { system: true, noSave: true, memo: q.reason });
+    else {
+      if (['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_DONE'].indexOf(o.status) >= 0) PW.setStatus(o.id, 'IN_PROG', q.worker || '관리자', { system: true, noSave: true, notify: false });
+      if (o.status === 'IN_DONE') PW.setStatus(o.id, 'IN_PROG', q.worker || '관리자', { system: true, noSave: true, notify: false });   // 오류 상품이 있으면 입고완료가 아님
+      if (o.status !== 'ERR_IN' && q.notify !== false) notify(o, 'ERR_IN', { memo: q.reason || '', item: it.name || it.nameEn || '' });
+    }
     PW.save(); return { ok: true };
   };
   /* 오류 풀기: ignore=true 면 회원 뜻대로 그대로 진행(오류무시), 아니면 해결됨 */
@@ -358,20 +500,38 @@
     var all = o.items.every(function (x) { return x.state === 'ARRIVED' || x.state === 'DISCARD'; });
     return PW.setStatus(o.id, all ? 'IN_DONE' : 'IN_PROG', actor || '관리자', { system: true, notify: false, memo: (ignore ? '오류 무시하고 진행' : '오류 해결') + (memo ? ' · ' + memo : '') });
   };
-  /* 끝난 지 HIDE_DAYS 일 넘은 주문은 기본 목록에서 뺌(자료는 그대로) */
-  PW.HIDE_DAYS = 5;
+  /* 출고완료 30일후 묶음(아름 35번 상태). 주문 상태값은 그대로 출고완료이고 archived:true 만 붙는다.
+     PW.archiveShipped(days, actor) : [출고완료1개월이동] 단추 — 출고완료 뒤 days(기본 30)일 지난 주문을 옮김 → {ok, count, ids}
+     PW.isArchived(o)               : 그 묶음에 들어간 주문인지
+     PW.isOld(o)                    : 기본 목록에서 빼는 주문 = 옮긴 주문 + 출고(추가비용 결제완료 포함) 뒤 HIDE_DAYS(30)일 지난 주문.
+                                      신청취소·반품완료는 숨기지 않는다(아름과 같게). 검색어가 있을 때는 화면이 숨김을 풀어 찾는다 */
+  PW.HIDE_DAYS = 30;
+  function daysSince(at) { return at ? (Date.now() - new Date(String(at).replace(' ', 'T')).getTime()) / 864e5 : 0; }
+  PW.isArchived = function (o) { return !!(o && o.archived); };
   PW.isOld = function (o) {
-    if (['OUT_DONE', 'EXTRA_PAID', 'CANCEL', 'RET_DONE', 'REFUND_DONE'].indexOf(o.status) < 0) return false;
-    var at = o.shippedAt || o.updated || o.created;
-    return (Date.now() - new Date(at.replace(' ', 'T')).getTime()) / 864e5 > PW.HIDE_DAYS;
+    if (!o) return false;
+    if (o.archived) return true;
+    if (['OUT_DONE', 'EXTRA_PAID'].indexOf(o.status) < 0) return false;
+    return daysSince(o.shippedAt || o.updated || o.created) > PW.HIDE_DAYS;
+  };
+  PW.archiveShipped = function (days, actor) {
+    days = days == null || days === '' ? 30 : +days; var ids = [];
+    PW.db.orders.forEach(function (o) {
+      if (o.status !== 'OUT_DONE' || o.archived || !(daysSince(o.shippedAt || o.updated) > days)) return;
+      o.archived = true; o.archivedAt = PW.now(); ids.push(o.id);
+      o.log = o.log || []; o.log.push({ at: PW.now(), actor: actor || '관리자', text: '출고완료 → 출고완료 30일후 이동' });   // updated 는 건드리지 않음(목록 순서 유지)
+    });
+    if (ids.length) PW.save();
+    return { ok: true, count: ids.length, ids: ids };
   };
   PW.activeOrders = function () { return PW.db.orders.filter(function (o) { return !PW.isOld(o); }); };
 
-  /* 결제. p: {method:'deposit'|'bank'|'card', actor, chargeId(없으면 미결제 전부), depositor} */
+  /* 결제. p: {method:'deposit'|'bank'|'card', actor, chargeId 또는 chargeIds[](없으면 미결제 전부), depositor} */
+  PW.payIds = function (p) { p = p || {}; return p.chargeIds && p.chargeIds.length ? p.chargeIds : p.chargeId ? [p.chargeId] : null; };
   PW.pay = function (orderId, p) {
     var o = PW.order(orderId), m = o && PW.member(o.memberId); p = p || {};
     if (!o) return { ok: false, why: '주문 없음' };
-    var list = PW.openCharges(o).filter(function (c) { return !p.chargeId || c.id === p.chargeId; });
+    var ids = PW.payIds(p), list = PW.openCharges(o).filter(function (c) { return !ids || ids.indexOf(c.id) >= 0; });
     var sum = list.reduce(function (s, c) { return s + c.amount; }, 0);
     if (!list.length) return { ok: false, why: '결제할 비용이 없습니다' };
     var method = p.method || 'deposit';
@@ -382,6 +542,7 @@
     log(o, p.actor || '회원', '결제 ' + PW.won(sum) + ' (' + ({ deposit: '예치금', bank: '무통장', card: '카드' })[method] + ')');
     var to = { PAY_WAIT: 'PAID', EXTRA_WAIT: 'EXTRA_PAID', BUY_PAY_WAIT: 'BUY_PAID', RET_PAY_WAIT: 'RET_PAID' }[o.status];
     if (to && !PW.openCharges(o).length) PW.setStatus(o.id, to, p.actor || '회원', { system: true, noSave: true, amount: sum });
+    if (method === 'bank') closeDeposit(o); else looseDeposit(o);
     PW.save(); return { ok: true, amount: sum };
   };
   /* 예치금 장부: kind CHARGE 충전 / USE 사용 / REFUND 환불 / ADJ 관리자 조정 */
@@ -391,8 +552,11 @@
   }
   PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
   /* 무통장 충전 신청 → 관리자가 입금 확인 */
-  PW.requestDeposit = function (memberId, amount, depositor, orderIds) {
-    var r = { id: uid('d'), at: PW.now(), memberId: memberId, amount: Math.round(+amount || 0), depositor: depositor || (PW.member(memberId) || {}).name, state: 'WAIT', doneAt: '', orderIds: orderIds || [] };
+  /* opt: {chargeIds[] 이 입금으로 낼 비용 건(없으면 걸린 주문의 미결제 전부), payDate 입금(예정)일, bankId 입금 계좌(settings.banks 의 id)} */
+  PW.requestDeposit = function (memberId, amount, depositor, orderIds, opt) {
+    opt = opt || {};
+    var r = { id: uid('d'), at: PW.now(), memberId: memberId, amount: Math.round(+amount || 0), depositor: depositor || (PW.member(memberId) || {}).name, state: 'WAIT', doneAt: '', orderIds: (orderIds || []).slice(),
+      chargeIds: (opt.chargeIds || []).slice(), payDate: opt.payDate || '', bankId: opt.bankId || '' };
     PW.db.depositReqs.push(r); PW.save(); return r;
   };
   PW.cancelDeposit = function (reqId) { var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false; r.state = 'CANCEL'; r.doneAt = PW.now(); PW.save(); return true; };
@@ -401,10 +565,21 @@
   PW.openInquiries = function () { var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (!q.answer) out.push({ member: m, q: q }); }); }); return out; };
   PW.confirmDeposit = function (reqId, actor) {
     var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false;
-    r.state = 'DONE'; r.doneAt = PW.now(); ledger(PW.member(r.memberId), 'CHARGE', r.amount, null, '무통장 입금 확인 (' + (actor || '관리자') + ')');
+    // 걸린 주문에 아직 낼 비용이 있는지 다시 확인: 없으면 그 주문은 풀고 충전으로만 처리
+    var ids = r.chargeIds && r.chargeIds.length ? r.chargeIds : null, keep = [], drop = [];
+    (r.orderIds || []).forEach(function (id) {
+      var o = PW.order(id), open = o ? PW.openCharges(o).filter(function (c) { return !ids || ids.indexOf(c.id) >= 0; }) : [];
+      (open.length ? keep : drop).push(id);
+    });
+    if (drop.length) { r.orderIds = keep; r.droppedOrderIds = drop; }
+    r.state = 'DONE'; r.doneAt = PW.now(); ledger(PW.member(r.memberId), 'CHARGE', r.amount, null, '무통장 입금 확인 (' + (actor || '관리자') + ')' + (drop.length ? ' · ' + drop.join(', ') + ' 은 낼 비용이 없어 충전으로만 처리' : ''));
     // 예치금이 들어오면 자동결제 주문을 오래된 것부터 결제
     PW.save();
-    (r.orderIds || []).forEach(function (id) { var o = PW.order(id); if (o && PW.due(o) > 0) PW.pay(id, { method: 'deposit', actor: '입금 확인' }); }); // 이 입금으로 결제하겠다고 건 주문부터
+    keep.forEach(function (id) { // 이 입금으로 결제하겠다고 건 주문부터. 비용 건을 골라 건 신청(chargeIds)은 그 비용만
+      var o = PW.order(id), p = { method: 'deposit', actor: '입금 확인' };
+      if (ids) p.chargeIds = ids.filter(function (cid) { return o.charges.some(function (c) { return c.id === cid && c.state === 'WAIT'; }); });
+      PW.pay(id, p);
+    });
     PW.myOrders(r.memberId).reverse().forEach(function (o) { if (o.autoPay && PW.due(o) > 0) PW.pay(o.id, { method: 'deposit', actor: '자동결제' }); });
     return true;
   };
@@ -417,13 +592,49 @@
     if (!o) return { ok: false, why: '주문 없음' };
     if (o.status !== 'PAID' && o.status !== 'OUT_READY') return { ok: false, why: PW.STATUS(o.status) + ' 주문은 출고할 수 없습니다' };
     if (PW.due(o) > 0) return { ok: false, why: '결제 안 된 비용 ' + PW.won(PW.due(o)) + ' 이 있습니다' };
-    if (q.krTracking) { o.krTracking = String(q.krTracking).trim(); o.krCarrier = q.krCarrier || o.krCarrier || PW.KR_CARRIERS[0]; }
+    var no = String(q.krTracking || '').trim();
+    if (no) { var used = PW.krTrackingUsed(no, o.id); if (used) return { ok: false, why: '다른 주문(' + used + ')에 이미 있는 운송장번호입니다' }; }
+    if (!no && !o.krTracking) return { ok: false, why: '국내 운송장 번호가 없습니다. 운송장번호를 넣어야 출고대기로 넘어갑니다' };
+    if (no && no !== o.krTracking) { o.krTracking = no; o.krCarrier = q.krCarrier || o.krCarrier || PW.KR_CARRIERS[0]; log(o, q.worker || '작업자', '국내 운송장 ' + o.krCarrier + ' ' + o.krTracking); }
+    else if (no && q.krCarrier) o.krCarrier = q.krCarrier;
     var r = o.status === 'PAID' ? PW.setStatus(o.id, 'OUT_READY', q.worker || '작업자', { noSave: true, notify: false }) : { ok: true };
     PW.save(); return r;
   };
+  /* 국내 운송장 번호(대표·서브·화물)가 다른 주문에 이미 있으면 그 주문번호, 없으면 '' */
+  function krNos(o) { return [o.krTracking].concat((o.subTrackings || []).map(function (x) { return x && x.no ? x.no : x; }), (o.cargoTrackings || []).map(function (x) { return x && x.no ? x.no : x; })).filter(Boolean).map(PW.norm); }
+  PW.krTrackingUsed = function (no, exceptOrderId) {
+    var n = PW.norm(no), hit = ''; if (!n) return '';
+    PW.db.orders.some(function (o) { if (o.id !== exceptOrderId && krNos(o).indexOf(n) >= 0) { hit = o.id; return true; } return false; });
+    return hit;
+  };
+  /* 국내 운송장 넣기. 결제 전 주문에도 넣을 수 있다(접수 때 미리 배정). 다른 주문에 있는 번호·같은 주문의 서브/화물 번호는 거부(false, 까닭 PW.setKrTracking.why). 값이 같으면 기록을 남기지 않는다 */
   PW.setKrTracking = function (orderId, carrier, no, actor) {
-    var o = PW.order(orderId); if (!o) return false;
-    o.krCarrier = carrier; o.krTracking = String(no).trim(); log(o, actor || '관리자', '국내 운송장 ' + carrier + ' ' + o.krTracking); PW.save(); return true;
+    var o = PW.order(orderId); PW.setKrTracking.why = ''; if (!o) { PW.setKrTracking.why = '주문 없음'; return false; }
+    no = String(no == null ? '' : no).trim();
+    if (no) {
+      var used = PW.krTrackingUsed(no, o.id); if (used) { PW.setKrTracking.why = '다른 주문(' + used + ')에 이미 있는 운송장번호입니다'; return false; }
+      var own = (o.subTrackings || []).concat(o.cargoTrackings || []).map(function (x) { return PW.norm(x && x.no ? x.no : x); });
+      if (own.indexOf(PW.norm(no)) >= 0) { PW.setKrTracking.why = '이 주문의 서브·화물 운송장번호와 같은 번호입니다'; return false; }
+    }
+    if (o.krCarrier === carrier && o.krTracking === no) return true;
+    var before = (o.krCarrier ? o.krCarrier + ' ' : '') + (o.krTracking || '없음');
+    o.krCarrier = carrier; o.krTracking = no; log(o, actor || '관리자', '국내 운송장 ' + before + ' → ' + (carrier ? carrier + ' ' : '') + (no || '없음')); PW.save(); return true;
+  };
+  /* 서브 운송장(박스가 여럿일 때 2번째 박스부터의 국내 운송장) 넣기 → {ok, why}. 같은 번호 두 번·대표 번호와 같은 번호·다른 주문에 있는 번호는 거부 */
+  PW.setKrSubTrackings = function (orderId, list, actor) {
+    var o = PW.order(orderId); if (!o) return { ok: false, why: '주문 없음' };
+    var seen = {}, out = [], bad = '';
+    (list || []).forEach(function (t) {
+      t = String(t == null ? '' : t).trim(); var n = PW.norm(t); if (!n) return;
+      if (seen[n]) { bad = bad || '같은 서브 운송장번호를 두 번 넣었습니다: ' + t; return; } seen[n] = 1;
+      if (n === PW.norm(o.krTracking)) { bad = bad || '대표 운송장번호와 같은 번호는 넣을 수 없습니다: ' + t; return; }
+      if ((o.cargoTrackings || []).some(function (x) { return PW.norm(x && x.no ? x.no : x) === n; })) { bad = bad || '이 주문의 화물 운송장번호와 같은 번호입니다: ' + t; return; }
+      var used = PW.krTrackingUsed(t, o.id); if (used) { bad = bad || '다른 주문(' + used + ')에 이미 있는 운송장번호입니다: ' + t; return; }
+      out.push(t);
+    });
+    if (bad) return { ok: false, why: bad };
+    var before = (o.subTrackings || []).join(', '); if (before === out.join(', ')) return { ok: true, same: true };
+    o.subTrackings = out; log(o, actor || '관리자', '서브 운송장번호 ' + (before || '없음') + ' → ' + (out.join(', ') || '없음')); PW.save(); return { ok: true };
   };
   PW.shipOut = function (orderId, actor) {
     var o = PW.order(orderId);
@@ -435,40 +646,112 @@
   };
 
   /* ================= 합배송·분할 ================= */
-  var MERGEABLE = ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED', 'ERR_IN'];
+  var MERGEABLE = ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED', 'ERR_IN'];   // 나눔, 그리고 관리자가 강제(opt.force)로 묶을 때의 범위
+  PW.MERGE_STATES = ['REQ', 'IN_PROG'];   // 묶음(합배송)은 접수신청·입고처리중 주문끼리만(아름 실측: 입고완료 뒤에는 묶음 불가)
   /* 묶음: 같은 회원·같은 센터·같은 운송방식 주문 여러 개 → 새 주문 1개 */
-  PW.mergeOrders = function (ids, actor) {
-    var list = ids.map(PW.order).filter(Boolean);
+  /* 받는 사람(이름·전화·주소·통관부호)과 받을 곳(dest 종류·센터·입고예약)이 모두 같은지 */
+  function rcvKey(o) { var r = o.receiver || {}; return [r.nameKo, PW.norm(r.phone), r.zip, r.addr, r.pccc, r.bizNo].map(function (x) { return String(x == null ? '' : x).trim(); }).join('|'); }
+  function destKey(o) { var d = o.dest; if (!d || !d.type || d.type === 'HOME') return 'HOME'; return [d.type, d.centerName, d.bookingDate, d.bookingNo].map(function (x) { return String(x == null ? '' : x).trim(); }).join('|'); }
+  PW.sameDelivery = function (list) { return list.every(function (o) { return rcvKey(o) === rcvKey(list[0]) && destKey(o) === destKey(list[0]); }); };
+  /* opt.receiverFrom: 받는 사람·받을 곳이 서로 다를 때 어느 주문 것을 쓸지(관리자가 고름). 없으면 다른 주문끼리는 묶지 않는다 */
+  PW.mergeOrders = function (ids, actor, opt) {
+    var list = ids.map(PW.order).filter(Boolean); opt = opt || {};
     if (list.length < 2) return { ok: false, why: '두 건 이상 골라 주십시오' };
     var a = list[0];
     if (list.some(function (o) { return o.memberId !== a.memberId || o.centerId !== a.centerId || o.methodId !== a.methodId; })) return { ok: false, why: '같은 회원·센터·운송방식만 묶을 수 있습니다' };
-    if (list.some(function (o) { return MERGEABLE.indexOf(o.status) < 0 || o.charges.length; })) return { ok: false, why: '입고완료까지의 주문(비용 청구 전)만 묶을 수 있습니다' };
+    if (list.some(function (o) { return o.charges.length; }) || list.some(function (o) { return MERGEABLE.indexOf(o.status) < 0; })) return { ok: false, why: '원본 주문정보가 묶음 가능한 상태가 아닙니다 (비용 청구 전, 입고완료까지의 주문만)' };
+    if (!opt.force && list.some(function (o) { return PW.MERGE_STATES.indexOf(o.status) < 0; })) return { ok: false, why: '원본 주문정보가 묶음 가능한 상태가 아닙니다. 접수신청·입고처리중 주문끼리만 묶을 수 있습니다' };
+    var from = opt.receiverFrom ? list.filter(function (o) { return o.id === opt.receiverFrom; })[0] : null;
+    if (!PW.sameDelivery(list) && !from) return { ok: false, why: '받는 사람 또는 받을 곳이 다른 주문은 묶을 수 없습니다' };
+    from = from || a;
     var items = []; list.forEach(function (o) { items = items.concat(clone(o.items)); });
-    var id = PW.createOrder({ type: a.type, memberId: a.memberId, centerId: a.centerId, methodId: a.methodId, receiver: clone(a.receiver), items: items,
-      addons: clone(a.addons), centerMemo: list.map(function (o) { return o.centerMemo; }).filter(Boolean).join(' / '), autoPay: a.autoPay, actor: actor || '관리자' }, true);
-    var n = PW.order(id); n.prevOrderIds = ids.slice(); n.rack = a.rack;
+    var id = PW.createOrder({ type: a.type, memberId: a.memberId, centerId: a.centerId, methodId: a.methodId, receiver: clone(from.receiver), items: items, dest: from.dest ? clone(from.dest) : null, noStockSync: true,
+      addons: unionAddons(list), centerMemo: list.map(function (o) { return o.centerMemo; }).filter(Boolean).join(' / '), autoPay: a.autoPay, actor: actor || '관리자' }, true);
+    var n = PW.order(id); n.prevOrderIds = ids.slice(); n.rack = from.rack || a.rack;
+    var tax = (from.taxInvoice && from.taxInvoice.req ? from : list.filter(function (o) { return o.taxInvoice && o.taxInvoice.req; })[0] || from).taxInvoice;
+    if (tax) n.taxInvoice = clone(tax);
+    var cus = from.customs || (list.filter(function (o) { return o.customs; })[0] || {}).customs; if (cus) n.customs = clone(cus);
+    if (from.customsType) n.customsType = from.customsType;
+    carryOver(list, n, from);
     var all = n.items.every(function (x) { return x.state === 'ARRIVED'; }), some = n.items.some(function (x) { return x.state === 'ARRIVED'; });
     n.status = all ? 'IN_DONE' : some ? 'IN_PROG' : 'REQ';
-    log(n, actor || '관리자', '묶음: ' + ids.join(', ') + ' → ' + id);
+    log(n, actor || '관리자', '주문신청(묶음신청) / 원본 주문번호 : ' + ids.join(', ') + ' / 묶음 주문번호 : ' + id + ' / 운송장번호 : ' + (n.krTracking || '없음'));
     PW.db.packages.forEach(function (p) { if (ids.indexOf(p.orderId) >= 0) p.orderId = id; });
     PW.db.orders = PW.db.orders.filter(function (o) { return ids.indexOf(o.id) < 0; });
     PW.db.merged = (PW.db.merged || []).concat(list.map(function (o) { o.mergedInto = id; return o; }));
     PW.save(); return { ok: true, id: id };
   };
-  /* 나눔: 한 주문의 일부 상품을 새 주문으로 */
+  /* 묶은 주문의 부가서비스는 합집합(아름). 수량이 있는 항목은 더한다 */
+  function unionAddons(list) {
+    var out = [];
+    list.forEach(function (o) { (o.addons || []).forEach(function (x) {
+      var code = x.code || x, hit = out.filter(function (y) { return y.code === code; })[0];
+      if (!hit) out.push(typeof x === 'object' ? clone(x) : { code: code }); else if (x.qty) hit.qty = (+hit.qty || 0) + (+x.qty || 0);
+    }); });
+    return out;
+  }
+  /* 묶을 때 옛 주문에 달려 있던 것을 새 주문으로: 주문 문의·알림·노데이터 연결·화물 운송장·서브 운송장·사진·관리자 메모·박스 수.
+     대표 운송장은 새 주문에 새로 배정된 번호를 쓰고(아름: 묶으면 새 운송장), 배정이 없을 때만 받는 사람을 따온 주문(from)의 번호를 이어 쓴다 */
+  function carryOver(list, n, from) {
+    var ids = list.map(function (o) { return o.id; }), db = PW.db;
+    function uniq(arr) { var seen = {}; return arr.filter(function (x) { var k = PW.norm(x && x.no ? x.no : x); if (!k || seen[k]) return false; seen[k] = 1; return true; }); }
+    db.chats.forEach(function (c) { if (ids.indexOf(c.orderId) >= 0) { c.prevOrderId = c.prevOrderId || c.orderId; c.orderId = n.id; } });
+    (db.notices || []).forEach(function (x) { if (ids.indexOf(x.orderId) >= 0) { x.prevOrderId = x.prevOrderId || x.orderId; x.orderId = n.id; } });
+    db.nodata.forEach(function (x) { if (ids.indexOf(x.orderId) >= 0) x.orderId = n.id; if (x.claim && ids.indexOf(x.claim.orderId) >= 0) x.claim.orderId = n.id; });
+    var keepKr = from.krTracking ? from : list.filter(function (o) { return o.krTracking; })[0];
+    if (keepKr && !n.krTracking) { n.krTracking = keepKr.krTracking; n.krCarrier = keepKr.krCarrier || n.krCarrier || ''; if (keepKr.ivcBandNo != null) n.ivcBandNo = keepKr.ivcBandNo; }
+    var subs = [], cargo = [], photos = [], memos = [], fare = 0, date = '', car = '', boxes = 0;
+    list.forEach(function (o) {
+      subs = subs.concat(o.subTrackings || []); cargo = cargo.concat(o.cargoTrackings || []); photos = photos.concat(o.photos || []);
+      if (o.adminMemo) memos.push(o.adminMemo); fare += +o.cargoFare || 0; if (o.cargoDate && o.cargoDate > date) date = o.cargoDate; car = car || o.cargoCarrier || ''; boxes += +o.boxCount || 0;
+    });
+    n.subTrackings = uniq(subs).filter(function (x) { return PW.norm(x && x.no ? x.no : x) !== PW.norm(n.krTracking); });
+    if (cargo.length) { n.cargoTrackings = uniq(cargo); n.cargoCarrier = car; n.cargoFare = fare; n.cargoDate = date; }
+    if (photos.length) n.photos = photos;
+    if (memos.length) n.adminMemo = memos.filter(function (x, i) { return memos.indexOf(x) === i; }).join(' / ');
+    if (list.some(function (o) { return +o.boxCount > 0; })) n.boxCount = Math.max(boxes, n.subTrackings.length + 1);
+    if (list.some(function (o) { return o.customerMemo; })) n.customerMemo = list.map(function (o) { return o.customerMemo; }).filter(Boolean).join(' / ');
+  }
+  /* 나눔: 한 주문의 일부 상품을 새 주문으로.
+     itemIdxs: 줄 번호 배열 [0, 2] 또는 수량 일부 나눔 [{idx: 0, qty: 3}] (섞어 써도 됨. qty 가 그 줄 수량보다 작으면 그 줄을 둘로 쪼갬).
+     쪼갠 줄은 송장번호·입고 상태(입고일·무게·랙)를 함께 복사하고, 아직 안 온 송장이면 입고스캔 한 번에 두 주문의 줄이 같이 입고 처리된다 */
   PW.splitOrder = function (orderId, itemIdxs, actor) {
     var o = PW.order(orderId);
     if (!o || MERGEABLE.indexOf(o.status) < 0 || o.charges.length) return { ok: false, why: '입고완료까지의 주문(비용 청구 전)만 나눌 수 있습니다' };
-    if (!itemIdxs.length || itemIdxs.length >= o.items.length) return { ok: false, why: '일부 상품만 골라 주십시오' };
-    var moved = o.items.filter(function (_, i) { return itemIdxs.indexOf(i) >= 0; });
-    o.items = o.items.filter(function (_, i) { return itemIdxs.indexOf(i) < 0; });
-    var id = PW.createOrder({ type: o.type, memberId: o.memberId, centerId: o.centerId, methodId: o.methodId, receiver: clone(o.receiver), items: moved, addons: clone(o.addons), autoPay: o.autoPay, actor: actor || '관리자' }, true);
+    var want = {}, order = [], bad = '';
+    (itemIdxs || []).forEach(function (x) {
+      var idx = x && typeof x === 'object' ? +x.idx : +x, it = o.items[idx]; if (!it) { bad = bad || '상품 없음'; return; }
+      var full = Math.max(1, Math.floor(+it.qty || 1)), q = x && typeof x === 'object' && x.qty != null && x.qty !== '' ? Math.floor(+x.qty) : full;
+      if (!(q > 0)) { bad = bad || '나눌 수량을 적어 주십시오'; return; }
+      if (want[idx] == null) { want[idx] = 0; order.push(idx); } want[idx] += q;
+      if (want[idx] > full) bad = bad || (it.name || it.nameEn || '상품') + ' 수량은 ' + full + '개입니다 (나눌 수량 ' + want[idx] + '개)';
+    });
+    if (bad) return { ok: false, why: bad };
+    var wholeN = order.filter(function (i) { return want[i] >= Math.max(1, Math.floor(+o.items[i].qty || 1)); }).length;
+    if (!order.length || wholeN >= o.items.length) return { ok: false, why: '일부 상품만 골라 주십시오' };
+    var moved = [], movedWhole = [];
+    order.forEach(function (i) {
+      var it = o.items[i], full = Math.max(1, Math.floor(+it.qty || 1));
+      if (want[i] >= full) { moved.push(it); movedWhole.push(it); return; }
+      var c = clone(it); c.qty = want[i]; c.log = []; c.splitFrom = o.id; delete c.nodataId; it.qty = full - want[i]; moved.push(c);   // 송장·입고 상태는 그대로 복사
+      (it.log = it.log || []).push({ at: PW.now(), actor: actor || '관리자', text: '나눔: 수량 ' + full + ' → ' + it.qty + ' (' + want[i] + '개 분리)' });
+    });
+    o.items = o.items.filter(function (it) { return movedWhole.indexOf(it) < 0; });
+    var id = PW.createOrder({ type: o.type, memberId: o.memberId, centerId: o.centerId, methodId: o.methodId, receiver: clone(o.receiver), items: moved, addons: clone(o.addons), autoPay: o.autoPay, dest: o.dest ? clone(o.dest) : null, noStockSync: true, actor: actor || '관리자' }, true);
     var n = PW.order(id); n.prevOrderIds = [o.id];
-    [o, n].forEach(function (x) {
+    if (o.customs) n.customs = clone(o.customs); if (o.customsType) n.customsType = o.customsType;
+    if (o.taxInvoice) n.taxInvoice = clone(o.taxInvoice);
+    if (o.status === 'TEMP') n.status = 'TEMP';
+    else [o, n].forEach(function (x) {
+      if (x.items.some(function (i) { return i.state === 'ERR'; })) { x.status = 'ERR_IN'; return; }
       var all = x.items.every(function (i) { return i.state === 'ARRIVED'; }), some = x.items.some(function (i) { return i.state === 'ARRIVED'; });
       x.status = all ? 'IN_DONE' : some ? 'IN_PROG' : 'REQ';
     });
-    moved.forEach(function (it) { PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(it.tracking)) p.orderId = id; }); });
+    movedWhole.forEach(function (it) { // 통째로 옮긴 줄: 대표 송장 + 서브 송장 화물, 노데이터 연결
+      var trks = [it.tracking].concat(it.subTrackings || []).filter(Boolean).map(PW.norm);
+      PW.db.packages.forEach(function (p) { if (p.orderId === o.id && trks.indexOf(PW.norm(p.tracking)) >= 0) p.orderId = id; });
+      PW.db.nodata.forEach(function (x) { if (x.orderId === o.id && (x.id === it.nodataId || trks.indexOf(PW.norm(x.tracking)) >= 0)) x.orderId = id; });
+    });
     log(o, actor || '관리자', '나눔: 상품 ' + moved.length + '줄 → ' + id); log(n, actor || '관리자', '나눔: ' + o.id + ' 에서 분리');
     PW.save(); return { ok: true, id: id };
   };
@@ -476,7 +759,8 @@
   /* ================= 주문 문의 ================= */
   PW.addChat = function (orderId, from, text) {
     var o = PW.order(orderId); if (!o || !text) return;
-    PW.db.chats.push({ id: uid('q'), at: PW.now(), orderId: orderId, memberId: o.memberId, from: from, text: text, read: false }); PW.save();
+    PW.db.seq.chat = (PW.db.seq.chat || 0) + 1;
+    PW.db.chats.push({ id: uid('q'), no: PW.db.seq.chat, at: PW.now(), orderId: orderId, memberId: o.memberId, from: from, text: text, read: false }); PW.save();
   };
   PW.chats = function (orderId) { return PW.db.chats.filter(function (c) { return c.orderId === orderId; }); };
 
@@ -587,11 +871,13 @@
 
   PW.load();
   /* 확장 파일이 쓰는 안쪽 함수 */
-  PW._ = { uid: uid, log: log, ledger: ledger, receive: receive, refreshFees: refreshFees, notify: notify, ago: ago, clone: clone, linkNodata: linkNodata };
+  PW._ = { uid: uid, log: log, ledger: ledger, receive: receive, refreshFees: refreshFees, notify: notify, ago: ago, clone: clone, linkNodata: linkNodata,
+    voidPayments: voidPayments, unlinkDeposit: unlinkDeposit, closeDeposit: closeDeposit };
   /* 확장 파일: 브라우저에서는 store.js 한 줄만 넣으면 아래 파일들이 차례로 따라 불린다(같은 폴더). node 에서는 따로 require */
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
     PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js"><\/script>'); });
+    document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

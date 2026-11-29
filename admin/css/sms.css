@@ -73,3 +73,7 @@ table.smstextw #stText{width:392px;height:100px}
 .smssteps{margin:0;padding-left:18px;line-height:1.8;color:#333}
 
 @media (max-width:1100px){.smsc,.smsview{grid-template-columns:1fr}}
+
+/* 알림톡(SMS) 관리: 제목 아래 '걸리는 때 · 걸림 여부' */
+.smstpl__when{margin-top:4px;font-size:11.5px;color:var(--mute);line-height:1.5}
+.smstpl__when .tag{margin-left:2px}

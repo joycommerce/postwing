@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 MSG="${1:-관리자 올림}"
-for f in admin/core.js admin/js/*.js admin/m/m.js shared/store*.js; do node --check "$f"; done
+for f in admin/core.js admin/js/*.js admin/m/m.js shared/*.js; do node --check "$f"; done
 D="${TEMP:-/tmp}/pw_ghp_$(date +%m%d%H%M%S)"
 git clone -q --depth 1 --branch gh-pages "$(git remote get-url origin)" "$D"
 mkdir -p "$D/admin/js" "$D/admin/css" "$D/admin/m" "$D/shared"
@@ -13,7 +13,7 @@ cp "$ROOT"/admin/index.html "$ROOT"/admin/core.js "$ROOT"/admin/admin.css "$ROOT
 cp "$ROOT"/admin/js/*.js "$D/admin/js/"
 cp "$ROOT"/admin/css/*.css "$D/admin/css/"
 cp "$ROOT"/admin/m/* "$D/admin/m/"
-cp "$ROOT"/shared/store*.js "$D/shared/"
+cp "$ROOT"/shared/*.js "$D/shared/"
 # 브라우저가 옛 파일을 기억하지 않게 주소에 시각을 붙임
 V="$(date +%m%d%H%M)"
 sed -i -E "s#(src|href)=\"((\.\./shared/|\.\./\.\./shared/|js/|core|admin|m\.)[^\"?]*\.(js|css))\"#\1=\"\2?v=$V\"#g" "$D/admin/index.html" "$D/admin/m/index.html"
