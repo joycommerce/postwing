@@ -13,13 +13,23 @@ function toast(msg, bad) {
 }
 const say = r => { if (r && r.ok === false) toast(r.why, true); return r && r.ok !== false; };
 const db = () => PW.db;
-const by = s => db().orders.filter(o => o.status === s);
+const by = s => PW.activeOrders().filter(o => o.status === s);
 const mname = o => { const m = PW.member(o.memberId) || {}; return `${esc(m.name)} <span class="muted mono">${esc(m.box)}</span>`; };
 const method = o => PW.METHODS[o.methodId]?.name || '';
 const tagCls = { TEMP: 'gray', REQ: '', IN_PROG: '', IN_DONE: '', PACK: '', PAY_WAIT: 'warn', PAID: 'ok', OUT_READY: 'ok', OUT_DONE: 'gray', EXTRA_WAIT: 'warn', EXTRA_PAID: 'gray',
   ERR_IN: 'bad', ERR_IGN: 'gray', NOT_ARRIVED: 'bad', HOLD: 'bad', CANCEL: 'gray', BUY_QUOTE: 'warn', BUY_PAY_WAIT: 'warn', BUY_PAID: 'ok', BUY_DONE: '', RET_REQ: 'warn', RET_PAY_WAIT: 'warn', RET_PAID: 'ok', RET_DONE: 'gray', REFUND_DONE: 'gray' };
 const stTag = s => `<span class="tag ${tagCls[s] ?? ''}">${esc(st(s))}</span>`;
 const addonText = o => (o.addons || []).map(a => { const m = PW.addon(a.code); return m ? m.name + (m.perQty && a.qty > 1 ? '×' + a.qty : '') : ''; }).filter(Boolean);
+
+/* 주문 상세의 덧붙는 줄: 직출고 서류·보류/취소 까닭 */
+function extraRows(o) {
+  const d = o.dest || {}, out = [];
+  const docs = [d.bookingNo && '입고예약번호 ' + d.bookingNo, d.pallet && '파렛트 ' + (d.pallet === true ? '작업' : d.pallet), d.labelReq && '라벨 ' + (d.labelReq === true ? '부착' : d.labelReq), d.docsInside && '동봉 서류 ' + d.docsInside, d.docsAttach && '부착 서류 ' + d.docsAttach, d.barcodeFile && '바코드 파일 ' + d.barcodeFile].filter(Boolean);
+  if (docs.length) out.push(`<dt>직출고 작업</dt><dd>${esc(docs.join(' · '))}</dd>`);
+  if (o.status === 'HOLD' && o.holdReason) out.push(`<dt>보류 까닭</dt><dd>${esc(o.holdReason)}</dd>`);
+  if (o.status === 'CANCEL' && o.cancelReason) out.push(`<dt>취소 까닭</dt><dd>${esc(o.cancelReason)}</dd>`);
+  return out.join('');
+}
 
 /* 주문 한 건에서 지금 할 다음 동작 (줄 단추 하나) */
 function nextAct(o) {
@@ -122,15 +132,17 @@ function viewOrders() {
     const m = PW.member(o.memberId) || {};
     return [o.id, m.name, m.box, o.receiver.nameKo, o.krTracking, ...o.items.flatMap(i => [i.tracking, i.name, i.nameEn])].some(v => norm(v).includes(q));
   };
-  const rows = d.orders.filter(o => inGroup(o) && (!ui.status || o.status === ui.status) && hit(o)).sort((a, b) => b.created.localeCompare(a.created));
+  const old = d.orders.filter(PW.isOld).length;
+  const rows = d.orders.filter(o => inGroup(o) && (!ui.status || o.status === ui.status) && hit(o) && (ui.old || q || !PW.isOld(o))).sort((a, b) => b.created.localeCompare(a.created));
   [...ui.sel].forEach(id => { if (!rows.some(o => o.id === id)) ui.sel.delete(id); });
   const unread = id => d.chats.filter(c => c.orderId === id && c.from === 'member' && !c.read).length;
   return `
   <div class="card">
-    <div class="tabs big">${groups.map(g => `<button data-g="${g}" class="${ui.group === g ? 'on' : ''}">${g}<em>${g === '전체' ? d.orders.length : d.orders.filter(o => PW.STATUS_TABLE[o.status].group === g).length}</em></button>`).join('')}</div>
-    ${codes.length ? `<div class="tabs">${codes.map(k => `<button data-s="${k}" class="${ui.status === k ? 'on' : ''}">${st(k)}<em>${by(k).length}</em></button>`).join('')}</div>` : ''}
+    <div class="tabs big">${groups.map(g => `<button data-g="${g}" class="${ui.group === g ? 'on' : ''}">${g}<em>${PW.activeOrders().filter(o => g === '전체' || PW.STATUS_TABLE[o.status].group === g).length}</em></button>`).join('')}</div>
+    ${codes.length ? `<div class="tabs">${codes.map(k => `<button data-s="${k}" class="${ui.status === k ? 'on' : ''}">${st(k)}<em>${PW.activeOrders().filter(o => o.status === k).length}</em></button>`).join('')}</div>` : ''}
     <div class="toolbar">
       <input type="search" id="oq" placeholder="주문번호·회원·사서함·송장·품목" value="${esc(ui.q)}">
+      ${old ? `<button class="btn sm sub" id="oldBtn">${ui.old ? '끝난 주문 숨기기' : `끝난 지 ${PW.HIDE_DAYS}일 넘은 주문 ${old}건 보기`}</button>` : ''}
       <button class="btn sub" id="newOrder">+ 신청서 대리 작성</button>
     </div>
     <div class="tablewrap"><table>
@@ -175,6 +187,7 @@ after.orders = () => {
   };
   $('#bulkMerge').onclick = () => { const r = PW.mergeOrders([...ui.sel], ME); if (say(r)) { ui.sel.clear(); toast(`묶음 → ${r.id}`); render(); openOrder(r.id); } };
   $('#newOrder').onclick = openNewOrder;
+  const ob = $('#oldBtn'); if (ob) ob.onclick = () => { ui.old = !ui.old; render(); };
 };
 
 /* ---------- 주문 상세 서랍 ---------- */
@@ -197,11 +210,13 @@ function openOrder(id, keep) {
     <div class="actions top">
       ${a ? (a.href ? `<a class="btn" href="${a.href}" data-close>${a.label}</a>` : a.act === 'open' ? '' : `<button class="btn" data-dact="${a.act}">${a.label}</button>`) : ''}
       <select id="dTo"><option value="">상태 바꾸기…</option>${T.next.map(k => `<option value="${k}">${st(k)}</option>`).join('')}<option value="!">그 밖의 상태로(강제)…</option></select>
+      ${o.status === 'ERR_IN' ? `<button class="btn" data-dact="errOk">오류 해결</button><button class="btn sub" data-dact="errIgn">그대로 진행</button>` : ''}
     </div>
     <dl class="dl">
       <dt>회원</dt><dd>${esc(m.name)} · <span class="mono">${esc(m.box)}</span> · 예치금 ${won(m.balance)} · ${o.autoPay ? '자동결제' : '수동결제'}</dd>
       <dt>운송</dt><dd>${esc(PW.center(o.centerId)?.name)} → ${esc(method(o))}${o.prevOrderIds.length ? ` · 이전 주문 ${o.prevOrderIds.join(', ')}` : ''}</dd>
       ${PW.destText(o) ? `<dt>받을 곳</dt><dd><b>${esc(PW.destText(o))}</b>${o.dest.memo ? ` <span class="muted">· ${esc(o.dest.memo)}</span>` : ''}</dd>` : ''}
+      ${extraRows(o)}
       <dt>수취인</dt><dd>${esc(r.nameKo)} ${r.nameEn ? `(${esc(r.nameEn)})` : ''} · ${esc(r.phone)}</dd>
       <dt>주소</dt><dd>${esc(r.zip)} ${esc(r.addr)}${r.memo ? ` <span class="muted">· ${esc(r.memo)}</span>` : ''}</dd>
       <dt>통관</dt><dd class="mono">${r.kind === 'biz' ? '사업자 ' + esc(r.bizNo) : esc(r.pccc) || '<span class="tag bad">통관부호 없음</span>'}</dd>
@@ -212,9 +227,9 @@ function openOrder(id, keep) {
 
     <h3>상품 ${PW.arrived(o)}/${o.items.length} 입고 <span class="muted">물품가 ¥${goods.toLocaleString()}</span></h3>
     <table><thead><tr><th></th><th>품목</th><th class="num">수량</th><th class="num">¥</th><th>중국 송장</th><th>입고</th></tr></thead>
-    <tbody>${o.items.map((i, x) => `<tr><td><input type="checkbox" data-item="${x}"></td><td>${esc(i.name)}<br><span class="muted">${esc(i.nameEn)} · ${esc(i.category)}</span></td><td class="num">${i.qty}</td><td class="num">${i.price}</td>
+    <tbody>${o.items.map((i, x) => `<tr><td><input type="checkbox" data-item="${x}"></td><td>${esc(i.name)}<br><span class="muted">${esc(i.nameEn)} · ${esc(i.category)}${i.barcode ? ' · 바코드 ' + esc(i.barcode) : ''}${i.sellerMsg ? ' · ' + esc(i.sellerMsg) : ''}</span></td><td class="num">${i.qty}</td><td class="num">${i.price}</td>
       <td class="mono">${esc(i.tracking) || '<span class="muted">없음</span>'}</td>
-      <td>${i.state === 'ARRIVED' ? `<span class="tag ok">입고</span> <span class="muted">${esc((i.arrivedAt || '').slice(5))}${i.inWeight ? ' · ' + i.inWeight + 'kg' : ''}</span>` : `<span class="tag ${i.state === 'ERR' ? 'bad' : 'gray'}">${PW.ITEM_STATE[i.state]}</span>`}</td></tr>`).join('')}</tbody></table>
+      <td>${i.state === 'ARRIVED' ? `<span class="tag ok">입고</span> <span class="muted">${esc((i.arrivedAt || '').slice(5))}${i.inWeight ? ' · ' + i.inWeight + 'kg' : ''}</span>` : `<span class="tag ${i.state === 'ERR' ? 'bad' : 'gray'}">${PW.ITEM_STATE[i.state]}</span>${i.errReason ? ` <span class="muted">${esc(i.errReason)}</span>` : ''}`}</td></tr>`).join('')}</tbody></table>
     <div class="actions"><button class="btn sm sub" data-dact="split">고른 상품 나눔(분할)</button><button class="btn sm sub" data-dact="itemErr">고른 상품 오류입고</button></div>
 
     ${o.status === 'BUY_QUOTE' ? `<h3>구매 견적</h3>
@@ -225,8 +240,8 @@ function openOrder(id, keep) {
     <h3>비용</h3>
     ${o.charges.length ? `<table><tbody>${o.charges.map(c => `<tr><td>${PW.CHARGE_TYPE[c.type]}${c.calc ? `<br><span class="muted">실 ${c.calc.realW}kg · 부피 ${c.calc.volW}kg · 적용 ${c.calc.applyW}${c.calc.unit} · 박스 ${o.boxes.length}</span>` : ''}${c.lines.length ? `<br><span class="muted">${c.lines.map(l => esc(l.name) + ' ' + won(l.amount)).join(' · ')}</span>` : ''}${c.memo ? `<br><span class="muted">${esc(c.memo)}</span>` : ''}</td>
       <td class="num"><b>${won(c.amount)}</b></td>
-      <td>${c.state === 'PAID' ? `<span class="tag ok">결제</span> <span class="muted">${({ deposit: '예치금', bank: '무통장', card: '카드' })[c.method]} ${esc(c.paidAt.slice(5))}</span>` : `<span class="inline"><button class="btn sm" data-pay="bank" data-c="${c.id}">입금 확인</button>${m.balance >= c.amount ? `<button class="btn sm sub" data-pay="deposit" data-c="${c.id}">예치금 차감</button>` : ''}</span>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">청구한 비용 없음</p>'}
-    ${['OUT_DONE', 'OUT_READY', 'PAID', 'EXTRA_PAID'].includes(o.status) ? `<form class="form" id="extraForm"><label class="wide">추가비용 내용<input name="name" required placeholder="규격 외 화물, 관부가세 등"></label><label>금액(원)<input name="amount" type="number" required min="1"></label><button class="btn sub">추가비용 청구</button></form>` : ''}
+      <td>${c.state === 'PAID' ? `<span class="tag ok">결제</span> <span class="muted">${({ deposit: '예치금', bank: '무통장', card: '카드' })[c.method]} ${esc(c.paidAt.slice(5))}</span> <button class="btn sm sub" data-cpay="${c.id}">결제 취소</button>` : `<span class="inline"><button class="btn sm" data-pay="bank" data-c="${c.id}">입금 확인</button>${m.balance >= c.amount ? `<button class="btn sm sub" data-pay="deposit" data-c="${c.id}">예치금 차감</button>` : ''}<button class="btn sm sub" data-ccharge="${c.id}">청구 취소</button></span>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">청구한 비용 없음</p>'}
+    ${['IN_DONE', 'PACK', 'PAY_WAIT', 'OUT_DONE', 'OUT_READY', 'PAID', 'EXTRA_PAID', 'EXTRA_WAIT'].includes(o.status) ? `<form class="form" id="extraForm"><label class="wide">추가비용 내용<input name="name" required placeholder="규격 외 화물, 관부가세 등"></label><label>금액(원)<input name="amount" type="number" required min="1"></label><button class="btn sub">추가비용 청구</button></form>` : ''}
 
     ${o.krTracking || ['PAID', 'OUT_READY', 'OUT_DONE'].includes(o.status) ? `<h3>국내 운송장</h3><p>${o.krTracking ? `${esc(o.krCarrier)} <span class="mono">${esc(o.krTracking)}</span>${o.shippedAt ? ` <span class="muted">· 출고 ${esc(o.shippedAt)}</span>` : ''}` : '<span class="muted">아직 없음 — 출고 화면에서 넣습니다</span>'}</p>` : ''}
 
@@ -245,7 +260,8 @@ function openOrder(id, keep) {
   $$('[data-dact]', B).forEach(b => b.onclick = () => {
     const act = b.dataset.dact;
     if (act === 'split') { const r = PW.splitOrder(o.id, picked(), ME); if (say(r)) toast(`나눔 → ${r.id}`); return; }
-    if (act === 'itemErr') { const p = picked(); if (!p.length) return toast('상품을 골라 주십시오', true); p.forEach(i => (o.items[i].state = 'ERR')); PW.setStatus(o.id, 'ERR_IN', ME, { force: true, memo: '상품 ' + p.length + '줄' }); return toast('오류입고로 옮김'); }
+    if (act === 'itemErr') { const p = picked(); if (!p.length) return toast('상품을 골라 주십시오', true); const why = prompt('오류 내용 (파손 · 수량 부족 · 다른 상품 등)'); if (!why) return; p.forEach(i => PW.markError(o.id, i, { reason: why, worker: ME })); return toast('오류입고로 옮김'); }
+    if (act === 'errOk' || act === 'errIgn') { if (say(PW.resolveError(o.id, ME, '', act === 'errIgn'))) toast(act === 'errIgn' ? '오류를 두고 그대로 진행' : '오류 해결'); return; }
     doAct(o, act);
   });
   $('#dTo').onchange = e => {
@@ -254,6 +270,8 @@ function openOrder(id, keep) {
     if (to && say(PW.setStatus(o.id, to, ME, { force }))) toast(`${st(to)}(으)로 바꿈`);
   };
   $$('[data-pay]', B).forEach(b => b.onclick = () => { const r = PW.pay(o.id, { method: b.dataset.pay, chargeId: b.dataset.c, actor: ME }); if (say(r)) toast(`결제 ${won(r.amount)} 확인`); });
+  $$('[data-cpay]', B).forEach(b => b.onclick = () => { if (confirm('이 결제를 취소하고 금액을 회원 예치금으로 돌려줍니다.') && say(PW.cancelPay(o.id, b.dataset.cpay, ME))) toast('결제 취소 · 예치금으로 돌려줌'); });
+  $$('[data-ccharge]', B).forEach(b => b.onclick = () => { if (confirm('이 청구를 취소합니다.') && say(PW.cancelCharge(o.id, b.dataset.ccharge, ME))) toast('청구 취소'); });
   const ef = $('#extraForm'); if (ef) ef.onsubmit = e => { e.preventDefault(); PW.addCharge(o.id, { type: 'EXTRA', amount: +ef.amount.value, memo: ef.name.value, actor: ME }); toast('추가비용 청구'); };
   const bf = $('#buyForm'); if (bf) {
     const calc = () => { const g = +bf.goods.value * +bf.fx.value, fee = g * +bf.fee.value / 100, loc = +bf.local.value * +bf.fx.value; return { g, fee, loc, total: Math.round(g + fee + loc) }; };
@@ -381,7 +399,7 @@ after.pack = () => {
     const o = PW.order(card.dataset.pack), boxes = packDraft[o.id];
     const addons = () => $$('[data-ad]:checked', card).map(c => ({ code: c.dataset.ad, qty: +($(`[data-adq="${c.dataset.ad}"]`, card)?.value || 1) }));
     const upd = () => {
-      const f = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes, addons: addons() });
+      const f = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes, addons: addons(), extras: PW.codExtras(o) });
       boxes.forEach((b, i) => ($(`[data-vol="${i}"]`, card).textContent = PW.volWeight(b) ? PW.volWeight(b).toFixed(2) + 'kg' : ''));
       $('[data-sum]', card).innerHTML = `<dl class="dl tight"><dt>실무게</dt><dd>${f.realW}kg</dd><dt>부피무게</dt><dd>${f.volW}kg</dd><dt>적용</dt><dd><b>${f.applyW}${f.unit}</b></dd><dt>배송비</dt><dd>${won(f.ship)}</dd>
         ${f.lines.map(l => `<dt>${esc(l.name)}${l.qty > 1 ? ' ×' + l.qty : ''}</dt><dd>${won(l.amount)}</dd>`).join('')}</dl>
@@ -409,7 +427,7 @@ function viewPay() {
   const ML = { deposit: '예치금', bank: '무통장', card: '카드' };
   return `
   ${c.deposit.length ? `<div class="card"><h2>무통장 충전 신청 ${c.deposit.length}건 <span class="sub">통장에 들어온 것을 확인하고 누릅니다 · 확인하면 자동결제 주문이 바로 결제됩니다</span></h2>
-    <table><thead><tr><th>신청</th><th>회원</th><th>입금자명</th><th class="num">금액</th><th></th></tr></thead><tbody>${c.deposit.map(r => { const m = PW.member(r.memberId); return `<tr><td class="muted">${esc(r.at.slice(5))}</td><td>${esc(m.name)} <span class="muted mono">${esc(m.box)}</span></td><td>${esc(r.depositor)}</td><td class="num"><b>${won(r.amount)}</b></td><td><button class="btn sm" data-dep="${r.id}">입금 확인</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <table><thead><tr><th>신청</th><th>회원</th><th>입금자명</th><th class="num">금액</th><th></th></tr></thead><tbody>${c.deposit.map(r => { const m = PW.member(r.memberId); return `<tr><td class="muted">${esc(r.at.slice(5))}</td><td>${esc(m.name)} <span class="muted mono">${esc(m.box)}</span></td><td>${esc(r.depositor)}${(r.orderIds || []).length ? ` <span class="muted">→ ${r.orderIds.join(', ')} 결제</span>` : ''}</td><td class="num"><b>${won(r.amount)}</b></td><td><button class="btn sm" data-dep="${r.id}">입금 확인</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
   <div class="card"><h2>결제 대기 ${c.unpaid.length}건 ${c.unpaid.length ? `<span class="sub">${won(c.unpaid.reduce((s, o) => s + PW.due(o), 0))}</span>` : ''}</h2>
     ${c.unpaid.length ? `<div class="tablewrap"><table><thead><tr><th>주문번호</th><th>회원</th><th>비용</th><th class="num">금액</th><th class="num">예치금</th><th>기다린 날</th><th></th></tr></thead><tbody>${c.unpaid.map(o => {
       const m = PW.member(o.memberId), due = PW.due(o), ch = PW.openCharges(o), days = Math.floor((Date.now() - new Date(ch[0].created.replace(' ', 'T'))) / 864e5);

@@ -11,11 +11,11 @@ const L = {
   ko: { app: '포스트윙 작업자', worker: '작업자', in: '입고 스캔', inSub: '도착한 택배 송장을 찍습니다', pack: '포장·무게', packSub: '입고 끝난 주문', out: '출고 스캔', outSub: '결제 끝난 주문', rack: '랙 이동', rackSub: '보관 자리 바꾸기', nodata: '주인 모르는 화물', nodataSub: '주문을 못 찾은 택배',
     scanPh: '송장 바코드', cont: '찍자마자 저장(연속)', weight: '무게(kg)', cod: '착불비(¥)', rackL: '랙', boxNo: '운송장의 사서함', memo: '메모', photo: '실사 사진', save: '입고 저장', saved: '입고 저장', dup: '이미 입고된 송장입니다',
     found: '주문 찾음', notFound: '주문 없음 → 주인 모르는 화물', nth: '번째', allIn: '모두 도착 → 입고완료', today: '오늘 찍은 것', none: '없음', startPack: '포장 시작', items: '담을 상품', box: '박스', addBox: '+ 박스 추가', real: '실무게', vol: '부피무게', apply: '적용', fee: '배송비', total: '합계',
-    bill: '무게 저장 · 운임 청구', needW: '박스마다 실무게를 넣어 주십시오', needDim: '가로·세로·높이를 넣어 주십시오', needItems: '상품을 모두 담았는지 체크해 주십시오', billed: '운임 청구', outPh: '주문번호 또는 송장', krPh: '국내 운송장 바코드', toReady: '출고대기로', outDone: '출고대기', notPaid: '결제 전이라 출고할 수 없습니다', noOrder: '주문을 못 찾았습니다', waitOut: '출고 기다림', readyList: '출고대기', boxes: '박스', req: '요청', move: '옮기기', moved: '랙 옮김', camHint: '바코드를 네모 안에 맞춰 주십시오', camNo: '이 휴대폰은 카메라 스캔이 안 됩니다. 스캐너나 손 입력을 써 주십시오', offline: '오프라인', w: '가로', d: '세로', h: '높이', kg: 'kg', del: '빼기', member: '회원', wait: '기다림', order: '주문' },
+    bill: '무게 저장 · 운임 청구', needW: '박스마다 실무게를 넣어 주십시오', needDim: '가로·세로·높이를 넣어 주십시오', needItems: '상품을 모두 담았는지 체크해 주십시오', billed: '운임 청구', outPh: '주문번호 또는 송장', krPh: '국내 운송장 바코드', toReady: '출고대기로', outDone: '출고대기', notPaid: '결제 전이라 출고할 수 없습니다', noOrder: '주문을 못 찾았습니다', waitOut: '출고 기다림', readyList: '출고대기', boxes: '박스', req: '요청', move: '옮기기', moved: '랙 옮김', errL: '상품 상태', eOk: '정상', e1: '파손', e2: '수량 부족', e3: '다른 상품', e4: '기타 이상', errSaved: '오류 표시 → 관리자 확인', camHint: '바코드를 네모 안에 맞춰 주십시오', camNo: '이 휴대폰은 카메라 스캔이 안 됩니다. 스캐너나 손 입력을 써 주십시오', offline: '오프라인', w: '가로', d: '세로', h: '높이', kg: 'kg', del: '빼기', member: '회원', wait: '기다림', order: '주문' },
   zh: { app: 'POSTWING 仓库', worker: '操作员', in: '入库扫描', inSub: '扫描到货快递单号', pack: '打包·称重', packSub: '已入库订单', out: '出库扫描', outSub: '已付款订单', rack: '货架移动', rackSub: '更换存放位置', nodata: '无主包裹', nodataSub: '未找到订单的快递',
     scanPh: '快递单条码', cont: '扫描后立即保存(连续)', weight: '重量(kg)', cod: '到付(¥)', rackL: '货架', boxNo: '面单上的会员号', memo: '备注', photo: '实拍照片', save: '保存入库', saved: '已入库', dup: '该单号已入库',
     found: '找到订单', notFound: '无订单 → 无主包裹', nth: '件', allIn: '全部到齐 → 入库完成', today: '今日扫描', none: '无', startPack: '开始打包', items: '装箱商品', box: '箱', addBox: '+ 加箱', real: '实重', vol: '体积重', apply: '计费', fee: '运费', total: '合计',
-    bill: '保存重量 · 收取运费', needW: '请输入每箱实重', needDim: '请输入长宽高', needItems: '请确认商品已全部装箱', billed: '已收取运费', outPh: '订单号或单号', krPh: '韩国快递单条码', toReady: '转为待出库', outDone: '待出库', notPaid: '未付款，不能出库', noOrder: '未找到订单', waitOut: '等待出库', readyList: '待出库', boxes: '箱', req: '要求', move: '移动', moved: '已移动', camHint: '请将条码对准方框', camNo: '此手机不支持相机扫描，请使用扫码枪或手动输入', offline: '离线', w: '长', d: '宽', h: '高', kg: 'kg', del: '删除', member: '会员', wait: '等待', order: '订单' }
+    bill: '保存重量 · 收取运费', needW: '请输入每箱实重', needDim: '请输入长宽高', needItems: '请确认商品已全部装箱', billed: '已收取运费', outPh: '订单号或单号', krPh: '韩国快递单条码', toReady: '转为待出库', outDone: '待出库', notPaid: '未付款，不能出库', noOrder: '未找到订单', waitOut: '等待出库', readyList: '待出库', boxes: '箱', req: '要求', move: '移动', moved: '已移动', errL: '商品状态', eOk: '正常', e1: '破损', e2: '数量不足', e3: '货不对板', e4: '其他异常', errSaved: '已标记异常 → 管理员确认', camHint: '请将条码对准方框', camNo: '此手机不支持相机扫描，请使用扫码枪或手动输入', offline: '离线', w: '长', d: '宽', h: '高', kg: 'kg', del: '删除', member: '会员', wait: '等待', order: '订单' }
 };
 let lang = localStorage.getItem('pw_m_lang') || 'ko';
 const t = k => (L[lang][k] ?? L.ko[k] ?? k);
@@ -81,7 +81,7 @@ function draw() {
   net(); views[route.name](route.arg);
   window.scrollTo(0, 0);
 }
-const by = s => PW.db.orders.filter(o => o.status === s);
+const by = s => PW.activeOrders().filter(o => o.status === s);
 const mem = o => PW.member(o.memberId) || {};
 const todo = o => (o.addons || []).map(a => PW.addon(a.code)).filter(Boolean).map(a => a.name);
 PW.on(() => { if (['home', 'pack', 'nodata'].includes(route.name)) draw(); });
@@ -119,13 +119,13 @@ function vIn() {
         <label>${t('weight')}<input id="fW" type="number" inputmode="decimal" step="0.01"></label>
         <label>${t('cod')}<input id="fC" type="number" inputmode="decimal" step="0.1"></label>
         <label>${t('rackL')}<select id="fR">${rackOpts(S.rack || (hit && hit.order.rack))}</select></label>
-        ${hit ? '' : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label>`}
+        ${hit ? `<label>${t('errL')}<select id="fE"><option value="">${t('eOk')}</option>${['e1', 'e2', 'e3', 'e4'].map(k => `<option value="${L.ko[k]}">${t(k)}</option>`).join('')}</select></label>` : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label>`}
         <label class="wide">${t('memo')}<input id="fM"></label></div>
         <div class="photos" id="ph">${S.photos.map(x => `<img src="${x}" alt="">`).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="fP"></label></div>
         <button class="btn" id="fSave">${t('save')}</button></div>`;
   } else if (S.last) {
     const r = S.last;
-    res = r.kind === 'dup' ? `<div class="res bad"><p class="big">${t('dup')}</p><p class="sub mono">${esc(r.tracking)}</p></div>`
+    res = r.kind === 'dup' ? `<div class="res bad"><p class="big">${t('dup')}</p><p class="sub mono">${esc(r.tracking)}${r.package ? ' · ' + esc(r.package.at.slice(5)) + ' ' + esc(r.package.worker) : ''}</p></div>`
       : r.kind === 'order' ? `<div class="res ok"><p class="big">✓ ${esc(mem(r.order).box)} ${esc(mem(r.order).name)}</p><p class="sub">${esc(r.order.id)} · ${r.done ? t('allIn') : r.arrived + '/' + r.total}</p></div>`
       : `<div class="res warn"><p class="big">✓ ${t('notFound')}</p><p class="sub mono">${esc(r.tracking)}</p></div>`;
   }
@@ -145,7 +145,8 @@ function vIn() {
   };
   const onCode = raw => {
     const trk = String(raw).trim(); if (!trk) return;
-    if (PW.db.packages.some(x => norm(x.tracking) === norm(trk))) { S.last = { kind: 'dup', tracking: trk }; S.pending = null; beep(false); return vIn(); }
+    const dp = PW.db.packages.find(x => norm(x.tracking) === norm(trk));
+    if (dp) { S.last = { kind: 'dup', tracking: trk, package: dp }; S.pending = null; beep(false); return vIn(); }
     const hit = PW.findByTracking(trk);
     if (S.cont) return commit({ tracking: trk });
     S.pending = { tracking: trk, hit: hit && hit.order.status !== 'CANCEL' ? hit : null }; S.last = null; S.photos = []; beep(!!S.pending.hit); vIn();
@@ -155,7 +156,9 @@ function vIn() {
   if (p) {
     $('#fW').focus();
     $('#fP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.photos.push(d); } $('#ph').insertAdjacentHTML('afterbegin', S.photos.slice(-e.target.files.length).map(x => `<img src="${x}" alt="">`).join('')); };
-    $('#fSave').onclick = () => { S.rack = $('#fR').value; commit({ tracking: p.tracking, weight: $('#fW').value, cod: $('#fC').value, rack: S.rack, box: $('#fB') ? $('#fB').value : '', memo: $('#fM').value, photos: S.photos.slice() }); };
+    $('#fSave').onclick = () => { S.rack = $('#fR').value; const er = $('#fE') ? $('#fE').value : '', hitRef = p.hit, memoV = $('#fM').value, ph = S.photos.slice();
+      if (er && hitRef) setTimeout(() => { PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: ph, worker }); beep(false); flash(t('errSaved'), true); }, 0);
+      commit({ tracking: p.tracking, weight: $('#fW').value, cod: $('#fC').value, rack: S.rack, box: $('#fB') ? $('#fB').value : '', memo: $('#fM').value, photos: S.photos.slice() }); };
   }
 }
 
@@ -183,7 +186,7 @@ function vPackOne(id) {
       <div class="sum" id="sum"></div>
       <button class="btn" id="bill">${t('bill')}</button></div>`}`;
   if (o.status === 'IN_DONE') return ($('#start').onclick = () => { PW.startPack(id, worker); beep(true); vPackOne(id); });
-  const upd = () => { const f = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: D.boxes, addons: o.addons });
+  const upd = () => { const f = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: D.boxes, addons: o.addons, extras: PW.codExtras(o) });
     $('#sum').innerHTML = `<span>${t('real')}</span><b>${f.realW}kg</b><span>${t('vol')}</span><b>${f.volW}kg</b><span>${t('apply')}</span><b>${f.applyW}${f.unit}</b><span>${t('fee')}</span><b>${won(f.ship)}</b>${f.lines.map(l => `<span>${esc(l.name)}${l.qty > 1 ? ' ×' + l.qty : ''}</span><b>${won(l.amount)}</b>`).join('')}<span class="t">${won(f.total)}</span>`; };
   $$('[data-b]').forEach(i => i.oninput = () => { D.boxes[+i.dataset.b][i.dataset.k] = i.value; upd(); });
   $$('[data-i]').forEach(c => c.onchange = () => (D.checked[c.dataset.i] = c.checked));
