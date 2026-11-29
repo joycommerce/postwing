@@ -1,5 +1,7 @@
 .env
 *.log
 node_modules/
-기획/참고캡처/
-기획/참고분석/
+# 기획·경쟁사 분석은 공개 창고에 올리지 않음 (PC 에만)
+기획/
+tools/out/
+__pycache__/
