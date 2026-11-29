@@ -57,6 +57,20 @@ ul,ol{padding:0;list-style:none}
 .mnav{display:grid;padding:4px 32px 18px}
 .mnav a{padding:14px 0;text-decoration:none;font-weight:600;border-bottom:1px solid var(--line)}
 
+/* 윗메뉴 펼침 */
+.nav{gap:6px}
+.nav__item{position:relative}
+.nav__top{display:flex;align-items:center;gap:5px;padding:10px 12px;border-radius:var(--r-sm);text-decoration:none;color:var(--mute);font-weight:700}
+.nav__top .ph{font-size:12px;opacity:.6;transition:transform .2s}
+.nav__top[aria-current="page"],.nav__item:hover .nav__top,.nav__item:focus-within .nav__top{color:var(--ink)}
+.nav__item:hover .nav__top .ph,.nav__item:focus-within .nav__top .ph{transform:rotate(180deg)}
+.nav__sub{position:absolute;left:0;top:100%;min-width:210px;padding:8px;background:var(--ink);border-radius:var(--r-md);box-shadow:var(--shadow);display:grid;gap:2px;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .15s,visibility .15s;z-index:40}
+.nav__item:hover .nav__sub,.nav__item:focus-within .nav__sub{opacity:1;visibility:visible;transform:none}
+.nav .nav__sub a{display:block;padding:10px 14px;border-radius:8px;color:color-mix(in srgb,#fff 80%,transparent);font-size:15px;font-weight:600;white-space:nowrap;text-decoration:none}
+.nav .nav__sub a:hover,.nav .nav__sub a:focus-visible{background:color-mix(in srgb,#fff 14%,transparent);color:#fff}
+.mnav__group{font-size:13px;font-weight:800;color:var(--accent);padding:16px 0 4px}
+.mnav{max-height:calc(100dvh - 110px);overflow-y:auto}
+
 /* 단추 */
 .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:var(--accent);color:#fff;text-decoration:none;font:inherit;font-weight:700;font-size:16.5px;padding:15px 30px;border-radius:999px;border:0;cursor:pointer;transition:background .2s,transform .15s var(--ease)}
 .btn:hover{background:var(--accent-dk)}
@@ -232,6 +246,10 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .tile--b{grid-column:1 / span 6}
   .tile--c{grid-column:7 / span 6}
   .tile--d{grid-column:1 / span 12}
+}
+@media (max-width:1100px){
+  .nav,.top__act{display:none}
+  .menu{display:grid;place-items:center}
 }
 @media (max-width:900px){
   .nav,.top__act{display:none}

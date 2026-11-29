@@ -4,13 +4,9 @@
    자료는 전부 PW(shared/store.js)에서 읽고 씀. 이 파일은 화면 틀과 UI 도구만 맡음. */
 (function () {
   'use strict';
-  var NAV = [
-    ['guide', '이용안내', 'guide.html'],
-    ['rates', '요금', 'rates.html'],
-    ['apply', '배송대행 신청', 'apply.html'],
-    ['buy', '구매대행 신청', 'buy.html'],
-    ['help', '고객센터', 'help.html']
-  ];
+  /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
+  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 순서", "guide.html#delivery"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["구매대행 이용 순서", "guide.html#buy"], ["관세·부가세", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["교환·반품", "guide.html#return"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 신청", "bulk.html"], ["내 중국 창고 주소", "address.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"]]], ["rates", "요금", "rates.html", [["배송비 계산기", "rates.html"], ["부가서비스 요금", "rates.html#addons"]]], ["help", "고객센터", "help.html", [["자주 묻는 질문", "help.html#faq"], ["공지사항", "help.html#notice"], ["1:1 문의", "help.html#inquiry"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["신청 현황", "mypage.html"], ["결제하기", "pay.html"], ["예치금", "deposit.html"], ["주인 찾는 화물", "nodata.html"], ["알림함", "inbox.html"], ["회원정보", "member.html"]]]];
+  var GROUP = { bulk: 'apply', address: 'apply', track: 'help', pay: 'mypage', deposit: 'mypage', nodata: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
   /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
   var MY = [
     ['주문', [['mypage', '신청 현황', 'mypage.html'], ['pay', '결제하기', 'pay.html'], ['nodata', '주인 찾는 화물', 'nodata.html']]],
@@ -35,19 +31,24 @@
   }
   function header() {
     var me = PW.me();
-    var nav = NAV.map(function (n) { return '<a href="' + n[2] + '"' + (n[0] === page ? ' aria-current="page" style="color:var(--ink)"' : '') + '>' + n[1] + '</a>'; }).join('');
+    var cur = GROUP[page] || page;
+    var nav = NAV.map(function (n) {
+      return '<div class="nav__item"><a class="nav__top" href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : '') + '>' + n[1] + '<i class="ph ph-caret-down" aria-hidden="true"></i></a>' +
+        '<div class="nav__sub">' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('') + '</div></div>';
+    }).join('');
     var act;
     if (me) {
       var w = waitCount(me);
       act = '<div class="me"><span>' + esc(me.name) + ' <b>' + esc(me.box) + '</b></span>' +
         (w ? '<a class="me__badge" href="pay.html">결제대기 ' + w + '</a>' : '') +
         '<a href="deposit.html">예치금 <b>' + PW.won(me.balance) + '</b></a></div>' +
-        '<a class="link" href="mypage.html">마이페이지</a><a class="link" href="#" data-logout>로그아웃</a>';
+        '<a class="link" href="#" data-logout>로그아웃</a>';
     } else {
       act = '<a class="link" href="login.html">로그인</a><a class="btn btn--sm" href="join.html">회원가입</a>';
     }
-    var m = NAV.map(function (n) { return '<a href="' + n[2] + '">' + n[1] + '</a>'; }).join('') +
-      (me ? '<a href="mypage.html">마이페이지</a><a href="pay.html">결제하기</a><a href="deposit.html">예치금 ' + PW.won(me.balance) + '</a><a href="#" data-logout>로그아웃</a>' : '<a href="login.html">로그인</a><a href="join.html">회원가입</a>');
+    var m = NAV.map(function (n) {
+      return '<p class="mnav__group">' + n[1] + '</p>' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('');
+    }).join('') + (me ? '<a href="#" data-logout>로그아웃</a>' : '<p class="mnav__group">회원</p><a href="login.html">로그인</a><a href="join.html">회원가입</a>');
     return '<a class="skip" href="#main">본문으로 건너뛰기</a>' +
       '<div class="proto">시안입니다. 가짜 자료로 움직이며, 입력한 내용은 이 브라우저에만 저장됩니다.</div>' +
       '<header class="top"><div class="wrap top__in">' + LOGO +
