@@ -1,0 +1,4 @@
+name = "postwing-pccc"
+main = "pccc-worker.js"
+compatibility_date = "2026-11-01"
+# 인증키는 여기에 적지 않는다:  wrangler secret put UNIPASS_KEY
