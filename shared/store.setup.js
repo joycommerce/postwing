@@ -444,16 +444,25 @@
   /* 관리자용 기록: 고객 화면이 log.internal 줄을 빼야 함 */
   U._log_ = function (o, actor, text) { o.log = o.log || []; o.log.push({ at: PW.now(), actor: actor || '관리자', text: text, internal: true }); o.updated = PW.now(); };
   function ADMNAME() { try { return (root.ADM && root.ADM.ME) || '관리자'; } catch (e) { return '관리자'; } }
-  /* 랙에 넣기(처음이면 등록, 다른 랙에 있었으면 이동). target: {orderId} | {nodataId} | {tracking} */
+  /* 랙 지정 저장 = 입고 확정(아름 실측): 주문의 센터도착 상품을 입고완료로 넘긴다. target 에 tracking 이 함께 있으면 그 송장의 상품만 */
+  function confirmIn(e, target, code, actor) {
+    if (e.type !== 'order' || !PW.confirmInbound) return null;
+    var r = PW.confirmInbound(e.o.id, { tracking: (target && target.tracking) || '', rack: code }, actor || ADMNAME());
+    return r && r.ok !== false ? r : null;
+  }
+  /* 랙에 넣기(처음이면 등록, 다른 랙에 있었으면 이동). target: {orderId} | {nodataId} | {tracking} | {orderId, tracking}
+     주문에 센터도착(스캔만 된) 상품이 있으면 이 저장에서 입고완료가 된다 → 결과에 confirmed(입고완료된 상품 수)·done(주문이 입고완료인지) */
   PW.setRack = function (target, code, actor) {
     var e = resolve(target); if (!e) return fail('주문 또는 화물을 찾지 못했습니다');
     var rack = db().racks.filter(function (r) { return r.code === code; })[0];
     if (!rack) return fail('없는 랙입니다'); if (rack.use === false) return fail('사용을 중지한 랙입니다');
     var cid = e.type === 'order' ? e.o.centerId : e.n.centerId; if (cid && rack.centerId !== cid) return fail('다른 센터의 랙입니다');
-    var from = curRack(e); if (from === code) return { ok: true, same: true };
+    var from = curRack(e), cf;
+    if (from === code) { cf = confirmIn(e, target, code, actor); return { ok: true, same: true, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) }; }   // 같은 랙에 뒤늦게 온 상품을 넣는 경우
     var occ = PW.rackUse(code), selfId = e.type === 'order' ? e.o.id : e.n.id;
     if (occ.rows.some(function (r) { return (r.orderId || r.nodataId) !== selfId; })) return fail('이미 다른 화물이 들어 있는 랙입니다');
-    setOn(e, code); logFor(e, code, from, from ? '이동' : '등록', actor); PW.save(); return { ok: true, from: from, rack: code };
+    cf = confirmIn(e, target, '', actor);
+    setOn(e, code); logFor(e, code, from, from ? '이동' : '등록', actor); PW.save(); return { ok: true, from: from, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) };
   };
   PW.moveRack = function (target, toCode, actor) { return PW.setRack(target, toCode, actor); };
   /* 비우기. target: {rack:'A-001'} 그 칸 전부 | {orderId}|{nodataId}|{tracking} 그 화물만 */
@@ -475,12 +484,12 @@
   PW.assignRackAuto = function (key, size, actor) {
     var d = db(), e = resolve({ orderId: key }) || resolve({ tracking: key }) || resolve({ nodataId: key });
     if (!e) return fail('주문 또는 화물을 찾지 못했습니다');
-    var cur = curRack(e); if (cur) return { ok: true, rack: cur, already: true };
-    if (e.type === 'order' && !(e.o.items || []).some(function (i) { return i.state === 'ARRIVED' || i.state === 'PART'; }) && ['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_QUOTE', 'BUY_WAIT', 'BUY_DONE', 'CANCEL'].indexOf(e.o.status) >= 0) return fail('아직 입고되지 않은 주문입니다 (' + PW.STATUS(e.o.status) + ')');
+    var cur = curRack(e); if (cur) { var c0 = confirmIn(e, { tracking: e.type === 'order' && !PW.order(key) ? key : '' }, cur, actor); return { ok: true, rack: cur, already: true, confirmed: c0 ? c0.count : 0, done: !!(c0 && c0.done) }; }
+    if (e.type === 'order' && !(e.o.items || []).some(function (i) { return i.state === 'ARRIVED' || i.state === 'PART' || i.state === 'CENTER'; }) && ['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_QUOTE', 'BUY_WAIT', 'BUY_DONE', 'CANCEL'].indexOf(e.o.status) >= 0) return fail('아직 입고되지 않은 주문입니다 (' + PW.STATUS(e.o.status) + ')');
     var kind = e.type === 'order' ? '일반' : '노데이터', cid = e.type === 'order' ? e.o.centerId : e.n.centerId, occ = occMap();
     var rack = d.racks.filter(function (r) { return r.centerId === cid && r.kind === kind && r.use !== false && (!size || r.size === size) && !occ[r.code]; }).sort(function (a, b) { return nat(a.code, b.code); })[0];
     if (!rack) return fail('빈 ' + kind + ' 랙이 없습니다' + (size ? ' (크기 ' + size + ')' : ''));
-    var r = PW.setRack(e.type === 'order' ? { orderId: e.o.id } : { nodataId: e.n.id }, rack.code, actor); if (r.ok) r.auto = true; return r;
+    var r = PW.setRack(e.type === 'order' ? { orderId: e.o.id, tracking: PW.order(key) ? '' : key } : { nodataId: e.n.id }, rack.code, actor); if (r.ok) r.auto = true; return r;
   };
   /* 랙 묶음(코드 앞부분·구분·크기가 같은 칸들) */
   PW.rackGroups = function (centerId) {
@@ -537,11 +546,18 @@
     var d = db(), o = PW.order(key), n = PW.norm(key), p = !o && d.packages.filter(function (x) { return PW.norm(x.tracking) === n; })[0];
     if (!o && !p) return fail('주문 또는 화물을 찾지 못했습니다');
     var ord = o || (p.orderId && PW.order(p.orderId)) || null, kind = ord ? '일반' : '노데이터', cid = ord ? ord.centerId : p.centerId;
+    var trk = o ? '' : p.tracking, tn = PW.norm(trk);
+    // 이미 랙이 있는 주문에 뒤늦게 도착한(센터도착) 상품: 새 랙을 잡지 않고 같은 랙에 넣어 입고완료
+    if (ord && ord.rack && PW.confirmInbound && ord.items.some(function (i) { return i.state === 'CENTER' && (!tn || PW.norm(i.tracking) === tn || (i.subTrackings || []).some(function (s) { return PW.norm(s) === tn; })); })) {
+      var j = PW.setRack({ orderId: ord.id, tracking: trk }, ord.rack, actor); if (j && j.ok === false) return j;
+      d.packages.forEach(function (k) { if (k.orderId === ord.id && !k.rack && (!tn || PW.norm(k.tracking) === tn)) k.rack = ord.rack; });
+      PW.save(); return { ok: true, rack: ord.rack, joined: true, confirmed: j.confirmed || 0, done: !!j.done };
+    }
     var r = PW.freeRack(cid, size, kind); if (!r) return fail(kind + '용 빈 랙이 없습니다 (크기 ' + size + ')');
     var before = ord ? ord.rack : p.rack;
-    var x = PW.setRack(ord ? { orderId: ord.id } : { tracking: p.tracking }, r.code, actor); if (x && x.ok === false) return x;
+    var x = PW.setRack(ord ? { orderId: ord.id, tracking: trk } : { tracking: p.tracking }, r.code, actor); if (x && x.ok === false) return x;
     d.packages.forEach(function (k) { if (k === p || (ord && k.orderId === ord.id && (!k.rack || k.rack === before))) k.rack = r.code; });
-    PW.save(); return { ok: true, rack: r.code };
+    PW.save(); return { ok: true, rack: r.code, confirmed: (x && x.confirmed) || 0, done: !!(x && x.done) };
   };
   /* 작업자 모바일·화면용: 이 주문·화물이 들어갈 수 있는 랙(같은 센터·같은 구분·사용 중·비어 있음, 지금 있는 칸 포함) */
   PW.rackChoices = function (target, size) {

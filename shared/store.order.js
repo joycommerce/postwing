@@ -40,7 +40,7 @@
   /* 주문의 상품 입고 상태: 입고예정 / 부분입고 / 입고완료 */
   PW.wareState = function (o) {
     var l = live(o), n = l.filter(function (i) { return i.state === 'ARRIVED'; }).length;
-    var some = l.some(function (i) { return i.state === 'ARRIVED' || i.state === 'PART' || i.state === 'CENTER' || i.state === 'ERR'; });
+    var some = l.some(function (i) { return i.state === 'ARRIVED' || i.state === 'PART' || i.state === 'ERR'; });   // 센터도착(스캔만)은 아직 입고예정(아름 실측: 스캔 뒤에도 목록 입고상태 입고예정)
     return l.length && n === l.length ? '입고완료' : some ? '부분입고' : '입고예정';
   };
   var RECALC = ['REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED', 'ERR_IN', 'BUY_DONE', 'STOCK_REQ', 'STOCK_IN', 'STOCK_ERR'];
@@ -50,7 +50,7 @@
     var stock = o.type === 'stock';
     var err = o.items.some(function (i) { return i.state === 'ERR'; });
     var all = o.items.length && o.items.every(function (i) { return DONE_ITEM.indexOf(i.state) >= 0; });
-    var some = o.items.some(function (i) { return i.state !== 'WAIT'; });
+    var some = o.items.some(function (i) { return i.state !== 'WAIT' && i.state !== 'CENTER'; });   // 센터도착(스캔만)은 주문 상태를 움직이지 않음
     if (!stock && err && o.status === 'ERR_IN') return;   // 관리자가 오류입고로 옮겨 둔 주문은 오류 상품이 풀릴 때까지 그대로
     var to = stock ? (err ? 'STOCK_ERR' : all ? 'STOCK_IN' : 'STOCK_REQ')
       : (all ? 'IN_DONE' : some ? 'IN_PROG' : (o.status === 'BUY_DONE' || o.status === 'NOT_ARRIVED' ? o.status : 'REQ'));   // 오류입고는 상품 단위(아름) — 오류 상품이 있으면 입고처리중
@@ -372,7 +372,7 @@
   /* 그 상품 줄에 와야 하는 송장 전부(대표 + 서브) */
   PW.itemTrackings = function (it) { return [it.tracking].concat(it.subTrackings || []).filter(Boolean); };
   function afterArrive(o, it, actor) {
-    if (o.type !== 'stock') return;
+    if (o.type !== 'stock' || it.state !== 'ARRIVED') return;
     it.inAt = it.inAt || it.arrivedAt || PW.now(); if (it.remain == null) it.remain = +it.qty || 0;
     recalc(o, actor); PW.save();
   }
@@ -398,6 +398,10 @@
   /* 입고스캔(작업자·관리자 공용). 돌려주는 kind: 'order' | 'dup' | 'nodata' | 'error'(처리하지 않음 — {ok:false, code:'rack'|'center', why})
      · 랙을 함께 주면: 없는 랙·쓰지 않는 랙·다른 센터 랙·이미 다른 화물이 들어 있는 랙은 거부하고, 처음 넣는 랙은 PW.setRack 으로 넣어 랙 기록(등록)을 남긴다
      · q.centerId 가 주문 센터와 다르면 거부(q.force 면 그대로 진행) */
+  /* 아름 실측 입고 흐름: 스캔 = 상품 센터도착(주문 상태 그대로) → 랙 지정 저장 = 상품 입고완료, 모든 상품이 입고완료면 주문 입고완료.
+     · q.rack(랙 직접 지정) 또는 q.size('소'|'중'|'대' — 빈 랙 자동 배정)를 함께 주면 스캔 한 번에 랙 지정까지 하므로 입고완료까지 간다
+     · q.confirm:true 는 랙 없이 입고완료까지(랙을 쓰지 않는 센터·시험용)
+     · 결과: center:true = 센터도착만 됨(랙 지정 필요), done:true = 주문이 입고완료 */
   PW.scanInbound = function (q) {
     q = q || {};
     var hit = PW.findByTracking(q.tracking), live = hit && hit.order.status !== 'CANCEL' ? hit : null, actor = q.worker || '작업자', n = PW.norm(q.tracking), viaSet = false;
@@ -420,19 +424,53 @@
     if (live && (live.item.subTrackings || []).length) r = scanSub(q2, live);
     else {
       r = baseScan(q2);
-      if (r.kind === 'order') { itemLog(r.item, actor, '입고스캔 ' + r.item.tracking + (q.cod ? ' · 착불 ¥' + q.cod : '')); afterArrive(r.order, r.item, actor); r.done = r.order.status === 'IN_DONE' || r.order.status === 'STOCK_IN'; }
+      if (r.kind === 'order') { itemLog(r.item, actor, '입고스캔 ' + r.item.tracking + (q.cod ? ' · 착불 ¥' + q.cod : '') + (r.item.state === 'CENTER' ? ' · 센터도착' : '')); afterArrive(r.order, r.item, actor); }
     }
     if (viaSet && (r.kind === 'order' || r.kind === 'nodata')) {
-      var sr = PW.setRack(r.kind === 'order' ? { orderId: r.order.id } : { nodataId: r.nodata.id }, q.rack, actor);
+      var sr = PW.setRack(r.kind === 'order' ? { orderId: r.order.id, tracking: q.tracking } : { nodataId: r.nodata.id }, q.rack, actor);   // 랙을 넣는 순간 그 송장의 상품이 입고완료(PW.confirmInbound)
       if (sr && sr.ok !== false) {
         PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === n) p.rack = q.rack; });
         if (r.kind === 'order' && !r.item.rack) r.item.rack = q.rack;
       } else r.rackWhy = (sr && sr.why) || '랙을 지정하지 못했습니다';
       PW.save();
     }
-    if (r.kind === 'order') { syncTwins(r.item, actor); PW.save(); }
+    if (!q.rack && q.size && PW.rackBySize && (r.kind === 'nodata' || (r.kind === 'order' && r.item.state === 'CENTER'))) {   // 크기만 고름 → 빈 랙 자동 배정(+ 입고완료)
+      var bs = PW.rackBySize(q.tracking, q.size, actor);
+      if (bs && bs.ok !== false) r.rack = bs.rack; else r.rackWhy = (bs && bs.why) || '랙을 지정하지 못했습니다';
+    }
+    if (r.kind === 'order') {
+      syncTwins(r.item, actor); PW.save();
+      r.center = r.item.state === 'CENTER'; r.done = r.order.status === 'IN_DONE' || r.order.status === 'STOCK_IN'; r.arrived = PW.arrived(r.order);
+    }
     return r;
   };
+  /* 입고 확정(아름: 랙지정 저장) — 센터도착 상품을 입고완료로. 모든 상품이 입고완료면 주문이 입고완료(재고는 재고입고)가 되고 입고완료 알림이 이때 나간다.
+     opt: {tracking 그 송장의 상품만(없으면 주문의 센터도착 상품 전부), idx 상품 줄 번호, rack 넣은 랙} → {ok, count, done, status}
+     PW.setRack·PW.rackBySize·PW.assignRackAuto 가 랙을 넣을 때 스스로 부르므로 화면은 랙 함수만 부르면 된다 */
+  PW.confirmInbound = function (orderId, opt, actor) {
+    var o = PW.order(orderId); opt = opt || {}; actor = actor || '작업자';
+    if (!o) return fail('주문 없음');
+    var tn = PW.norm(opt.tracking || '');
+    var list = o.items.filter(function (it, k) {
+      if (it.state !== 'CENTER') return false;
+      if (opt.idx != null && opt.idx !== '' && +opt.idx !== k) return false;
+      return !tn || PW.itemTrackings(it).concat(it.ndTracking || []).some(function (t) { return PW.norm(t) === tn; });
+    });
+    if (!list.length) return { ok: true, count: 0, done: o.status === 'IN_DONE' || o.status === 'STOCK_IN', status: o.status };
+    list.forEach(function (it) {
+      it.state = 'ARRIVED'; it.arrivedAt = PW.now(); it.centerAt = it.centerAt || it.arrivedAt; if (opt.rack && !it.rack) it.rack = opt.rack;
+      if (o.type === 'stock') { it.inAt = it.inAt || it.arrivedAt; if (it.remain == null) it.remain = +it.qty || 0; }
+      itemLog(it, actor, '입고완료' + (opt.rack ? ' · 랙 ' + opt.rack : '') + ' (' + (it.tracking || '') + ')');
+    });
+    U().log(o, actor, '입고완료 ' + list.map(function (it) { return it.tracking || it.name || ''; }).join(', ') + (opt.rack ? ' · 랙 ' + opt.rack : ''));
+    if (o.status === 'TEMP') { var allT = o.items.every(function (i) { return DONE_ITEM.indexOf(i.state) >= 0; }); PW.setStatus(o.id, allT ? 'IN_DONE' : 'IN_PROG', actor, { system: true, noSave: true, notify: allT }); }
+    else recalc(o, actor);
+    list.forEach(function (it) { syncTwins(it, actor); });
+    PW.save();
+    return { ok: true, count: list.length, done: o.status === 'IN_DONE' || o.status === 'STOCK_IN', status: o.status };
+  };
+  /* 랙 지정을 기다리는(센터도착) 상품이 있는지 */
+  PW.needRack = function (o) { return !!o && (o.items || []).some(function (i) { return i.state === 'CENTER'; }); };
   /* 서브 송장이 있는 줄: 대표·서브 송장이 전부 도착해야 입고완료 */
   function scanSub(q, hit) {
     var db = PW.db, o = hit.order, it = hit.item, actor = q.worker || '작업자', n = PW.norm(q.tracking);
@@ -446,7 +484,7 @@
     var need = PW.itemTrackings(it), got = need.filter(function (t) { return it.arrivedSubs.some(function (a) { return PW.norm(a) === PW.norm(t); }); }).length, all = got >= need.length;
     itemLog(it, actor, '입고스캔 ' + rec.tracking + ' (' + got + '/' + need.length + ')' + (rec.cod ? ' · 착불 ¥' + rec.cod : ''));
     if (all) {
-      var keep = it.tracking; U().receive(o, it, rec, actor); it.tracking = keep; it.inWeight = Math.round(it.subWeight * 100) / 100; it.cod = it.subCod;
+      var keep = it.tracking; U().receive(o, it, rec, actor, !!(rec.rack || q.confirm)); it.tracking = keep; it.inWeight = Math.round(it.subWeight * 100) / 100; it.cod = it.subCod;
       if (o.type === 'stock') { it.inAt = it.inAt || it.arrivedAt; if (it.remain == null) it.remain = +it.qty || 0; recalc(o, actor); }
     } else {
       it.state = 'PART'; if (rec.rack) { it.rack = it.rack || rec.rack; if (!o.rack) o.rack = rec.rack; }
@@ -815,7 +853,7 @@
     var it = o.items, to;
     if (o.status === 'ERR_IN' && it.some(function (x) { return x.state === 'ERR'; })) return;
     if (it.length && it.every(function (x) { return x.state === 'ARRIVED' || x.state === 'DISCARD' || x.state === 'SOLDOUT'; }) && it.some(function (x) { return x.state === 'ARRIVED'; })) to = 'IN_DONE';
-    else if (it.some(function (x) { return x.state === 'ARRIVED' || x.state === 'PART' || x.state === 'CENTER' || x.state === 'ERR'; })) to = 'IN_PROG';
+    else if (it.some(function (x) { return x.state === 'ARRIVED' || x.state === 'PART' || x.state === 'ERR'; })) to = 'IN_PROG';   // 센터도착(스캔만)은 주문 상태를 움직이지 않음
     else to = o.status === 'TEMP' ? 'TEMP' : 'REQ';
     if (to !== o.status) PW.setStatus(o.id, to, actor, { force: true, system: true, noSave: true, notify: to === 'IN_DONE' });
   }
@@ -888,8 +926,7 @@
     if (o) {
       o.items.forEach(function (i) { if (PW.norm(i.tracking) === n || (i.subTrackings || []).some(function (s) { return PW.norm(s) === n; })) { i.state = 'WAIT'; i.arrivedAt = ''; i.inWeight = 0; i.cod = 0; i.rack = ''; i.arrivedSubs = []; } });
       U().log(o, actor || '관리자', '입고스캔 삭제 / 트래킹번호 : ' + p.tracking);
-      var some = o.items.some(function (i) { return i.state !== 'WAIT'; });
-      PW.setStatus(o.id, some ? 'IN_PROG' : 'REQ', actor || '관리자', { system: true, noSave: true, notify: false });
+      recalcIn(o, actor || '관리자');
     }
     db.orders.forEach(function (x) { // 나눔으로 같은 송장을 가진 다른 주문의 줄
       if (x === o || x.charges.length || ['REQ', 'IN_PROG', 'IN_DONE', 'ERR_IN'].indexOf(x.status) < 0) return;
