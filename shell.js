@@ -5,11 +5,11 @@
 (function () {
   'use strict';
   /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
-  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 순서", "guide.html#delivery"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["구매대행 이용 순서", "guide.html#buy"], ["관세·부가세", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["교환·반품", "guide.html#return"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 신청", "bulk.html"], ["내 중국 창고 주소", "address.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"]]], ["rates", "요금", "rates.html", [["배송비 계산기", "rates.html"], ["부가서비스 요금", "rates.html#addons"]]], ["help", "고객센터", "help.html", [["자주 묻는 질문", "help.html#faq"], ["공지사항", "help.html#notice"], ["1:1 문의", "help.html#inquiry"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["신청 현황", "mypage.html"], ["결제하기", "pay.html"], ["예치금", "deposit.html"], ["주인 찾는 화물", "nodata.html"], ["알림함", "inbox.html"], ["회원정보", "member.html"]]]];
+  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 순서", "guide.html#delivery"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["구매대행 이용 순서", "guide.html#buy"], ["관세·부가세", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["교환·반품", "guide.html#return"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 신청", "bulk.html"], ["내 중국 창고 주소", "address.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"]]], ["rates", "요금", "rates.html", [["배송비 계산기", "rates.html"], ["부가서비스 요금", "rates.html#addons"]]], ["help", "고객센터", "help.html", [["자주 묻는 질문", "help.html#faq"], ["공지사항", "help.html#notice"], ["1:1 문의", "help.html#inquiry"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["신청 현황", "mypage.html"], ["결제하기", "pay.html"], ["예치금", "deposit.html"], ["노데이터", "nodata.html"], ["알림함", "inbox.html"], ["회원정보", "member.html"]]]];
   var GROUP = { bulk: 'apply', address: 'apply', track: 'help', pay: 'mypage', deposit: 'mypage', nodata: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
   /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
   var MY = [
-    ['주문', [['mypage', '신청 현황', 'mypage.html'], ['pay', '결제하기', 'pay.html'], ['nodata', '주인 찾는 화물', 'nodata.html']]],
+    ['주문', [['mypage', '신청 현황', 'mypage.html'], ['pay', '결제하기', 'pay.html'], ['nodata', '노데이터', 'nodata.html']]],
     ['지갑', [['deposit', '예치금', 'deposit.html']]],
     ['내 정보', [['address', '내 중국 창고 주소', 'address.html'], ['addrbook', '받는 곳 주소록', 'addrbook.html'], ['inbox', '알림함', 'inbox.html'], ['member', '회원정보', 'member.html']]]
   ];
@@ -36,25 +36,27 @@
       return '<div class="nav__item"><a class="nav__top" href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : '') + '>' + n[1] + '<i class="ph ph-caret-down" aria-hidden="true"></i></a>' +
         '<div class="nav__sub">' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('') + '</div></div>';
     }).join('');
-    var act;
-    if (me) {
-      var w = waitCount(me);
-      act = '<div class="me"><span>' + esc(me.name) + ' <b>' + esc(me.box) + '</b></span>' +
-        (w ? '<a class="me__badge" href="pay.html">결제대기 ' + w + '</a>' : '') +
-        '<a href="deposit.html">예치금 <b>' + PW.won(me.balance) + '</b></a></div>' +
-        '<a class="link" href="#" data-logout>로그아웃</a>';
-    } else {
-      act = '<a class="link" href="login.html">로그인</a><a class="btn btn--sm" href="join.html">회원가입</a>';
-    }
+    var w = me ? waitCount(me) : 0;
     var m = NAV.map(function (n) {
       return '<p class="mnav__group">' + n[1] + '</p>' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('');
     }).join('') + (me ? '<a href="#" data-logout>로그아웃</a>' : '<p class="mnav__group">회원</p><a href="login.html">로그인</a><a href="join.html">회원가입</a>');
+    var title = (document.title.split('|')[0] || '').trim();
+    var grp = NAV.filter(function (n) { return n[0] === cur; })[0];
+    var util = me
+      ? '<span><b>' + esc(me.name) + '</b> ' + esc(me.box) + '</span>' +
+        (w ? '<a class="is-wait" href="pay.html">결제대기 <b>' + w + '</b></a>' : '') +
+        '<a href="deposit.html">예치금 <b>' + PW.won(me.balance) + '</b></a>' +
+        '<a class="util__hide" href="inbox.html">알림함</a><a class="util__hide" href="address.html">내 중국 창고 주소</a><a href="#" data-logout>로그아웃</a>'
+      : '<a href="track.html">배송 조회</a><a href="login.html">로그인</a><a href="join.html">회원가입</a>';
     return '<a class="skip" href="#main">본문으로 건너뛰기</a>' +
-      '<div class="proto">시안입니다. 가짜 자료로 움직이며, 입력한 내용은 이 브라우저에만 저장됩니다.</div>' +
+      '<div class="util"><div class="wrap util__in"><span class="util__note"><i class="ph ph-flask" aria-hidden="true"></i>시안: 가짜 자료로 움직입니다</span><div class="util__list">' + util + '</div></div></div>' +
       '<header class="top"><div class="wrap top__in">' + LOGO +
-      '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav><div class="top__act">' + act + '</div>' +
+      '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav>' +
       '<button class="menu" aria-expanded="false" aria-controls="mnav"><i class="ph ph-list" aria-hidden="true"></i><span class="sr">메뉴</span></button></div>' +
-      '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>';
+      '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>' +
+      '<div class="band"><div class="wrap band__in"><a href="index.html" aria-label="처음으로"><i class="ph ph-house" aria-hidden="true"></i></a>' +
+      (grp ? '<a href="' + grp[2] + '">' + grp[1] + '</a>' : '') + '<span>' + esc(title) + '</span></div></div>' +
+      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>신청</a><a href="track.html">배송<br>조회</a></nav>';
   }
   function footer() {
     return '<footer class="foot"><div class="wrap foot__in"><p class="foot__brand">POSTWING 포스트윙</p>' +
@@ -105,12 +107,16 @@
       var me = PW.me(); if (me) return me;
       location.replace('login.html?next=' + encodeURIComponent(here + location.search)); return null;
     },
-    refreshHeader: function () { var h = $('header.top'); if (h) { var tmp = document.createElement('div'); tmp.innerHTML = header(); h.replaceWith($('header.top', tmp)); bindHeader(); } }
+    refreshHeader: function () { var tmp = document.createElement('div'); tmp.innerHTML = header(); ['.util', 'header.top'].forEach(function (q) { var o = $(q), n = $(q, tmp); if (o && n) o.replaceWith(n); }); bindHeader(); }
   };
 
   function bindHeader() {
     var b = $('.menu'), mnav = $('#mnav');
     if (b) b.addEventListener('click', function () { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); mnav.hidden = !open; $('i', b).className = open ? 'ph ph-x' : 'ph ph-list'; });
+    $$('.nav__item').forEach(function (it) {
+      it.addEventListener('click', function (e) { if (e.target.closest('.nav__sub a')) { it.classList.add('is-shut'); if (document.activeElement) document.activeElement.blur(); } });
+      it.addEventListener('mouseleave', function () { it.classList.remove('is-shut'); });
+    });
     $$('[data-logout]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); PW.logout(); location.href = 'index.html'; }); });
   }
 

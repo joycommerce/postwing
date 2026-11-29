@@ -290,3 +290,7 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   html{scroll-behavior:auto}
   .tile--photo img{transition:none}
 }
+
+.nav__item.is-shut .nav__sub{opacity:0!important;visibility:hidden!important}
+
+.nav__item:nth-last-child(-n+2) .nav__sub{left:auto;right:0}

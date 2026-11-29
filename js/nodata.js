@@ -1,4 +1,4 @@
-/* 주인 찾는 화물: 목록(송장 뒤 4자리만) · 송장 전체로 찾기 · 내 화물입니다 신청 */
+/* 노데이터: 목록(송장 뒤 4자리만) · 송장 전체로 찾기 · 내 화물입니다 신청 */
 (function () {
   'use strict';
   var me0 = PW.me(); if (!me0) return;
@@ -28,7 +28,7 @@
     UI.$('#mine').innerHTML = mineAll.length ? table(mineAll.map(function (n) { return card(n, n.claim && !n.memberId ? '<span class="chip chip--go">내 화물 신청함, 확인 중</span>' : mineChip(n)); })) : '';
     UI.$('#openCount').textContent = open.length ? open.length + '건' : '';
     UI.$('#open').innerHTML = !open.length
-      ? '<div class="empty"><b>주인을 찾는 화물이 없습니다</b>송장번호가 맞지 않는 화물이 센터에 도착하면 이곳에 나타납니다.</div>'
+      ? '<div class="empty"><b>노데이터 화물이 없습니다</b>송장번호가 맞지 않는 화물이 센터에 도착하면 이곳에 나타납니다.</div>'
       : table(open.map(function (n) { return card(n, n.claim ? '<span class="chip chip--mute">다른 신청 확인 중</span>' : '<span class="chip chip--wait">주인 찾는 중</span>'); }));
   }
 
