@@ -1,0 +1,47 @@
+/* 개발관리 — 개발보드 · 시스템 현황 */
+.dtools{margin-left:auto;display:flex;gap:5px}
+.dnote{color:var(--mute);font-size:12px;margin:-4px 0 10px}
+.dboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.dcol{background:#E9ECF1;border-top:3px solid #9AA3B5;min-height:320px;padding-bottom:8px}
+.dcol--idea{border-top-color:#8E7CC3}
+.dcol--wait{border-top-color:#E0932B}
+.dcol--doing{border-top-color:var(--accent)}
+.dcol--done{border-top-color:var(--ok)}
+.dcol.over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--tint)}
+.dcol h3{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:9px 10px;color:#222}
+.dcol h3 b{background:#fff;border-radius:9px;padding:0 8px;font-size:12px;color:var(--mute)}
+.dplus{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;color:var(--mute);cursor:pointer;padding:0 4px}
+.dplus:hover{color:var(--accent)}
+.dcol__list{display:grid;gap:7px;padding:0 8px}
+.dempty{color:var(--mute);font-size:12px;text-align:center;padding:18px 0}
+.dcard{background:#fff;border:1px solid var(--line);border-radius:4px;padding:9px 10px 7px;cursor:grab;box-shadow:0 1px 1px rgba(12,35,87,.05)}
+.dcard:hover{border-color:var(--accent)}
+.dcard.drag{opacity:.4}
+.dcard__top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.dcard__date{color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+.dcard h4{font-size:13.5px;font-weight:700;line-height:1.4;color:#1B2333}
+.dcard p{margin-top:4px;color:#4A5368;font-size:12.5px;line-height:1.5;white-space:pre-line}
+.dcol--done .dcard h4{font-weight:600;color:#4A5368}
+.dcard__foot{display:flex;gap:4px;justify-content:flex-end;margin-top:6px}
+.dcard__foot button{border:1px solid var(--line);background:#fff;border-radius:3px;font-size:11px;padding:1px 7px;color:#555;cursor:pointer}
+.dcard__foot button:hover:not(:disabled){border-color:var(--accent);color:var(--accent-dk)}
+.dcard__foot button:disabled{opacity:.3;cursor:default}
+.dform{display:grid;gap:10px}
+.dform label{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.dform input,.dform textarea,.dform select{font-size:13.5px;color:#222;padding:6px 8px;width:100%}
+.dform__row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dsum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.dsum__box{background:#fff;border-left:4px solid #9AA3B5;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;color:#333;font-size:14px;font-weight:600}
+.dsum__box:hover{text-decoration:none;background:var(--tint)}
+.dsum__box b{font-size:22px;font-variant-numeric:tabular-nums}
+.dsum--idea{border-left-color:#8E7CC3}.dsum--wait{border-left-color:#E0932B}.dsum--doing{border-left-color:var(--accent)}.dsum--done{border-left-color:var(--ok)}
+.dgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;align-items:start}
+.dh{font-size:14px;font-weight:700;margin-bottom:6px}
+.dh small{font-weight:400;color:var(--mute);margin-left:6px}
+@media (max-width:900px){
+  .dboard{grid-template-columns:1fr}
+  .dcol{min-height:0}
+  .dsum{grid-template-columns:repeat(2,1fr)}
+  .dgrid{grid-template-columns:1fr}
+  .dtools{margin-left:0;flex-wrap:wrap}
+}

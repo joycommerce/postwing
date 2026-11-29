@@ -1,0 +1,173 @@
+/* 포스트윙 관리자 화면 — 개발관리 (포스트윙에만 있는 메뉴)
+   개발보드(아이디어 · 대기 · 개발 중 · 완료 카드) / 시스템 현황(연동 · 자료 · 화면 수)
+   카드는 주문 자료(pw_v2)와 따로 pw_devboard 에 둔다 — 주문 자료를 초기화해도 메모가 남게.
+   아래 SEED 는 개발 쪽이 올리는 카드다. 새 판에 카드가 늘면 처음 보는 것만 보드에 더해지고,
+   대표님이 옮기거나 고친 카드는 덮어쓰지 않는다. */
+(function () {
+  'use strict';
+  const { $, $$, esc, num, toast, opts } = ADM;
+  ADM.css('dev');
+  const MENU = '개발관리', KEY = 'pw_devboard';
+  const COLS = [['idea', '아이디어'], ['wait', '대기'], ['doing', '개발 중'], ['done', '완료']];
+  const AREAS = ['고객 화면', '관리자', '연동', '운영', '대표 결정'];
+  const AREA_TAG = { '고객 화면': 'ok', '관리자': 'gray', '연동': 'warn', '운영': 'gray', '대표 결정': 'bad' };
+
+  const SEED = [
+    /* 대기 */
+    ['s-unipass', 'wait', '연동', '통관고유부호 실제 검증 (관세청 유니패스)', '보류. 유니패스 사업자 계정이 없어 인증키를 못 받음. 지금은 형식(P+숫자 12자리)만 확인. 계정을 만들어 인증키가 나오면 준비해 둔 서버 코드에 넣고 연결.'],
+    ['s-github', 'wait', '운영', 'GitHub 를 postwing 조직으로 분리', '지금은 joycommerce 아래 저장소. 조직을 만들고 저장소를 옮긴 뒤 도메인 연결을 다시 확인.'],
+    ['s-bulk', 'wait', '고객 화면', '엑셀 대량 등록을 아름 양식으로', '26열 양식, 묶음번호로 주문 나누기, 줄별 수정 표. 지금은 임시저장 주문으로 만드는 데까지.'],
+    ['s-server', 'wait', '연동', '서버·DB 구축', '지금은 자료가 브라우저에만 저장되는 목업. 실제 운영에는 회원·주문을 담을 서버와 DB 가 필요.'],
+    ['s-pg', 'wait', '연동', '카드·가상계좌 결제 연동 (PG)', 'PG 사 계약 뒤 진행. 지금은 예치금·무통장 흐름만 동작.'],
+    ['s-alim', 'wait', '연동', '알림톡·문자 발송 연동', '발송 대행사 계약과 발신번호 등록 뒤 진행. 지금은 모의 발송으로 기록만 남음.'],
+    ['s-real', 'wait', '대표 결정', '실제 값 받기: 요금표 · 센터 주소 · 전화 · 입금 계좌 · 사업자번호', '화면에는 임시 값이 들어 있음. 값을 주시면 환경설정에 넣음.'],
+    ['s-scope', 'wait', '대표 결정', '빼도 되는 메뉴 정하기', '아름을 그대로 따라 만든 재고 신청 · 미니몰 · 1688 상품검색 · 이벤트 · 쇼핑정보 가운데 안 쓰는 것.'],
+    ['s-acct', 'wait', '운영', '샘플 사이트 계정 보관 방법', 'Aside 가 샘플 사이트 저장을 막음. 윈도우 자격 증명에 두는 안이 남아 있음.'],
+    /* 개발 중 */
+    ['s-paymem', 'doing', '고객 화면', '결제 · 회원 · 조회 화면 검수 수정', '관리자 검수에서 나온 38건 가운데 결제·예치금·회원가입·조회 쪽.'],
+    ['s-admtext', 'doing', '관리자', '관리자 화면 글자를 아름과 맞추기', '구역 제목 · 상태 이름 · 검색 칸 · 열 · 단추 글자.'],
+    ['s-storefix', 'doing', '관리자', '공용 규칙 보완', '쿠팡 입고 칸 잠금, 접수 뒤 고객 수정 제한, 관세 달러 계산, 상품 단위 오류무시, 묶음 조건.'],
+    /* 아이디어 */
+    ['s-cargo', 'idea', '연동', '관세청 화물 진행 조회 연결', '통관 단계(반입·수리·반출)를 배송 조회에 함께 표시. 유니패스 인증키가 있어야 함.'],
+    ['s-coupang', 'idea', '연동', '쿠팡 입고 예약 자료 자동 채우기', '입고 예약번호만 넣으면 센터·예약일·바코드를 불러오기.'],
+    ['s-app', 'idea', '운영', '작업자 모바일을 앱처럼 설치', '창고 작업자가 휴대폰 바탕화면에서 바로 열어 송장 찍기.'],
+    /* 완료 */
+    ['s-home', 'done', '고객 화면', '홈페이지 · 색 시안 · 로고', ''],
+    ['s-domain', 'done', '운영', 'postwing.co.kr 도메인 · 보안 접속(HTTPS)', ''],
+    ['s-front', 'done', '고객 화면', '고객 화면 33개 (신청서 3종 · 마이페이지 · 결제 · 조회 · 고객센터 등)', '아름 구성 기준.'],
+    ['s-admin', 'done', '관리자', '관리자 3판 · 작업자 모바일', '대행종합관리 · 회원 · 게시판 · 홈페이지 · 쿠폰 · SMS · 환경설정.'],
+    ['s-flow', 'done', '운영', '통합 시험 17항목', '고객 신청 → 입고 · 청구 → 결제 → 출고 → 조회.'],
+    ['s-study', 'done', '운영', '아름 · 네오티 샘플 분석과 실주문 시험', '접수부터 출고 완료까지 실측.'],
+    ['s-orderfix', 'done', '고객 화면', '주문 흐름 수정 60건', '주문 복사 · 묶음 · 오류입고 · 쿠팡 입고 칸 잠금 · 항공 금지 품목.'],
+    ['s-site', 'done', '고객 화면', '홈페이지가 관리자 글을 읽음', '배너 · 공지 · 출항 스케줄 · 환율 · 팝업 · 게시판.'],
+  ].map(a => ({ id: a[0], col: a[1], area: a[2], title: a[3], memo: a[4], date: '2026-11-30', by: '개발' }));
+
+  /* 연동 상태 — 시스템 현황 화면 */
+  const SYS = [
+    ['도메인 · 보안 접속', 'ok', '연결됨', 'postwing.co.kr'],
+    ['사이트 올리기', 'ok', '동작', 'GitHub Pages'],
+    ['자료 저장', 'warn', '목업', '이 브라우저에만 저장. 서버·DB 없음'],
+    ['통관고유부호 검증', 'warn', '보류', '형식만 확인. 유니패스 인증키 없음'],
+    ['카드 · 가상계좌 결제', 'gray', '연동 전', 'PG 계약 필요'],
+    ['알림톡 · 문자', 'gray', '연동 전', '모의 발송으로 기록만 남음'],
+    ['배송 조회 (택배사)', 'gray', '연동 전', '송장번호 입력값만 표시'],
+  ];
+
+  /* ---------- 저장 ---------- */
+  function load() {
+    let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.cards)) d = { cards: [], seen: [] };
+    const fresh = SEED.filter(s => !d.seen.includes(s.id));
+    if (fresh.length) { d.cards = d.cards.concat(fresh.map(s => Object.assign({}, s))); d.seen = d.seen.concat(fresh.map(s => s.id)); save(d); }
+    return d;
+  }
+  function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+  const today = () => { const t = new Date(), p = n => String(n).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()); };
+  const colName = c => (COLS.find(x => x[0] === c) || [])[1] || c;
+
+  /* ---------- 1. 개발보드 ---------- */
+  function cardHtml(c) {
+    const i = COLS.findIndex(x => x[0] === c.col);
+    return `<article class="dcard" draggable="true" data-id="${esc(c.id)}">
+      <div class="dcard__top"><span class="tag ${AREA_TAG[c.area] || 'gray'}">${esc(c.area || '기타')}</span><span class="dcard__date">${esc((c.date || '').slice(5))}</span></div>
+      <h4>${esc(c.title)}</h4>${c.memo ? `<p>${esc(c.memo)}</p>` : ''}
+      <div class="dcard__foot"><button class="dmove" data-to="${i > 0 ? COLS[i - 1][0] : ''}" ${i > 0 ? '' : 'disabled'} title="앞 칸으로">◀</button><button class="dmove" data-to="${i < COLS.length - 1 ? COLS[i + 1][0] : ''}" ${i < COLS.length - 1 ? '' : 'disabled'} title="다음 칸으로">▶</button><button class="dedit">수정</button></div>
+    </article>`;
+  }
+  function editCard(id, col) {
+    const d = load(), c = id ? d.cards.find(x => x.id === id) : { col: col || 'idea', area: '대표 결정', title: '', memo: '' };
+    if (!c) return;
+    const body = ADM.modal(id ? '카드 수정' : '메모 추가', `<form class="dform">
+      <label>제목<input name="title" value="${esc(c.title)}" maxlength="80" required></label>
+      <label>내용<textarea name="memo" rows="6">${esc(c.memo || '')}</textarea></label>
+      <div class="dform__row"><label>칸<select name="col">${opts(COLS, c.col)}</select></label><label>분류<select name="area">${opts(AREAS, c.area)}</select></label></div>
+      <div class="btnrow between">${id ? '<button type="button" class="btn red" id="dDel">삭제</button>' : '<span></span>'}<span class="btnrow"><button type="button" class="btn gray" data-close>닫기</button><button class="btn fill">저장</button></span></div>
+    </form>`, { width: 520 });
+    const f = $('form', body);
+    $$('[data-close]', body).forEach(b => (b.onclick = () => ADM.closeModal(body)));
+    f.title.focus();
+    f.onsubmit = e => {
+      e.preventDefault();
+      const title = f.title.value.trim(); if (!title) return toast('제목을 적어 주십시오', true);
+      if (id) Object.assign(c, { title, memo: f.memo.value.trim(), col: f.col.value, area: f.area.value });
+      else d.cards.unshift({ id: 'u-' + Date.now(), col: f.col.value, area: f.area.value, title, memo: f.memo.value.trim(), date: today(), by: ADM.ME });
+      save(d); ADM.closeModal(body); ADM.refresh(); toast('저장했습니다');
+    };
+    const del = $('#dDel', body);
+    if (del) del.onclick = () => { if (!confirm('이 카드를 지웁니까?')) return; d.cards = d.cards.filter(x => x.id !== id); save(d); ADM.closeModal(body); ADM.refresh(); };
+  }
+  function move(id, to) { const d = load(), c = d.cards.find(x => x.id === id); if (!c || !to || c.col === to) return; c.col = to; c.date = today(); d.cards = [c].concat(d.cards.filter(x => x !== c)); save(d); ADM.refresh(); }
+
+  ADM.screen({
+    id: 'dev/board', menu: MENU, sub: '개발보드', order: 1,
+    render(p) {
+      const d = load(), area = p.area || '', q = (p.q || '').toLowerCase();
+      const list = d.cards.filter(c => (!area || c.area === area) && (!q || (c.title + ' ' + (c.memo || '')).toLowerCase().includes(q)));
+      return `<div class="search"><label>분류<select data-k="area">${opts(AREAS, area, '전체')}</select></label><label>찾기<input class="w-l" data-k="q" value="${esc(p.q || '')}" placeholder="제목 · 내용"></label><button class="btn fill" data-go>검색</button>
+        <span class="dtools"><button class="btn fill" id="dAdd">+ 메모 추가</button><button class="btn gray" id="dOut">내보내기</button><button class="btn gray" id="dIn">가져오기</button><input type="file" id="dFile" accept=".json" hidden></span></div>
+        <p class="dnote">카드는 이 브라우저에 저장됩니다. 다른 기기에서 보려면 [내보내기] 한 파일을 그 기기에서 [가져오기] 하십시오.</p>
+        <div class="dboard">${COLS.map(([k, n]) => { const cs = list.filter(c => c.col === k); return `<section class="dcol dcol--${k}" data-col="${k}"><h3>${n} <b>${cs.length}</b><button class="dplus" data-add="${k}" title="${n}에 추가">+</button></h3><div class="dcol__list">${cs.map(cardHtml).join('') || '<p class="dempty">카드 없음</p>'}</div></section>`; }).join('')}</div>`;
+    },
+    after(p, root) {
+      const go = () => ADM.setParams({ area: $('[data-k=area]', root).value, q: $('[data-k=q]', root).value.trim() });
+      $('[data-go]', root).onclick = go; $('[data-k=area]', root).onchange = go; $('[data-k=q]', root).onkeydown = e => { if (e.key === 'Enter') go(); };
+      $('#dAdd', root).onclick = () => editCard(null, 'idea');
+      $$('[data-add]', root).forEach(b => (b.onclick = () => editCard(null, b.dataset.add)));
+      $$('.dcard', root).forEach(el => {
+        const id = el.dataset.id;
+        $('.dedit', el).onclick = () => editCard(id);
+        el.ondblclick = () => editCard(id);
+        $$('.dmove', el).forEach(b => (b.onclick = () => move(id, b.dataset.to)));
+        el.ondragstart = e => { e.dataTransfer.setData('text/plain', id); el.classList.add('drag'); };
+        el.ondragend = () => el.classList.remove('drag');
+      });
+      $$('.dcol', root).forEach(col => {
+        col.ondragover = e => { e.preventDefault(); col.classList.add('over'); };
+        col.ondragleave = () => col.classList.remove('over');
+        col.ondrop = e => { e.preventDefault(); col.classList.remove('over'); move(e.dataTransfer.getData('text/plain'), col.dataset.col); };
+      });
+      $('#dOut', root).onclick = () => {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
+        a.download = '포스트윙_개발보드_' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      };
+      $('#dIn', root).onclick = () => $('#dFile', root).click();
+      $('#dFile', root).onchange = e => {
+        const file = e.target.files[0]; if (!file) return;
+        const r = new FileReader();
+        r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.cards)) throw 0; if (!confirm('지금 보드를 파일 내용(' + d.cards.length + '장)으로 바꿉니까?')) return; save({ cards: d.cards, seen: d.seen || [] }); ADM.refresh(); toast('가져왔습니다'); } catch (x) { toast('개발보드 파일이 아닙니다', true); } };
+        r.readAsText(file);
+      };
+    },
+  });
+
+  /* ---------- 2. 시스템 현황 ---------- */
+  const DATA_NAME = { orders: '주문', members: '회원', notices: '알림 발송', posts: '게시글', coupons: '쿠폰', deposits: '예치금 내역', nodata: '노데이터', stocks: '재고', products: '등록 상품', notes: '쪽지', logs: '기록' };
+  ADM.screen({
+    id: 'dev/system', menu: MENU, sub: '시스템 현황', order: 2,
+    render() {
+      const d = load(), cnt = k => d.cards.filter(c => c.col === k).length;
+      const arrs = Object.entries(PW.db || {}).filter(([, v]) => Array.isArray(v)).sort((a, b) => b[1].length - a[1].length);
+      const kb = Math.round(((localStorage.getItem('pw_v2') || '').length) / 1024);
+      const menus = ADM.MENUS.map(m => [m, ADM.subs(m).length]).filter(x => x[1]);
+      return `<div class="dsum">${COLS.map(([k, n]) => `<a href="#/dev/board" class="dsum__box dsum--${k}"><span>${n}</span><b>${cnt(k)}</b></a>`).join('')}</div>
+        <div class="dgrid">
+          <section><h3 class="dh">연동 상태</h3><div class="tablewrap"><table class="list"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
+            ${SYS.map(s => `<tr><td class="l"><b>${esc(s[0])}</b></td><td><span class="tag ${s[1]}">${esc(s[2])}</span></td><td class="l">${esc(s[3])}</td></tr>`).join('')}</tbody></table></div></section>
+          <section><h3 class="dh">저장된 자료 <small>${num(kb)} KB</small></h3><div class="tablewrap"><table class="list"><thead><tr><th>자료</th><th>건수</th></tr></thead><tbody>
+            ${arrs.map(([k, v]) => `<tr><td class="l">${esc(DATA_NAME[k] || k)}</td><td class="r">${num(v.length)}</td></tr>`).join('')}</tbody></table></div>
+            <div class="btnrow" style="margin-top:8px"><button class="btn gray" id="dbOut">자료 전체 내려받기</button></div></section>
+          <section><h3 class="dh">화면 수</h3><div class="tablewrap"><table class="list"><thead><tr><th>구분</th><th>화면</th></tr></thead><tbody>
+            <tr><td class="l">고객 사이트</td><td class="r">33</td></tr>
+            ${menus.map(m => `<tr><td class="l">관리자 · ${esc(m[0])}</td><td class="r">${m[1]}</td></tr>`).join('')}
+            <tr><td class="l">작업자 모바일</td><td class="r">1</td></tr></tbody></table></div>
+            <div class="btnrow" style="margin-top:8px"><a class="btn" href="../" target="_blank">고객 사이트 열기</a><a class="btn" href="m/" target="_blank">작업자 모바일 열기</a></div></section>
+        </div>`;
+    },
+    after(p, root) {
+      $('#dbOut', root).onclick = () => {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem('pw_v2') || '{}'], { type: 'application/json' }));
+        a.download = '포스트윙_자료_' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      };
+    },
+  });
+})();
