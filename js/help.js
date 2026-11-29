@@ -36,7 +36,7 @@
     if (!PW.publicPosts) return;
     var f = PW.publicPosts('faq'), n = PW.publicPosts('notice');
     if (f && f.length) FAQ = f.map(function (p) { var c = CATS.indexOf(p.cls); if (c < 0) c = +p.cls >= 0 && +p.cls < CATS.length ? +p.cls : 0; return { c: c, q: p.title, a: p.body }; });
-    if (n && n.length) NOTICES = n.map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, n: !!p.pinned }; });
+    if (n && n.length) NOTICES = n.map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned }; });
   })();
   var TABS = ['faq', 'notice', 'inquiry'];
   function showTab() {
@@ -76,7 +76,7 @@
 
   /* ---------- 공지사항 ---------- */
   $('#noticeList').innerHTML = NOTICES.map(function (n) {
-    return '<details><summary>' + (n.n ? '<span class="hq-new">NEW</span>' : '') + '<span>' + esc(n.t) + '</span><span class="hq-date">' + esc(n.d) + '</span></summary><div class="hq-body"><p>' + esc(n.b) + '</p></div></details>';
+    return '<details><summary>' + (n.n ? '<span class="hq-new">NEW</span>' : '') + '<span>' + esc(n.t) + '</span><span class="hq-date">' + esc(n.d) + '</span></summary><div class="hq-body">' + (n.h && PW.safeHtml ? PW.safeHtml(n.b) : '<p>' + esc(n.b) + '</p>') + '</div></details>';
   }).join('');
 
   /* ---------- 1:1 문의 ---------- */
