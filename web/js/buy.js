@@ -111,12 +111,13 @@
     UI.$$('.buy-item').forEach(function (el, i) {
       var it = st.items[i];
       function bad(key, text) { var inp = UI.$('[data-k="' + key + '"]', el); UI.fieldError(inp, text); if (!first) { first = inp; msg = '상품 ' + (i + 1) + ': ' + text; } }
-      ['url', 'name', 'qty', 'price'].forEach(function (k) { UI.fieldError(UI.$('[data-k="' + k + '"]', el), ''); });
+      ['url', 'name', 'qty', 'price', 'cn'].forEach(function (k) { UI.fieldError(UI.$('[data-k="' + k + '"]', el), ''); });
       if (!it.url.trim()) bad('url', '상품 주소를 적어 주십시오');
       else if (!/^https?:\/\/.+\..+/i.test(it.url.trim())) bad('url', 'https:// 로 시작하는 상품 주소를 적어 주십시오');
       if (!it.name.trim()) bad('name', '상품명을 적어 주십시오');
       if (!(num(it.qty) >= 1) || Math.floor(num(it.qty)) !== num(it.qty)) bad('qty', '수량은 1 이상의 정수로 적어 주십시오');
       if (!(num(it.price) > 0)) bad('price', '단가를 위안으로 적어 주십시오');
+      if (String(it.cn).trim() !== '' && !(num(it.cn) >= 0)) bad('cn', '중국 내 배송비는 0 이상의 숫자로 적어 주십시오');
     });
     var e = UI.$('#formErr');
     if (first) { e.textContent = msg; e.hidden = false; first.focus(); return false; }

@@ -35,7 +35,7 @@ with sync_playwright() as p:
     ok('상태 접수신청·받을 곳 로켓그로스 저장',o and o['status']=='REQ' and (o.get('dest') or {}).get('type')=='ROCKET',str((o or {}).get('dest')))
     ok('접수 뒤 주문 상세로 이동','order.html' in cu.url,cu.url)
     # 3. 관리자 탭: 관리자 화면이 이 주문을 읽는가 + 입고 스캔
-    ad.goto(B+'/admin/#/orders'); ad.wait_for_timeout(1200)
+    ad.goto(B+'/admin/#/order/all'); ad.wait_for_timeout(1200)
     ok('관리자 화면에 새 주문번호가 보임',oid in ad.content(),oid)
     r=ad.evaluate("PW.load(); JSON.stringify(PW.scanInbound({tracking:'E2E7788990011', weight:8.2, rack:'A-001', worker:'王芳'}).kind)")
     cu.wait_for_timeout(1200); cu.goto(B+'/web/mypage.html'); cu.wait_for_timeout(900)
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     ad.evaluate(f"PW.load(); PW.startPack('{oid}','王芳'); PW.addCharge('{oid}',{{type:'SHIP', boxes:[{{w:8.2,l:60,wd:40,h:40}}]}})")
     cu.reload(); cu.wait_for_timeout(900); due=cu.evaluate(f"PW.due(PW.order('{oid}'))"); st=cu.evaluate(f"PW.order('{oid}').status")
     ok('운임 청구 뒤 결제대기·낼 돈 생김',st=='PAY_WAIT' and due>0,f'{st} {due}')
-    ok('머리에 결제대기 알약','결제대기' in cu.inner_text('header'))
+    ok('위 회원 정보 줄에 결제대기 표시','결제대기' in cu.inner_text('.util'))
     # 5. 고객: 결제(화면, 예치금)
     cu.goto(B+f'/web/pay.html?id={oid}'); cu.wait_for_timeout(900); bal0=cu.evaluate("PW.me().balance")
     cu.screenshot(path=OUT+'/2_pay.png',full_page=True)

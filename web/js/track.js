@@ -35,11 +35,16 @@
     if (!r) {
       var nd = PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && PW.norm(n.tracking) === PW.norm(q); })[0];
       box.innerHTML = nd
-        ? '<div class="panel panel--tint"><h2 class="panel__title">창고에 도착해 주인을 찾는 화물입니다</h2><p>이 송장번호는 신청서에 연결되지 않은 채 창고에 도착해 있습니다. 내 화물이라면 신청서의 중국 송장번호를 이 번호로 맞춰 주십시오.</p><div class="actions" style="justify-content:flex-start"><a class="btn" href="nodata.html">주인 찾는 화물 화면으로</a></div></div>'
+        ? '<div class="panel panel--tint"><h2 class="panel__title">창고에 도착한 노데이터 화물입니다</h2><p>이 송장번호는 신청서에 연결되지 않은 채 창고에 도착해 있습니다. 내 화물이라면 신청서의 중국 송장번호를 이 번호로 맞춰 주십시오.</p><div class="actions" style="justify-content:flex-start"><a class="btn" href="nodata.html">노데이터 화면으로</a></div></div>'
         : '<div class="panel"><div class="empty" style="padding:28px 8px"><b>신청서에 없는 송장번호입니다</b>번호를 다시 확인하시거나, 배송대행 신청서에 이 송장번호를 적어 주십시오.<br><a class="btn btn--line" href="apply.html">배송대행 신청</a></div></div>';
       return;
     }
     var o = r.order, mine = !!(me && o.memberId === me.id), idx = stepIndex(o);
+    if (!mine && !r.item) {   // 주문번호로 찾은 남의 주문은 보여 주지 않음
+      box.innerHTML = '<div class="panel"><div class="empty" style="padding:28px 8px"><b>로그인한 본인 주문만 주문번호로 조회할 수 있습니다</b>' +
+        (me ? '내 주문이 아닙니다. 중국 송장번호로는 단계와 날짜를 조회할 수 있습니다.' : '<a href="login.html?next=' + encodeURIComponent('track.html?q=' + q) + '"><b>로그인</b></a>하거나 중국 송장번호로 조회해 주십시오.') + '</div></div>';
+      return;
+    }
     var arrived = PW.arrived(o), total = o.items.length;
     var h = '<div class="panel"><div class="tk-top"><h2>' + (mine ? esc(o.id) : '조회 결과') + '</h2>' + UI.chip(o.status) +
       '<span style="color:var(--mute)">상품 ' + total + '개 중 ' + arrived + '개 입고' + (o.updated ? ' · ' + esc(o.updated.slice(0, 10)) + ' 갱신' : '') + '</span></div>';
@@ -55,6 +60,7 @@
     if (mine) h += '<div class="actions" style="justify-content:flex-start;margin-top:16px"><a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(o.id) + '">주문 상세</a><a class="btn btn--sm btn--line" href="help.html?order=' + encodeURIComponent(o.id) + '#inquiry">이 주문 문의하기</a></div>';
     h += '</div>';
 
+    if (mine) {
     h += '<div class="panel"><h2 class="panel__title">상품별 입고</h2><div class="tk-items">' + o.items.map(function (it, i) {
       var hit = r.item === it;
       var st = PW.ITEM_STATE[it.state] || it.state;
@@ -63,6 +69,11 @@
       return '<div class="tk-item' + (hit ? ' is-hit' : '') + '"><div><b>' + esc(title) + '</b><small>' + esc(trk) + (it.arrivedAt ? ' · 입고 ' + esc(it.arrivedAt) : '') + '</small></div>' +
         '<span class="chip ' + (it.state === 'ARRIVED' ? 'chip--done' : it.state === 'ERR' ? 'chip--err' : 'chip--mute') + '">' + esc(st) + '</span></div>';
     }).join('') + '</div></div>';
+
+    } else if (r.item) {
+      var hi = r.item;
+      h += '<div class="panel"><h2 class="panel__title">이 송장 입고</h2><div class="tk-items"><div class="tk-item is-hit"><div><b>입고 상태</b><small>' + (hi.arrivedAt ? '입고 ' + esc(hi.arrivedAt) : '아직 입고 전') + '</small></div><span class="chip ' + (hi.state === 'ARRIVED' ? 'chip--done' : hi.state === 'ERR' ? 'chip--err' : 'chip--mute') + '">' + esc(PW.ITEM_STATE[hi.state] || hi.state) + '</span></div></div></div>';
+    }
 
     if (o.krTracking) {
       var url = CARRIER_URL[o.krCarrier];
@@ -73,17 +84,15 @@
       h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><p>출고했습니다. 국내 운송장번호는 등록되는 대로 여기에 나옵니다.</p></div>';
     }
 
+    if (mine) {
     var logs = (o.log || []).slice();
-    if (!mine) {
-      logs = logs.filter(function (l) { return l.text.indexOf('→') >= 0 && l.text.indexOf('묶음') !== 0 && l.text.indexOf('나눔') !== 0; })
-        .map(function (l) { return { at: l.at, text: l.text.split(' · ')[0].replace(' (강제)', '') }; });
-    }
     logs.reverse();
     h += '<div class="panel"><h2 class="panel__title">진행 기록</h2>' + (logs.length ? '<ul class="tk-log">' + logs.map(function (l) {
       return '<li><time>' + esc(l.at) + '</time><span>' + esc(l.text) + '</span></li>';
     }).join('') + '</ul>' : '<p style="color:var(--mute)">아직 기록이 없습니다.</p>') + '</div>';
 
-    if (!mine) h += '<div class="note"><i class="ph ph-lock-simple" aria-hidden="true"></i><span>' + (me ? '내 주문이 아니어서' : '로그인하지 않아') + ' 받는 사람, 주소, 금액은 보이지 않고 단계와 날짜만 보여 드립니다.' + (me ? '' : ' <a href="login.html?next=' + encodeURIComponent('track.html?q=' + q) + '"><b>로그인</b></a>하면 내 주문은 전체를 볼 수 있습니다.') + '</span></div>';
+    }
+    if (!mine) h += '<div class="note"><i class="ph ph-lock-simple" aria-hidden="true"></i><span>' + (me ? '내 주문이 아니어서' : '로그인하지 않아') + ' 상품명, 받는 사람, 금액, 기록은 보이지 않고 단계와 날짜, 국내 운송장만 보여 드립니다.' + (me ? '' : ' <a href="login.html?next=' + encodeURIComponent('track.html?q=' + q) + '"><b>로그인</b></a>하면 내 주문은 전체를 볼 수 있습니다.') + '</span></div>';
     box.innerHTML = h;
   }
 

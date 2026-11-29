@@ -21,6 +21,7 @@
   var TRK_OPEN = ['REQ', 'IN_PROG', 'NOT_ARRIVED'];
   var stage = UI.qs('s') || 'ALL';
   if (!STAGES.some(function (s) { return s.key === stage; })) stage = 'ALL';
+  var showOld = false;
 
   $('#dest').insertAdjacentHTML('beforeend', Object.keys(DEST).map(function (k) { return '<option value="' + k + '">' + E(DEST[k]) + '</option>'; }).join(''));
 
@@ -58,13 +59,22 @@
       '<div class="stat"><span>진행 중</span><b>' + open + '건</b></div></div>';
   }
 
+  function isOld(o) { return PW.isOld ? PW.isOld(o) : false; }
+  function reasonOf(o) {
+    var r = '';
+    if (o.status === 'ERR_IN') r = o.items.filter(function (it) { return it.state === 'ERR' && it.errReason; }).map(function (it) { return itemName(it) + ': ' + it.errReason; }).join(' / ');
+    else if (o.status === 'HOLD') r = o.holdReason || '';
+    else if (o.status === 'CANCEL') r = o.cancelReason || '';
+    return r ? ' · 사유: ' + E(r) : '';
+  }
   function renderTodo(all) {
     var rows = [];
     all.forEach(function (o) {
       var due = PW.due(o), id = E(o.id);
       if (due > 0) rows.push(['ph-credit-card', '<b>' + UI.won(due) + '</b> 결제를 기다립니다 · ' + id, '<a class="btn btn--xs" href="pay.html?id=' + encodeURIComponent(o.id) + '">결제</a>']);
       else if (o.status === 'TEMP') rows.push(['ph-pencil-simple', '임시 저장한 신청서가 있습니다 · ' + id, '<a class="btn btn--xs btn--line" href="' + editUrl(o) + '">이어 쓰기</a>']);
-      else if (['ERR_IN', 'NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push(['ph-warning', '<b>' + E(PW.STATUS(o.status)) + '</b> 확인이 필요합니다 · ' + id, '<a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">내용 보기</a>']);
+      else if (['ERR_IN', 'NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push(['ph-warning', '<b>' + E(PW.STATUS(o.status)) + '</b> 확인이 필요합니다 · ' + id + reasonOf(o), '<a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">내용 보기</a>']);
+      else if (o.status === 'CANCEL' && o.cancelReason && !isOld(o)) rows.push(['ph-info', '<b>신청이 취소되었습니다</b> · ' + id + reasonOf(o), '<a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">내용 보기</a>']);
       else if (noTracking(o)) rows.push(['ph-barcode', '송장번호를 아직 넣지 않았습니다 · ' + id, '<a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">송장번호 넣기</a>']);
     });
     var box = $('#todo');
@@ -90,7 +100,10 @@
     return b.join('');
   }
 
-  function renderList(all, list) {
+  function oldTail(nOld) {
+    return nOld ? '<div style="text-align:center;margin-top:14px"><button type="button" class="btn btn--sm btn--line" data-old>' + (showOld ? '지난 주문 접기' : '지난 주문 ' + nOld + '건 보기') + '</button></div>' : '';
+  }
+  function renderList(all, list, nOld) {
     var s = STAGES.filter(function (x) { return x.key === stage; })[0];
     var rows = list.filter(function (o) { return inStage(s, o); });
     if (!all.length) {
@@ -98,7 +111,7 @@
       return;
     }
     if (!rows.length) {
-      $('#list').innerHTML = '<div class="panel empty"><b>조건에 맞는 신청이 없습니다</b>단계나 검색 조건을 바꿔 보십시오.<br><button type="button" class="btn btn--sm btn--line" data-reset>조건 지우기</button></div>';
+      $('#list').innerHTML = '<div class="panel empty"><b>조건에 맞는 신청이 없습니다</b>단계나 검색 조건을 바꿔 보십시오.<br><button type="button" class="btn btn--sm btn--line" data-reset>조건 지우기</button></div>' + oldTail(nOld);
       return;
     }
     $('#list').innerHTML = '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>주문번호</th><th>받을 곳</th><th>상품</th><th class="num">금액</th><th>상태</th><th></th></tr></thead><tbody>' +
@@ -116,13 +129,15 @@
           '<td data-th="금액" class="num"><div>' + money + '</div></td>' +
           '<td data-th="상태">' + UI.chip(o.status) + '</td>' +
           (btns ? '<td data-th=""><div class="row-btns">' + btns + '</div></td>' : '<td data-th=""></td>') + '</tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + '</tbody></table></div>' + oldTail(nOld);
   }
 
   function render() {
     var me = PW.me(); if (!me) return;
-    var all = PW.myOrders(me.id), list = searched(all);
-    renderStats(me, all); renderTodo(all); renderFlow(list); renderList(all, list);
+    var all = PW.myOrders(me.id), act = all.filter(function (o) { return !isOld(o); }), base = showOld ? all : act;
+    var nOld = searched(all).length - searched(act).length;
+    var list = searched(base);
+    renderStats(me, all); renderTodo(all); renderFlow(list); renderList(all, list, nOld);
   }
 
   function askCancel(id) {
@@ -144,7 +159,8 @@
   $('#search').addEventListener('input', render);
   $('#list').addEventListener('click', function (e) {
     var c = e.target.closest('[data-cancel]');
-    if (c) askCancel(c.dataset.cancel);
+    if (e.target.closest('[data-old]')) { showOld = !showOld; render(); }
+    else if (c) askCancel(c.dataset.cancel);
     else if (e.target.closest('[data-reset]')) { $('#search').reset(); stage = 'ALL'; render(); }
   });
   PW.on(render);
