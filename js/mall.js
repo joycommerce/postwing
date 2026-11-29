@@ -1,5 +1,5 @@
 /* 미니몰 (아름 Mall_L / Mall_V 와 같은 구성): 목록(카테고리·검색·상태·페이지) / 상세(?id=) → 장바구니담기
-   자료: store 의 PW.db.mall(관리자가 올린 상품)을 그대로 읽음. cat=mallCats 번호, cny=위안, price=원화 판매가, img, options{color[],size[]}, shop, url, stock, use, always/from/to. 예시 상품은 만들지 않음.
+   자료: store 의 PW.db.mall(관리자가 올린 상품)을 그대로 읽음. cat=mallCats 번호, cny=위안, price=원화 판매가, img, options{color[],size[]}, shop, url, stock, use, always/from/to. 예시 상품은 만들지 않음. */
 (function () {
   'use strict';
   var $ = UI.$, esc = UI.esc, FX = PW.db.settings.fx.CNY, PER = 12;
