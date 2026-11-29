@@ -5,13 +5,13 @@
 (function () {
   'use strict';
   /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
-  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 순서", "guide.html#delivery"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["구매대행 이용 순서", "guide.html#buy"], ["관세·부가세", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["교환·반품", "guide.html#return"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 신청", "bulk.html"], ["내 중국 창고 주소", "address.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"]]], ["rates", "요금", "rates.html", [["배송비 계산기", "rates.html"], ["부가서비스 요금", "rates.html#addons"]]], ["help", "고객센터", "help.html", [["자주 묻는 질문", "help.html#faq"], ["공지사항", "help.html#notice"], ["1:1 문의", "help.html#inquiry"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["신청 현황", "mypage.html"], ["결제하기", "pay.html"], ["예치금", "deposit.html"], ["노데이터", "nodata.html"], ["알림함", "inbox.html"], ["회원정보", "member.html"]]]];
-  var GROUP = { bulk: 'apply', address: 'apply', track: 'help', pay: 'mypage', deposit: 'mypage', nodata: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
+  var NAV = [["guide", "이용안내", "guide.html", [["배송대행 이용 방법", "guide.html#delivery"], ["구매대행 이용 방법", "guide.html#buy"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["타오바오 주소 입력 방법", "address.html"], ["배송비용 안내", "rates.html"], ["부가서비스", "rates.html#addons"], ["관·부가세 안내", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["폐기·검역 안내", "guide.html#disposal"], ["교환·반품 안내", "guide.html#return"], ["재고 관리 시스템", "guide.html#stock"], ["노데이터 처리 방법", "guide.html#nodata"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 등록", "bulk.html"], ["재고 신청", "stock.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"], ["등록 상품 관리", "regpro.html"], ["등록 상품 엑셀 등록", "regpro.html#excel"]]], ["mall", "미니몰", "mall.html", [["상품 목록", "mall.html"], ["장바구니", "cart.html"]]], ["s1688", "1688 상품검색", "s1688.html", [["상품 검색", "s1688.html"], ["장바구니", "cart.html#1688"]]], ["help", "고객센터", "help.html", [["공지사항", "help.html#notice"], ["자주 하는 질문", "help.html#faq"], ["이용후기", "review.html"], ["노데이터", "nodata.html"], ["통관 조회", "customs.html"], ["배송 조회", "track.html"]]], ["mypage", "마이페이지", "mypage.html", [["주문 신청 현황", "mypage.html"], ["결제 관리", "pay.html"], ["예치금", "deposit.html"], ["쿠폰", "coupon.html"], ["쪽지", "note.html"], ["1:1 문의", "help.html#inquiry"], ["알림함", "inbox.html"], ["회원정보 수정", "member.html"]]], ["about", "회사소개", "about.html", [["이용약관", "about.html#terms"], ["개인정보 처리방침", "about.html#privacy"], ["사이트맵", "about.html#sitemap"]]]];
+  var GROUP = { bulk: 'apply', stock: 'apply', regpro: 'buy', cart: 'mall', rates: 'guide', address: 'guide', track: 'help', review: 'help', nodata: 'help', customs: 'help', pay: 'mypage', deposit: 'mypage', coupon: 'mypage', note: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
   /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
   var MY = [
-    ['주문', [['mypage', '신청 현황', 'mypage.html'], ['pay', '결제하기', 'pay.html'], ['nodata', '노데이터', 'nodata.html']]],
-    ['지갑', [['deposit', '예치금', 'deposit.html']]],
-    ['내 정보', [['address', '내 중국 창고 주소', 'address.html'], ['addrbook', '받는 곳 주소록', 'addrbook.html'], ['inbox', '알림함', 'inbox.html'], ['member', '회원정보', 'member.html']]]
+    ['주문', [['mypage', '주문 신청 현황', 'mypage.html'], ['pay', '결제 관리', 'pay.html'], ['stock', '재고 관리', 'stock.html#list'], ['nodata', '노데이터', 'nodata.html']]],
+    ['지갑', [['deposit', '예치금', 'deposit.html'], ['coupon', '쿠폰', 'coupon.html']]],
+    ['내 정보', [['note', '쪽지', 'note.html'], ['inbox', '알림함', 'inbox.html'], ['address', '내 중국 창고 주소', 'address.html'], ['addrbook', '받는 곳 주소록', 'addrbook.html'], ['member', '회원정보 수정', 'member.html']]]
   ];
   var WAIT = ['TEMP', 'PAY_WAIT', 'EXTRA_WAIT', 'BUY_PAY_WAIT', 'RET_PAY_WAIT'];
   var ERR = ['ERR_IN', 'NOT_ARRIVED', 'HOLD'];
@@ -56,7 +56,7 @@
       '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>' +
       '<div class="band"><div class="wrap band__in"><a href="index.html" aria-label="처음으로"><i class="ph ph-house" aria-hidden="true"></i></a>' +
       (grp ? '<a href="' + grp[2] + '">' + grp[1] + '</a>' : '') + '<span>' + esc(title) + '</span></div></div>' +
-      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>신청</a><a href="track.html">배송<br>조회</a></nav>';
+      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>등록</a><a href="stock.html">재고 관리<br>신청</a></nav>';
   }
   function footer() {
     return '<footer class="foot"><div class="wrap foot__in"><p class="foot__brand">POSTWING 포스트윙</p>' +

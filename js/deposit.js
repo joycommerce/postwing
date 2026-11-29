@@ -1,61 +1,91 @@
-/* 예치금: 충전 신청 · 신청 목록 · 사용 내역 */
+/* 예치금 내역: 탭 [적립 신청][환불 신청][사용 내역] */
 (function () {
   'use strict';
   var me0 = PW.me(); if (!me0) return;
-  UI.$('#side').innerHTML = UI.side();
-  var KIND = { CHARGE: '충전', USE: '사용', REFUND: '환불', ADJ: '관리자 조정' };
-  var REQ = { WAIT: ['wait', '입금 확인 중'], DONE: ['done', '충전 완료'], CANCEL: ['mute', '신청 취소'] };
-  var QUICK = [50000, 100000, 300000, 1000000];
+  var E = UI.esc, $ = UI.$, $$ = UI.$$;
+  MY.head('#top', '예치금 내역');
+  var KIND = { CHARGE: '예치금 충전', USE: '결제비용 사용', REFUND: '환불·되돌림', ADJ: '관리자 예치금 적립/차감', HOLD: '예치금 환불 신청', WITHDRAW: '예치금 환불' };
+  var REQ = { WAIT: '입금대기중', DONE: '적립완료', CANCEL: '신청취소' };
+  var RET = { WAIT: '확인중', DONE: '환불완료', REJECT: '환불거절' };
+  var tab = ({ ret: 'ret', use: 'use' })[UI.qs('tab')] || 'req';
+  var uCrit = { kind: '', from: '', to: '' };
 
-  UI.$('#bank').textContent = PW.db.settings.company.bank;
-  UI.$('#who').value = me0.name;
-  UI.$('#quick').innerHTML = QUICK.map(function (a) { return '<button type="button" class="btn btn--line btn--sm" data-amt="' + a + '">' + (a / 10000) + '만원</button>'; }).join('');
+  var banks = (PW.db.settings.banks || []).filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return b.bank + ' ' + b.no + ' (' + b.holder + ')'; });
+  if (!banks.length) banks = [PW.db.settings.company.bank];
+  $('#bankSel').innerHTML = banks.map(function (b) { return '<option>' + E(b) + '</option>'; }).join('');
+  $('#who').value = me0.name; $('#payDate').value = PW.today(); $('#rHolder').value = me0.name;
+  $('#uKind').insertAdjacentHTML('beforeend', Object.keys(KIND).map(function (k) { return '<option value="' + k + '">' + E(KIND[k]) + '</option>'; }).join(''));
 
-  function render() {
-    var me = PW.me();
-    UI.$('#bal').textContent = UI.won(me.balance);
-
-    var reqs = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && r.state === 'WAIT'; }).sort(function (a, b) { return b.at.localeCompare(a.at); });
-    UI.$('#reqs').innerHTML = !reqs.length
-      ? '<div class="empty"><b>기다리는 신청이 없습니다</b>위에서 충전 금액과 입금자명을 적어 신청하면 이곳에 나타납니다.</div>'
-      : '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>신청일</th><th>입금자명</th><th class="num">금액</th><th>상태</th><th></th></tr></thead><tbody>' +
-        reqs.map(function (r) {
-          var s = REQ[r.state] || ['mute', r.state];
-          return '<tr><td data-th="신청일">' + UI.esc(r.at) + '</td><td data-th="입금자명">' + UI.esc(r.depositor) + ((r.orderIds || []).length ? ' <span class="cell-sub">주문 ' + r.orderIds.map(UI.esc).join(', ') + ' 결제용</span>' : '') + '</td><td class="num" data-th="금액">' + UI.won(r.amount) + '</td>' +
-            '<td data-th="상태"><span class="chip chip--' + s[0] + '">' + s[1] + '</span></td>' +
-            '<td data-th=""><button type="button" class="btn btn--danger btn--xs" data-cancel="' + UI.esc(r.id) + '">신청 취소</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
-
-    var rows = PW.db.ledger.filter(function (l) { return l.memberId === me.id; }).sort(function (a, b) { return b.at.localeCompare(a.at); });
-    UI.$('#ledger').innerHTML = !rows.length
-      ? '<div class="empty"><b>사용 내역이 없습니다</b>충전하거나 예치금으로 결제하면 이곳에 쌓입니다.</div>'
-      : '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>날짜</th><th>내용</th><th class="num">금액</th><th class="num">잔액</th><th>관련 주문</th></tr></thead><tbody>' +
-        rows.map(function (l) {
-          var k = KIND[l.kind] || l.kind, plus = l.amount >= 0;
-          return '<tr><td data-th="날짜">' + UI.esc(l.at) + '</td><td data-th="내용">' + UI.esc(k) + (l.memo ? ' · ' + UI.esc(l.memo) : '') + '</td>' +
-            '<td class="num ' + (plus ? 'amt-plus' : 'amt-minus') + '" data-th="금액">' + (plus ? '+' : '') + Math.round(l.amount).toLocaleString('ko-KR') + '원</td>' +
-            '<td class="num" data-th="잔액">' + UI.won(l.balance) + '</td>' +
-            '<td data-th="관련 주문">' + (l.orderId ? '<a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + UI.esc(l.orderId) + '</a>' : '-') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+  function day(s) { return E(String(s || '').slice(0, 10)); }
+  function recent(r) { return r.state === 'WAIT' || !r.doneAt || (Date.now() - new Date(r.doneAt.replace(' ', 'T')).getTime()) / 864e5 <= (PW.HIDE_DAYS || 5); }
+  function err(input, text) {
+    var box = input.parentNode, old = $('.err', box); if (old) old.remove();
+    input.setAttribute('aria-invalid', text ? 'true' : 'false');
+    if (text) { var p = document.createElement('p'); p.className = 'err'; p.textContent = text; box.appendChild(p); }
+    return !text;
   }
 
-  UI.$('#quick').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-amt]'); if (!b) return;
-    var a = UI.$('#amt'); a.value = b.dataset.amt; UI.fieldError(a, '');
-  });
-  UI.$('#go').addEventListener('click', function () {
-    var a = UI.$('#amt'), w = UI.$('#who'), ok = true;
-    var v = Math.round(+a.value || 0);
-    if (v < 1000) { UI.fieldError(a, '1,000원 이상의 금액을 적어 주십시오'); ok = false; } else UI.fieldError(a, '');
-    if (!w.value.trim()) { UI.fieldError(w, '입금하실 분의 이름을 적어 주십시오'); ok = false; } else UI.fieldError(w, '');
+  function render() {
+    var me = PW.me(); if (!me) return;
+    $$('#tabs [data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
+    ['req', 'ret', 'use'].forEach(function (t) { $('#tab-' + t).hidden = t !== tab; });
+
+    var reqs = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && recent(r); }).sort(function (a, b) { return (a.state === 'WAIT' ? 0 : 1) - (b.state === 'WAIT' ? 0 : 1) || b.at.localeCompare(a.at); });
+    $('#reqTotal').textContent = 'Total : ' + reqs.length;
+    $('#reqs').innerHTML = '<div class="dlist"><div class="dlist__h"><span>No</span><span>신청내역</span><span>신청일</span><span>입금일</span><span>상태</span></div>' + (reqs.length ? reqs.map(function (r, i) {
+      return '<div class="drow"><div>' + (reqs.length - i) + '</div><div><b class="t">' + E(r.bank || banks[0]) + '</b><div class="s">입금자명 : ' + E(r.depositor) + ' / 예치금 : <span class="red">' + UI.won(r.amount) + '</span>' +
+        ((r.orderIds || []).length ? ' <small style="font-weight:500;color:var(--mute)">주문 ' + r.orderIds.map(E).join(', ') + ' 결제용</small>' : '') + '</div></div>' +
+        '<div data-th="신청일">' + day(r.at) + '</div><div data-th="입금일">' + day(r.payDate || (r.state === 'DONE' ? r.doneAt : '')) + '</div>' +
+        '<div>' + E(REQ[r.state] || r.state) + (r.state === 'WAIT' ? ' <button type="button" class="xbtn" data-cancel="' + E(r.id) + '" aria-label="예치금 신청 취소">X</button>' : '') + '</div></div>';
+    }).join('') : '<div class="empty"><b>신청 내역이 없습니다</b>위에서 예치금액과 입금자명을 적어 신청하면 여기에 나타납니다.</div>') + '</div>';
+
+    var rets = (PW.db.refundReqs || []).filter(function (r) { return r.memberId === me.id && recent(r); }).sort(function (a, b) { return b.at.localeCompare(a.at); });
+    $('#retTotal').textContent = 'Total : ' + rets.length;
+    $('#rets').innerHTML = '<div class="dlist is-ret"><div class="dlist__h"><span>No</span><span>환불내역</span><span>신청일</span><span>상태</span></div>' + (rets.length ? rets.map(function (r, i) {
+      return '<div class="drow"><div>' + (rets.length - i) + '</div><div><b class="t">' + E(r.bank) + ' ' + E(r.account) + '</b><div class="s">예금주 : ' + E(r.holder) + ' / 환불금액 : <span class="red">' + UI.won(r.amount) + '</span>' + (r.memo ? ' <small style="font-weight:500;color:var(--mute)">' + E(r.memo) + '</small>' : '') + '</div></div>' +
+        '<div data-th="신청일">' + day(r.at) + '</div><div>' + E(RET[r.state] || r.state) + '</div></div>';
+    }).join('') : '<div class="empty"><b>환불 신청 내역이 없습니다</b>보유 예치금 ' + UI.won(me.balance) + ' 안에서 신청할 수 있습니다.</div>') + '</div>';
+
+    var rows = PW.db.ledger.filter(function (l) { var d = l.at.slice(0, 10); return l.memberId === me.id && (!uCrit.kind || l.kind === uCrit.kind) && (!uCrit.from || d >= uCrit.from) && (!uCrit.to || d <= uCrit.to); });
+    rows = rows.map(function (l, i) { return { l: l, i: i }; }).sort(function (a, b) { return b.l.at.localeCompare(a.l.at) || b.i - a.i; });
+    $('#useTotal').textContent = 'Total : ' + rows.length;
+    $('#ledger').innerHTML = '<div class="dlist is-use"><div class="dlist__h"><span>No</span><span>사용내역</span><span>사용구분</span><span>사용일</span><span>사용금액</span><span>잔액</span></div>' + (rows.length ? rows.map(function (x, i) {
+      var l = x.l, plus = l.amount >= 0;
+      return '<div class="drow"><div>' + (rows.length - i) + '</div><div>' + E(l.memo || KIND[l.kind] || l.kind) + (l.orderId ? ' - 주문번호 : <a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + E(l.orderId) + '</a>' : '') + '</div>' +
+        '<div>' + E(KIND[l.kind] || l.kind) + '</div><div>' + day(l.at) + '</div><div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '' : '-') + UI.won(Math.abs(l.amount)) + '</div><div data-th="잔액">' + UI.won(l.balance) + '</div></div>';
+    }).join('') : '<div class="empty"><b>사용 내역이 없습니다</b>예치금을 적립하거나 결제에 쓰면 여기에 쌓입니다.</div>') + '</div>';
+  }
+
+  $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+  $('#go').addEventListener('click', function () {
+    var a = $('#amt'), w = $('#who'), v = Math.round(+a.value || 0);
+    var ok = err(a, v > 0 ? '' : '예치금액을 적어 주십시오') & err(w, w.value.trim() ? '' : '입금자명을 적어 주십시오');
     if (!ok) return;
-    PW.requestDeposit(me0.id, v, w.value.trim());
-    a.value = '';
-    UI.toast(UI.won(v) + ' 충전을 신청했습니다. 입금이 확인되면 반영됩니다.');
+    var m = UI.modal('예치금 신청', '<p>' + UI.won(v) + ' 예치금을 신청하시겠습니까?<br>입금계좌 : ' + E($('#bankSel').value) + '</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="goOk">예치금 신청</button></div>');
+    $('#goOk', m).addEventListener('click', function () {
+      var r = PW.requestDeposit(me0.id, v, w.value.trim());
+      if (r) { r.payDate = $('#payDate').value; r.bank = $('#bankSel').value; PW.save(); }   // 입금일·입금계좌는 신청서에 얹어 둠
+      m.close(); a.value = ''; UI.toast(UI.won(v) + ' 예치금을 신청했습니다. 입금이 확인되면 반영됩니다.');
+    });
   });
-  UI.$('#reqs').addEventListener('click', function (e) {
+  $('#reqs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-cancel]'); if (!b) return;
-    if (PW.cancelDeposit(b.dataset.cancel)) UI.toast('충전 신청을 취소했습니다.');
+    if (PW.cancelDeposit(b.dataset.cancel)) UI.toast('예치금 신청을 취소했습니다.'); else UI.toast('취소할 수 없는 신청입니다.');
   });
+  $('#rGo').addEventListener('click', function () {
+    var a = $('#rAmt'), h = $('#rHolder'), b = $('#rBank'), c = $('#rAcct'), v = Math.round(+a.value || 0), me = PW.me();
+    var ok = err(a, !(v > 0) ? '환불금액을 적어 주십시오' : v > me.balance ? '환불금액은 보유하신 예치금액(' + UI.won(me.balance) + ') 내로만 가능합니다' : '') & err(h, h.value.trim() ? '' : '예금주를 적어 주십시오') & err(b, b.value.trim() ? '' : '은행명을 적어 주십시오') & err(c, c.value.trim() ? '' : '계좌번호를 적어 주십시오');
+    if (!ok) return;
+    var m = UI.modal('환불 신청', '<p>' + UI.won(v) + ' 환불을 신청하시겠습니까?<br>' + E(b.value.trim()) + ' ' + E(c.value.trim()) + ' (예금주 ' + E(h.value.trim()) + ')</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="rOk">환불 신청</button></div>');
+    $('#rOk', m).addEventListener('click', function () {
+      var acct = { bank: b.value.trim(), account: c.value.trim(), holder: h.value.trim() }, r;
+      if (PW.requestRefund) r = PW.requestRefund(me.id, v, acct);
+      else { PW.db.refundReqs = PW.db.refundReqs || []; PW.db.refundReqs.push({ id: 'rf' + Date.now().toString(36), at: PW.now(), memberId: me.id, amount: v, bank: acct.bank, account: acct.account, holder: acct.holder, state: 'WAIT', doneAt: '', memo: '' }); PW.save(); r = { ok: true }; }
+      m.close();
+      if (!r.ok) { UI.toast('환불을 신청하지 못했습니다. ' + (r.why || '')); return; }
+      a.value = ''; b.value = ''; c.value = ''; UI.refreshHeader(); UI.toast(UI.won(v) + ' 환불을 신청했습니다.');
+    });
+  });
+  $('#uSearch').addEventListener('submit', function () { uCrit = { kind: $('#uKind').value, from: $('#uFrom').value, to: $('#uTo').value }; render(); });
   PW.on(render); render();
 })();

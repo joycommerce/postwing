@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이용후기 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=11300147">
+<link rel="stylesheet" href="app.css?v=11300147">
+<style>
+.side-layout>*{min-width:0}
+.sbox{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:14px;border:1px solid var(--line);background:var(--tint);margin-bottom:14px}
+.sbox input,.sbox select{font-size:14px;padding:7px 10px;min-height:36px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);background:#fff;min-width:150px}
+.tbl-top{display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;font-size:13.5px}
+.tl{text-align:left!important}.new{color:#C62828;font-weight:800;font-size:12px;margin-left:6px}.red{color:#C62828}
+.rv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;border-top:2px solid var(--ink);padding-top:14px}
+.rv a{display:block;text-decoration:none;color:inherit}
+.rv .ph-box{aspect-ratio:8/5;border:1px solid var(--line);background:var(--tint);display:grid;place-items:center;color:var(--mute);font-size:30px;overflow:hidden}
+.rv img{width:100%;height:100%;object-fit:cover}.rv b{display:block;margin-top:6px;font-size:14px}.rv small{color:var(--mute)}
+.pager{display:flex;justify-content:center;gap:6px;margin:20px 0}.pager button{min-width:32px;padding:6px;border:0;background:none;font-size:14px;cursor:pointer}.pager .on{background:var(--tint);font-weight:800}
+.st{display:flex;margin:18px 0;border:1px solid var(--line)}.st>div{flex:1;padding:12px 8px;text-align:center;border-left:1px solid var(--line);color:var(--mute);font-size:13.5px}.st>div:first-child{border-left:0}.st>div.on{background:var(--accent);color:#fff;font-weight:800}
+.f{display:grid;gap:4px;margin-bottom:10px}
+@media(max-width:640px){.st{flex-direction:column}.st>div{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body data-page="review">
+<main id="main" class="page"><div class="wrap">
+  <div class="page__head"><div><h1 class="page__title">이용후기</h1></div></div>
+  <div id="view"></div>
+</div></main>
+<script src="../shared/store.js?v=11300147"></script>
+<script src="shell.js?v=11300147"></script>
+<script src="js/review.js?v=11300147"></script>
+</body>
+</html>
