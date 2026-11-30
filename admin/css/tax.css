@@ -1,0 +1,7 @@
+/* 회원관리 > 세무정산 */
+.tax-note{margin:0 0 8px}
+.tax-search input[name=q]{width:170px}
+.tax-list td.r{text-align:right;font-variant-numeric:tabular-nums}
+.tax-list tr.tax-sum td{background:#f3f6fb;font-weight:700;border-top:2px solid #9fb3d1}
+.tax-dt{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.tax-dt input{width:130px}

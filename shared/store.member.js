@@ -1,6 +1,6 @@
 /* 포스트윙 공용 자료 — 회원 확장: 등급 칸·쿠폰·포인트·탈퇴·쪽지·무통장 자동확인 (store.js 뒤에 자동으로 불림)
    회원에 얹는 칸: coupons[] · left/leftAt/leftReason/finalLeft · approved · lastLogin · memo · smsOk/kakaoOk/emailOk
-   db 에 얹는 칸 : coupons(쿠폰 정의=이벤트) · points(포인트 장부) · bankIn(은행 입금 내역) · noteTpls(쪽지 문구 보관함) */
+   db 에 얹는 칸 : coupons(쿠폰 정의=이벤트) · points(포인트 장부) · bankIn(은행 입금 내역) · noteTpls(쪽지 문구 보관함) · taxDocs(세무정산 발행 기록) */
 (function (root) {
   'use strict';
   var PW = root.PW;
@@ -747,6 +747,106 @@
   PW.setTaxDone = function (orderId, done, actor) {
     var o = PW.order(orderId); if (!o || !o.taxInvoice || !o.taxInvoice.req) return { ok: false, why: '세금계산서 요청이 없는 주문입니다' };
     o.taxInvoice.done = !!done; o.taxInvoice.doneAt = done ? PW.now() : '';
+    // 세무정산 발행 기록(taxDocs)도 같은 값으로 맞춘다(카드 결제는 카드 전표가 증빙이라 뺌)
+    PW.livePayments().forEach(function (p) {
+      if (p.orderId !== o.id || p.method === 'card') return;
+      var d = taxDoc(p.id); if (!d) { d = { payId: p.id, kind: 'TAX', state: 'REQ', date: '', who: '', req: true }; PW.db.taxDocs.push(d); }
+      d.kind = 'TAX'; d.req = true; d.state = done ? 'DONE' : 'REQ'; d.date = done ? PW.now().slice(0, 10) : ''; d.who = done ? (actor || '관리자') : '';
+    });
     U.log(o, actor || '관리자', '세금계산서 ' + (done ? '발행 처리' : '발행 취소')); PW.save(); return { ok: true };
+  };
+
+  /* ---------- 세무정산: 결제 건별 공급가액·부가세, 세금계산서·현금영수증 발행 기록 ----------
+     db.taxDocs[] = { payId, kind 'TAX'(세금계산서)|'CASH'(현금영수증), state 'REQ'(요청)|'DONE'(발행완료), date(발행일), who, req(고객 요청에서 온 것) }
+     db.settings.tax = { rate(부가세율 %), taxable[과세로 보는 비용 종류] } — 기본은 전체 금액을 부가세 포함 합계로 본다(과세 범위는 세무사 확인 뒤 이 값만 바꿈) */
+  PW.TAX_TYPE = { SHIP: '배송비', BUY: '구매비', EXTRA: '추가', CUSTOMS: '관세', RETURN: '반품' };
+  PW.TAX_KIND = { TAX: '세금계산서', CASH: '현금영수증' };
+  PW.TAX_STATE = { REQ: '요청', DONE: '발행완료' };
+  PW.PAY_METHOD_NAME = { deposit: '예치금', bank: '무통장', card: '카드' };
+  function taxDoc(payId) { return (PW.db.taxDocs || []).filter(function (d) { return d.payId === payId; })[0]; }
+  PW.ensure(function (db) {
+    db.taxDocs = db.taxDocs || [];
+    db.settings.tax = db.settings.tax || {};
+    if (db.settings.tax.rate === undefined) db.settings.tax.rate = 10;
+    if (!db.settings.tax.taxable) db.settings.tax.taxable = ['SHIP', 'BUY', 'EXTRA', 'CUSTOMS', 'RETURN'];
+    // 주문에 세금계산서 요청 표시(taxInvoice.req/done)가 있으면 그 주문의 결제 건에 발행 기록을 맞춰 둔다(없는 것만)
+    var has = {}; db.taxDocs.forEach(function (d) { has[d.payId] = 1; });
+    (db.orders || []).forEach(function (o) {
+      var t = o.taxInvoice; if (!t || !t.req) return;
+      (db.payments || []).forEach(function (p) {
+        if (p.orderId !== o.id || p.state === 'CANCEL' || p.method === 'card' || has[p.id]) return;
+        db.taxDocs.push({ payId: p.id, kind: 'TAX', state: t.done ? 'DONE' : 'REQ', date: t.done ? String(t.doneAt || '').slice(0, 10) : '', who: '', req: true }); has[p.id] = 1;
+      });
+    });
+    if (!db.taxSeeded) { // 가짜 시험 자료(한 번만): 사업자 회원의 결제 건을 세금계산서 요청으로
+      db.taxSeeded = true;
+      (db.payments || []).forEach(function (p) {
+        var m = (db.members || []).filter(function (x) { return x.id === p.memberId; })[0];
+        if (m && m.kind === 'biz' && p.state !== 'CANCEL' && p.method !== 'card' && !has[p.id]) { db.taxDocs.push({ payId: p.id, kind: 'TAX', state: 'REQ', date: '', who: '', req: true }); has[p.id] = 1; }
+      });
+    }
+  });
+  /* 합계 → 공급가액·부가세. 과세 종류면 공급가액 = 합계/(1+세율) 반올림, 부가세 = 합계 − 공급가액. 과세가 아닌 종류면 부가세 0 */
+  PW.taxSplit = function (total, type) {
+    var cf = PW.db.settings.tax || {}, rate = cf.rate === undefined ? 10 : +cf.rate || 0, on = !cf.taxable || cf.taxable.indexOf(type) >= 0;
+    total = Math.round(+total || 0);
+    if (!on || !rate) return { supply: total, vat: 0 };
+    var supply = Math.round(total / (1 + rate / 100)); return { supply: supply, vat: total - supply };
+  };
+  /* 세무정산 줄. filter = { from, to(결제일), q(회원 이름·아이디·사서함), mkind 'person'|'biz', doc 'TAX'|'CASH'|'NONE', state 'REQ'|'DONE'|'NONE', type(비용 종류) }
+     결제 취소(CANCEL)는 뺀다. 발행 기록이 없는 결제는 증빙 미발행·발행상태 미요청(주문에 요청 표시가 있으면 세금계산서 요청으로 읽음) */
+  PW.taxRows = function (filter) {
+    var f = filter || {}, q = String(f.q || '').trim().toLowerCase();
+    return PW.livePayments().map(function (p) {
+      var m = PW.member(p.memberId) || {}, o = PW.order(p.orderId), d = taxDoc(p.id), t = o && o.taxInvoice;
+      if (!d && t && t.req && p.method !== 'card') d = { payId: p.id, kind: 'TAX', state: t.done ? 'DONE' : 'REQ', date: t.done ? String(t.doneAt || '').slice(0, 10) : '', who: '', req: true };
+      var sp = PW.taxSplit(p.amount, p.type), biz = m.kind === 'biz';
+      return { payId: p.id, at: p.at, date: String(p.at || '').slice(0, 10), orderId: p.orderId, memberId: p.memberId, name: m.name || '(없는 회원)', loginId: m.loginId || '', box: m.box || '',
+        mkind: biz ? 'biz' : 'person', mkindName: biz ? '사업자' : '개인', bizNo: m.bizNo || '', bizName: biz ? (m.bizName || m.name || '') : '', ceo: m.ceo || '', addr: m.addr || '', email: (t && t.email) || m.taxEmail || m.email || '', phone: m.phone || '',
+        type: p.type, typeName: PW.TAX_TYPE[p.type] || PW.CHARGE_TYPE[p.type] || p.type, supply: sp.supply, vat: sp.vat, total: Math.round(+p.amount || 0),
+        method: p.method, methodName: PW.PAY_METHOD_NAME[p.method] || p.method, card: p.method === 'card',
+        kind: d ? d.kind : '', kindName: d ? PW.TAX_KIND[d.kind] : '미발행', state: d ? d.state : '', stateName: d ? PW.TAX_STATE[d.state] : '미요청', docDate: d ? d.date || '' : '', who: d ? d.who || '' : '' };
+    }).filter(function (r) {
+      if (f.from && r.date < f.from) return false;
+      if (f.to && r.date > f.to) return false;
+      if (q && [r.name, r.loginId, r.box].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      if (f.mkind && r.mkind !== f.mkind) return false;
+      if (f.doc && (f.doc === 'NONE' ? r.kind !== '' : r.kind !== f.doc)) return false;
+      if (f.state && (f.state === 'NONE' ? r.state !== '' : r.state !== f.state)) return false;
+      if (f.type && r.type !== f.type) return false;
+      return true;
+    }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || String(b.payId).localeCompare(String(a.payId)); });
+  };
+  PW.taxSum = function (rows) { return (rows || []).reduce(function (s, r) { s.supply += r.supply; s.vat += r.vat; s.total += r.total; s.n++; return s; }, { supply: 0, vat: 0, total: 0, n: 0 }); };
+  /* 발행 기록 바꾸기. state: 'DONE'(발행완료 처리) · 'REQ'(요청으로) · ''(발행취소 — 요청에서 온 것은 요청으로 되돌리고, 아니면 기록을 지움)
+     kind 를 안 주면 이미 있는 기록의 종류, 없으면 사업자 = 세금계산서 · 개인 = 현금영수증. 카드 결제는 카드 전표가 증빙이라 건너뜀(skipped) */
+  PW.setTaxDoc = function (payIds, state, who, kind) {
+    var ids = Array.isArray(payIds) ? payIds : [payIds], n = 0, skipped = 0, touched = {};
+    if (['DONE', 'REQ', ''].indexOf(state || '') < 0) return { ok: false, why: '발행 상태 값이 올바르지 않습니다' };
+    if (kind && !PW.TAX_KIND[kind]) return { ok: false, why: '증빙 종류가 올바르지 않습니다' };
+    ids.forEach(function (id) {
+      var p = PW.livePayments().filter(function (x) { return x.id === id; })[0]; if (!p) { skipped++; return; }
+      if (p.method === 'card') { skipped++; return; }
+      var d = taxDoc(id), m = PW.member(p.memberId) || {};
+      if (!state) {
+        if (!d || d.state !== 'DONE') { skipped++; return; }
+        if (d.req) { d.state = 'REQ'; d.date = ''; d.who = ''; } else PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return x !== d; });
+      } else {
+        if (d && d.state === state && (!kind || d.kind === kind)) { skipped++; return; }
+        if (!d) { d = { payId: id, kind: kind || (m.kind === 'biz' ? 'TAX' : 'CASH'), state: state, date: '', who: '', req: state === 'REQ' }; PW.db.taxDocs.push(d); }
+        if (kind) d.kind = kind;
+        d.state = state; d.date = state === 'DONE' ? PW.now().slice(0, 10) : ''; d.who = state === 'DONE' ? (who || '관리자') : '';
+      }
+      n++; touched[p.orderId] = 1;
+    });
+    // 주문의 세금계산서 요청 표시(고객 화면이 읽음)를 결제 건 기록과 맞춤: 그 주문의 결제 건이 모두 발행완료면 done
+    Object.keys(touched).forEach(function (oid) {
+      var o = PW.order(oid); if (!o || !o.taxInvoice || !o.taxInvoice.req) return;
+      var ps = PW.livePayments().filter(function (p) { return p.orderId === oid && p.method !== 'card'; });
+      var all = ps.length > 0 && ps.every(function (p) { var d = taxDoc(p.id); return d && d.state === 'DONE'; });
+      if (!!o.taxInvoice.done !== all) { o.taxInvoice.done = all; o.taxInvoice.doneAt = all ? PW.now() : ''; U.log(o, who || '관리자', '세금계산서 ' + (all ? '발행 처리' : '발행 취소')); }
+    });
+    if (!n) return { ok: false, why: skipped ? '바꿀 건이 없습니다(카드 결제·이미 같은 상태·발행 전인 건은 건너뜁니다)' : '결제 건을 선택해 주십시오', skipped: skipped };
+    PW.save(); return { ok: true, n: n, skipped: skipped };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
