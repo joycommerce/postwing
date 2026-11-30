@@ -39,7 +39,8 @@ table.ol-list > tbody > tr.sub > td{background:#fff}
 table.ol-list tr.ol-in > td{background:#EEF6FF}
 table.ol-list tr.ol-in:hover > td,table.ol-list tr.sub.ol-in > td{background:#EEF6FF}
 table.ol-list .ono{font-size:13px}
-.ol-no{width:118px}
+.ol-no{width:138px}
+.ol-no .ol-btns{flex-wrap:nowrap}
 .ol-dt{font-size:11.5px;white-space:nowrap}
 .plus{border:0;background:#444;color:#fff;width:18px;height:18px;border-radius:3px;line-height:16px;padding:0;cursor:pointer;font-weight:700;margin:5px 0}
 .ol-btns{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:3px}

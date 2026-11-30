@@ -293,7 +293,7 @@
   /* 상품 줄 고치기(관리자·고객 공용). patch 는 바꿀 칸만: {name, nameEn, qty, price, color, size, url, img, category, hs, shop, shopOrderNo, tracking, carrier, memo,
      barcode, code, customsId, customsName, listOk, cnShip, sellerMsg, option, stockOrderId, stockIdx …}. 입고·기록 칸(LOCKED)은 못 바꾼다.
      바뀐 칸마다 "이전값 → 새값"을 주문로그·상품로그에 남긴다. 돌려줌 {ok, changed:[글]} */
-  var LOCKED = ['state', 'arrivedAt', 'inWeight', 'cod', 'rack', 'log', 'proNo', 'prevProNo', 'subTrackings', 'arrivedSubs', 'subWeight', 'subCod', 'photos', 'returnOrderId', 'srcOrderId', 'remain', 'inAt',
+  var LOCKED = ['centerAt', 'partQty', 'barcodeData', 'barcodeAt', 'cancelQty', 'canceledAt', 'state', 'arrivedAt', 'inWeight', 'cod', 'rack', 'log', 'proNo', 'prevProNo', 'subTrackings', 'arrivedSubs', 'subWeight', 'subCod', 'photos', 'returnOrderId', 'srcOrderId', 'remain', 'inAt',
     'nodataId', 'ndTrk', 'ndNew', 'stockShort', 'splitFrom', 'errReason', 'errMemo', 'errPhotos', 'errResolved', 'adminMemo'];
   var LABEL = { name: '상품명', nameEn: '영문 상품명', qty: '수량', price: '단가', color: '색상', size: '사이즈', url: '상품 URL', img: '이미지', category: '통관품목', hs: 'HS코드', shop: '쇼핑몰', shopOrderNo: '오더번호',
     tracking: '트래킹번호', carrier: '택배사', memo: '상품 메모', barcode: '바코드번호', code: '자체관리코드', customsId: '통관품목 번호', customsName: '통관품목명', listOk: '목록통관', cnShip: '현지 배송비',
@@ -311,7 +311,7 @@
     if (patch.tracking !== undefined) {
       var trk = PW.cleanTracking(patch.tracking); patch = U().clone(patch); patch.tracking = trk;
       if (PW.norm(trk) !== PW.norm(it.tracking)) {
-        if (it.state === 'ARRIVED' || it.state === 'PART') return fail('이미 입고된 상품은 송장번호를 바꿀 수 없습니다');
+        if (it.state === 'ARRIVED' || it.state === 'PART' || it.state === 'CENTER') return fail(it.state === 'CENTER' ? '이미 센터에 도착한 상품은 송장번호를 바꿀 수 없습니다' : '이미 입고된 상품은 송장번호를 바꿀 수 없습니다');
         if (trk) { var hit = PW.findByTracking(trk); if (hit && hit.item !== it) return fail(PW.dupTrackingWhy(o, hit)); }
         trkChanged = true;
       }
@@ -388,7 +388,7 @@
     });
     if (bad) return fail(bad);
     var same = (it.subTrackings || []).map(PW.norm).join(',') === out.map(PW.norm).join(',');
-    if (it.state === 'ARRIVED' && !same) return fail('이미 입고된 상품에는 Sub Tracking 을 더하거나 바꿀 수 없습니다');
+    if ((it.state === 'ARRIVED' || it.state === 'CENTER') && !same) return fail('이미 입고된 상품에는 Sub Tracking 을 더하거나 바꿀 수 없습니다');
     var before = (it.subTrackings || []).join(', '); it.subTrackings = out;
     var text = 'Sub Tracking ' + (before || '없음') + ' → ' + (out.join(', ') || '없음') + ' (' + (it.name || it.nameEn || '') + ')';
     U().log(o, actor || '관리자', text); itemLog(it, actor, text); PW.save(); return { ok: true };
@@ -448,6 +448,7 @@
     if (live && (live.item.subTrackings || []).length) r = scanSub(q2, live);
     else {
       r = baseScan(q2);
+      if (r.kind === 'order' && !viaSet && q.rack && r.order.rack && r.order.rack !== q.rack && PW.rackLogAdd) PW.rackLogAdd({ rack: q.rack, kind: '등록', orderId: r.order.id, tracking: r.item.tracking || '', actor: actor });
       if (r.kind === 'order') { itemLog(r.item, actor, '입고스캔 ' + r.item.tracking + (q.cod ? ' · 착불 ¥' + q.cod : '') + (r.item.state === 'CENTER' ? ' · 센터도착' : '')); afterArrive(r.order, r.item, actor); }
     }
     if (viaSet && (r.kind === 'order' || r.kind === 'nodata')) {
@@ -1069,7 +1070,7 @@
     PW.db.nodata.slice().forEach(function (n) {
       if (n.state !== 'OPEN') return;
       var hit = PW.findByTracking(n.tracking);
-      if (!hit || hit.order.status === 'CANCEL' || hit.item.state === 'ARRIVED') return;
+      if (!hit || hit.order.status === 'CANCEL' || hit.item.state === 'ARRIVED' || hit.item.state === 'CENTER') return;
       if (n.memberId && n.memberId !== hit.order.memberId) { n.claim = n.claim || { memberId: hit.order.memberId, orderId: hit.order.id, at: PW.now() }; return; }
       if (PW.matchNodata(n.id, hit.order.id, hit.index, actor || '자동 매칭')) cnt++;
     });

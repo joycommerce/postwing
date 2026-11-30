@@ -247,7 +247,7 @@
   PW.setItemTracking = function (orderId, itemIndex, tracking, actor) {
     var o = PW.order(orderId), it = o && o.items[itemIndex], trk = PW.cleanTracking(tracking);
     if (!it) return { ok: false, why: '상품 없음' };
-    if (it.state === 'ARRIVED') return { ok: false, why: '이미 입고된 상품은 송장번호를 바꿀 수 없습니다' };
+    if (it.state === 'ARRIVED' || it.state === 'CENTER') return { ok: false, why: it.state === 'CENTER' ? '이미 센터에 도착한 상품은 송장번호를 바꿀 수 없습니다' : '이미 입고된 상품은 송장번호를 바꿀 수 없습니다' };
     if (trk) { var hit = PW.findByTracking(trk); if (hit && hit.item !== it) return { ok: false, why: PW.dupTrackingWhy(o, hit) }; }
     var before = it.tracking; if (PW.norm(before) === PW.norm(trk) && before === trk) return { ok: true, linked: false };
     it.tracking = trk;
@@ -363,7 +363,7 @@
     if (!chk.ok && !(chk.otherMember && opt.force)) { PW.matchNodata.why = chk.why; return false; }
     var idxs = (Array.isArray(itemIndex) ? itemIndex : [itemIndex]).map(function (x) { return x == null || x === '' ? -1 : +x; }).filter(function (x, k, a) { return a.indexOf(x) === k; });
     var list = idxs.map(function (x) { return o.items[x]; }).filter(Boolean);
-    if (list.some(function (it) { return it.state === 'ARRIVED'; })) { PW.matchNodata.why = '이미 입고완료된 상품에는 매칭할 수 없습니다'; return false; }
+    if (list.some(function (it) { return it.state === 'ARRIVED' || it.state === 'CENTER'; })) { PW.matchNodata.why = '이미 입고완료(또는 센터도착)된 상품에는 매칭할 수 없습니다'; return false; }
     if (chk.otherMember) { n.ownerChangedFrom = n.memberId; log(o, actor || '관리자', '노데이터 ' + n.tracking + ' 소유 회원을 바꿔 연결 (' + ((PW.member(n.memberId) || {}).name || n.memberId) + ' → ' + ((PW.member(o.memberId) || {}).name || o.memberId) + ')'); }
     if (!list.length) { var nw = { name: '(노데이터 연결 화물)', nameEn: '', qty: 1, price: 0, tracking: n.tracking, state: 'WAIT', ndNew: true }; o.items.push(nw); list = [nw]; }
     n.state = 'MATCHED'; n.orderId = o.id; n.memberId = o.memberId;
@@ -945,7 +945,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=11300910"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=11300929"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

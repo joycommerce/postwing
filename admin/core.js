@@ -93,7 +93,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=11300910'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=11300929'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */
@@ -137,7 +137,8 @@
   ADM.topbar = function () {
     $('#who').innerHTML = `<b>${esc(ADM.ME)}</b> 관리자님 접속중`;
     const AR = ['1:1문의 문의중', '주문문의 문의중', '무통장결제', 'SMS 잔여 포인트'], rank = c => { const i = AR.indexOf(c.label); return i < 0 ? AR.length : i; };
-    $('#topcounts').innerHTML = ADM.topCounts.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]).map(c => { let n = 0; try { n = c.count(); } catch (e) { n = 0; } return `<a href="${c.href}" class="${rank(c) < AR.length ? '' : 'top__ours'}">${esc(c.label)} : <b>${ADM.num(+n || 0)}</b> ${esc(c.unit || '개')}</a>`; }).join('');
+    $('#topcounts').innerHTML = ADM.topCounts.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]).map(c => { let n = 0; try { n = c.count(); } catch (e) { n = 0; } if (rank(c) >= AR.length && !(+n > 0)) return '';   // 우리가 더한 칸은 0 이면 싣지 않음(아름 4칸은 늘 보임)
+      return `<a href="${c.href}" class="${rank(c) < AR.length ? '' : 'top__ours'}">${esc(c.label)} : <b>${ADM.num(+n || 0)}</b> ${esc(c.unit || '개')}</a>`; }).join('');
   };
 
   ADM.start = function () {
