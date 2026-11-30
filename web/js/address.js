@@ -4,7 +4,7 @@
   var $ = UI.$, $$ = UI.$$, esc = UI.esc;
   var me = PW.me(); if (!me) return;
   $('#side').innerHTML = UI.side();
-  var centers = PW.db.settings.centers, cur = centers[0] && centers[0].id;
+  var centers = PW.db.settings.centers.filter(function (c) { return c.use !== false; }), cur = centers[0] && centers[0].id;
 
   /* 글자 선택으로 되돌리는 복사 */
   function selectText(inp) { inp.focus(); inp.select(); try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} }

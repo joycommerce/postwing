@@ -50,7 +50,7 @@
     var em = $('#email'), ev = em.value.trim(), eb = ev && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev) ? '이메일 주소 모양이 맞지 않습니다.' : '';
     fe(em, eb); if (eb) ok = false;
     if (biz) chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
-    else chk(req('pccc', function (v) { return /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
+    else chk(req('pccc', function (v) { return window.PWCustoms ? PWCustoms.format(v) : /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
     chk(req('zip', function (v) { return /^\d{5}$/.test(v); }, '우편번호는 숫자 5자리입니다.'));
     chk(req('addr'));
     if (!ok) { var first = $('[aria-invalid="true"]', $('#f')); if (first) first.focus(); return; }
@@ -87,7 +87,8 @@
     $('#pwGo', m).addEventListener('click', function () {
       var o = $('#pwOld', m), n = $('#pwNew', m), n2 = $('#pwNew2', m);
       UI.fieldError(o, ''); UI.fieldError(n, ''); UI.fieldError(n2, '');
-      if (n.value.length < 6 || n.value.length > 20) { UI.fieldError(n, '새 비밀번호는 6~20자로 적어 주십시오'); n.focus(); return; }
+      var pwBad = PW.pwWhy ? PW.pwWhy(n.value) : (n.value.length < 6 || n.value.length > 20 ? '비밀번호는 6~20자로 적어 주십시오' : '');
+      if (pwBad) { UI.fieldError(n, '새 ' + pwBad); n.focus(); return; }
       if (n.value !== n2.value) { UI.fieldError(n2, '새 비밀번호와 확인이 다릅니다'); n2.focus(); return; }
       if (o.value && o.value === n.value) { UI.fieldError(n, '기존에 사용 중인 비밀번호입니다'); n.focus(); return; }
       var r = PW.changePassword ? PW.changePassword(me.id, o.value, n.value) : { ok: false, why: '비밀번호 변경은 준비 중입니다' };

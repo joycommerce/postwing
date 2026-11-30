@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=11300156">
-<link rel="stylesheet" href="app.css?v=11300156">
+<link rel="stylesheet" href="styles.css?v=11300904">
+<link rel="stylesheet" href="app.css?v=11300904">
 <style>
 [hidden]{display:none!important}
 .joinw{max-width:760px;margin:0 auto}
@@ -34,7 +34,7 @@
       <div class="form-grid">
         <div class="f f--12"><label for="loginId">아이디 <span class="req">*</span></label>
           <div class="with-btn"><input type="text" id="loginId" autocomplete="username" autocapitalize="off" placeholder="영문 소문자·숫자 4~20자"><button type="button" class="btn btn--line btn--sm" id="dup">중복 확인</button></div><small id="idhint"></small></div>
-        <div class="f"><label for="pw">비밀번호 <span class="req">*</span></label><input type="password" id="pw" autocomplete="new-password" placeholder="8자 이상"></div>
+        <div class="f"><label for="pw">비밀번호 <span class="req">*</span></label><input type="password" id="pw" autocomplete="new-password" placeholder="6~20자"></div>
         <div class="f"><label for="pw2">비밀번호 확인 <span class="req">*</span></label><input type="password" id="pw2" autocomplete="new-password"></div>
       </div>
     </div>
@@ -74,8 +74,9 @@
 </div>
 <div id="doneView" hidden></div>
 </div></div></main>
-<script src="../shared/store.js?v=11300156"></script>
-<script src="shell.js?v=11300156"></script>
-<script src="js/join.js?v=11300156"></script>
+<script src="../shared/store.js?v=11300904"></script>
+<script src="../shared/customs.js?v=11300904"></script>
+<script src="shell.js?v=11300904"></script>
+<script src="js/join.js?v=11300904"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@
     function chk(r) { if (!r) ok = false; }
     var idv = $('#loginId').value.trim().toLowerCase();
     if (!idv) { UI.fieldError($('#loginId'), '필수 항목입니다.'); ok = false; } else chk(checkId(false));
-    chk(req('pw', function (v) { return v.length >= 8; }, '비밀번호는 8자 이상으로 적어 주십시오.'));
+    chk(req('pw', function (v) { return !(PW.pwWhy && PW.pwWhy(v)); }, (PW.pwWhy && PW.pwWhy('x')) || '비밀번호는 6~20자로 적어 주십시오.'));
     chk(req('pw2', function (v) { return v === $('#pw').value; }, '비밀번호가 서로 다릅니다. 같은 비밀번호를 한 번 더 적어 주십시오.'));
     chk(req('name'));
     chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z .'-]*$/.test(v); }, '영문 이름은 영문자로 적어 주십시오. 예: HONG GILDONG'));
@@ -56,7 +56,7 @@
       chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
       chk(req('manager'));
     } else {
-      chk(req('pccc', function (v) { return /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다. 예: P123456789012'));
+      chk(req('pccc', function (v) { return window.PWCustoms ? PWCustoms.format(v) : /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다. 예: P123456789012'));
     }
     chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return /^[\d\-+ ]+$/.test(v) && d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오.'));
     chk(req('email', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }, '이메일 주소 모양이 맞지 않습니다. 예: name@example.com'));
@@ -67,12 +67,10 @@
 
     var m = PW.register({
       loginId: idv, name: $('#name').value.trim(), nameEn: $('#nameEn').value.trim().toUpperCase(), phone: $('#phone').value.trim(), email: $('#email').value.trim(),
-      kind: k, bizNo: k === 'biz' ? $('#bizNo').value.trim() : '', pccc: k === 'person' ? $('#pccc').value.trim() : '', zip: $('#zip').value.trim(), addr: $('#addr').value.trim()
+      kind: k, bizNo: k === 'biz' ? $('#bizNo').value.trim() : '', pccc: k === 'person' ? $('#pccc').value.trim().toUpperCase() : '', zip: $('#zip').value.trim(), addr: $('#addr').value.trim(),
+      pw: $('#pw').value, smsOk: $('#t3').checked, kakaoOk: $('#t3').checked, manager: k === 'biz' ? $('#manager').value.trim() : '',
+      shops: $$('input[name=shop]:checked').map(function (c) { return c.value; })
     });
-    m.manager = k === 'biz' ? $('#manager').value.trim() : '';
-    m.shops = $$('input[name=shop]:checked').map(function (c) { return c.value; });
-    m.smsOk = $('#t3').checked;
-    PW.save();
     PW.login(idv); UI.refreshHeader();
 
     $('#formView').hidden = true;

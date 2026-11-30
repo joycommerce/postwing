@@ -3,14 +3,23 @@
   'use strict';
   var $ = UI.$, esc = UI.esc, PER = 8, page = 1, q = '';
   function mask(s) { s = String(s || ''); return s.length <= 2 ? s.charAt(0) + '*' : s.charAt(0) + new Array(s.length - 1).join('*') + s.slice(-1); }
-  function posts() { return PW.publicPosts('review').filter(function (p) { return !q || p.title.indexOf(q) >= 0; }); }
+  function acc() { return PW.boardAccess('review', PW.me()); }
+  function posts() { return PW.publicPosts('review', { member: PW.me() }).filter(function (p) { return !q || p.title.indexOf(q) >= 0; }); }
   function safeImg(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+  function blocked() {
+    var a = acc(), b = PW.siteFind('boards', 'review');
+    if (!a.use) { $('#view').innerHTML = '<div class="empty"><b>이용후기는 지금 운영하지 않습니다</b></div>'; return true; }
+    if (!a.canView) { $('#view').innerHTML = '<div class="empty"><b>회원에게만 공개된 게시판입니다</b>로그인하면 이용후기를 볼 수 있습니다.<br><a class="btn" href="login.html?next=review.html">로그인</a></div>'; return true; }
+    void b; return false;
+  }
   function list() {
+    if (blocked()) return;
+    PER = acc().pageSize || 8;
     var all = posts(), pages = Math.max(1, Math.ceil(all.length / PER)); if (page > pages) page = pages;
     var rows = all.slice((page - 1) * PER, page * PER), me = PW.me();
     var notices = PW.publicPosts('notice').filter(function (p) { return p.pinned; }).slice(0, 1);
     $('#view').innerHTML = '<form class="sbox" id="sf"><input id="q" type="text" placeholder="제목" value="' + esc(q) + '" aria-label="제목"><button class="btn btn--sm" type="submit">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></form>' +
-      '<div class="tbl-top"><span>Total : ' + all.length + '</span><button class="btn btn--line btn--sm" id="wr" type="button">글쓰기</button></div>' +
+      '<div class="tbl-top"><span>Total : ' + all.length + '</span>' + (PW.siteFind('boards', 'review').writeAuth ? '<button class="btn btn--line btn--sm" id="wr" type="button">글쓰기</button>' : '') + '</div>' +
       (!rows.length ? '<div class="empty"><b>등록된 후기가 없습니다</b>첫 후기를 남겨 주십시오.</div>' : '<div class="rv">' + rows.map(function (p) {
         var im = safeImg(p.img);
         return '<a href="#" data-v="' + esc(p.id) + '"><div class="ph-box">' + (im ? '<img src="' + esc(im) + '" alt="" onerror="this.remove()">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</div><b>' + esc(p.title) + '</b><small>' + esc(mask(p.author)) + ' / ' + esc(p.created.slice(0, 10).replace(/-/g, '.')) + ' / ' + (p.views || 0) + '</small></a>';
@@ -19,7 +28,8 @@
     void notices; void me;
   }
   function view(id) {
-    var p = PW.viewPost(id); if (!p) return list();
+    if (blocked()) return;
+    var p = PW.viewPost(id); if (!p || p.use === false) return list();
     var im = safeImg(p.img), mine = PW.me() && PW.me().id === p.authorId;
     $('#view').innerHTML = '<div class="panel"><h2 class="panel__title">' + esc(p.title) + '</h2><p style="font-size:13px;color:var(--mute)">' + esc(mask(p.author)) + ' / ' + esc(p.created.slice(0, 16)) + ' / 조회 ' + (p.views || 0) + (p.orderId ? ' / 주문 ' + esc(p.orderId) : '') + '</p>' +
       (im ? '<p><img src="' + esc(im) + '" alt="" style="max-width:100%" onerror="this.remove()"></p>' : '') + '<p style="white-space:pre-wrap;margin:14px 0">' + esc(p.body) + '</p>' +
@@ -31,6 +41,7 @@
   function write() {
     var me = PW.me();
     if (!me) { location.href = 'login.html?next=review.html'; return; }
+    if (!acc().canWrite) { UI.toast('이용후기는 글쓰기가 막혀 있습니다.'); return; }
     var orders = PW.myOrders(me.id).filter(function (o) { return o.status !== 'TEMP'; });
     $('#view').innerHTML = '<div class="panel"><h2 class="panel__title">글쓰기</h2><form id="wf" novalidate><div class="form-grid">' +
       '<div class="f f--12"><label for="t">제목 <span class="req">*</span></label><input id="t" type="text" maxlength="60"></div>' +

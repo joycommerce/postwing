@@ -160,11 +160,20 @@
 
   var tabsEl = $('#g-tabs'), bodyEl = $('#g-body');
   tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#' + t.id + '" role="tab" id="tab-' + t.id + '" aria-controls="panel-' + t.id + '">' + esc(t.name) + '</a>'; }).join('');
-  bodyEl.innerHTML = TABS.map(function (t) {
-    return '<section class="panel" role="tabpanel" id="panel-' + t.id + '" aria-labelledby="tab-' + t.id + '" hidden>' +
-      '<h2 class="panel__title">' + esc(t.name) + '</h2><p class="g-intro">' + esc(t.intro) + '</p>' + t.html() +
-      '<div class="g-next"><p>' + esc(t.next[2]) + '</p><a class="btn" href="' + t.next[1] + '">' + esc(t.next[0]) + '</a></div></section>';
-  }).join('');
+  /* 탭 → 관리자 페이지관리 글(slug). 글이 있으면 그것을, 없으면 아래 고정 글을 보임 */
+  var SLUG = { delivery: 'guide-delivery', buy: 'guide-buy', tax: 'guide-tax', banned: 'guide-banned', 'return': 'guide-return', disposal: 'disposal', stock: 'stock-system', nodata: 'nodata' };
+  function body(t) {
+    var h = SLUG[t.id] ? String(PW.pageHtml(SLUG[t.id]) || '').trim() : '';
+    return h ? '<div class="g-admin">' + h + '</div>' : t.html();
+  }
+  function renderBody() {
+    bodyEl.innerHTML = TABS.map(function (t) {
+      return '<section class="panel" role="tabpanel" id="panel-' + t.id + '" aria-labelledby="tab-' + t.id + '" hidden>' +
+        '<h2 class="panel__title">' + esc(t.name) + '</h2><p class="g-intro">' + esc(t.intro) + '</p>' + body(t) +
+        '<div class="g-next"><p>' + esc(t.next[2]) + '</p><a class="btn" href="' + t.next[1] + '">' + esc(t.next[0]) + '</a></div></section>';
+    }).join('');
+  }
+  renderBody();
 
   function show() {
     var id = location.hash.replace('#', ''), ok = TABS.some(function (t) { return t.id === id; });
@@ -178,4 +187,5 @@
   }
   window.addEventListener('hashchange', function () { show(); window.scrollTo(0, 0); });
   show();
+  PW.on(function () { renderBody(); show(); });
 })();

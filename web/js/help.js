@@ -31,17 +31,26 @@
   ];
 
   /* ---------- 탭 ---------- */
-  /* 관리자 게시판 관리에서 쓴 글이 있으면 그것을 씀 (없으면 위의 예비 글) */
+  /* 관리자 게시판 관리가 정본: 글이 0건이어도 관리자 자료를 그대로 씀(예비 글을 끼우지 않음). 게시판이 없을 때만 위의 예비 글 */
+  var BOARD = { faq: true, notice: true };
   (function () {
-    if (!PW.publicPosts) return;
-    var f = PW.publicPosts('faq'), n = PW.publicPosts('notice');
-    if (f && f.length) FAQ = f.map(function (p) { var c = CATS.indexOf(p.cls); if (c < 0) c = +p.cls >= 0 && +p.cls < CATS.length ? +p.cls : 0; return { c: c, q: p.title, a: p.body }; });
-    if (n && n.length) NOTICES = n.map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, n: !!p.pinned }; });
+    if (!PW.publicPosts || !PW.siteFind) return;
+    var bf = PW.siteFind('boards', 'faq'), bn = PW.siteFind('boards', 'notice'), me = PW.me();
+    if (bf) {
+      BOARD.faq = bf.use !== false;
+      CATS = PW.faqCats();
+      FAQ = PW.publicPosts('faq', { member: me }).map(function (p) { return { cat: p.cls || '', q: p.title, a: p.body }; });
+    } else FAQ = FAQ.map(function (f) { return { cat: CATS[f.c], q: f.q, a: f.a }; });
+    if (bn) {
+      BOARD.notice = bn.use !== false;
+      NOTICES = PW.publicPosts('notice', { member: me }).map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned }; });
+    }
   })();
-  var TABS = ['faq', 'notice', 'inquiry'];
+  var TABS = ['faq', 'notice', 'inquiry'].filter(function (t) { return BOARD[t] !== false; });
+  ['faq', 'notice'].forEach(function (t) { if (BOARD[t] === false) { $('#t-' + t).hidden = true; $('#p-' + t).remove(); } });
   function showTab() {
     var h = (location.hash || '').replace('#', '');
-    if (TABS.indexOf(h) < 0) h = 'faq';
+    if (TABS.indexOf(h) < 0) h = TABS[0];
     TABS.forEach(function (t) {
       var on = t === h;
       $('#p-' + t).hidden = !on;
@@ -57,6 +66,8 @@
   /* ---------- 자주 묻는 질문 ---------- */
   var cat = -1;
   function renderCats() {
+    if (!$('#faqCats')) return;
+    if (!CATS.length) { $('#faqCats').hidden = true; return; }
     var all = ['전체'].concat(CATS);
     $('#faqCats').innerHTML = all.map(function (n, i) {
       return '<label><input type="radio" name="faqcat" value="' + (i - 1) + '"' + (i - 1 === cat ? ' checked' : '') + '><span>' + esc(n) + '</span></label>';
@@ -66,18 +77,18 @@
   function renderFaq() {
     var q = $('#faqQ').value.trim().toLowerCase();
     var list = FAQ.filter(function (f) {
-      return (cat < 0 || f.c === cat) && (!q || (f.q + ' ' + f.a).toLowerCase().indexOf(q) >= 0);
+      return (cat < 0 || f.cat === CATS[cat]) && (!q || (f.q + ' ' + f.a).toLowerCase().indexOf(q) >= 0);
     });
     $('#faqList').innerHTML = list.length ? list.map(function (f) {
-      return '<details><summary><span class="hq-cat">' + esc(CATS[f.c]) + '</span><span>' + esc(f.q) + '</span></summary><div class="hq-body"><p>' + esc(f.a) + '</p></div></details>';
+      return '<details><summary>' + (f.cat ? '<span class="hq-cat">' + esc(f.cat) + '</span>' : '') + '<span>' + esc(f.q) + '</span></summary><div class="hq-body"><p>' + esc(f.a) + '</p></div></details>';
     }).join('') : '<div class="empty"><b>찾는 질문이 없습니다</b>다른 말로 검색하시거나, 1:1 문의로 직접 물어봐 주십시오.<br><a class="btn btn--line" href="#inquiry">1:1 문의 쓰기</a></div>';
   }
-  $('#faqQ').addEventListener('input', renderFaq);
+  if ($('#faqQ')) $('#faqQ').addEventListener('input', renderFaq);
 
   /* ---------- 공지사항 ---------- */
-  $('#noticeList').innerHTML = NOTICES.map(function (n) {
-    return '<details><summary>' + (n.n ? '<span class="hq-new">NEW</span>' : '') + '<span>' + esc(n.t) + '</span><span class="hq-date">' + esc(n.d) + '</span></summary><div class="hq-body"><p>' + esc(n.b) + '</p></div></details>';
-  }).join('');
+  if ($('#noticeList')) $('#noticeList').innerHTML = NOTICES.length ? NOTICES.map(function (n) {
+    return '<details><summary>' + (n.n ? '<span class="hq-new">NEW</span>' : '') + '<span>' + esc(n.t) + '</span><span class="hq-date">' + esc(n.d) + '</span></summary><div class="hq-body">' + (n.h && PW.safeHtml ? PW.safeHtml(n.b) : '<p>' + esc(n.b) + '</p>') + '</div></details>';
+  }).join('') : '<div class="empty"><b>등록된 공지가 없습니다</b></div>';
 
   /* ---------- 1:1 문의 ---------- */
   var INQ_CATS = ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품', '기타'];
@@ -95,6 +106,7 @@
         var first = o.items[0] ? (o.items[0].name || '') : '';
         return '<option value="' + esc(o.id) + '">' + esc(o.id + ' · ' + PW.STATUS(o.status) + (first ? ' · ' + first : '')) + '</option>';
       }).join('') + '</select><small>주문을 고르면 그 주문의 대화로 이어집니다.</small></div>' +
+      '<div class="f f--12"><div class="note"><i class="ph ph-info" aria-hidden="true"></i><span>주문을 고르면 그 주문의 대화로 이어져 주문 담당자가 답합니다. 고르지 않으면 일반 1:1 문의로 접수됩니다. 서비스 개선 의견은 <a href="suggest.html">제안하기</a>를 이용해 주십시오.</span></div></div>' +
       '<div class="f f--12"><label for="iTitle">제목 <span class="req">*</span></label><input type="text" id="iTitle" maxlength="60"></div>' +
       '<div class="f f--12"><label for="iText">내용 <span class="req">*</span></label><textarea id="iText" rows="5"></textarea></div>' +
       '</div><div class="actions"><button class="btn" id="inqSubmit" type="submit">문의 등록</button></div></form>';
@@ -140,7 +152,8 @@
     box.innerHTML = '<h2 class="panel__title" style="margin:28px 0 14px">내 문의</h2>' + (n ? html :
       '<div class="empty"><b>아직 남긴 문의가 없습니다</b>위 칸에 제목과 내용을 적어 등록하면 여기에 쌓입니다.</div>');
   }
-  PW.on(function () { if (!$('#p-inquiry').hidden) { renderInqForm(); renderInqList(); } });
+  PW.on(function () { if ($('#p-inquiry') && !$('#p-inquiry').hidden) { renderInqForm(); renderInqList(); } });
 
-  renderCats(); renderFaq(); showTab();
+  if ($('#faqList')) { renderCats(); renderFaq(); }
+  showTab();
 })();

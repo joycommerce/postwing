@@ -15,6 +15,8 @@
     ['재고관리', 'ph-package', [['STOCK_ALL', '재고전체내역'], ['STOCK_REQ', '재고신청'], ['STOCK_ERR', '오류입고'], ['STOCK_IN', '입고완료'], ['STOCK_READY', '사용가능'], ['STOCK_OUT', '재고소진'], ['STOCK_SHIP', '재고배송내역']]]
   ];
   BOARD.forEach(function (g) { g[2] = g[2].filter(function (r) { return PW.STATUS_TABLE[r[0]] || /^(OLD30|STOCK_ALL|STOCK_SHIP)$/.test(r[0]); }); });
+  /* 상태 글자는 관리자와 같은 공용 이름표(MY.stLabel)로 맞춤. 위 표의 이름은 공용 이름표가 없을 때만 쓰임 */
+  BOARD.forEach(function (g) { g[2].forEach(function (r) { if (r[0] === 'OLD30') r[1] = '출고완료 30일후'; else if (PW.STATUS_TABLE[r[0]]) r[1] = MY.stLabel(r[0]); }); });
   var TRK_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'];
   var state = '', showOld = false, openRows = {}, openGroup = {}, crit = {};
   var qs = UI.qs('s'); if (qs && BOARD.some(function (g) { return g[2].some(function (r) { return r[0] === qs; }); })) state = qs;
@@ -92,7 +94,7 @@
     all.forEach(function (o) {
       var due = PW.due(o), id = E(o.id);
       if (due > 0) rows.push('<span><b>' + UI.won(due) + '</b> 미결제 · ' + id + '</span><a class="btn btn--xs" href="pay.html?id=' + encodeURIComponent(o.id) + '">결제하기</a>');
-      else if (['ERR_IN', 'NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push('<span><b>' + E(PW.STATUS(o.status)) + '</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">' + (o.status === 'ERR_IN' ? '오류확인' : '주문보기') + '</a>');
+      else if (['ERR_IN', 'NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push('<span><b>' + E(MY.stLabel(o.status, o)) + '</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">' + (o.status === 'ERR_IN' ? '오류확인' : '주문보기') + '</a>');
       else if (o.status === 'CANCEL' && o.cancelReason && !PW.isOld(o)) rows.push('<span><b>신청취소</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">주문보기</a>');
       else if (noTracking(o)) rows.push('<span>트래킹번호 미입력 · ' + id + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">주문보기</a>');
     });
@@ -115,7 +117,7 @@
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
     if (o.status === 'ERR_IN' || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
     if (MY.allPhotos(o).length) b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '">실사보기</button>');
-    if (MY.canBundle(o) && o.status !== 'TEMP') b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
+    if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
     return b.join('');
   }
   function moreRows(o) {
@@ -150,7 +152,7 @@
         '<div class="orow__sub">' + MY.sumQty(o) + ' 개 / ¥' + MY.fix2(MY.sumYuan(o)) + '</div>' +
         (o.krTracking ? '<div class="orow__sub"><a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '"><i class="ph ph-map-pin" aria-hidden="true"></i>' + E(o.krTracking) + '</a></div>' : '') + '</div>' +
         '<div class="orow__dest">' + E(MY.DEST[dt]) + (destSub ? '<small>' + E(destSub) + '</small>' : '') + '</div>' +
-        '<div class="orow__state"><dl class="orow__st"><dt>등록일</dt><dd>' + E(o.created) + '</dd><dt>처리일</dt><dd>' + E(o.updated || o.created) + '</dd><dt>주문상태</dt><dd>' + E(PW.STATUS(o.status)) + '</dd><dt>입고상태</dt><dd>' + E(MY.wareState(o)) + '</dd></dl>' +
+        '<div class="orow__state"><dl class="orow__st"><dt>등록일</dt><dd>' + E(o.created) + '</dd><dt>처리일</dt><dd>' + E(o.updated || o.created) + '</dd><dt>주문상태</dt><dd>' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</dd><dt>입고상태</dt><dd>' + E(MY.wareState(o)) + '</dd></dl>' +
         '<div class="orow__btns">' + rowButtons(o) + '</div></div>' +
         (openRows[o.id] ? moreRows(o) : '') + '</div>';
     }).join('') + '</div>' + tail;
@@ -176,7 +178,7 @@
   function csv() {
     var head = ['No', '신청구분', '주문번호', '센터', '운송방식', '출고구분', '수취인', '받을 곳', '총 수량', '총금액(위안)', '미결제(원)', '운송장번호', '입고상태', '주문상태', '처리일', '등록일'];
     var lines = [head].concat(lastRows.map(function (o, i) {
-      return [i + 1, kind(o), o.id, MY.centerName(o), MY.methodName(o), o.autoPay ? '자동결제' : '수동결제', (o.receiver || {}).nameKo || '', MY.DEST[MY.destType(o)], MY.sumQty(o), MY.fix2(MY.sumYuan(o)), PW.due(o), o.krTracking || '', MY.wareState(o), PW.STATUS(o.status), o.updated || '', o.created];
+      return [i + 1, kind(o), o.id, MY.centerName(o), MY.methodName(o), o.autoPay ? '자동결제' : '수동결제', (o.receiver || {}).nameKo || '', MY.DEST[MY.destType(o)], MY.sumQty(o), MY.fix2(MY.sumYuan(o)), PW.due(o), o.krTracking || '', MY.wareState(o), isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o), o.updated || '', o.created];
     }));
     var text = '﻿' + lines.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));

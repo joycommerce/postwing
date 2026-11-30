@@ -50,3 +50,125 @@ document.querySelectorAll('.nav__item').forEach(it => {
   it.addEventListener('click', e => { if (e.target.closest('.nav__sub a')) { it.classList.add('is-shut'); document.activeElement && document.activeElement.blur(); } });
   it.addEventListener('mouseleave', () => it.classList.remove('is-shut'));
 });
+
+/* ===== 관리자가 올린 사이트 내용 (store.js 의 PW 에서 읽음) ===== */
+(function () {
+  'use strict';
+  if (typeof PW === 'undefined') return;
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const S = () => PW.db.settings;
+  const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+  const head = (title, more) => '<div class="lv-head"><h2>' + title + '</h2>' + (more ? '<a href="' + more + '">더 보기</a>' : '') + '</div>';
+  const show = (el, html) => { el.innerHTML = html; el.hidden = !html; };
+  const img = u => PW.safeUrl(u, 'img') || PW.safeUrl(u, 'rel');
+  let slide = 0, timer = null;
+
+  /* 롤링 배너 */
+  function banners() {
+    const el = $('lvBanner'), list = PW.activeBanners();
+    clearInterval(timer);
+    if (!list.length) { show(el, ''); return; }
+    if (slide >= list.length) slide = 0;
+    el.innerHTML = '<div class="lv-slides">' + list.map((b, i) => {
+      const url = PW.safeUrl(b.url, 'rel'), im = img(b.img);
+      const inner = im ? '<img src="' + esc(im) + '" alt="' + esc(b.title || '') + '">' : '<span class="lv-slide__txt">' + esc(b.title || '') + '</span>';
+      const attrs = ' class="lv-slide' + (im ? '' : ' lv-slide--txt') + '" data-i="' + i + '"' + (i === slide ? '' : ' hidden');
+      return url ? '<a' + attrs + ' href="' + esc(url) + '"' + (b.target === 'blank' ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + inner + '</a>' : '<div' + attrs + '>' + inner + '</div>';
+    }).join('') + '</div>' + (list.length > 1 ? '<button type="button" class="lv-arrow lv-arrow--l" aria-label="이전"><i class="ph ph-caret-left"></i></button><button type="button" class="lv-arrow lv-arrow--r" aria-label="다음"><i class="ph ph-caret-right"></i></button><div class="lv-dots">' + list.map((_, i) => '<button type="button" data-d="' + i + '" aria-label="' + (i + 1) + '번 배너"' + (i === slide ? ' aria-current="true"' : '') + '></button>').join('') + '</div>' : '');
+    el.hidden = false;
+    const go = n => { slide = (n + list.length) % list.length; el.querySelectorAll('.lv-slide').forEach(s => { s.hidden = +s.dataset.i !== slide; }); el.querySelectorAll('.lv-dots button').forEach(d => d.toggleAttribute('aria-current', +d.dataset.d === slide)); };
+    const l = el.querySelector('.lv-arrow--l'), r = el.querySelector('.lv-arrow--r');
+    if (l) { l.onclick = () => go(slide - 1); r.onclick = () => go(slide + 1); el.querySelectorAll('.lv-dots button').forEach(d => { d.onclick = () => go(+d.dataset.d); }); timer = setInterval(() => { if (!el.matches(':hover')) go(slide + 1); }, 5000); }
+  }
+
+  /* 한줄 공지: 가장 최근 공지 1건 */
+  function notice() {
+    const list = PW.publicPosts('notice', { member: PW.me() }).slice().sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    const el = $('lvNotice');
+    if (!list.length) { show(el, ''); return; }
+    el.innerHTML = '<b>한줄 공지</b><span>' + esc(list[0].title) + '</span><i class="ph ph-plus" aria-hidden="true"></i>'; el.hidden = false;
+  }
+
+  /* 출항 스케줄: 오늘부터 7일, 요일 맞고 마감이 아니면 O */
+  function sail() {
+    const el = $('lvSail'), centers = S().centers.filter(c => c.use !== false), rows = (S().schedule || []).filter(s => centers.some(c => c.id === s.centerId));
+    if (!rows.length) { show(el, ''); return; }
+    const days = [...Array(7)].map((_, i) => PW.dateAdd(PW.today(), i));
+    show(el, head('출항 스케줄') + '<div class="lv-scroll"><table class="lv-table"><thead><tr><th>운송방식</th>' + days.map((d, i) => '<th>' + DAY[new Date(d.replace(/-/g, '/')).getDay()] + '<small>' + (i ? d.slice(5).replace('-', '/') : '오늘') + '</small></th>').join('') + '</tr></thead><tbody>' +
+      rows.map(s => '<tr><th scope="row"' + (s.memo ? ' title="' + esc(s.memo) + '"' : '') + '>' + esc((PW.center(s.centerId) || {}).name || '') + ' / ' + esc((PW.METHODS[s.methodId] || {}).name || s.methodId) + '</th>' + days.map(d => PW.sails(s, d) ? '<td class="on">O</td>' : '<td>X</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+  }
+
+  /* 추천상품: MD Choice, Hot Deal */
+  function recoms() {
+    [['MD', 'lvMd', 'MD Choice'], ['HOT', 'lvHot', '핫딜 Hot Deal']].forEach(([k, id, name]) => {
+      const list = PW.activeRecoms(k), el = $(id);
+      if (!list.length) { show(el, ''); return; }
+      show(el, head(name) + '<div class="lv-cards">' + list.map(r => {
+        const m = r.mallId && PW.mallItem ? PW.mallItem(r.mallId) : null, href = m ? 'mall.html?id=' + encodeURIComponent(m.id) : r.safeUrl || 'mall.html', ext = !m && r.safeUrl, im = img(r.img);
+        return '<a class="lv-card" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '><span class="lv-card__img">' + (im ? '<img src="' + esc(im) + '" alt="" loading="lazy" onerror="this.remove()">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</span><span class="lv-card__t">' + esc(r.title) + '</span>' +
+          (+r.price > 0 ? '<b>¥ ' + (+r.price).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</b>' : '') + '</a>';
+      }).join('') + '</div>');
+    });
+  }
+
+  /* 이용후기 최신 3건 */
+  function reviews() {
+    const el = $('lvReview'), b = PW.siteFind('boards', 'review');
+    if (!b || b.use === false) { show(el, ''); return; }
+    const list = PW.publicPosts('review', { member: PW.me() }).slice(0, 3);
+    show(el, head('이용후기', 'review.html') + (list.length ? '<ul class="lv-rv">' + list.map(p => '<li><a href="review.html"><b>' + esc(p.title) + '</b><small>' + esc(String(p.created).slice(0, 10)) + '</small></a></li>').join('') + '</ul>' : '<p class="lv-note">' + (PW.boardAccess('review', PW.me()).canView ? '아직 후기가 없습니다.' : '회원에게 공개된 게시판입니다. <a href="login.html?next=review.html">로그인</a>') + '</p>'));
+  }
+
+  /* 오늘 환율: 구매대행(적용)환율, 고시(관세청)환율이 있으면 함께 */
+  function fx() {
+    const el = $('lvFx'), r = +(S().fx || {}).CNY;
+    if (!(r > 0)) { show(el, ''); return; }
+    const c = PW.fxCustomsNow ? PW.fxCustomsNow('CNY') : 0, f = n => '₩ ' + (Math.round(n * 100) / 100).toLocaleString('ko-KR', { minimumFractionDigits: 2 });
+    show(el, '<div class="lv-head"><h2>중국 CNY 1위안</h2></div><div class="lv-fx">' + (c > 0 ? '<div><span>고시환율</span><b>' + f(c) + '</b></div>' : '') + '<div><span>적용환율</span><b>' + f(r) + '</b></div></div>');
+  }
+
+  /* 고객센터: 전화·운영시간·계좌 중 있는 것만 */
+  function cs() {
+    const el = $('lvCs'), co = S().company || {}, tel = co.csTel || co.tel;
+    if (!tel && !co.csHours && !co.bank) { show(el, ''); return; }
+    show(el, '<div class="lv-head"><h2>고객센터</h2></div><div class="lv-cs">' + (tel ? '<a class="lv-cs__tel" href="tel:' + esc(String(tel).replace(/[^0-9+]/g, '')) + '">' + esc(tel) + '</a>' : '') + (co.csHours ? '<p>' + esc(co.csHours) + '</p>' : '') + (co.csKakao ? '<p>카카오톡 ' + esc(co.csKakao) + '</p>' : '') + (co.bank ? '<p>' + esc(co.bank) + '</p>' : '') + '</div>');
+  }
+
+  /* 바닥 글: 회사 정보가 설정돼 있으면 그것을 */
+  function foot() {
+    const co = S().company || {}, rows = [['상호', co.name || '주식회사 포스트윙'], ['대표자', co.ceo || '김지은'], ['사업자등록번호', co.bizNo || '000-00-00000'], ['통신판매업 신고번호', co.ecomNo || '등록 예정'], ['주소', co.addr || '등록 예정']];
+    if (co.tel || co.csTel) rows.push(['전화', co.csTel || co.tel]);
+    $('homeBiz').innerHTML = rows.map(r => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('');
+    const old = document.querySelector('.foot__copy'), h = String(PW.pageHtml('footer') || '').trim();
+    if (old) old.remove();
+    if (h) document.querySelector('.foot__credit').insertAdjacentHTML('beforebegin', '<div class="foot__copy">' + h + '</div>');
+  }
+
+  /* 팝업: 위치·크기·가운데 · 오늘 하루 열지 않음 */
+  function popups() {
+    document.querySelectorAll('.pw-pop').forEach(n => n.remove());
+    const t = PW.today();
+    PW.activePopups().forEach((p, i) => {
+      let hid = ''; try { hid = localStorage.getItem('pw_pop_' + p.id) || ''; } catch (e) { /* 저장소 막힘 */ }
+      if (hid === t) return;
+      const w = Math.min(+p.w || 400, innerWidth - 16), h = +p.h || 400, big = innerWidth < 700;
+      const pos = (p.center || big) ? 'left:' + Math.max(8, (innerWidth - w) / 2 + i * 14) + 'px;top:' + Math.max(8, 90 + i * 14) + 'px' : 'left:' + (+p.x || 0) + 'px;top:' + (+p.y || 0) + 'px';
+      const el = document.createElement('div');
+      el.className = 'pw-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', p.title || '팝업');
+      el.style.cssText = 'width:' + w + 'px;' + pos + ';z-index:' + (60 + i);
+      el.innerHTML = '<div class="pw-pop__body" style="max-height:' + h + 'px;min-height:' + Math.min(h, 120) + 'px">' + PW.safeHtml(p.body || '') + '</div><div class="pw-pop__foot">' + (p.hideToday ? '<button type="button" data-today>오늘 하루 열지 않음</button>' : '<span></span>') + '<button type="button" data-x>닫기</button></div>';
+      el.querySelector('[data-x]').onclick = () => el.remove();
+      const bt = el.querySelector('[data-today]'); if (bt) bt.onclick = () => { try { localStorage.setItem('pw_pop_' + p.id, t); } catch (e) { /* 저장소 막힘 */ } el.remove(); };
+      document.body.appendChild(el);
+    });
+  }
+
+  function all() {
+    const fns = [banners, notice, sail, recoms, reviews, fx, cs, foot];
+    fns.forEach(f => { try { f(); } catch (e) { console.warn(f.name, e); } });
+    $('live').hidden = !['lvBanner', 'lvNotice', 'lvSail', 'lvMd', 'lvHot', 'lvReview', 'lvFx', 'lvCs'].some(id => !$(id).hidden);
+  }
+  all(); popups();
+  PW.on(() => { all(); });
+})();

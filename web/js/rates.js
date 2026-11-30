@@ -10,10 +10,14 @@
   function unitName(m) { return m === 'LCL' ? 'CBM' : 'kg'; }
   function methodName(id) { return (PW.METHODS[id] || {}).name || id; }
   function center() { return PW.center(state.centerId); }
+  function activeCenters() { return S().centers.filter(function (c) { return c.use !== false; }); }
+  var AUTO = { MULTIBOX: 1, ISLAND: 1, BIZ_CUSTOMS: 1 };       // 신청서에서 고르지 않고 조건에 따라 붙는 요금
+  function shownAddons(forCalc) { return S().addons.filter(function (a) { return a.pick !== false || (AUTO[a.code] && !(forCalc && a.code === 'MULTIBOX')); }); }
 
   /* ---------- 계산기 ---------- */
   function initCenter() {
-    var cs = S().centers;
+    var cs = activeCenters();
+    if (!cs.length) { $('#calc').innerHTML = '<div class="empty"><b>지금 이용할 수 있는 센터가 없습니다</b></div>'; $('#table').hidden = true; state.none = true; return; }
     state.centerId = cs[0].id;
     $('#calc-center').innerHTML = cs.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
     $('#calc-center').addEventListener('change', function () { state.centerId = this.value; renderMethods(); renderRateTable(); recalc(); });
@@ -57,7 +61,7 @@
   }
 
   function renderAddons() {
-    var list = S().addons.filter(function (a) { return a.code !== 'MULTIBOX'; });
+    var list = shownAddons(true);
     $('#calc-addons').innerHTML = list.map(function (a) {
       return '<div class="calc-addon"><label class="check"><input type="checkbox" data-code="' + esc(a.code) + '"><span>' + esc(a.name) + ' <small>' + UI.won(a.price) + (a.perQty ? ' / 개당' : ' / 건당') + '</small></span></label>' +
         (a.perQty ? '<input class="input qty" type="number" min="1" value="1" data-qty="' + esc(a.code) + '" hidden aria-label="' + esc(a.name) + ' 수량">' : '') + '</div>';
@@ -103,6 +107,7 @@
     var note = '';
     if (!r.applyW) note = '박스의 무게와 크기를 넣으면 계산됩니다.';
     else if (rate.step) note = '최소 ' + fmt(rate.min) + unit + ', ' + fmt(rate.step) + unit + ' 단위로 올려 계산합니다.' + (r.applyW === rate.min && (lcl ? r.cbm : Math.max(r.realW, q.methodId === 'AIR' ? r.volW : 0)) < rate.min ? ' 최소 청구 무게가 적용됐습니다.' : '');
+    if (r.overMax) note = '요율표는 ' + fmt(r.overMax.max) + unit + '까지입니다. 이보다 무거운 박스는 요율이 없어 담당자 견적이 필요합니다.';
     $('#calc-note').textContent = note;
   }
 
@@ -116,11 +121,14 @@
   }
   function points(m, rate) {
     var p = [], x;
-    if (m === 'LCL') { [0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.5, 2, 3, 5, 10].forEach(function (v) { p.push(v); }); return p; }
-    for (x = rate.min; x <= 5 + 1e-9; x += rate.step) p.push(Math.round(x * 100) / 100);
-    for (x = 6; x <= 10; x += 1) p.push(x);
-    [15, 20, 25, 30].forEach(function (v) { p.push(v); });
-    return p;
+    var max = +rate.max || (m === 'LCL' ? 3 : 30);          // 관리자가 정한 요율표 끝(종료 무게)
+    if (m === 'LCL') { [0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.5, 2, 3, 5, 10].forEach(function (v) { p.push(v); }); }
+    else {
+      for (x = rate.min; x <= 5 + 1e-9; x += rate.step) p.push(Math.round(x * 100) / 100);
+      for (x = 6; x <= 10; x += 1) p.push(x);
+      [15, 20, 25, 30].forEach(function (v) { p.push(v); });
+    }
+    return p.filter(function (v) { return v <= max + 1e-9; });
   }
   function renderRateTable() {
     var m = state.tab, rate = PW.rate(state.centerId, m), unit = unitName(m);
@@ -143,21 +151,30 @@
 
   /* ---------- 부가서비스·수수료 ---------- */
   function renderAddonTable() {
-    $('#ad-body').innerHTML = S().addons.map(function (a) {
+    $('#ad-body').innerHTML = shownAddons(false).map(function (a) {
       return '<tr><td data-th="서비스"><b>' + esc(a.name) + '</b></td><td data-th="기준">' + (a.perQty ? '개당' : '건당') + '</td><td class="num" data-th="요금">' + UI.won(a.price) + '</td></tr>';
     }).join('');
   }
   function renderGrades() {
-    $('#grade-body').innerHTML = S().grades.map(function (g) {
+    $('#grade-body').innerHTML = S().grades.filter(function (g) { return g.use !== false && g.use !== 'N'; }).map(function (g) {
       return '<tr><td data-th="회원 등급"><b>' + esc(g.name) + '</b></td><td class="num" data-th="오픈 특가 수수료"><b>0%</b></td><td class="num" data-th="특가 종료 후 기준"><span class="old">' + esc(g.buyFee) + '%</span></td></tr>';
     }).join('');
   }
 
-  $('#add-box').addEventListener('click', function () {
+  if ($('#add-box')) $('#add-box').addEventListener('click', function () {
     state.boxes.push({ w: '', l: '', wd: '', h: '' }); renderBoxes(); recalc();
     var last = UI.$$('.calc-box input'); if (last.length) last[last.length - 4].focus();
   });
+  /* 관리자 페이지관리의 「배송비용안내」 글이 있으면 계산기 위에 보임 */
+  function renderPageNote() {
+    var h = String(PW.pageHtml('rates') || '').trim(), old = $('#rates-page'), host = $('#calc');
+    if (old) old.remove();
+    if (!h || !host) return;
+    host.insertAdjacentHTML('beforebegin', '<section class="panel" id="rates-page" style="margin-top:20px"><h2 class="panel__title">' + esc((PW.pageBySlug('rates') || {}).name || '배송비용 안내') + '</h2><div>' + h + '</div></section>');
+  }
+  renderPageNote();
   initCenter();
-  renderBoxes(); renderAddons(); renderTabs(); renderRateTable(); renderAddonTable(); renderGrades(); recalc();
-  PW.on(function () { renderRateTable(); renderAddonTable(); renderGrades(); recalc(); });
+  if (state.none) { renderAddonTable(); renderGrades(); }
+  else { renderBoxes(); renderAddons(); renderTabs(); renderRateTable(); renderAddonTable(); renderGrades(); recalc(); }
+  PW.on(function () { renderPageNote(); if (!state.none) { renderRateTable(); recalc(); } renderAddonTable(); renderGrades(); });
 })();

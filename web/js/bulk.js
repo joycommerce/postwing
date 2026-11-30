@@ -1,5 +1,5 @@
 /* 포스트윙 — 엑셀 대량 등록 (bulk.html)
-   양식(CSV) 내려받기 → 센터·운송방식·받을 곳 고르기 → 파일 올리기/붙여넣기 → 미리보기(줄마다 오류) → 접수 신청.
+   양식(CSV) 내려받기 → 센터·운송방식·받을 곳 고르기 → 파일 올리기/붙여넣기 → 미리보기(줄마다 오류) → 등록(임시저장 주문 생성, 아름 실측) → 주문 상세에서 확인하고 접수신청.
    묶음 규칙: 파일 하나 = 주문 하나(상품 여러 줄). */
 (function () {
   'use strict';
@@ -174,7 +174,7 @@
     var he = headErrors();
     if (he.length) { he.forEach(function (x) { UI.fieldError(x[0], x[1]); }); he[0][0].focus(); UI.toast('받을 곳 칸을 채워 주십시오'); return; }
     if (parsed.some(function (x) { return x.errs.length; })) { UI.toast('고칠 줄이 있습니다. 미리보기의 붉은 줄을 먼저 고쳐 주십시오.'); $('#pvPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if (!window.confirm('저장하시겠습니까?')) return;
+    if (!window.confirm('저장 후 임시저장으로 이동되오니 상품정보 확인 후 접수신청 하시기 바랍니다. 신청서로 저장하시겠습니까?')) return;
     busy = true;
     var d = { type: dest.type };
     if (dest.type !== 'HOME') d.centerName = dest.centerName.trim();
@@ -187,11 +187,11 @@
     });
     var id = PW.createOrder({ type: reqType, memberId: me.id, centerId: centerId, methodId: methodId,
       receiver: { kind: me.kind === 'biz' ? 'biz' : 'person', nameKo: me.name, nameEn: me.nameEn, phone: me.phone, pccc: me.pccc, bizNo: me.bizNo, zip: me.zip, addr: me.addr, memo: '' },
-      items: items, addons: [], centerMemo: '', autoPay: false }, true);
+      items: items, addons: [], centerMemo: '', autoPay: false }, false);   // 아름 실측: 대량 등록은 임시저장으로 만들고, 확인한 뒤 접수신청
     PW.updateOrder(id, { dest: d });
-    $('#body').innerHTML = '<div class="panel"><div class="done"><i class="ph ph-check-circle" aria-hidden="true"></i><b>' + esc(id) + (reqType === 'buy' ? ' 구매견적을 신청했습니다' : ' 접수신청했습니다') + '</b>' +
+    $('#body').innerHTML = '<div class="panel"><div class="done"><i class="ph ph-check-circle" aria-hidden="true"></i><b>' + esc(id) + (reqType === 'buy' ? ' 구매견적을 신청했습니다' : ' 임시저장으로 저장했습니다') + '</b>' +
       '<p style="color:var(--mute)">상품 ' + items.length + '줄 · ' + esc(DEST[d.type]) + (d.centerName ? ' ' + esc(d.centerName) : '') + '</p>' +
-      '<div class="actions" style="justify-content:center"><a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(id) + '">신청서 보기</a><a class="btn btn--line btn--sm" href="bulk.html">한 건 더 올리기</a><a class="btn btn--line btn--sm" href="mypage.html">신청 현황</a></div></div></div>';
+      '<div class="actions" style="justify-content:center"><a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(id) + '">' + (reqType === 'buy' ? '신청서 보기' : '확인하고 접수신청') + '</a><a class="btn btn--line btn--sm" href="bulk.html">한 건 더 올리기</a><a class="btn btn--line btn--sm" href="mypage.html">신청 현황</a></div></div></div>';
     window.scrollTo(0, 0);
   }
 
