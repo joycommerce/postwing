@@ -83,7 +83,8 @@
     ];
   }
   var MEMOS = ['배송 전 연락 바랍니다', '부재 시 휴대폰으로 연락주세요', '부재 시 경비실에 맡겨주세요', '부재 시 집 앞에 놔주세요', '택배함에 맡겨주세요'];
-  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL·자사 창고', HOME: '직접 수령' };
+  var DEST = { HOME: '직접 입력 (B2C)', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
+  var DEST_PICK = ['HOME', 'ROCKET', 'NAVER'];   /* 고를 수 있는 받을 곳(순서대로). 3PL 은 예전 신청서에만 남음 */
   /* 우편번호 검색 팝업에 쓰는 시안용 주소 */
   var ZIPS = [['04001', '서울 마포구 월드컵북로 12'], ['06236', '서울 강남구 테헤란로 152'], ['13494', '경기 성남시 분당구 판교역로 235'], ['13561', '경기 성남시 분당구 정자일로 95'],
     ['22800', '인천 서구 가좌로 84'], ['21999', '인천 연수구 센트럴로 123'], ['48058', '부산 해운대구 센텀중앙로 55'], ['34134', '대전 유성구 대학로 99'], ['63309', '제주 제주시 첨단로 242'], ['10881', '경기 파주시 회동길 77']];
@@ -196,7 +197,7 @@
 
     /* ---------- 받을 곳 (포스트윙 추가 구역) ---------- */
     function drawDestPick() {
-      $('#destPick').innerHTML = Object.keys(DEST).map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('');
+      $('#destPick').innerHTML = DEST_PICK.concat(DEST_PICK.indexOf(dest.type) < 0 && DEST[dest.type] ? [dest.type] : []).map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('');
     }
     function drawDestFields() {
       var t = dest.type, h = '', v = function (k) { return esc(dest[k] || ''); };
@@ -213,7 +214,7 @@
       function chk(k, text) { return '<label class="check"><input type="checkbox" id="d_' + k + '" data-d="' + k + '"' + (dest[k] ? ' checked' : '') + '><span>' + text + '</span></label>'; }
       var memo = f('f--12', '받을 곳 메모', txt('memo', 'maxlength="100"'));
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {

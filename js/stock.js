@@ -7,7 +7,7 @@
   var esc = UI.esc, $ = UI.$, S = PW.db.settings, HANGUL = /[가-힣ㄱ-ㅎㅏ-ㅣ]/;
   var ST = { STOCK_REQ: ['REQ', '재고신청', 'wait'], STOCK_ERR: ['ERR', '오류입고', 'err'], STOCK_IN: ['IN', '입고완료', 'go'], STOCK_READY: ['READY', '사용가능', 'done'], STOCK_OUT: ['OUT', '재고소진', 'mute'] };
   var GOODS = { REQ: 'before', ERR: 'before', IN: 'before', READY: 'done', OUT: 'out' }, GOODS_NAME = { before: '검수전', done: '검수완료', out: '재고소진' };
-  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL·자사 창고', HOME: '직접 수령(택배)' };
+  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
   var PER = 10, page = 1, flowSel = 'all', filt = {}, sel = {};      // sel['주문번호:줄'] = 보낼 수량
   var editId = '', centerId = (S.centers.filter(function (c) { return c.use !== false; })[0] || S.centers[0]).id, rows = [];
 
@@ -304,7 +304,7 @@
     var el = UI.modal('재고에서 배송 신청',
       '<div class="table-wrap" style="margin-bottom:12px"><table class="table"><thead><tr><th style="text-align:left">상품</th><th class="num">보낼 수량</th></tr></thead><tbody>' +
       lines.map(function (l) { return '<tr><td style="text-align:left">' + esc(l.it.nameEn || l.it.name) + ' <small>(' + esc(l.o.id) + ')</small></td><td class="num">' + l.qty + '개</td></tr>'; }).join('') + '<tr><td style="text-align:left"><b>합계</b></td><td class="num"><b>' + total + '개</b></td></tr></tbody></table></div>' +
-      '<div class="form-grid"><div class="f f--12"><span class="label">받을 곳</span><div class="seg" id="sd_dest">' + Object.keys(DEST).map(function (k, i) { return '<label><input type="radio" name="sd" value="' + k + '"' + (i === (me0.kind === 'biz' ? 0 : 3) ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('') + '</div></div>' +
+      '<div class="form-grid"><div class="f f--12"><span class="label">받을 곳</span><div class="seg" id="sd_dest">' + ['HOME', 'ROCKET', 'NAVER'].map(function (k, i) { return '<label><input type="radio" name="sd" value="' + k + '"' + (i === (me0.kind === 'biz' ? 0 : 3) ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('') + '</div></div>' +
       '<div class="f" id="sd_cn"><label for="sd_center">물류센터 이름</label><input type="text" id="sd_center" maxlength="40" placeholder="예: 동탄1센터"></div>' +
       '<div class="f" id="sd_bk"><label for="sd_book">입고 예약일</label><input type="date" id="sd_book"></div>' +
       '<div class="f f--12"><label for="sd_memo">요청사항</label><input type="text" id="sd_memo" maxlength="100"></div></div>' +

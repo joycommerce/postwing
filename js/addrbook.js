@@ -4,7 +4,7 @@
   var $ = UI.$, esc = UI.esc;
   var me = PW.me(); if (!me) return;
   $('#side').innerHTML = UI.side();
-  var TYPES = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL·자사 창고', HOME: '직접 수령(택배)' };
+  var TYPES = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
   function book() { me.addrBook = me.addrBook || []; return me.addrBook; }
 
   function render() {
@@ -28,7 +28,7 @@
     var a = id ? book().filter(function (x) { return x.id === id; })[0] : null;
     a = a || { type: 'ROCKET', label: '', name: '', phone: '', zip: '', addr: '', memo: '' };
     var html = '<form id="af" novalidate><div class="form-grid">' +
-      '<div class="f f--12"><span class="label">받는 곳 종류</span><div class="seg">' + Object.keys(TYPES).map(function (k) {
+      '<div class="f f--12"><span class="label">받는 곳 종류</span><div class="seg">' + ['HOME', 'ROCKET', 'NAVER'].map(function (k) {
         return '<label><input type="radio" name="type" value="' + k + '"' + (a.type === k ? ' checked' : '') + '><span>' + esc(TYPES[k]) + '</span></label>';
       }).join('') + '</div></div>' +
       '<div class="f f--12"><label for="x_label">주소 이름 <span class="req">*</span></label><input type="text" id="x_label" value="' + esc(a.label) + '" placeholder="예: 쿠팡 안성1센터"></div>' +
