@@ -194,10 +194,12 @@
             <tr><td class="l">고객 사이트</td><td class="r">33</td></tr>
             ${menus.map(m => `<tr><td class="l">관리자 · ${esc(m[0])}</td><td class="r">${m[1]}</td></tr>`).join('')}
             <tr><td class="l">작업자 모바일</td><td class="r">1</td></tr></tbody></table></div>
+            <h3 class="dh" style="margin-top:14px">고객 사이트 메뉴 노출</h3><div class="dmenu">${[['mall', '미니몰'], ['s1688', '1688 상품검색']].map(m => `<label><input type="checkbox" data-menu="${m[0]}" ${(PW.db.settings.menuOff || []).includes(m[0]) ? '' : 'checked'}> ${m[1]}</label>`).join('')}</div>
             <div class="btnrow" style="margin-top:8px"><a class="btn" href="../" target="_blank">고객 사이트 열기</a><a class="btn" href="m/" target="_blank">작업자 모바일 열기</a></div></section>
         </div>`;
     },
     after(p, root) {
+      $$('[data-menu]', root).forEach(c => (c.onchange = () => { PW.setMenu(c.dataset.menu, c.checked); toast(c.checked ? '고객 사이트에 보입니다' : '고객 사이트에서 숨겼습니다'); }));
       $('#dbOut', root).onclick = () => {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem('pw_v2') || '{}'], { type: 'application/json' }));
         a.download = '포스트윙_자료_' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();

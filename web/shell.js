@@ -32,6 +32,9 @@
   function header() {
     var me = PW.me();
     var cur = GROUP[page] || page;
+    /* 관리자가 꺼 둔 메뉴는 감춘다(settings.menuOff) */
+    var off = (PW.db && PW.db.settings && PW.db.settings.menuOff) || [];
+    NAV = NAV.filter(function (n) { return off.indexOf(n[0]) < 0; });
     var nav = NAV.map(function (n) {
       return '<div class="nav__item"><a class="nav__top" href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : '') + '>' + n[1] + '<i class="ph ph-caret-down" aria-hidden="true"></i></a>' +
         '<div class="nav__sub">' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('') + '</div></div>';

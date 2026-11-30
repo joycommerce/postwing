@@ -37,6 +37,7 @@
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
+    '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad__qty{width:60px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
     '.of-memo{display:grid;gap:6px;margin-top:14px}' +
     '.of-warn{margin-top:20px;padding:14px 16px;background:#FDE8E8;color:#D8463F;font-size:13.5px;line-height:1.65}' +
@@ -485,18 +486,25 @@
     function groupOf(a) { if (a.group) return a.group; var g = ADDON_GROUPS.filter(function (x) { return x[1].indexOf(a.code) >= 0; })[0]; return g ? g[0] : '기타옵션'; }
     function drawAddons() {
       var on = {}; (((src || cp) && (src || cp).addons) || []).forEach(function (a) { on[a.code] = a.qty || 1; });
-      var auto = (src || cp) ? !!(src || cp).autoPay : false, names = ADDON_GROUPS.map(function (g) { return g[0]; }), by = {};
+      var auto = (src || cp) ? !!(src || cp).autoPay : false, names = (PW.ADDON_GROUPS || []).concat(ADDON_GROUPS.map(function (g) { return g[0]; })).filter(function (g, i, l) { return l.indexOf(g) === i; }), by = {}, fresh = !(src || cp);
       addonList().forEach(function (a) { var g = groupOf(a); if (names.indexOf(g) < 0) names.push(g); (by[g] = by[g] || []).push(a); });
       $('#opts').innerHTML = '<dt>예치금 결제</dt><dd><div class="seg" role="radiogroup" aria-label="예치금 결제" style="grid-column:1 / -1"><label><input type="radio" name="autoPay" value="1"' + (auto ? ' checked' : '') + '><span>자동결제</span></label>' +
         '<label><input type="radio" name="autoPay" value="0"' + (auto ? '' : ' checked') + '><span>수동결제</span></label></div></dd>' +
         names.filter(function (g) { return by[g]; }).map(function (g) {
-          return '<dt>' + esc(g) + '</dt><dd>' + by[g].map(function (a) {
-            var c = on[a.code] != null;
+          return '<dt>' + esc(g) + (g === '포장옵션' ? '<small class="of-optnote">난이도에 따라 비용이 달라질 수 있습니다. 실사 확인 후 포장보완이 더 필요하면 추가 요청할 수 있습니다.</small><button type="button" class="btn btn--xs" id="packGuide">포장옵션 보러가기</button>' : '') + '</dt><dd>' + by[g].map(function (a) {
+            var c = on[a.code] != null || (fresh && a.def);
             return '<div class="of-ad"><label><input type="checkbox" data-addon="' + esc(a.code) + '" data-group="' + esc(g) + '"' + (c ? ' checked' : '') + '><span>' + esc(a.name.replace(/\s+통관$/, '통관')) + ' <span class="of-red">(₩' + Number(a.price).toLocaleString('ko-KR') + ')</span></span>' +
               (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '>' : '') + '</label>' +
-              (a.desc ? '<small>' + esc(a.desc) + '</small>' : '') + '</div>';
+              (a.desc ? '<small style="white-space:pre-line">' + esc(a.desc) + '</small>' : '') + '</div>';
           }).join('') + '</dd>';
         }).join('');
+      var pg = $('#packGuide');
+      if (pg) pg.onclick = function () {
+        var rows = addonList().filter(function (a) { return groupOf(a) === '포장옵션'; });
+        UI.modal('포장옵션 안내', '<div class="tablewrap"><table class="table"><thead><tr><th>포장옵션</th><th>규격 · 설명</th><th>요금</th></tr></thead><tbody>' + rows.map(function (a) {
+          return '<tr><td><b>' + esc(a.name) + '</b></td><td style="white-space:pre-line;text-align:left">' + esc(a.desc || '') + '</td><td style="white-space:nowrap">₩' + Number(a.price).toLocaleString('ko-KR') + (a.perQty ? ' × 수량' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>');
+      };
     }
     /* 통관구분이 사업자면 사업자통관을 켜고, 개인이면 끔 */
     function syncBizAddon() {

@@ -172,3 +172,23 @@ document.querySelectorAll('.nav__item').forEach(it => {
   all(); popups();
   PW.on(() => { all(); });
 })();
+
+/* 관리자가 꺼 둔 메뉴는 홈에서도 감춘다(settings.menuOff: ['mall'] 등) */
+(function () {
+  try {
+    var off = (window.PW && PW.db && PW.db.settings && PW.db.settings.menuOff) || [];
+    var PAGE = { mall: 'mall.html', s1688: 's1688.html' }, NAME = { mall: '미니몰', s1688: '1688 상품검색' };
+    var hide = function (el) { if (el) el.hidden = true; };
+    off.forEach(function (k) {
+      var href = PAGE[k]; if (!href) return;
+      document.querySelectorAll('.nav__item').forEach(function (it) { var t = it.querySelector('.nav__top'); if (t && t.getAttribute('href') === href) hide(it); });
+      document.querySelectorAll('#mnav .mnav__group').forEach(function (g) {
+        if (g.textContent.trim() !== NAME[k]) return;
+        var n = g.nextElementSibling; while (n && !n.classList.contains('mnav__group')) { hide(n); n = n.nextElementSibling; }
+        hide(g);
+      });
+      if (k === 'mall') ['lvMd', 'lvHot'].forEach(function (id) { hide(document.getElementById(id)); });
+      document.querySelectorAll('footer a[href="' + href + '"]').forEach(hide);
+    });
+  } catch (e) { console.error(e); }
+})();
