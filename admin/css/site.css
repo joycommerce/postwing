@@ -60,3 +60,12 @@ table.list tr.st-zero td{color:#aaa}
 .st-form th{width:120px}
 .st-mname{text-align:center;vertical-align:middle;background:#fff;min-width:90px}
 .st-cats.st-sub{background:var(--tint)}
+
+/* 검색 줄의 일자 범위(아름: 시작 × ~ 종료 ×) */
+.st-range{display:grid;gap:2px;font-size:11.5px;color:var(--mute)}
+.st-range > i{font-style:normal}
+.st-range > span{display:inline-flex;align-items:center;gap:4px}
+.search .st-range input[type=date]{width:118px;padding:0 3px}
+.st-clr{border:0;background:var(--bad);color:#fff;width:16px;height:16px;border-radius:50%;line-height:14px;padding:0;cursor:pointer;font-size:12px}
+.st-link{border:0;background:none;padding:0;cursor:pointer;color:var(--accent-dk);font-weight:700;font-size:inherit;text-align:left}
+.st-link:hover{text-decoration:underline}

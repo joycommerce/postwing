@@ -51,3 +51,5 @@ table.list td.l{vertical-align:middle}
 /* 요약표(주문문의·노데이터 매칭 팝업) 머리: 아름처럼 연한 회색 칸 */
 table.list.oe-sumtbl thead th{background:#F1F3F6 !important;color:#222 !important;border-color:var(--line)}
 table.list.oe-sumtbl thead th.oe-sumh{background:#E9ECF1 !important}
+
+.btn.oe-fillred{background:var(--bad);color:#fff}

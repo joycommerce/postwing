@@ -200,7 +200,9 @@
     return PW.db.orders.filter(function (o) { return o.memberId === memberId && PW.DONE_STATUS.indexOf(o.status) >= 0 && (!cut || String(o.shippedAt || o.created).slice(0, 10) >= cut); }).length;
   };
   PW.gradeByCount = function (n) {
-    var hit = null; (PW.db.settings.grades || []).forEach(function (g) { if (PW.gradeOn(g) && n >= g.from && n <= g.to) hit = g; }); return hit;
+    var hit = null, top = null;
+    (PW.db.settings.grades || []).forEach(function (g) { if (!PW.gradeOn(g)) return; if (n >= g.from && n <= g.to) hit = g; if (!top || g.to > top.to) top = g; });
+    return hit || (top && n > top.to ? top : null);   // 맨 위 구간 끝(아름 3레벨 90건)을 넘으면 맨 위 등급 그대로
   };
   /* 등업 대상: [{member, done, cur, next}] — 배송건수 구간이 지금 등급보다 높은 회원 */
   PW.gradeCandidates = function (days) {

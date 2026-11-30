@@ -39,8 +39,10 @@
     if (!s._gradeNames) {
       s._gradeNames = true;
       var GN = { '일반': [1, 0, 1], '우수': [2, 2, 10], 'VIP': [3, 11, 999999] };
-      s.grades.forEach(function (g) { var x = GN[g.name]; if (x && (g.no === 1 || g.no === 2 || g.no === 3)) { g.name = g.no + '레벨'; g.from = [0, 2, 11][g.no - 1]; g.to = [1, 10, 999999][g.no - 1]; } });
+      s.grades.forEach(function (g) { var x = GN[g.name]; if (x && (g.no === 1 || g.no === 2 || g.no === 3)) { g.name = g.no + '레벨'; g.from = [0, 2, 11][g.no - 1]; g.to = [1, 10, 90][g.no - 1]; } });
     }
+    // 3레벨 끝을 아름 값 90 으로(한 번만). 90건을 넘은 회원은 PW.gradeByCount 가 맨 위 구간 등급으로 본다
+    if (!s._grade90) { s._grade90 = true; s.grades.forEach(function (g) { if (g.no === 3 && g.name === '3레벨' && g.from === 11 && g.to === 999999) g.to = 90; }); }
     // 센터: 코드·단위·사용 / 도착센터 상세
     s.centers.forEach(function (c) { if (!c.code) c.code = c.id; if (!c.unit) c.unit = 'kg'; if (c.use === undefined) c.use = true; });
     var a = s.arrive; if (!a.code) { a.code = a.id; a.country = 'KR'; a.addr = a.addr || '인천광역시 중구 ○○로 00 포스트윙 인천센터'; a.tel = a.tel || '032-000-0000'; a.zip = a.zip || '22300'; a.methods = a.methods || ['SEA', 'AIR']; a.unit = 'kg'; a.use = true; }
@@ -95,7 +97,11 @@
     // 간이통관 2종 + 묶음(검수·포장·제거·통관·기타)과 같이 못 켜는 코드 (고객 신청서가 읽음)
     if (!PW.addon('SIMPLE_CUSTOMS')) s.addons.push({ code: 'SIMPLE_CUSTOMS', name: '간이통관', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
     if (!PW.addon('SIMPLE_CUSTOMS_SELF')) s.addons.push({ code: 'SIMPLE_CUSTOMS_SELF', name: '간이통관(본인선택)', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
-    var GRP = { INSPECT: '검수옵션', INSPECT_PRO: '검수옵션', PHOTO: '검수옵션', REPACK: '포장옵션', MULTIBOX: '포장옵션', UNBOX: '제거옵션', LABEL_OFF: '제거옵션', SIMPLE_CUSTOMS: '통관옵션', SIMPLE_CUSTOMS_SELF: '통관옵션', BIZ_CUSTOMS: '통관옵션', ISLAND: '기타옵션' };
+    if (!PW.addon('PALLET')) s.addons.push({ code: 'PALLET', name: '일회용 파렛트', price: 10000, perQty: true, pick: true, desc: '쿠팡·네이버 센터 입고용 일회용 파렛트 (1개당)', auto: '' });
+    if (!PW.addon('BOX_CHANGE')) s.addons.push({ code: 'BOX_CHANGE', name: '박스 교체', price: 0, perQty: false, pick: true, desc: '여분 박스 동봉 시 무료', auto: '' });
+    if (!PW.addon('BOX_SHAPE')) s.addons.push({ code: 'BOX_SHAPE', name: '박스성형', price: 0, perQty: false, pick: false, desc: '', auto: '' });
+    if (!PW.addon('CUSTOMS_FEE')) s.addons.push({ code: 'CUSTOMS_FEE', name: '통관수수료', price: 0, perQty: false, pick: false, desc: '', auto: '' });
+    var GRP = { PALLET: '포장옵션', BOX_CHANGE: '포장옵션', BOX_SHAPE: '포장옵션', CUSTOMS_FEE: '통관옵션', INSPECT: '검수옵션', INSPECT_PRO: '검수옵션', PHOTO: '검수옵션', REPACK: '포장옵션', MULTIBOX: '포장옵션', UNBOX: '제거옵션', LABEL_OFF: '제거옵션', SIMPLE_CUSTOMS: '통관옵션', SIMPLE_CUSTOMS_SELF: '통관옵션', BIZ_CUSTOMS: '통관옵션', ISLAND: '기타옵션' };
     var NOT = { INSPECT: ['INSPECT_PRO'], INSPECT_PRO: ['INSPECT'], SIMPLE_CUSTOMS: ['SIMPLE_CUSTOMS_SELF', 'BIZ_CUSTOMS'], SIMPLE_CUSTOMS_SELF: ['SIMPLE_CUSTOMS', 'BIZ_CUSTOMS'], BIZ_CUSTOMS: ['SIMPLE_CUSTOMS', 'SIMPLE_CUSTOMS_SELF'] };
     s.addons.forEach(function (x) { if (x.group === undefined) x.group = GRP[x.code] || '기타옵션'; if (x.not === undefined) x.not = NOT[x.code] || []; });
     // 도서산간·택배 추가비용
@@ -222,7 +228,11 @@
     s.grades.sort(function (a, b) { return a.no - b.no; }); PW.save(); return { ok: true, grade: row };
   };
   /* 배송건수에 맞는 사용 중 등급(사용안함은 제외). 회원 파일의 같은 이름 함수는 use 가 'N' 글자일 때만 걸러서 true/false 로 저장한 설정을 못 읽음 */
-  PW.gradeByCount = function (n) { var hit = null; (S().grades || []).forEach(function (g) { if (g.use !== false && g.use !== 'N' && n >= g.from && n <= g.to) hit = g; }); return hit; };
+  PW.gradeByCount = function (n) {
+    var hit = null, top = null;
+    (S().grades || []).forEach(function (g) { if (g.use === false || g.use === 'N') return; if (n >= g.from && n <= g.to) hit = g; if (!top || g.to > top.to) top = g; });
+    return hit || (top && n > top.to ? top : null);   // 맨 위 구간 끝(아름 3레벨 90건)을 넘으면 맨 위 등급 그대로
+  };
   PW.deleteGrade = function (no) {
     var s = S(); if (db().members.some(function (m) { return m.grade === no; })) return fail('이 등급의 회원이 있어 지울 수 없습니다');
     if (s.grades.length < 2) return fail('등급이 하나는 있어야 합니다');
@@ -337,7 +347,7 @@
   PW.shipQuote = function (orderId, q) {
     var o = PW.order(orderId); if (!o) return null; q = q || {};
     var m = PW.member(o.memberId), g = m ? m.grade : null, c = shipInput(o, { boxes: q.boxes || [], addons: q.addons, extras: q.extras });
-    return withGrade(g, function () { return _calc.call(PW, { centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: c.extras.concat(PW.codExtras(o)) }); });
+    return withGrade(g, function () { return _calc.call(PW, { centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: c.extras.concat(PW.codExtras(o)), applyBy: q.applyBy, applyW: q.applyW, multibox: q.multibox }); });
   };
 
   /* ================= 국내 운송장 대역 ================= */
@@ -450,6 +460,14 @@
     var r = PW.confirmInbound(e.o.id, { tracking: (target && target.tracking) || '', rack: code }, actor || ADMNAME());
     return r && r.ok !== false ? r : null;
   }
+  /* 입고 기록(packages)의 랙 칸도 함께 맞춤: target.tracking 이 있으면 그 송장 + 랙이 비었거나 옮기기 전 랙이던 기록 */
+  function pkRack(e, target, code, from) {
+    var tn = PW.norm((target && target.tracking) || '');
+    db().packages.forEach(function (k) {
+      if (e.type === 'order') { if (k.orderId === e.o.id && ((tn && PW.norm(k.tracking) === tn) || (!tn && !k.rack) || (from && k.rack === from))) k.rack = code; }
+      else if (PW.norm(k.tracking) === PW.norm(e.n.tracking)) k.rack = code;
+    });
+  }
   /* 랙에 넣기(처음이면 등록, 다른 랙에 있었으면 이동). target: {orderId} | {nodataId} | {tracking} | {orderId, tracking}
      주문에 센터도착(스캔만 된) 상품이 있으면 이 저장에서 입고완료가 된다 → 결과에 confirmed(입고완료된 상품 수)·done(주문이 입고완료인지) */
   PW.setRack = function (target, code, actor) {
@@ -458,11 +476,11 @@
     if (!rack) return fail('없는 랙입니다'); if (rack.use === false) return fail('사용을 중지한 랙입니다');
     var cid = e.type === 'order' ? e.o.centerId : e.n.centerId; if (cid && rack.centerId !== cid) return fail('다른 센터의 랙입니다');
     var from = curRack(e), cf;
-    if (from === code) { cf = confirmIn(e, target, code, actor); return { ok: true, same: true, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) }; }   // 같은 랙에 뒤늦게 온 상품을 넣는 경우
+    if (from === code) { cf = confirmIn(e, target, code, actor); if (cf && cf.count) { pkRack(e, target, code, ''); PW.save(); } return { ok: true, same: true, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) }; }   // 같은 랙에 뒤늦게 온 상품을 넣는 경우
     var occ = PW.rackUse(code), selfId = e.type === 'order' ? e.o.id : e.n.id;
     if (occ.rows.some(function (r) { return (r.orderId || r.nodataId) !== selfId; })) return fail('이미 다른 화물이 들어 있는 랙입니다');
     cf = confirmIn(e, target, '', actor);
-    setOn(e, code); logFor(e, code, from, from ? '이동' : '등록', actor); PW.save(); return { ok: true, from: from, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) };
+    setOn(e, code); pkRack(e, target, code, from); logFor(e, code, from, from ? '이동' : '등록', actor); PW.save(); return { ok: true, from: from, rack: code, confirmed: cf ? cf.count : 0, done: !!(cf && cf.done) };
   };
   PW.moveRack = function (target, toCode, actor) { return PW.setRack(target, toCode, actor); };
   /* 비우기. target: {rack:'A-001'} 그 칸 전부 | {orderId}|{nodataId}|{tracking} 그 화물만 */

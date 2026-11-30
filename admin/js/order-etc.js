@@ -117,12 +117,12 @@
       const bar = searchBar([
         { k: 'size', label: 'page', type: 'select', opts: SIZES(100), cls: 'w-s', dv: '20' },
         { k: 'from', k2: 'to', label: '일자', type: 'range', def: { from: sixMonthsAgo(), to: PW.today() } },
-        { k: 'ono', label: '주문번호' }, { k: 'pno', label: '상품번호' }, { k: 'trk', label: '트래킹번호' }, { k: 'shop', label: '쇼핑몰오더번호' }, { k: 'name', label: '상품명' }, { k: 'rack', label: '랙번호' }
+        { k: 'ono', label: '주문번호' }, { k: 'pno', label: '상품번호' }, { k: 'trk', label: '트레킹번호' }, { k: 'shop', label: '쇼핑몰오더번호' }, { k: 'name', label: '상품명' }, { k: 'rack', label: '랙번호' }
       ], p, '<span class="oe-note">※ 임시저장 ~ 입고완료까지의 상품</span>', [
         { k: 'center', label: '센터', type: 'select', opts: [['', '전체'], ...PW.db.settings.centers.map(c => [c.id, ccity(c)])] },
         { k: 'st', label: '입고상태', type: 'select', opts: [['', '전체'], ...ITEM_ORDER.map(c => [c, itemLabel(c)])] },
         { k: 'mem', label: '회원명·아이디' }, { k: 'box', label: '사서함번호' }]);
-      return bar + `<div class="tablewrap"><table class="list"><thead><tr><th><label><input type="checkbox" data-all> 상품번호</label></th><th>이미지</th><th>주문번호</th><th>통관품목<br>상품명</th><th>쇼핑몰 오더번호</th><th>트래킹번호</th><th>단가 * 수량<br>총액</th><th>랙번호<br>이전 랙번호</th><th>입고스캔일</th><th>입고상태</th></tr></thead>
+      return bar + `<div class="tablewrap"><table class="list"><thead><tr><th><label><input type="checkbox" data-all> 상품번호</label></th><th>이미지</th><th>주문번호</th><th>통관품목<br>상품명</th><th>쇼핑몰 오더번호</th><th>트레킹번호</th><th>단가 * 수량<br>총액</th><th>랙번호<br>이전 랙번호</th><th>입고스캔일</th><th>입고상태</th></tr></thead>
         <tbody>${pg.rows.length ? pg.rows.map(proRow).join('') : '<tr><td colspan="10" class="empty">자료가 없습니다.</td></tr>'}</tbody></table></div>${pg.html}
         <div class="btnrow right"><span class="note">상품 ${ADM.num(rows.length)}줄</span><button class="btn green" data-act="xls">엑셀다운로드</button></div>`;
     },
@@ -314,7 +314,7 @@
         { k: 'center', label: '센터', type: 'select', opts: [['', '= 전체'], ...PW.db.settings.centers.map(c => [c.id, ccity(c)])] },
         { k: 'box', label: '사서함번호' }, { k: 'rack', label: '랙번호' }, { k: 'trk', label: '트래킹번호' }, { k: 'no', label: '노데이터번호' },
         { k: 'ms', label: '매칭여부', type: 'select', opts: [['', '= 선택'], ...Object.entries(NDST)] }
-      ], p, `<select data-del-kind><option value="D1">1년 전 전체 노데이터</option><option value="D2">1년 전 완료된 노데이터</option></select><button class="btn red" data-act="purge">오래된 노데이터 삭제</button><span class="oe-sep"></span><button class="btn fill" data-act="auto">자동 매칭</button><button class="btn pink" data-act="reg">노데이터 등록</button>`,
+      ], p, `<select data-del-kind><option value="D1">1년 전 전체 노데이터</option><option value="D2">1년 전 완료된 노데이터</option></select><button class="btn red oe-fillred" data-act="purge">오래된 노데이터 삭제</button><span class="oe-sep"></span><button class="btn fill" data-act="auto">자동 매칭</button><button class="btn pink" data-act="reg">노데이터 등록</button>`,
       [{ k: 'mem', label: '회원명' }]);
       return bar + `<div class="tablewrap"><table class="list"><thead><tr><th>번호</th><th>센터</th><th>사진</th><th>사서함<br>회원명</th><th>트래킹번호<br>랙번호</th><th>수량</th><th>착불비</th><th>입고자</th><th>주문번호</th><th>등록일</th><th>결과</th><th>-</th><th>무게 · 메모</th></tr></thead>
         <tbody>${pg.rows.length ? pg.rows.map(ndRow).join('') : '<tr><td colspan="13" class="empty">자료가 없습니다.</td></tr>'}</tbody></table></div>${pg.html}
@@ -352,7 +352,7 @@
     if (idx < 0) idx = o.items.findIndex(x => !x.tracking && x.state === 'WAIT');
     if (idx < 0) idx = o.items.length;
     if (!confirm(`${mname(c.memberId)} 님의 신청대로 주문 ${o.id} 에 매칭하고 입고처리하시겠습니까?`)) return;
-    if (PW.matchNodata(n.id, o.id, idx, ADM.ME, { force: true })) { n.claim = null; PW.save(); ADM.toast('신청대로 매칭하고 입고처리했습니다'); } else ADM.toast('매칭하지 못했습니다' + (PW.matchNodata.why ? ' — ' + PW.matchNodata.why : ''), true);   // 위 확인창이 소유 회원 변경 확인
+    if (PW.matchNodata(n.id, o.id, idx, ADM.ME, { force: true })) { n.claim = null; PW.save(); ADM.toast('신청대로 매칭했습니다' + wareSay(o.id)); } else ADM.toast('매칭하지 못했습니다' + (PW.matchNodata.why ? ' — ' + PW.matchNodata.why : ''), true);   // 위 확인창이 소유 회원 변경 확인
   }
   function ndAssign(n) {
     const body = ADM.modal('회원지정 · ' + n.tracking, `<table class="form"><tr><th>트래킹번호</th><td class="mono">${E(n.tracking)} (사서함 ${E(n.box || '-')})</td></tr>
@@ -404,11 +404,13 @@
 ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 바뀝니다.
 소유 회원을 바꿔 연결하시겠습니까?`)) return;
         if (n.state === 'MATCHED' && !ADM.say(PW.unmatchNodata(n.id, ADM.ME))) return;
-        if (PW.matchNodata(n.id, oid, ixs, ADM.ME, { force: diffOwner })) { n.claim = null; PW.save(); ADM.closeModal(body); ADM.toast(`${oid} 에 매칭하고 입고처리했습니다`); } else ADM.toast('매칭하지 못했습니다' + (PW.matchNodata.why ? ' — ' + PW.matchNodata.why : ''), true);
+        if (PW.matchNodata(n.id, oid, ixs, ADM.ME, { force: diffOwner })) { n.claim = null; PW.save(); ADM.closeModal(body); ADM.toast(`${oid} 에 매칭했습니다` + wareSay(oid)); } else ADM.toast('매칭하지 못했습니다' + (PW.matchNodata.why ? ' — ' + PW.matchNodata.why : ''), true);
       };
     };
     draw();
   }
+  /* 매칭·등록 뒤 알림 글: 그 주문 상품의 지금 입고상태를 그대로 말한다(스캔·매칭만으로는 센터도착, 랙 지정 저장에서 입고완료) */
+  const wareSay = oid => { const o = PW.order(oid); return o ? ' (' + PW.wareState(o) + ' · ' + PW.STATUS(o.status) + ')' : ''; };
   /* 노데이터 등록(관리자 손 등록): PW.scanInbound 로 넣음 — 주문에 없는 송장이면 노데이터가 됨 */
   function ndRegister() {
     const body = ADM.modal('노데이터 등록', `<table class="form">
@@ -429,7 +431,7 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
       if (r.kind === 'error') { ADM.toast(r.why || '등록하지 못했습니다', true); return; }
       if (r.kind === 'dup') { ADM.toast('이미 입고된 트래킹번호입니다', true); return; }
       ADM.closeModal(body);
-      ADM.toast(r.kind === 'order' ? `주문 ${r.order.id} 에 연결되어 입고처리했습니다` : r.member ? `노데이터로 등록했습니다 (사서함 회원 ${r.member.name})` : '노데이터로 등록했습니다');
+      ADM.toast(r.kind === 'order' ? `주문 ${r.order.id} 에 연결했습니다` + wareSay(r.order.id) : r.member ? `노데이터로 등록했습니다 (사서함 회원 ${r.member.name})` : '노데이터로 등록했습니다');
     };
   }
 

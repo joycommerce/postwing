@@ -8,7 +8,7 @@
   const { $, $$, esc, num, toast, opts } = ADM;
   ADM.css('dev');
   const MENU = '개발관리', KEY = 'pw_devboard';
-  const COLS = [['idea', '아이디어'], ['wait', '대기'], ['doing', '개발 중'], ['done', '완료']];
+  const COLS = [['plan', '아이디어 · 대기'], ['doing', '개발 중'], ['done', '완료']];
   const AREAS = ['고객 화면', '관리자', '연동', '운영', '대표 결정'];
   const AREA_TAG = { '고객 화면': 'ok', '관리자': 'gray', '연동': 'warn', '운영': 'gray', '대표 결정': 'bad' };
 
@@ -40,7 +40,7 @@
     ['s-study', 'done', '운영', '아름 · 네오티 샘플 분석과 실주문 시험', '접수부터 출고 완료까지 실측.'],
     ['s-orderfix', 'done', '고객 화면', '주문 흐름 수정 60건', '주문 복사 · 묶음 · 오류입고 · 쿠팡 입고 칸 잠금 · 항공 금지 품목.'],
     ['s-site', 'done', '고객 화면', '홈페이지가 관리자 글을 읽음', '배너 · 공지 · 출항 스케줄 · 환율 · 팝업 · 게시판.'],
-  ].map(a => ({ id: a[0], col: a[1], area: a[2], title: a[3], memo: a[4], date: '2026-11-30', by: '개발' }));
+  ].map(a => ({ id: a[0], col: a[1] === 'idea' || a[1] === 'wait' ? 'plan' : a[1], area: a[2], title: a[3], memo: a[4], date: '2026-11-30', by: '개발' }));
 
   /* 연동 상태 — 시스템 현황 화면 */
   const SYS = [
@@ -57,6 +57,7 @@
   function load() {
     let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
     if (!d || !Array.isArray(d.cards)) d = { cards: [], seen: [] };
+    d.cards.forEach(c => { if (c.col === 'idea' || c.col === 'wait') c.col = 'plan'; });
     const fresh = SEED.filter(s => !d.seen.includes(s.id));
     if (fresh.length) { d.cards = d.cards.concat(fresh.map(s => Object.assign({}, s))); d.seen = d.seen.concat(fresh.map(s => s.id)); save(d); }
     return d;
@@ -70,12 +71,43 @@
     const i = COLS.findIndex(x => x[0] === c.col);
     return `<article class="dcard" draggable="true" data-id="${esc(c.id)}">
       <div class="dcard__top"><span class="tag ${AREA_TAG[c.area] || 'gray'}">${esc(c.area || '기타')}</span><span class="dcard__date">${esc((c.date || '').slice(5))}</span></div>
-      <h4>${esc(c.title)}</h4>${c.memo ? `<p>${esc(c.memo)}</p>` : ''}
-      <div class="dcard__foot"><button class="dmove" data-to="${i > 0 ? COLS[i - 1][0] : ''}" ${i > 0 ? '' : 'disabled'} title="앞 칸으로">◀</button><button class="dmove" data-to="${i < COLS.length - 1 ? COLS[i + 1][0] : ''}" ${i < COLS.length - 1 ? '' : 'disabled'} title="다음 칸으로">▶</button><button class="dedit">수정</button></div>
+      <h4>${esc(c.title)}</h4>${c.memo ? `<p>${esc(c.memo)}</p>` : ''}${propHtml(c)}
+      <div class="dcard__foot"><button class="dfb">피드백${(c.comments || []).length ? ' ' + c.comments.length : ''}</button><button class="dmove" data-to="${i > 0 ? COLS[i - 1][0] : ''}" ${i > 0 ? '' : 'disabled'} title="앞 칸으로">◀</button><button class="dmove" data-to="${i < COLS.length - 1 ? COLS[i + 1][0] : ''}" ${i < COLS.length - 1 ? '' : 'disabled'} title="다음 칸으로">▶</button><button class="dedit">수정</button></div>
     </article>`;
   }
+  /* 개발 제안: 대표님 피드백에 개발 쪽이 다는 답. O 를 누르면 '개발 중'으로, X 면 그 자리에 반려로 남는다 */
+  function propHtml(c) {
+    const p = c.proposal; if (!p || !p.text) return '';
+    const done = p.answer ? `<span class="tag ${p.answer === 'O' ? 'ok' : 'bad'}">${p.answer === 'O' ? 'O 승인' : 'X 반려'}</span>` : `<button class="dox dox--o" data-ox="O">O</button><button class="dox dox--x" data-ox="X">X</button>`;
+    return `<div class="dprop"><b>개발 제안</b><p>${esc(p.text)}</p><div class="dprop__ox">${done}</div></div>`;
+  }
+  function answer(id, ox) {
+    const d = load(), c = d.cards.find(x => x.id === id); if (!c || !c.proposal) return;
+    c.proposal.answer = ox; c.proposal.answered = today();
+    (c.comments = c.comments || []).push({ by: ADM.ME, text: '개발 제안에 ' + (ox === 'O' ? 'O (승인)' : 'X (반려)'), date: today() });
+    if (ox === 'O' && c.col === 'plan') c.col = 'doing';
+    save(d); ADM.refresh(); toast(ox === 'O' ? '승인했습니다. 개발 중으로 옮겼습니다' : '반려했습니다');
+  }
+  function feedback(id) {
+    const d = load(), c = d.cards.find(x => x.id === id); if (!c) return;
+    const list = () => (c.comments || []).map(m => `<li><b>${esc(m.by)}</b> <small>${esc(m.date)}</small><p>${esc(m.text)}</p></li>`).join('') || '<li class="dempty">아직 피드백이 없습니다</li>';
+    const body = ADM.modal('피드백 — ' + c.title, `<ul class="dfbs">${list()}</ul>
+      <form class="dform"><label>피드백<textarea name="text" rows="3" placeholder="고칠 점 · 바라는 것"></textarea></label>
+      <label>개발 제안 (개발 쪽이 적는 답 — 카드에 O / X 단추로 나옴)<textarea name="prop" rows="2">${esc((c.proposal || {}).text || '')}</textarea></label>
+      <div class="btnrow right"><button type="button" class="btn gray" data-close>닫기</button><button class="btn fill">저장</button></div></form>`, { width: 540 });
+    const f = $('form', body);
+    $$('[data-close]', body).forEach(b => (b.onclick = () => ADM.closeModal(body)));
+    f.text.focus();
+    f.onsubmit = e => {
+      e.preventDefault();
+      const t = f.text.value.trim(), pr = f.prop.value.trim();
+      if (t) (c.comments = c.comments || []).push({ by: ADM.ME, text: t, date: today() });
+      if (pr !== ((c.proposal || {}).text || '')) c.proposal = pr ? { text: pr, date: today(), answer: '' } : null;
+      save(d); ADM.closeModal(body); ADM.refresh(); toast('저장했습니다');
+    };
+  }
   function editCard(id, col) {
-    const d = load(), c = id ? d.cards.find(x => x.id === id) : { col: col || 'idea', area: '대표 결정', title: '', memo: '' };
+    const d = load(), c = id ? d.cards.find(x => x.id === id) : { col: col || 'plan', area: '대표 결정', title: '', memo: '' };
     if (!c) return;
     const body = ADM.modal(id ? '카드 수정' : '메모 추가', `<form class="dform">
       <label>제목<input name="title" value="${esc(c.title)}" maxlength="80" required></label>
@@ -105,17 +137,19 @@
       const list = d.cards.filter(c => (!area || c.area === area) && (!q || (c.title + ' ' + (c.memo || '')).toLowerCase().includes(q)));
       return `<div class="search"><label>분류<select data-k="area">${opts(AREAS, area, '전체')}</select></label><label>찾기<input class="w-l" data-k="q" value="${esc(p.q || '')}" placeholder="제목 · 내용"></label><button class="btn fill" data-go>검색</button>
         <span class="dtools"><button class="btn fill" id="dAdd">+ 메모 추가</button><button class="btn gray" id="dOut">내보내기</button><button class="btn gray" id="dIn">가져오기</button><input type="file" id="dFile" accept=".json" hidden></span></div>
-        <p class="dnote">카드는 이 브라우저에 저장됩니다. 다른 기기에서 보려면 [내보내기] 한 파일을 그 기기에서 [가져오기] 하십시오.</p>
-        <div class="dboard">${COLS.map(([k, n]) => { const cs = list.filter(c => c.col === k); return `<section class="dcol dcol--${k}" data-col="${k}"><h3>${n} <b>${cs.length}</b><button class="dplus" data-add="${k}" title="${n}에 추가">+</button></h3><div class="dcol__list">${cs.map(cardHtml).join('') || '<p class="dempty">카드 없음</p>'}</div></section>`; }).join('')}</div>`;
+        <p class="dnote">피드백을 적으면 개발 쪽이 제안을 달고, 카드의 O / X 로 답합니다. 카드는 이 브라우저에 저장됩니다. 다른 기기에서 보려면 [내보내기] 한 파일을 그 기기에서 [가져오기] 하십시오.</p>
+        ${list.filter(c => c.proposal && c.proposal.text && !c.proposal.answer).length ? `<p class="dwait">답을 기다리는 개발 제안 <b>${list.filter(c => c.proposal && c.proposal.text && !c.proposal.answer).length}</b>건</p>` : ''}<div class="dboard">${COLS.map(([k, n]) => { const cs = list.filter(c => c.col === k); return `<section class="dcol dcol--${k}" data-col="${k}"><h3>${n} <b>${cs.length}</b><button class="dplus" data-add="${k}" title="${n}에 추가">+</button></h3><div class="dcol__list">${cs.map(cardHtml).join('') || '<p class="dempty">카드 없음</p>'}</div></section>`; }).join('')}</div>`;
     },
     after(p, root) {
       const go = () => ADM.setParams({ area: $('[data-k=area]', root).value, q: $('[data-k=q]', root).value.trim() });
       $('[data-go]', root).onclick = go; $('[data-k=area]', root).onchange = go; $('[data-k=q]', root).onkeydown = e => { if (e.key === 'Enter') go(); };
-      $('#dAdd', root).onclick = () => editCard(null, 'idea');
+      $('#dAdd', root).onclick = () => editCard(null, 'plan');
       $$('[data-add]', root).forEach(b => (b.onclick = () => editCard(null, b.dataset.add)));
       $$('.dcard', root).forEach(el => {
         const id = el.dataset.id;
         $('.dedit', el).onclick = () => editCard(id);
+        $('.dfb', el).onclick = () => feedback(id);
+        $$('[data-ox]', el).forEach(b => (b.onclick = () => answer(id, b.dataset.ox)));
         el.ondblclick = () => editCard(id);
         $$('.dmove', el).forEach(b => (b.onclick = () => move(id, b.dataset.to)));
         el.ondragstart = e => { e.dataTransfer.setData('text/plain', id); el.classList.add('drag'); };

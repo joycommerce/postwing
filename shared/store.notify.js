@@ -252,6 +252,9 @@
   PW.smsPointLeft = pointLeft;
   /* fn 안에서 일어난 일은 알림을 내지 않음(관리자가 "발송안함"을 고른 경우, 처음 자료 만들기) */
   PW.noNotify = function (fn) { muted++; try { return fn(); } finally { muted--; } };
+  /* fn 안에서 일어난 알림은 문자·알림톡을 내지 않고 사이트 알림함에만 남김(화면의 「SMS 발송안함」). 한 건만이면 opt.sms === false */
+  var smsOff = 0;
+  PW.noSms = function (fn) { smsOff++; try { return fn(); } finally { smsOff--; } };
   function find(id) { return PW.db.notices.filter(function (n) { return n.id === id; })[0]; }
 
   /* 알림 한 건을 장부에 남기고 발송 대기열에 넣음. r: {memberId, orderId, tpl, code, name, channel, to, text, sms, buttons, kakaoCode, skip(보내지 않는 까닭), by, manual} */
@@ -263,6 +266,7 @@
     if (r.dupKey) n.dupKey = r.dupKey;
     if (r.test) { n.test = true; n.testFor = r.testFor || ''; }
     if (r.hide) n.hidden = true;   // 본인 확인 번호처럼 고객 알림함에 쌓지 않는 글
+    if (r.inboxOnly) { n.inboxOnly = true; n.kind = '알림함'; n.kakaoCode = ''; n.sms = ''; }   // 「SMS 발송안함」: 문자도 알림톡도 내지 않고 사이트 알림함에만
     if (r.skip) { n.state = '보내지 않음'; n.result = r.skip; n.cost = 0; }
     else if (!PW.notifyReady()) { n.state = '모의'; n.result = '연동 전(화면에만 남김)'; }
     else {
@@ -298,7 +302,10 @@
     var to = opt.to || phoneOf(m);
     // 보내지 않는 경우(알림함에는 남김): 탈퇴 회원 · 휴대폰 번호 없음 · 수신 거부(필수 알림은 나감)
     var skip = m && m.left ? '탈퇴 회원' : !isMobile(to) ? '휴대폰 번호 없음' : (m && m.smsOk === false && !t.must && !opt.force) ? '수신 거부' : '';
-    var n = record({ memberId: opt.test ? null : mid, orderId: o ? o.id : null, tpl: opt.tpl || (PW.STATUS_TABLE[code] ? code : ''), code: code, name: (opt.test ? '시험 발송 · ' : '') + t.name, channel: channel,
+    // 화면의 「SMS 발송안함」(opt.sms === false): 문자뿐 아니라 알림톡 줄도 만들지 않는다. 사이트 알림함에만 한 줄(발송 방법 '알림함', 보내지 않음, 비용 0)
+    var inboxOnly = (opt.sms === false || smsOff > 0) && !opt.test && !opt.to;
+    if (inboxOnly) { channel = '알림함'; skip = 'SMS 발송안함(알림함에만 남김)'; }
+    var n = record({ inboxOnly: inboxOnly, memberId: opt.test ? null : mid, orderId: o ? o.id : null, tpl: opt.tpl || (PW.STATUS_TABLE[code] ? code : ''), code: code, name: (opt.test ? '시험 발송 · ' : '') + t.name, channel: channel,
       to: to || '', text: text, sms: sms === text ? '' : sms, kakaoCode: t.kakaoCode || '', by: opt.by, dupKey: key, test: !!opt.test, testFor: opt.test ? mid : '', hide: !!opt.hide,
       buttons: (t.buttons || []).map(function (b) { return { name: b.name, url: fill(b.url, V, true) }; }), skip: skip }, opt);
     var bad = skip || (n.state === '실패' ? n.result : '');
@@ -441,13 +448,13 @@
     if (code === 'PAID' || code === 'BANK_OK') key = 'paid:' + chargeKey((o.charges || []).filter(function (c) { return c.state === 'PAID'; }));
     else if (/_WAIT$/.test(code)) key = 'due:' + chargeKey(open);
     Object.keys(extra).forEach(function (k) { if (/[가-힣]/.test(k)) vars[k] = extra[k]; });
-    PW.sendNotice(o.memberId, code, vars, { orderId: o.id, tpl: PW.STATUS_TABLE[tpl] ? tpl : '', noSave: true, key: key });
+    PW.sendNotice(o.memberId, code, vars, { orderId: o.id, tpl: PW.STATUS_TABLE[tpl] ? tpl : '', noSave: true, key: key, sms: extra.sms === false ? false : undefined });   // PW.setStatus(…, {sms:false}) = SMS 발송안함
     return true;
   });
   /* 입고스캔으로 첫 화물이 도착했을 때(입고처리중) — store.js 는 스캔마다 알림이 나가지 않게 꺼 두므로 첫 도착 한 번만 여기서 보냄 */
   PW.hooks.status.push(function (o, from, to, opt) {
     if (to === 'IN_PROG' && opt && opt.system && opt.notify === false && ['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_DONE'].indexOf(from) >= 0)
-      PW.sendNotice(o.memberId, 'IN_PROG', {}, { orderId: o.id, tpl: 'IN_PROG', noSave: true });
+      PW.sendNotice(o.memberId, 'IN_PROG', {}, { orderId: o.id, tpl: 'IN_PROG', noSave: true, sms: opt.sms === false ? false : undefined });
   });
 
   /* 상태 변화가 아닌 일(가입·접수·충전 신청·문의 답 등)은 store.js 함수를 감싸서 보냄. 원래 함수의 결과는 그대로 돌려줌.

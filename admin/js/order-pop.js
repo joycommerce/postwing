@@ -50,8 +50,8 @@
     body.addEventListener('click', e => { if (e.target.closest('[data-close]')) ADM.closeModal(body); });
     return body;
   }
-  /* 발송안함이면 그 처리 동안 알림을 내지 않음(공용 PW.noNotify). 발송이면 공용 계층이 상태 변화에 맞춰 한 건을 냄 */
-  function withSms(send, fn) { return send || !PW.noNotify ? fn() : PW.noNotify(fn); }
+  /* 「SMS 발송안함」이면 그 처리 동안 문자·알림톡을 내지 않고 사이트 알림함에만 남김(공용 PW.noSms, 없으면 PW.noNotify). 발송이면 공용 계층이 상태 변화에 맞춰 한 건을 냄 */
+  function withSms(send, fn) { return send ? fn() : PW.noSms ? PW.noSms(fn) : PW.noNotify ? PW.noNotify(fn) : fn(); }
   /* 상태 변화 없이 보내는 알림(문의 답변·화물 운송장 등) 한 건: 문구 틀이 있으면 공용 알림, 없으면 공용 문자. 알림 장부에 직접 넣지 않음 */
   function sendSms(o, code, text, vars) {
     try {
@@ -210,6 +210,7 @@
       ${sec('배송비용')}
       <table class="form"><tr><th>적용무게 (배송비)</th><td class="l"><select data-apply><option value="">= 선택</option>${tiers.map(t => `<option value="${t[0]}">${t[0]} ${unit} ( ${won(t[1])} )</option>`).join('')}</select></td><th>총금액</th><td class="l">₩ <input type="text" class="op-m op-must" data-o="total" readonly value="0"></td></tr></table>
       <p class="red bold" data-over></p>
+      ${o.dest && o.dest.type && o.dest.type !== 'HOME' && PW.DOMESTIC ? `<table class="form" data-domrow><tr><th>국내 배송 방식</th><td class="l"><select data-dom><option value="">= 선택</option>${Object.keys(PW.DOMESTIC).map(c => `<option value="${c}" ${o.dest.domestic === c ? 'selected' : ''}>${esc(PW.domesticLabel(c))}</option>`).join('')}</select> <span class="muted">${esc(PW.DEST[o.dest.type] || '')} ${esc(o.dest.centerName || '')}</span> <button class="btn" data-docs>${o.dest.type === 'ROCKET' ? '쿠팡' : '직출고'} 문서</button></td></tr></table><p class="red bold" data-boxlimit></p>` : ''}
       ${FOOT('저 장', sms())}
       ${old || paid ? '<p class="note op-noprint">다시 측정하려면 먼저 <button class="btn red" data-reset>비용 리셋</button> 을 누릅니다. 리셋하면 주문이 입고완료로 돌아가고, 결제된 돈은 회원 예치금으로 돌려줍니다.</p>' : ''}`;
 
@@ -262,6 +263,8 @@
       if (applyManual !== '' && tierAmt(applyManual) != null && +applyManual !== c.applyW) { shipAdj = tierAmt(applyManual) - c.ship; applyW = +applyManual; sel.value = applyManual; } else { applyManual = ''; sel.value = auto; }
       $('[data-o="total"]', body).value = c.total + shipAdj;
       const ov = $('[data-over]', body); if (ov) ov.textContent = c.over && !shipAdj ? '요율표 범위(' + c.max + ' ' + c.unit + ')를 넘는 무게입니다. 금액을 확인해 주십시오.' : '';
+      const bl = $('[data-boxlimit]', body);   // 박스 기준(국내 배송 방식별): 직접 보내기 택배 2500mm·30kg 미만 / 밀크런 택배 1600mm·20kg 미만
+      if (bl && PW.checkBoxLimit) { const lim = PW.checkBoxLimit({ dest: Object.assign({}, o.dest, { domestic: $('[data-dom]', body).value }) }, q.boxes); bl.textContent = lim.ok ? '' : '박스 기준 초과 (' + lim.name + ' : 세 변 합 ' + num(lim.limit.sum) + 'mm 미만 · ' + lim.limit.weight + 'kg 미만) — ' + lim.over.map(x => '#' + x.no + ' ' + x.why).join(' / '); bl.dataset.over = lim.ok ? '' : '1'; }
       return { q: q, c: c, total: c.total + shipAdj, shipAdj: shipAdj, applyW: applyW };
     }
     $$('[data-f]', body).forEach(c => (c.onchange = () => {
@@ -274,6 +277,11 @@
     $$('[data-fa]', body).forEach(x => (x.oninput = () => { if (x.dataset.fa === 'MULTIBOX') mbManual = true; x.classList.toggle('op-bad', +x.value < 0); calc(); }));
     $('[data-boxn]', body).onchange = e => { const n = +e.target.value; while (boxes.length < n) boxes.push(blank()); boxes.length = n; mbManual = false; drawBoxes(); };
     $('[data-apply]', body).onchange = e => { applyManual = e.target.value; calc(); };
+    const domSel = $('[data-dom]', body);
+    if (domSel) {
+      domSel.onchange = () => { const r = PW.setDestInfo(id, { domestic: domSel.value }, ADM.ME); if (!r || r.ok === false) { ADM.toast((r && r.why) || '국내 배송 방식을 저장하지 못했습니다', true); domSel.value = (PW.order(id).dest || {}).domestic || ''; } else ADM.toast('국내 배송 방식 : ' + (PW.domesticLabel(domSel.value) || '선택 안 함')); calc(); };
+      $('[data-docs]', body).onclick = () => P.coupangDocs(id);
+    }
     const rs = $('[data-reset]', body);
     if (rs) rs.onclick = () => {
       const cur = PW.order(id), list = cur.charges.filter(c => c.type === 'SHIP'), pd = list.filter(c => c.state === 'PAID');
@@ -289,14 +297,19 @@
       if (boxes.some(b => ['w', 'l', 'wd', 'h', 'add'].some(k => +b[k] < 0)) || $$('[data-fa]', body).some(x => !x.disabled && +x.value < 0)) return ADM.toast('무게·크기·금액은 0 이상으로 입력해 주십시오', true);
       if (!(r.c.realW > 0)) return ADM.toast('실제무게를 입력하십시오', true);
       if (!(r.applyW > 0)) return ADM.toast(o.methodId === 'LCL' ? '가로·길이·높이를 입력해 주십시오(CBM 기준)' : '적용무게를 선택하십시오', true);
+      const blim = $('[data-boxlimit]', body); if (blim && blim.dataset.over && !confirm(blim.textContent + '\n\n그래도 저장하시겠습니까?')) return;
       if (!confirm('배송비용을 저장하시겠습니까?')) return;
       // 착불비를 손으로 고쳤으면 주문의 착불비 기록을 그 값으로 맞춤(공용 계층이 이 값으로 착불비 줄을 붙임)
       const codBak = cur.items.map(it => it.cod), logN = (cur.log || []).length;
       if (r.q.cod !== cod0) { cur.items.forEach((it, i) => { it.cod = i ? 0 : r.q.cod; }); PW._.log(cur, ADM.ME, '착불비 수정 / ¥' + cod0 + ' → ¥' + r.q.cod); }
-      const extras = r.q.extras.slice(); if (r.shipAdj) extras.push({ name: ADJ_W, amount: r.shipAdj });
+      let extras = r.q.extras.slice(); const req = { type: 'SHIP', boxes: r.q.boxes, addons: r.q.addons, actor: ADM.ME };
+      if (r.shipAdj) req.applyW = r.applyW;   // 적용무게 직접 고름 → 공용이 그 무게로 계산
+      const mbAdj = extras.filter(e => e.name === ADJ_MB)[0];
+      if (mbAdj && r.q.boxes.length > 1) { req.multibox = mbPrice * (r.q.boxes.length - 1) + mbAdj.amount; extras = extras.filter(e => e !== mbAdj); }   // 멀티박스 금액 수정 → 공용이 그 금액으로
+      req.extras = extras;
       const send = smsOn(body), special = extras.some(e => e.name === ADJ_W || e.name === ADJ_MB);
-      // 조정 줄이 있으면 저장 뒤 금액 줄을 정리한 다음에 알림 한 건을 보냄(알림 문구의 적용무게가 고른 값으로 나가게)
-      const ch = withSms(send && !special, () => PW.addCharge(cur.id, { type: 'SHIP', boxes: r.q.boxes, addons: r.q.addons, extras: extras, actor: ADM.ME }));
+      // 조정 줄이 있으면(박스 1개에 멀티박스를 넣은 경우) 저장 뒤 금액 줄을 정리한 다음에 알림 한 건을 보냄
+      const ch = special && send ? PW.noNotify(() => PW.addCharge(cur.id, req)) : withSms(send, () => PW.addCharge(cur.id, req));
       if (!ch || ch.ok === false) { cur.items.forEach((it, i) => { it.cod = codBak[i]; }); if (cur.log) cur.log.length = Math.min(cur.log.length, logN); }
       if (!ch || ch.ok === false) return ADM.toast(((ch && ch.why) || '저장하지 못했습니다') + (ch && ch.why ? ' — [비용 리셋]으로 결제를 취소한 뒤 다시 측정해 주십시오' : ''), true);
       if (special) {
@@ -572,8 +585,8 @@
         if (!list.length && !had) return ADM.toast('추가 운송장번호를 입력하십시오', true);
         for (let i = 0; i < list.length; i++) { const why = krDup(o.id, list[i], list.slice(0, i).concat([o.krTracking]).concat(o.subTrackings || []), 'cargo'); if (why) return ADM.toast(why, true); }
         if (!confirm(list.length ? '추가 운송장번호를 등록 하시겠습니까?' : '등록된 추가 운송장번호 ' + had + '건을 모두 지우시겠습니까?')) return;
-        o.cargoCarrier = list.length ? car : ''; o.cargoTrackings = list;
-        PW._.log(o, ADM.ME, '화물운송장번호 등록 / ' + cargoLab(car) + ' : ' + (list.join(', ') || '(삭제)')); PW.save();
+        if (PW.setCargoTrackings) { const r = PW.setCargoTrackings(o.id, car, list, ADM.ME); if (!r || r.ok === false) return ADM.toast((r && r.why) || '화물 운송장번호를 저장하지 못했습니다', true); }   // 공용 검사(겹침)·기록
+        else { o.cargoCarrier = list.length ? car : ''; o.cargoTrackings = list; PW._.log(o, ADM.ME, '화물운송장번호 등록 / ' + cargoLab(car) + ' : ' + (list.join(', ') || '(삭제)')); PW.save(); }
         ADM.closeModal(body); ADM.toast(list.length ? '등록되었습니다' : '추가 운송장번호를 지웠습니다');
       };
     }
@@ -1265,6 +1278,78 @@
     return body;
   };
 
+
+  /* ================= 쿠팡 문서 (직출고 주문 — 네오티 실측) =================
+     예약번호·입고센터·픽업일(결제완료부터 고객 잠김) · 국내 배송 방식 · 동봉/부착 문서(출고완료 뒤에도 올리고 지움) · 상품별 바코드(입고완료부터 고객 잠김, 관리자는 출고 전까지 교체)
+     행마다 보기/삭제/업로드. 저장은 모두 공용(PW.setDestInfo · PW.setDestDoc · PW.setItemBarcode) — 잠겼으면 까닭을 그대로 보여 줌 */
+  const DEST_SET = { ROCKET: 'coupangCenters', NAVER: 'naverCenters', '3PL': 'threePlCenters' };
+  function readFile(f) { return new Promise(res => { if (!f) return res(null); if (f.size > 1024 * 1024) return res({ big: true }); const rd = new FileReader(); rd.onload = () => res({ name: f.name, data: rd.result }); rd.onerror = () => res(null); rd.readAsDataURL(f); }); }
+  function viewFile(name, data) {
+    if (!data) return ADM.toast('파일 이름만 등록된 문서입니다 (' + (name || '') + ') — 내용은 다시 올려야 볼 수 있습니다', true);
+    const b = pop('문서 보기 - ' + (name || ''), 900);
+    b.innerHTML = (/^data:image\//.test(data) ? `<img class="op-photo-big" src="${esc(data)}" alt="${esc(name || '')}">` : `<iframe class="op-docview" src="${esc(data)}" title="${esc(name || '')}"></iframe>`) + FOOT('', `<a class="btn" href="${esc(data)}" download="${esc(name || 'file')}">내려받기</a>`);
+    return b;
+  }
+  P.coupangDocs = function (id) {
+    const o0 = need(id); if (!o0) return;
+    if (!o0.dest || !o0.dest.type || o0.dest.type === 'HOME') { ADM.toast('직출고(쿠팡·네이버·3PL) 주문이 아닙니다 (' + o0.id + ')', true); return; }
+    const body = pop((o0.dest.type === 'ROCKET' ? '쿠팡' : (PW.DEST[o0.dest.type] || '직출고')) + ' 문서', 1000); body.dataset.pop = 'coupangDocs';
+    const say = (r, okMsg) => { if (!r || r.ok === false) { ADM.toast((r && r.why) || '저장하지 못했습니다', true); return false; } if (okMsg) ADM.toast(okMsg); return true; };
+    function draw() {
+      const o = PW.order(id); if (!o) return ADM.closeModal(body);
+      const d = o.dest, files = d.files || {}, m = mem(o);
+      const lk = w => (PW.canEdit ? PW.canEdit(o, w, 'admin') : { ok: true }), cu = w => (PW.canEdit ? PW.canEdit(o, w, 'member') : { ok: true });
+      const eD = lk('dest'), eB = lk('barcode'), eDoc = lk('docs'), cD = cu('dest'), cB = cu('barcode'), cDoc = cu('docs');
+      const tag = (a, c) => (!a.ok ? `<span class="tag bad" title="${esc(a.why || '')}">잠김</span>` : !c.ok ? `<span class="tag warn" title="${esc(c.why || '')}">고객 잠김 · 관리자만 수정</span>` : '<span class="tag ok">고객 수정 가능</span>');
+      const names = ((PW.db.settings[DEST_SET[d.type]] || []).filter(c => c && (typeof c === 'string' || c.use !== false)).map(c => (typeof c === 'string' ? c : c.name)).filter(Boolean));
+      if (d.centerName && names.indexOf(d.centerName) < 0) names.unshift(d.centerName);
+      const lim = PW.checkBoxLimit ? PW.checkBoxLimit(o) : { ok: true, over: [] }, dis = eD.ok ? '' : 'disabled';
+      const docRow = (k, label) => { const name = d[k] === true ? '등록됨' : d[k] || '', f = files[k];
+        return `<tr data-doc="${k}"><th>${label}</th><td class="l">${name ? `<b>${esc(name)}</b>${f && f.at ? ` <span class="muted">${esc(f.at)} ${esc(f.by || '')}</span>` : ''}` : '<span class="muted">등록된 문서가 없습니다</span>'}</td>
+          <td class="op-docbtn">${name ? `<button class="btn" data-view="${k}">보기</button> <button class="btn red" data-del="${k}" ${eDoc.ok ? '' : 'disabled'}>삭제</button> ` : ''}<label class="btn op-green${eDoc.ok ? '' : ' op-off'}">업로드<input type="file" data-up="${k}" hidden ${eDoc.ok ? '' : 'disabled'}></label></td></tr>`; };
+      body.innerHTML = `
+        ${sec('주문정보')}
+        <table class="form op-info"><tr><th>주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / ${esc(m.name || '')}( ${esc(m.box || '')} )</td><th>주문상태</th><td class="op-big">${esc(PW.statusLabel ? PW.statusLabel(o.status, o) : PW.STATUS(o.status))} <small>(${esc(wareState(o))})</small></td></tr>
+          <tr><th>받을 곳</th><td colspan="3">${esc(PW.DEST[d.type] || d.type)}${d.addr ? ' · ' + esc(d.addr) : ''}${d.contact ? ' · ' + esc(d.contact) : ''}</td></tr></table>
+        ${sec('입고 예약 ' + tag(eD, cD))}
+        <table class="form" data-sec="dest">
+          <tr><th>예약번호</th><td class="l"><input type="text" maxlength="30" data-k="bookingNo" value="${esc(d.bookingNo || '')}" ${dis}></td><th>입고센터</th><td class="l"><select data-k="centerName" ${dis}><option value="">= 입고센터 선택</option>${names.map(n => `<option ${n === d.centerName ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>
+          <tr><th>픽업일</th><td class="l"><input type="date" data-k="bookingDate" value="${esc(d.bookingDate || '')}" ${dis}></td><th>국내 배송 방식</th><td class="l"><select data-k="domestic" ${dis}><option value="">= 선택</option>${Object.keys(PW.DOMESTIC || {}).map(c => `<option value="${c}" ${d.domestic === c ? 'selected' : ''}>${esc(PW.domesticLabel(c))}</option>`).join('')}</select></td></tr>
+        </table>
+        ${eD.ok ? '' : `<p class="op-warn" data-why="dest">${esc(eD.why)}</p>`}
+        ${!lim.ok ? `<p class="op-warn" data-boxlimit>박스 기준 초과 (${esc(lim.name)} : 세 변 합 ${num(lim.limit.sum)}mm 미만 · ${lim.limit.weight}kg 미만) — ${lim.over.map(x => '#' + x.no + ' ' + esc(x.why)).join(' / ')}</p>` : lim.limit ? `<p class="muted" data-boxlimit>박스 기준 (${esc(lim.name)}) : 세 변 합 ${num(lim.limit.sum)}mm 미만 · ${lim.limit.weight}kg 미만</p>` : ''}
+        <div class="modal__foot op-noprint"><button class="btn fill" data-savedest ${dis}>입고 예약 저장</button></div>
+        ${sec('동봉 / 부착 문서 ' + tag(eDoc, cDoc))}
+        <table class="form op-docs" data-sec="docs">${docRow('docsInside', '동봉 문서')}${docRow('docsAttach', '부착 문서')}</table>
+        ${sec('상품별 바코드 ' + tag(eB, cB))}
+        <table class="list op-plain" data-sec="barcode"><tr><th style="width:8%">상품번호</th><th>상품명</th><th style="width:8%">수량</th><th style="width:10%">입고상태</th><th style="width:20%">바코드번호</th><th style="width:18%">바코드 파일</th><th style="width:22%">보기 / 삭제 / 업로드</th></tr>
+          ${o.items.map((it, i) => `<tr data-item="${i}"><td>${esc(pno(it, i))}</td><td class="l">${esc(it.name || it.nameEn || '')}</td><td>${num(it.qty)}</td><td>${esc(itemState(it))}</td>
+            <td><input type="text" maxlength="40" data-bar="${i}" value="${esc(it.barcode || '')}" ${eB.ok ? '' : 'disabled'} style="width:100%"></td>
+            <td class="l">${it.barcodeFile ? `<b>${esc(it.barcodeFile)}</b>` : '<span class="muted">없음</span>'}</td>
+            <td class="op-docbtn">${it.barcodeFile ? `<button class="btn" data-bview="${i}">보기</button> <button class="btn red" data-bdel="${i}" ${eB.ok ? '' : 'disabled'}>삭제</button> ` : ''}<label class="btn op-green${eB.ok ? '' : ' op-off'}">업로드<input type="file" data-bup="${i}" hidden ${eB.ok ? '' : 'disabled'}></label></td></tr>`).join('')}
+        </table>
+        ${eB.ok ? '' : `<p class="op-warn" data-why="barcode">${esc(eB.why)}</p>`}
+        <div class="modal__foot op-noprint"><button class="btn fill" data-savebar ${eB.ok ? '' : 'disabled'}>바코드번호 저장</button><button class="btn" data-close>닫 기</button></div>`;
+      $('[data-savedest]', body).onclick = () => {
+        const patch = {}; $$('[data-sec="dest"] [data-k]', body).forEach(x => { patch[x.dataset.k] = x.value.trim(); });
+        if (o.dest.type === 'ROCKET' && !patch.centerName) return ADM.toast('입고센터를 선택하십시오', true);
+        const r = PW.setDestInfo(id, patch, ADM.ME); if (say(r, r && r.changed && r.changed.length ? '입고 예약 정보를 저장했습니다' : '바뀐 내용이 없습니다')) draw();
+      };
+      $$('[data-up]', body).forEach(inp => (inp.onchange = async e => { const f = await readFile(e.target.files[0]); if (!f) return; if (f.big) return ADM.toast('파일이 너무 큽니다 (1MB 이하)', true); if (say(PW.setDestDoc(id, inp.dataset.up, f, ADM.ME), '문서를 올렸습니다 (' + f.name + ')')) draw(); }));
+      $$('[data-del]', body).forEach(b => (b.onclick = () => { if (!confirm('이 문서를 삭제하시겠습니까?')) return; if (say(PW.setDestDoc(id, b.dataset.del, null, ADM.ME), '문서를 삭제했습니다')) draw(); }));
+      $$('[data-view]', body).forEach(b => (b.onclick = () => { const k = b.dataset.view, x = PW.order(id).dest; viewFile(x[k] === true ? '' : x[k], ((x.files || {})[k] || {}).data); }));
+      $$('[data-bup]', body).forEach(inp => (inp.onchange = async e => { const f = await readFile(e.target.files[0]); if (!f) return; if (f.big) return ADM.toast('파일이 너무 큽니다 (1MB 이하)', true); if (say(PW.setItemBarcode(id, +inp.dataset.bup, { file: f }, ADM.ME), '바코드 파일을 올렸습니다 (' + f.name + ')')) draw(); }));
+      $$('[data-bdel]', body).forEach(b => (b.onclick = () => { if (!confirm('이 상품의 바코드 파일을 삭제하시겠습니까?')) return; if (say(PW.setItemBarcode(id, +b.dataset.bdel, { file: null }, ADM.ME), '바코드 파일을 삭제했습니다')) draw(); }));
+      $$('[data-bview]', body).forEach(b => (b.onclick = () => { const it = PW.order(id).items[+b.dataset.bview]; viewFile(it.barcodeFile, it.barcodeData); }));
+      $('[data-savebar]', body).onclick = () => {
+        let n = 0; for (const inp of $$('[data-bar]', body)) { const i = +inp.dataset.bar, cur = PW.order(id).items[i]; if (!cur || (cur.barcode || '') === inp.value.trim()) continue; const r = PW.setItemBarcode(id, i, { barcode: inp.value }, ADM.ME); if (!say(r)) return draw(); n++; }
+        ADM.toast(n ? '바코드번호 ' + n + '건을 저장했습니다' : '바뀐 내용이 없습니다'); draw();
+      };
+    }
+    draw();
+    return body;
+  };
+
   /* ================= 랙지정 (아름 RackReg_W) — 랙발행(주문) · 입고스캔의 랙지정(트래킹) ================= */
   function rackPop(key, isOrder) {
     const body = pop('랙지정', 520); body.classList.add('op-print');
@@ -1272,17 +1357,29 @@
       const db = PW.db, n = PW.norm(key), o = isOrder ? PW.order(key) : null, p = isOrder ? null : db.packages.filter(x => PW.norm(x.tracking) === n)[0];
       const ord = o || (p && p.orderId && PW.order(p.orderId)) || null, cur = (p && p.rack) || (ord || {}).rack || '', kind = ord ? '일반' : '노데이터', cid = ord ? ord.centerId : (p || {}).centerId;
       const size = ($('[data-size]', body) || {}).value || '소';
+      // 아름 실측: 입고스캔은 센터도착까지, 랙지정 저장에서 입고완료. 이 화물(주문이면 주문 전체)의 상품 입고상태를 함께 보여 줌
+      const its = ord ? ord.items.filter(i => isOrder || PW.norm(i.tracking) === n || (i.subTrackings || []).some(s => PW.norm(s) === n) || PW.norm(i.ndTracking) === n) : [];
+      const wait = its.filter(i => i.state === 'CENTER').length, stTxt = its.length ? its.map(i => itemState(i)).filter((v, k, a) => a.indexOf(v) === k).join(' · ') : '';
+      const direct = ord ? (PW.rackChoices ? PW.rackChoices({ orderId: ord.id }) : []) : (PW.emptyRacks ? PW.emptyRacks(cid, '노데이터') : []);
       body.innerHTML = `<p class="op-rackh op-noprint">${isOrder ? '주문번호' : '트래킹번호'} : <b class="red">${esc(key)}</b></p>
         <table class="form op-c op-noprint">
           <tr><th>주문번호</th><td class="l">${ord ? esc(ord.id) : '<span class="muted">노데이터</span>'}</td></tr>
           <tr><th>랙번호</th><td class="l bold" data-cur>${esc(cur)}</td></tr>
           <tr><th>변경랙</th><td class="l"><select data-size>${['소', '중', '대'].map(s => `<option ${s === size ? 'selected' : ''}>${s}</option>`).join('')}</select> <span data-found class="bold blue">${esc(found || '')}</span></td></tr>
+          ${ord ? `<tr><th>입고상태</th><td class="l" data-ware><b class="${wait ? 'red' : 'blue'}">${esc(stTxt)}</b> <span class="muted">· 주문 ${esc(PW.STATUS(ord.status))}${wait ? ' — 저장하면 입고완료가 됩니다' : ''}</span></td></tr>` : ''}
+          <tr><th>랙 직접 지정</th><td class="l"><select data-direct><option value="">= 크기로 자동 배정</option>${direct.map(r => `<option value="${esc(r.code)}">${esc(r.code)} (${esc(r.size)})</option>`).join('')}</select></td></tr>
         </table>
         ${cur ? `<div class="op-labels"><div class="op-label op-rack"><b class="op-rack__code">${esc(cur)}</b>${barcode(cur, 50)}<p>${ord ? esc(ord.id) + ' · ' + esc(mem(ord).name || '') + '(' + esc(mem(ord).box || '') + ')' : esc(key)}</p></div></div>` : ''}
         <div class="modal__foot op-noprint"><button class="btn gray" data-re>재검색</button><button class="btn fill" data-save>저장</button><button class="btn" data-init>초기화</button>${cur ? '<button class="btn" data-print>라벨 인쇄</button>' : ''}</div>
         <div class="modal__foot op-noprint"><button class="btn gray op-widebtn" data-close>취소</button></div>`;
       $('[data-re]', body).onclick = () => { const s = $('[data-size]', body).value, r = PW.freeRack(cid, s, kind); draw(r ? '빈 랙 : ' + r.code : kind + '용 빈 랙이 없습니다'); };
-      $('[data-save]', body).onclick = () => { const r = PW.rackBySize(key, $('[data-size]', body).value, ADM.ME); if (!ADM.say(r)) return; ADM.toast('랙 ' + (r.rack || '') + ' 지정'); draw(); };
+      $('[data-save]', body).onclick = () => {
+        const dc = $('[data-direct]', body).value;   // 랙을 직접 고르면 그 랙으로, 아니면 크기에 맞는 빈 랙 자동 배정. 어느 쪽이든 센터도착 상품이 입고완료가 됨(공용)
+        const r = dc ? PW.setRack(ord ? (isOrder ? { orderId: ord.id } : { orderId: ord.id, tracking: key }) : { tracking: key }, dc, ADM.ME) : PW.rackBySize(key, $('[data-size]', body).value, ADM.ME);
+        if (!ADM.say(r)) return;
+        const now = ord && PW.order(ord.id);
+        ADM.toast('랙 ' + (r.rack || dc || '') + ' 지정' + (r.confirmed ? ' · 상품 ' + r.confirmed + '개 입고완료' + (now ? ' · 주문 ' + PW.STATUS(now.status) : '') : '')); draw();
+      };
       $('[data-init]', body).onclick = () => {
         if (!cur) return ADM.toast('지정된 랙이 없습니다');
         if (!confirm('랙번호를 초기화하시겠습니까?')) return;
@@ -1306,7 +1403,7 @@
     if (!PW.center(S.center)) S.center = PW.db.settings.centers[0].id;
     const lastHtml = () => { const r = S.last; if (!r) return '';
       if (r.bad) return `<p class="op-scan bad">${esc(r.bad)}</p>`;
-      if (r.kind === 'order') return `<p class="op-scan ok"><b>${esc(r.tracking)}</b> → 주문번호 ${esc(r.order.id)}(${esc(method(r.order))}) · 입고 ${r.arrived}/${r.total}${r.done ? ' · 입고완료' : ''}</p>`;
+      if (r.kind === 'order') return `<p class="op-scan ${r.center ? 'warn' : 'ok'}"><b>${esc(r.tracking)}</b> → 주문번호 ${esc(r.order.id)}(${esc(method(r.order))}) · ${r.center ? '센터도착 — 아래 [랙지정]을 저장하면 입고완료가 됩니다' : '입고 ' + r.arrived + '/' + r.total + (r.done ? ' · 입고완료' : '')}</p>`;
       if (r.kind === 'dup') return `<p class="op-scan bad"><b>${esc(r.tracking)}</b> 이미 입고스캔된 트래킹번호입니다${r.order ? ' (주문번호 ' + esc(r.order.id) + ')' : ''}</p>`;
       return `<p class="op-scan warn"><b>${esc(r.tracking)}</b> → 노데이터${r.member ? ' · 사서함 ' + esc(r.member.box) + ' ' + esc(r.member.name) : ''}</p>`; };
     function draw(focus) {
@@ -1321,7 +1418,7 @@
         <div class="op-scanfind"><input type="date" data-from value="${esc(S.from)}" aria-label="시작일" title="시작일"><input type="date" data-to value="${esc(S.to)}" aria-label="종료일" title="종료일"><button class="btn gray" data-find>검색</button><input type="text" data-key class="mono" placeholder="트래킹번호" value="${esc(S.key)}"></div>
         <div class="op-cards">${list.slice(0, 100).map(p => { const o = p.orderId && PW.order(p.orderId), m = !o && p.memberId && PW.member(p.memberId);
           return `<div class="op-card"><div class="op-card__h"><span>주문번호 : <b class="red">${o ? esc(o.id) + '(' + esc(method(o)) + '-' + ((o.prevOrderIds || []).length > 1 ? '묶음' : '단독') + ')' : '노데이터' + (m ? ' (' + esc(m.box) + ')' : p.box ? ' (' + esc(p.box) + ')' : '')}</b></span><button class="btn fill red" data-delscan="${esc(p.tracking)}" title="입고스캔 삭제" aria-label="입고스캔 삭제">🗑</button></div>
-            <table class="form op-c"><tr><th>트래킹번호</th><td class="l"><a href="#" class="mono" data-photo="${esc(p.tracking)}">${esc(p.tracking)}</a>${(p.photos || []).length ? ' <span class="muted">실사 ' + p.photos.length + '</span>' : ''}</td></tr><tr><th>수취시간</th><td class="l">${esc(p.at)}</td></tr><tr><th>착불금</th><td class="l red bold">¥${r2(p.cod).toFixed(2)}</td></tr><tr><th>랙번호</th><td class="l bold">${esc(p.rack || (o ? o.rack : '') || '')}</td></tr><tr><th>작업자</th><td class="l">${esc(p.worker || '')}</td></tr></table>
+            <table class="form op-c"><tr><th>트래킹번호</th><td class="l"><a href="#" class="mono" data-photo="${esc(p.tracking)}">${esc(p.tracking)}</a>${(p.photos || []).length ? ' <span class="muted">실사 ' + p.photos.length + '</span>' : ''}</td></tr><tr><th>수취시간</th><td class="l">${esc(p.at)}</td></tr><tr><th>착불금</th><td class="l red bold">¥${r2(p.cod).toFixed(2)}</td></tr><tr><th>랙번호</th><td class="l bold">${esc(p.rack || '')}</td></tr><tr><th>작업자</th><td class="l">${esc(p.worker || '')}</td></tr>${o ? (() => { const k = PW.norm(p.tracking), it = o.items.filter(i => PW.norm(i.tracking) === k || (i.subTrackings || []).some(s => PW.norm(s) === k) || PW.norm(i.ndTracking) === k)[0]; return it ? `<tr><th>입고상태</th><td class="l" data-ware="${esc(p.tracking)}"><b class="${it.state === 'CENTER' ? 'red' : 'blue'}">${esc(itemState(it))}</b> <span class="muted">· 주문 ${esc(PW.STATUS(o.status))}</span></td></tr>` : ''; })() : ''}</table>
             <div class="modal__foot"><button class="btn fill" data-rack="${esc(p.tracking)}">랙지정</button>${o ? `<button class="btn gray" data-label="${esc(o.id)}">접수라벨</button>` : ''}</div></div>`; }).join('')}</div>`;
       $$('[data-tab]', body).forEach(b => (b.onclick = () => { S.tab = b.dataset.tab; S.last = null; draw(true); }));
       $('[data-center]', body).onchange = e => { S.center = e.target.value; localStorage.setItem('pw_scan_center', S.center); draw(true); };

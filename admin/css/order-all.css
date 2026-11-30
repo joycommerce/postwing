@@ -18,7 +18,7 @@ mark.ol-hit{background:#FFE86B;color:inherit;padding:0 1px}
 .btn[disabled]{opacity:.42;cursor:not-allowed}
 select.rowstate[disabled]{opacity:.6}
 .ol-brk{flex-basis:100%;height:0}
-.ol-date{display:grid;gap:2px;font-size:11.5px;color:var(--mute)}
+.ol-date{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mute)}
 .ol-date > i{font-style:normal}
 .ol-date > span{display:inline-flex;align-items:center;gap:4px}
 .search .ol-date input[type=date]{width:112px;padding:0 3px}
