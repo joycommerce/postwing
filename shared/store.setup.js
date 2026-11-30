@@ -617,7 +617,7 @@
   PW.ADDON_GROUPS = ['검수옵션', '통관옵션', '포장옵션', '원산지작업 옵션', '로켓그로스작업', '가구옵션', '제거옵션', '기타옵션'];
   PW.ADDON_SET = [
     ["NO_INSPECT", "무검수", 0, 0, "검수옵션", "포스트윙 센터 도착후 불법제품인지 개봉 및 확인후\n다시 테이프로 재포장합니다.", ["INSPECT", "INSPECT_PRO", "PHOTO"]],
-    ["INSPECT", "기본검수", 0, 0, "검수옵션", "운송장 내 품목확인", ["NO_INSPECT"]],
+    ["INSPECT", "기본검수", 0, 0, "검수옵션", "운송장 내 품목확인", ["NO_INSPECT"], 1],
     ["INSPECT_PRO", "정밀검수", 1000, 0, "검수옵션", "100개이상 800원/개\n오염,찢김,파손,기스 검수\n개당비용이며 제품 난이도에 따라", []],
     ["PHOTO", "실사촬영", 1000, 0, "검수옵션", "*여러 장 각도별 사진 필요시 체크 (개당비용)\nex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요", []],
     ["LIST_CUSTOMS", "목록통관", 0, 0, "통관옵션", "제품금액 150달러 이하시 체크\n* 취하될시 간이통관 진행 + 과세처리 될수있습니다.", []],
@@ -693,7 +693,7 @@
     s.addons = out; s.addonSet = 'zk1';
     return true;
   };
-  PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall'];
+  PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>') pg.body = '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   PW.setMenu = function (key, on) { var s = PW.db.settings, l = (s.menuOff || []).filter(function (k) { return k !== key; }); if (!on) l.push(key); s.menuOff = l; PW.save(); return { ok: true }; };
