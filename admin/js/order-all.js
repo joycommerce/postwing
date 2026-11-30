@@ -243,27 +243,29 @@
       return `<div class="ol-btns">${b.join('')}</div><select class="rowstate" disabled aria-label="${o.id} 주문상태 변경"><option>${esc(stName(s, o))}</option></select><div class="ol-btns ol-btns--ours">${B('고객메모', 'custMemo', o, 'gray')}</div>`;
     }
     if (o.type !== 'return' && o.type !== 'stock') b.push(B('주문복사', 'copy', o, 'green'));
-    if (MERGE_ST().indexOf(s) >= 0 || s === 'IN_DONE') b.push(B('묶음', 'merge', o));   // 아름 2-5 표: 접수신청·입고처리중·입고완료 줄에 단추(입고완료는 눌렀을 때 공용이 묶음 불가를 알림)
+    if (MERGE_ST().indexOf(s) >= 0 || s === 'IN_DONE') b.push(B('묶음', 'merge', o));   // 아름 2-5 표: 접수신청·입고처리중·입고완료 줄에 단추(입고완료 주문도 묶음 팝업에서 묶임 — 비용 청구 뒤 주문은 공용이 거부)
     if (on(['REQ', 'IN_PROG', 'IN_DONE'])) b.push(B('나눔', 'split', o));
     if (on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'ERR_IN', 'NOT_ARRIVED', 'CANCEL', 'BUY_QUOTE', 'RET_REQ', 'STOCK_REQ'])) b.push(B('삭제', 'del', o, 'red'));
     b.push(B('주문 문의', 'chat', o));
+    if (on(['BUY_PAID', 'PAID'])) b.push(B('결제취소', 'payList', o, 'red'));   // 아름 줄 순서: 주문 문의 → 결제취소 → 구매전체환불 → 비용 → 수취인수정
     if (buy && on(['BUY_PAID', 'BUY_DONE', 'IN_PROG', 'IN_DONE', 'ERR_IN'])) b.push(B('구매전체환불', 'refundBuy', o, 'red fillred'));
     if (on(['BUY_QUOTE', 'BUY_PAY_WAIT'])) b.push(B('구매비용', 'buyCharge', o, 'pink'));
     if (on(['IN_PROG', 'IN_DONE', 'PACK', 'ERR_IGN'])) b.push(B('배송비용', 'shipCharge', o, 'pink'));
+    if (on(['OUT_DONE'])) b.push(B('추가비용', 'extraCharge', o, 'pink'));
+    if (on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAID', 'OUT_READY', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'RET_REQ', 'CN_HOLD'])) b.push(B('수취인수정', 'consignee', o));
+    if (o.type === 'return' && on(['RET_REQ', 'RET_PAY_WAIT'])) b.push(B('수취인수정', 'retInfo', o, '', 'title="반품정보 수정"'));   // 아름: 같은 글자 「수취인수정」 단추가 반품정보 팝업(OrderReturnPop_W)을 엶
     if (on(['RET_REQ', 'RET_PAY_WAIT'])) b.push(B('반품비용', 'returnCharge', o, 'pink'));
-    if (on(['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'])) b.push(B('추가비용', 'extraCharge', o, 'pink'));
-    if (on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAID', 'OUT_READY', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'RET_REQ', 'CN_HOLD', 'NOT_ARRIVED'])) b.push(B('수취인수정', 'consignee', o));
-    if (o.type === 'return' && on(['RET_REQ', 'RET_PAY_WAIT'])) b.push(B('반품정보', 'retInfo', o));
     if (open.length) {
       const nm = hasCh('SHIP') ? '국제 배송비용' : hasCh('BUY') ? '구매비용' : hasCh('RETURN') ? '반품비용' : hasCh('CUSTOMS') ? '통관비용' : '추가비용';
       b.push(B(nm + ' 리셋', 'reset', o, 'red'), B(nm + ' 무통장 처리', 'bank', o, 'green'));
     }
-    if (on(['BUY_PAID', 'PAID'])) b.push(B('결제취소', 'payList', o, 'red'));
     if (on(['IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'])) b.push(B('운송장등록', 'ivcNo', o));
     if (on(['PAY_WAIT', 'PAID', 'OUT_READY'])) b.push(B('운송장 박스수 변경', 'boxCount', o), B('서브운송장 수정', 'subIvc', o));
-    if (on(['REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'])) b.push(B('화물운송장등록', 'cargoIvc', o));
+    if (on(['REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE', 'EXTRA_WAIT'])) b.push(B('화물운송장등록', 'cargoIvc', o));
     if (o.krTracking) b.push(B('통관조회', 'customs', o, 'gray'));
     /* 아름에 없는 것 */
+    if (s === 'NOT_ARRIVED') x.push(B('수취인수정', 'consignee', o));
+    if (on(['EXTRA_WAIT', 'EXTRA_PAID'])) x.push(B('추가비용', 'extraCharge', o, 'pink'));
     if (on(['EXTRA_WAIT', 'HOLD', 'STOCK_IN', 'STOCK_READY', 'STOCK_OUT'])) x.push(B('운송장등록', 'ivcNo', o));
     if (on(['STOCK_IN', 'STOCK_READY', 'STOCK_OUT'])) x.push(B('화물운송장등록', 'cargoIvc', o));
     if (o.type === 'return' && s === 'RET_PAID') x.push(B('반품정보', 'retInfo', o));
@@ -440,7 +442,7 @@
     const guide = !p.state && !COND.some(k => p[k]) ? '<p class="ol-guide">주문상태 클릭 또는 검색을 이용하십시오.</p>' : '';
     return `${board}${ours}
       <div class="btnrow between"><span class="btnrow"><button class="btn" data-act="scanIn">입고스캔</button></span>
-        <span class="btnrow">${mani}<button class="btn" data-act="labelPrint">접수라벨출력</button><button class="btn" data-act="cargoUpload">화물운송장 업로드</button><button class="btn" data-act="ivcUpload">운송장업로드</button></span></div>
+        <span class="btnrow"><button class="btn" data-act="labelPrint">접수라벨출력</button><button class="btn" data-act="cargoUpload">화물운송장 업로드</button><button class="btn" data-act="ivcUpload">운송장업로드</button>${mani}</span></div>
       ${searchBox(p)}
       <div class="btnrow ol-open"><button class="btn" data-act="openAll">${p.open === 'all' ? '상품전체닫기' : '상품전체펼쳐보기'}</button><button class="btn pink" data-act="oldMove">출고완료1개월이동</button></div>${guide}
       <div class="tablewrap"><table class="list ol-list"><thead><tr><th><label><input type="checkbox" data-all aria-label="전체 고르기"> 주문번호</label></th><th>신청구분<br>운송방식<br>출고여부</th><th>회원명<br>수취인</th><th>이전 주문번호</th><th>트래킹수<br>입고수</th><th>수량<br>총액</th><th>결제금액(무게)</th><th>운송장번호<br>출고일자<br>랙번호</th><th>입고상태<br>진행상태</th><th>등록일<br>수정일</th><th>-</th></tr></thead>
@@ -491,7 +493,7 @@
     if (act === 'imemoSave') { const v = val(`[data-imemo="${idx}"]`); dropDraft('imemo:' + o.id + ':' + idx); if (ADM.say(PW.setItemMemo(o.id, idx, v, me()))) toast('상품 메모를 등록했습니다'); return true; }
     if (act === 'trkSave') {
       const v = val(`[data-trk="${idx}"]`); if (!v.trim()) return toast('트래킹번호를 적어 주십시오', true);
-      if (!trkOk(o)) return toast(stName(o.status, o) + ' 주문은 트래킹번호를 바꿀 수 없습니다', true);
+      if (!trkOk(o)) return toast('수정할 수 없는 상태입니다. 확인 후 다시 시도해주십시오. (' + stName(o.status, o) + ' 주문은 트래킹번호를 바꿀 수 없습니다)', true);
       dropDraft('trk:' + o.id + ':' + idx);
       const r = PW.setItemTracking(o.id, idx, v, me()); if (ADM.say(r)) toast('트래킹번호를 저장했습니다' + (r.linked ? ' · 먼저 와 있던 화물과 연결해 입고 처리했습니다' : '')); return true;
     }
@@ -665,8 +667,9 @@
     RET_REQ: 'rtedvx', RET_PAY_WAIT: 'v', RET_PAID: '', RET_DONE: '', REFUND_DONE: '',
     STOCK_REQ: 'actsedvx', STOCK_ERR: 'actsedv', STOCK_IN: 'acevx', STOCK_READY: '', STOCK_OUT: '' };
   const vShow = (o, ch) => (isArch(o) ? 'aRv' : V_BTN[o.status] || '').indexOf(ch) >= 0;
-  /* 보이되 막힌 단추: disabled + 까닭(title) */
-  const vb = (label, act, cls, lock, extra) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''} ${lock && !lock.ok ? `disabled title="${esc(lock.why || '')}"` : ''}>${esc(label)}</button>`;
+  /* 아름 주문보기: 단추는 상태 표대로 보이고 눌림. 공용 규칙이 막는 상태면 누를 때 아름 안내 문구(「수정할 수 없는 상태입니다」)와 까닭을 알림 — 흐리게 막지 않음 */
+  const vb = (label, act, cls, lock, extra) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''} ${lock && !lock.ok ? `data-lock="${esc(lock.why || '수정할 수 없는 상태입니다')}"` : ''}>${esc(label)}</button>`;
+  const LOCK_PRO = ['proEdit', 'proCopy', 'proAdd', 'proDel', 'subTrk'];
   function renderView(p) {
     const o = PW.order(p.id);
     if (!o) return `<p class="empty">주문 ${esc(p.id || '')} 을(를) 찾을 수 없습니다.</p><div class="modal__foot"><a class="btn fill lg" href="#/order/all">닫기</a></div>`;
@@ -687,9 +690,10 @@
     const cancelBuy = !arch && o.type === 'buy' && typeof PW.cancelBuyItem === 'function' && BUY_CANCEL.indexOf(o.status) >= 0 && !(o.charges || []).some(c => c.type !== 'BUY');
     const items = o.items.map((it, i) => {
       const ph = photosOf(o, it), nd = ndNo(o, it), sum = (+it.price || 0) * (+it.qty || 0), wait = it.state === 'WAIT', ex = itemExtra(o, it);
-      const trk = it.tracking && (!wait || !st || !trkOk(o)) ? `<span class="vbig mono">${esc(it.tracking)}</span> ${trkBtn(it.tracking)}`
+      const tV = trkOk(o) || o.status === 'CANCEL';
+      const trk = it.tracking && (!wait || !st || !tV) ? `<span class="vbig mono">${esc(it.tracking)}</span> ${trkBtn(it.tracking)}`
         : it.srcTracking ? `<span class="mono muted">재고 ${esc(it.srcTracking)}</span>`
-          : st && trkOk(o) ? `<input class="mono" data-trk="${i}" data-oid="${o.id}" value="${esc(dv('trk:' + o.id + ':' + i, it.tracking))}" placeholder="트래킹번호 입력" aria-label="트래킹번호" style="width:170px"> <button class="btn" data-act="trkSave" data-idx="${i}">트래킹번호 저장</button>` : '';
+          : st && tV ? `<input class="mono" data-trk="${i}" data-oid="${o.id}" value="${esc(dv('trk:' + o.id + ':' + i, it.tracking))}" placeholder="트래킹번호 입력" aria-label="트래킹번호" style="width:170px"> <button class="btn" data-act="trkSave" data-idx="${i}">트래킹번호 저장</button>` : '';
       const btns = (ss ? vb('Sub Tracking 등록', 'subTrk', 'pink', cItems, `data-idx="${i}"`) + ' ' : '')
         + (se ? vb('수정', 'proEdit', '', cItems, `data-idx="${i}"`) + ' ' + vb('복사', 'proCopy', '', cItems, `data-idx="${i}"`) + ' ' + vb('추가', 'proAdd', 'green', cItems) + ' ' : '')
         + (sd && wait ? vb('삭제', 'proDel', 'red', cItems, `data-idx="${i}"`) : '');
@@ -776,6 +780,7 @@
       const el = e.target.closest('[data-act]'); if (!el || !root.contains(el) || el.disabled) return;
       const o = PW.order(p.id); if (!o) return;   // 누르는 순간의 주문(다른 탭이 바꿨을 수 있음)
       const act = el.dataset.act, idx = el.dataset.idx == null ? null : +el.dataset.idx, ch = el.dataset.ch;
+      if (el.dataset.lock) return toast((LOCK_PRO.indexOf(act) >= 0 ? '해당 상품은 수정이 불가한 상태입니다. 관리자에게 문의하십시오.' : '수정할 수 없는 상태입니다. 확인 후 다시 시도해주십시오.') + ' (' + el.dataset.lock + ')', true);
       const lock = what => { const c = can(o, what); if (!c.ok) toast(c.why, true); return !c.ok; };
       const simple = { orderLog: '주문로그', shipCharge: '배송비용', buyCharge: '구매비용', extraCharge: '추가(결제)비용', customsCharge: '통관비용', returnCharge: '반품비용', payDetail: '결제 상세', ivcNo: '운송장번호등록', cargoIvc: '경동송장번호등록', boxCount: '운송장 박스수 변경', chat: '주문 문의' };
       if (simple[act]) return pop(act, simple[act], o.id);

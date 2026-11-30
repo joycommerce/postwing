@@ -167,7 +167,10 @@
 
   /* ================= 4-1. 배송비용 (다중 배송비 무게측정) ================= */
   /* 아름 OrderChargeMulti_W: 입고완료 주문만 · 이미 배송비용이 있으면 "리셋 후 다시 측정" · 결제건이 있으면 "결제취소 후 다시" · 적용무게는 자동으로 고르되 손으로도 고름 */
-  const SHIP_OK = ['IN_DONE', 'PACK', 'ERR_IGN'];
+  /* 아름 배송비용·부가서비스 팝업의 항목 순서. 여기에 없는 우리 항목은 뒤로 (기본검수 = 아름 일반검수 자리) */
+  const ARUM_SVC = ['일반검수', '정밀검수', '박스성형', '포장보완', '멀티박스', '신발박스 제거', '의류박스 제거', '영수증 및 라벨 제거', '통관수수료', '간이통관', '간이통관(본인선택)', '사업자통관', '도서산간[지역별상이]'];
+  const svcRank = a => { const k = ARUM_SVC.indexOf(a.code === 'MULTIBOX' ? '멀티박스' : a.name === '기본검수' ? '일반검수' : a.name); return k < 0 ? 99 : k; };
+  const SHIP_OK = ['IN_PROG', 'IN_DONE', 'PACK', 'ERR_IGN'];
   const MSG_OLD = '이미 배송비용 책정된 주문 건 입니다. 배송비용 리셋 후 다시 측정하시기 바랍니다.', MSG_PAID = '결제건이 있어 비용을 저장할 수 없습니다. 입금대기중 또는 결제완료 건은 결제취소 후 다시 하십시오.';
   P.shipCharge = function (id) {
     const o = need(id); if (!o) return;
@@ -185,14 +188,15 @@
       (src.lines || []).forEach(l => { if (l.code && l.code !== 'ETC') pick[l.code] = { qty: l.qty, amount: l.amount }; else if (l.code === 'ETC') { const a = addons.filter(x => x.name === l.name)[0]; if (a) pick[a.code] = { qty: 1, amount: l.amount }; } });
       if (o.boxes && o.boxes.length) boxes = o.boxes.map(b => ({ w: b.w || '0.0', l: b.l || '0.0', wd: b.wd || '0.0', h: b.h || '0.0', add: b.add || 0, auto: false }));
     } else (o.addons || []).forEach(a => { const d = PW.addon(a.code); if (d && a.code !== 'MULTIBOX') { const q = d.perQty ? Math.max(1, +a.qty || 1) : 1; pick[a.code] = { qty: q, amount: d.price * q }; } });
-    const cells = addons.map(a => { const p = pick[a.code], mb = a.code === 'MULTIBOX'; return feeCell(a.code, a.name + (a.perQty && !mb && p && p.qty > 1 ? ' × ' + p.qty : ''), 'W', p ? p.amount : a.price, a.price, !!p); });
-    cells.push(feeCell('_COD', '착불비', 'Y', cod0, 0, cod0 > 0));
+    const shown = addons.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);   // 아름 팝업의 순서 먼저, 우리 항목은 뒤(자료 순서는 그대로)
+    const cells = shown.map(a => { const p = pick[a.code], mb = a.code === 'MULTIBOX'; return feeCell(a.code, a.name + (a.perQty && !mb && p && p.qty > 1 ? ' × ' + p.qty : ''), 'W', p ? p.amount : a.price, a.price, !!p); });
+    cells.splice(shown.filter(a => svcRank(a) < 99).length, 0, feeCell('_COD', '착불비', 'Y', cod0, 0, cod0 > 0));
     const rt = PW.rateTable ? PW.rateTable(o.centerId, o.methodId, m.grade) : null, unit = (PW.METHODS[o.methodId] || {}).unit || 'kg';
     const tiers = rt && rt.rows && rt.rows.length ? rt.rows.map(r => [r.w, r.amount]) : (() => { const r = PW.rate(o.centerId, o.methodId) || { base: 0, per: 0, min: 0.5, step: 0.5 }, out = []; for (let x = r.min, n = 0; n < 600 && x <= (r.max || (o.methodId === 'LCL' ? 3 : 300)) + 1e-9; x += r.step, n++) { const w = r2(x); out.push([w, Math.round(r.base + r.per * w)]); } return out; })();
     const tierAmt = w => { const t = tiers.filter(x => +x[0] === +w)[0]; return t ? t[1] : null; };
     const boxMax = Math.max(20, boxes.length);
     body.innerHTML = `
-      ${okState ? '' : `<p class="op-warn">${esc(PW.STATUS(o.status))} 주문입니다. 배송비용은 입고완료 주문에만 넣을 수 있습니다.</p>`}
+      ${okState ? '' : `<p class="op-warn">${esc(PW.STATUS(o.status))} 주문입니다. 배송비용은 입고처리중·입고완료 주문에만 넣을 수 있습니다.</p>`}
       ${paid ? `<p class="op-warn">${esc(MSG_PAID)}<br>${esc(paid)} — 아래 [비용 리셋]에서 결제를 취소한 뒤 다시 측정합니다.</p>` : old ? `<p class="op-warn">${esc(MSG_OLD)} (지금 책정 금액 ${won(old.amount)} · 미입금)</p>` : ''}
       ${sec('주문정보')}
       <table class="form op-info">
@@ -293,7 +297,7 @@
       const r = calc(), cur = PW.order(id);
       if (cur.charges.some(c => c.type === 'SHIP' && c.state === 'PAID')) return ADM.toast(MSG_PAID, true);
       if (cur.charges.some(c => c.type === 'SHIP')) return ADM.toast(MSG_OLD, true);
-      if (SHIP_OK.indexOf(cur.status) < 0) return ADM.toast(PW.STATUS(cur.status) + ' 주문입니다. 배송비용은 입고완료 주문에만 넣을 수 있습니다', true);
+      if (SHIP_OK.indexOf(cur.status) < 0) return ADM.toast(PW.STATUS(cur.status) + ' 주문입니다. 배송비용은 입고처리중·입고완료 주문에만 넣을 수 있습니다', true);
       if (boxes.some(b => ['w', 'l', 'wd', 'h', 'add'].some(k => +b[k] < 0)) || $$('[data-fa]', body).some(x => !x.disabled && +x.value < 0)) return ADM.toast('무게·크기·금액은 0 이상으로 입력해 주십시오', true);
       if (!(r.c.realW > 0)) return ADM.toast('실제무게를 입력하십시오', true);
       if (!(r.applyW > 0)) return ADM.toast(o.methodId === 'LCL' ? '가로·길이·높이를 입력해 주십시오(CBM 기준)' : '적용무게를 선택하십시오', true);
@@ -406,7 +410,7 @@
       : `<table class="list op-plain"><tr><th>상품번호</th><th>상품명</th><th>이미지</th><th>수량</th><th>트래킹번호</th><th>상태</th><th>목록통관</th><th>실사</th></tr>${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td>${esc(it.nameEn || it.name || '')}<br>[${esc(it.category || '')}]</td><td>${thumb(it)}</td><td class="bold">${num(it.qty)} 개</td><td class="bold">${esc(it.tracking || '')}</td><td class="bold">${esc(itemState(it))}</td><td class="bold">${it.customs === '일반' ? '일반' : '목록'}</td><td>${photoBtn(it)}</td></tr>`).join('')}${memoRow(o, 7)}</table>`;
     const form = type === 'BUY' ? sec('구매비용 견적') + `<table class="form op-addon">
           <tr><th>적용환율</th><td colspan="3" class="l">${rateIn}</td></tr>
-          <tr><th>상품 구매비용</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-m op-must" data-pro value="${lp ? lp.cny : r2(amtSum(o))}"></td>
+          <tr><th>상품 구매비용</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-m op-must" data-pro readonly value="${lp ? lp.cny : r2(amtSum(o))}"></td>
             <th>구매 수수료</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-n2 op-must" data-fee value="${lf ? lf.cny : 0}"> &nbsp; 구매수수료(%) : <input type="number" min="0" step="0.1" class="op-n2 op-must" data-pct value="${lf && lf.pct != null ? lf.pct : grade.buyFee}"> %</td></tr>
           ${pairRows(cells)}
           <tr>${totalCell}<th>현재 예치금</th><td class="l op-big">${won(m.balance)}</td></tr></table>`
@@ -537,7 +541,7 @@
     const o = need(id); if (!o) return;
     const body = pop('운송장번호 등록 - ' + (SEQ[o.status] || ''), 760);
     body.innerHTML = `<table class="form op-c">
-        <tr><th>운송장번호</th><td class="l"><input type="text" data-no class="op-must" value="${esc(o.krTracking || '')}" style="width:160px"></td></tr>
+        <tr><th>운송장번호</th><td class="l"><input type="text" data-no class="op-must" placeholder="운송장번호" value="${esc(o.krTracking || '')}" style="width:160px"></td></tr>
         <tr><th>국내택배사</th><td class="l"><select data-car>${ADM.opts(PARCEL.indexOf(o.krCarrier) < 0 && o.krCarrier ? PARCEL.concat([o.krCarrier]) : PARCEL, o.krCarrier || PARCEL[0])}</select></td></tr>
         <tr><th>출고일자</th><td class="l"><input type="date" data-date class="op-must" value="${esc(o.releaseDate || (o.shippedAt || '').slice(0, 10))}"> <button class="op-x" data-clear title="출고일자 지우기" aria-label="출고일자 지우기">×</button></td></tr>
       </table>${FOOT('저 장')}
@@ -658,7 +662,7 @@
     const body = pop(cfg.title, 900);
     body.innerHTML = `<table class="form op-c">
         <tr><th>운송장업로드샘플</th><td class="l"><button class="btn" data-sample>${esc(cfg.sampleBtn)}</button></td></tr>
-        <tr><th>파일 등록</th><td class="l">${cfg.sms ? sms('N') + ` <select data-car><option value="">= 선택</option>${ADM.opts(CARGO)}</select> ` : ''}<input type="file" accept=".xlsx,.csv,.txt" data-file></td></tr>
+        <tr><th>파일 등록</th><td class="l">${cfg.sms ? sms('N') + ` <select data-car><option value="">= 선택</option>${ADM.opts(CARGO, CARGO[0][0])}</select> ` : ''}<input type="file" accept=".xlsx,.csv,.txt" data-file></td></tr>
       </table>
       <div class="modal__foot op-left"><button class="btn fill" data-save>등 록</button><button class="btn" data-close>닫 기</button></div>
       <div data-result></div>
@@ -830,11 +834,13 @@
     const body = pop('나눔 배송', 1100);
     body.innerHTML = `${baseHead(o)}
       <table class="list"><tr><th>상품번호</th><th><label><input type="checkbox" data-all> 상품번호</label></th><th>상품 이미지</th><th>SHOP MALL<br>(품목명.) 상품명</th><th>색상<br>사이즈</th><th>수량/단가<br>총액</th><th>트래킹번호<br>랙번호</th><th>입고상태</th><th>등록일<br>수정일</th></tr>
-        ${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td><input type="checkbox" data-i="${i}"><br><input type="number" class="op-n" min="1" max="${esc(it.qty)}" value="${esc(it.qty)}" data-q="${i}" aria-label="나눌 수량"></td><td>${thumb(it)}</td>
+        ${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td><input type="checkbox" data-i="${i}"><br><input type="number" class="op-n" min="1" max="${esc(it.qty)}" value="${esc(it.qty)}" data-q="${i}" aria-label="나눌 수량" disabled></td><td>${thumb(it)}</td>
           <td class="l">SITE : ${esc(it.shop || '')}<br>품목 : ${esc(it.category || '')}<br>상품명 : ${esc(it.name || '')}${it.nameEn ? ' (' + esc(it.nameEn) + ')' : ''}</td><td>${esc(it.color || '')}<br>${esc(it.size || '')}</td>
           <td><b class="red">${num(it.qty)} / ${yuan(it.price)}</b><br><b>${yuan((+it.qty || 0) * (+it.price || 0))}</b> ${sub$((+it.qty || 0) * (+it.price || 0))}</td><td><b>${esc(it.tracking || '')}</b><br>${esc(it.rack || '')}</td><td>${esc(itemState(it))}</td><td>${esc(o.created)}<br>${esc(it.arrivedAt || o.updated)}</td></tr>`).join('')}</table>
       ${FOOT('나눔 저장')}`;
-    $('[data-all]', body).onchange = e => $$('[data-i]', body).forEach(c => (c.checked = e.target.checked));
+    const qOpen = () => $$('[data-i]', body).forEach(c => { $(`[data-q="${c.dataset.i}"]`, body).disabled = !c.checked; });
+    $('[data-all]', body).onchange = e => { $$('[data-i]', body).forEach(c => (c.checked = e.target.checked)); qOpen(); };
+    $$('[data-i]', body).forEach(c => (c.onchange = qOpen));
     $('[data-save]', body).onclick = () => {
       const cur = PW.order(id), picks = $$('[data-i]:checked', body).map(c => ({ idx: +c.dataset.i, qty: Math.floor(+$(`[data-q="${c.dataset.i}"]`, body).value || 0) }));
       if (!picks.length) return ADM.toast('상품을 선택하십시오', true);
@@ -874,7 +880,7 @@
         <tr><th>이름(상호)</th><td class="l"><div class="op-line"><span>한글</span><input type="text" data-k="nameKo" value="${esc(r.nameKo || '')}" class="op-must" style="width:160px"></div>
           <div class="op-line"><span>영문</span><input type="text" data-k="nameEn" value="${esc(r.nameEn || '')}" class="op-must" style="width:160px"> &nbsp; *사업자 영문명은 반드시 고쳐주세요 (한글발음나는대로 입력시 통관지연)</div></td></tr>
         <tr><th>통관구분</th><td class="l"><label class="op-chk op-plainlab"><input type="radio" name="opKind" value="person" ${biz ? '' : 'checked'}> 개인</label> &nbsp;&nbsp; <label class="op-chk op-plainlab"><input type="radio" name="opKind" value="biz" ${biz ? 'checked' : ''}> 사업자</label> &nbsp;&nbsp;
-          <input type="text" data-ctms class="op-must mono" style="width:160px" value="${esc(biz ? r.bizNo || '' : r.pccc || '')}"> ${pcccTag()}</td></tr>
+          <input type="text" data-ctms class="op-must mono" style="width:160px" placeholder="${biz ? '사업자번호' : '개인통관고유부호'}" value="${esc(biz ? r.bizNo || '' : r.pccc || '')}"> ${pcccTag()}</td></tr>
         <tr><th>주소 및 연락처</th><td class="l">
           <div class="op-line"><span class="w">연락처</span><input type="text" data-k="phone" value="${esc(r.phone || '')}" class="op-must" style="width:160px"></div>
           <div class="op-line"><span class="w">주소 검색</span><input type="text" data-q style="width:140px"> <button class="btn op-green" data-find>우편번호 검색</button></div>
@@ -888,7 +894,7 @@
           <div>* 국내 배송기사 분께 전달하고자 하는 요청사항을 남겨주세요(예: 부재 시 휴대폰으로 연락주세요.)</div></td></tr>
       </table>${FOOT('저 장')}`;
     const kind = () => $('[name=opKind]:checked', body).value;
-    $$('[name=opKind]', body).forEach(x => (x.onchange = () => { $('[data-ctms]', body).value = kind() === 'biz' ? r.bizNo || '' : r.pccc || ''; }));
+    $$('[name=opKind]', body).forEach(x => (x.onchange = () => { $('[data-ctms]', body).value = kind() === 'biz' ? r.bizNo || '' : r.pccc || ''; $('[data-ctms]', body).placeholder = kind() === 'biz' ? '사업자번호' : '개인통관고유부호'; }));
     $('[data-req]', body).onchange = e => { if (e.target.value) $('[data-k=memo]', body).value = e.target.value; };
     // 주소 검색: 회원 주소·주소록·이 회원의 다른 주문 수취인에서 찾음
     $('[data-find]', body).onclick = () => {
@@ -984,7 +990,7 @@
         <tr><th>상품명</th><td colspan="5" class="l">${f('nameEn', 'op-must', '영문 상품명', 820)}</td></tr>
         <tr><th>통관품목</th><td colspan="5" class="l"><input type="text" data-catq placeholder="통관품목 검색" style="width:230px"> <select data-cat style="width:580px">${catOpts(it)}</select></td></tr>
         <tr><th>색상</th><td class="l">${f('color', 'op-must', '색상', 250)}</td><th>사이즈</th><td class="l">${f('size', '', '사이즈', 170)}</td><th>입고상태</th><td class="l bold">${esc(itemState(it))}</td></tr>
-        <tr><th>수량 / 단가</th><td class="l"><input type="number" min="1" data-k="qty" value="${esc(it.qty)}" class="op-must" style="width:64px"> 개 / ¥ <input type="number" min="0" step="0.01" data-k="price" value="${esc(it.price)}" class="op-must" style="width:96px"></td><th>상품URL</th><td colspan="3" class="l">${f('url', '', '상품 URL', 500)}</td></tr>
+        <tr><th>수량 / 단가</th><td class="l"><input type="number" min="1" data-k="qty" value="${esc(it.qty)}" class="op-must" placeholder="수량" style="width:64px"> 개 / ¥ <input type="number" min="0" step="0.01" data-k="price" value="${esc(it.price)}" class="op-must" placeholder="단가" style="width:96px"></td><th>상품URL</th><td colspan="3" class="l">${f('url', '', '상품 URL', 500)}</td></tr>
       </table>${FOOT('저 장')}
       <table class="form op-c op-tail">
         <tr><th>상품명(한글)</th><td class="l">${f('name', '', '', 280)}</td><th>브랜드/셀러</th><td class="l">${f('brand', '', '', 170)}</td><th>바코드번호</th><td class="l">${f('barcode', 'mono', '', 170)}</td></tr>
@@ -1084,7 +1090,8 @@
     const body = pop('부가서비스 수정', 1000), has = c => (o.addons || []).filter(a => a.code === c)[0];
     const G = [['검수옵션', /검수|촬영|실사/], ['포장옵션', /포장|성형|에어캡/], ['제거옵션', /제거/], ['통관옵션', /통관/]], used = {};
     const list = PW.db.settings.addons.filter(a => a.code !== 'MULTIBOX' && a.code !== 'ISLAND');
-    const groups = G.map(g => [g[0], list.filter(a => !used[a.code] && g[1].test(a.name) && (used[a.code] = 1))]); const etc = list.filter(a => !used[a.code]); if (etc.length) groups.push(['기타옵션', etc]);
+    const byArum = l => l.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+    const groups = G.map(g => [g[0], byArum(list.filter(a => !used[a.code] && g[1].test(a.name) && (used[a.code] = 1)))]); const etc = list.filter(a => !used[a.code]); if (etc.length) groups.push(['기타옵션', etc]);
     const coupons = PW.myCoupons ? PW.myCoupons(o.memberId, true) : [];
     body.innerHTML = `${sec('부가서비스')}<table class="form op-c">
         <tr><th>출고요청 방식</th><td class="l"><label class="op-chk"><input type="radio" name="opAuto" value="1" ${o.autoPay ? 'checked' : ''}> 자동결제</label> &nbsp;&nbsp; <label class="op-chk"><input type="radio" name="opAuto" value="0" ${o.autoPay ? '' : 'checked'}> 수동결제</label></td></tr>
@@ -1263,7 +1270,13 @@
       const files = Array.from(e.target.files || []).filter(f => /^image\//.test(f.type)); if (!files.length) return;
       const shrink = f => new Promise(res => { const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = () => res(rd.result); im.src = rd.result; }; rd.onerror = () => res(''); rd.readAsDataURL(f); });
       const data = (await Promise.all(files.map(shrink))).filter(Boolean); if (!data.length) return ADM.toast('사진을 읽지 못했습니다', true);
-      // 저장 순간에 자료를 다시 찾아 붙임
+      // 저장 순간에 자료를 다시 찾아 붙임. 공용 PW.addPhotos({tracking} | {orderId, idx} | {nodataId}, 사진들, 작업자)가 입고 기록 → 노데이터 → 상품 순으로 찾아 붙이고 주문 기록을 남김
+      if (PW.addPhotos) {
+        const r = PW.addPhotos(nd ? { nodataId: nd.id, tracking: nd.tracking } : upItem ? { orderId: upItem[0], idx: upItem[1] } : { tracking: upKey }, data, ADM.ME);
+        if (!r || r.ok === false) return ADM.toast((r && r.why) || '사진을 저장하지 못했습니다', true);
+        if (r.orderId && PW.orderNotice) { try { PW.orderNotice(r.orderId, 'PHOTO_DONE', { '트래킹': upKey || '' }, { by: ADM.ME }); } catch (err) { console.error(err); } }   // 실사 등록 알림(공용 문구 틀·중복 10분 제한)
+        ADM.closeModal(body); ADM.toast('실사 이미지 ' + data.length + '장을 등록했습니다'); P.photo(key, idx, ndId); return;
+      }
       const n = PW.norm(upKey), p = upKey && PW.db.packages.filter(x => PW.norm(x.tracking) === n)[0], ndx = upKey && !p && PW.db.nodata.filter(x => PW.norm(x.tracking) === n)[0];
       const hit = upItem ? (() => { const x = PW.order(upItem[0]); return x && x.items[upItem[1]] ? { order: x, item: x.items[upItem[1]] } : null; })() : upKey ? PW.findByTracking(upKey) : null;
       if (p) { p.photos = (p.photos || []).concat(data); p.photoFixedAt = PW.now(); if (!p.worker) p.worker = ADM.ME; }
@@ -1366,12 +1379,15 @@
           <tr><th>주문번호</th><td class="l">${ord ? esc(ord.id) : '<span class="muted">노데이터</span>'}</td></tr>
           <tr><th>랙번호</th><td class="l bold" data-cur>${esc(cur)}</td></tr>
           <tr><th>변경랙</th><td class="l"><select data-size>${['소', '중', '대'].map(s => `<option ${s === size ? 'selected' : ''}>${s}</option>`).join('')}</select> <span data-found class="bold blue">${esc(found || '')}</span></td></tr>
+        </table>
+        <div class="modal__foot op-noprint"><button class="btn op-dark" data-re>재검색</button><button class="btn fill" data-save>저장</button><button class="btn" data-init>초기화</button></div>
+        <div class="modal__foot op-noprint"><button class="btn gray op-widebtn" data-close>취소</button></div>
+        <table class="form op-c op-noprint op-tail">
           ${ord ? `<tr><th>입고상태</th><td class="l" data-ware><b class="${wait ? 'red' : 'blue'}">${esc(stTxt)}</b> <span class="muted">· 주문 ${esc(PW.STATUS(ord.status))}${wait ? ' — 저장하면 입고완료가 됩니다' : ''}</span></td></tr>` : ''}
           <tr><th>랙 직접 지정</th><td class="l"><select data-direct><option value="">= 크기로 자동 배정</option>${direct.map(r => `<option value="${esc(r.code)}">${esc(r.code)} (${esc(r.size)})</option>`).join('')}</select></td></tr>
         </table>
-        ${cur ? `<div class="op-labels"><div class="op-label op-rack"><b class="op-rack__code">${esc(cur)}</b>${barcode(cur, 50)}<p>${ord ? esc(ord.id) + ' · ' + esc(mem(ord).name || '') + '(' + esc(mem(ord).box || '') + ')' : esc(key)}</p></div></div>` : ''}
-        <div class="modal__foot op-noprint"><button class="btn gray" data-re>재검색</button><button class="btn fill" data-save>저장</button><button class="btn" data-init>초기화</button>${cur ? '<button class="btn" data-print>라벨 인쇄</button>' : ''}</div>
-        <div class="modal__foot op-noprint"><button class="btn gray op-widebtn" data-close>취소</button></div>`;
+        ${cur ? `<div class="op-labels"><div class="op-label op-rack"><b class="op-rack__code">${esc(cur)}</b>${barcode(cur, 50)}<p>${ord ? esc(ord.id) + ' · ' + esc(mem(ord).name || '') + '(' + esc(mem(ord).box || '') + ')' : esc(key)}</p></div></div>
+        <div class="modal__foot op-noprint"><button class="btn" data-print>라벨 인쇄</button></div>` : ''}`;
       $('[data-re]', body).onclick = () => { const s = $('[data-size]', body).value, r = PW.freeRack(cid, s, kind); draw(r ? '빈 랙 : ' + r.code : kind + '용 빈 랙이 없습니다'); };
       $('[data-save]', body).onclick = () => {
         const dc = $('[data-direct]', body).value;   // 랙을 직접 고르면 그 랙으로, 아니면 크기에 맞는 빈 랙 자동 배정. 어느 쪽이든 센터도착 상품이 입고완료가 됨(공용)
