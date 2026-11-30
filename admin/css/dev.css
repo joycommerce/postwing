@@ -57,3 +57,5 @@
 .dfbs li{border-bottom:1px solid var(--line2);padding-bottom:6px}
 .dfbs small{color:var(--mute)}
 .dfbs p{white-space:pre-line;margin-top:2px}
+.dmenu{background:#fff;border:1px solid var(--line);padding:8px 12px;display:grid;gap:6px}
+.dmenu label{display:flex;gap:6px;align-items:center;font-size:13px}
