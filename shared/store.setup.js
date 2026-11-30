@@ -693,7 +693,8 @@
     s.addons = out; s.addonSet = 'zk1';
     return true;
   };
-  PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; } catch (e) { console.error(e); } });
+  PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall'];
+    (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>') pg.body = '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   PW.setMenu = function (key, on) { var s = PW.db.settings, l = (s.menuOff || []).filter(function (k) { return k !== key; }); if (!on) l.push(key); s.menuOff = l; PW.save(); return { ok: true }; };
 })(typeof window !== 'undefined' ? window : globalThis);
