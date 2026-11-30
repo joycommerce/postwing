@@ -26,10 +26,11 @@
     if (dep > max) dep = max; if (dep < 0 || !dep) dep = 0;
     return { n: s.length, gross: gross, disc: disc, sum: sum, dep: dep, total: sum - dep, max: max };
   }
-  function banks() {
+  function bankObjs() {
     var b = (PW.db.settings.banks || []).filter(function (x) { return x.use !== false && x.use !== 'N'; });
-    return b.length ? b.map(function (x) { return x.bank + ' ' + x.no + ' ' + x.holder; }) : [PW.db.settings.company.bank];
+    return b.length ? b.map(function (x) { return { id: x.id || '', text: x.bank + ' ' + x.no + ' ' + x.holder }; }) : [{ id: '', text: PW.db.settings.company.bank }];
   }
+  function banks() { return bankObjs().map(function (b) { return b.text; }); }
 
   /* ---------- 결과 알림 ---------- */
   function renderResult() {
@@ -38,7 +39,7 @@
     if (!r.ok) h = '<div class="note note--err result"><i class="ph ph-warning-circle" aria-hidden="true"></i><div><b>결제하지 못했습니다' + (r.done ? ' (' + (r.done + r.fail.length) + '건 가운데 ' + r.fail.length + '건)' : '') + '</b>' + r.fail.map(E).join('<br>') + '</div></div>';
     else if (r.wait > 0) h = '<div class="note result"><i class="ph ph-hourglass" aria-hidden="true"></i><div><b>입금대기중입니다 (' + UI.won(r.wait) + ')</b>' +
       (r.paid ? '예치금 ' + UI.won(r.paid) + ' 은 바로 사용했습니다. ' : '') + E(banks()[0]) + ' 계좌로 입금자명 ' + E(r.depositor) + ' 으로 보내 주십시오. 입금을 확인하면 결제가 끝납니다. 취소는 결제 내역에서 할 수 있습니다.</div></div>';
-    else h = '<div class="note result" style="background:#E6F5EC;color:#1B6B3A"><i class="ph ph-check-circle" aria-hidden="true"></i><div><b>' + r.done + '건 ' + UI.won(r.paid) + ' 결제완료 (' + E(METHOD[r.method]) + ')</b>' +
+    else h = '<div class="note result" style="background:#E6F5EC;color:#1B6B3A"><i class="ph ph-check-circle" aria-hidden="true"></i><div><b>' + r.done + '건 ' + UI.won(r.paid) + ' 결제완료 (' + (r.mix && r.method === 'card' ? '예치금 + 카드결제' : E(METHOD[r.method])) + ')</b>' +
       r.ids.map(function (id) { return '<a href="order.html?id=' + encodeURIComponent(id) + '">' + E(id) + '</a> ' + E(PW.STATUS(PW.order(id).status)); }).join(' · ') + (r.method === 'card' ? '<br>시안에서는 카드 결제창 없이 바로 완료 처리했습니다.' : '') + '</div></div>';
     box.innerHTML = h;
   }
@@ -94,24 +95,35 @@
 
   /* ---------- 결제 내역 ---------- */
   function renderHistory(me) {
-    var pays = PW.db.payments.filter(function (p) { return p.memberId === me.id; }).map(function (p) {
-      var o = PW.order(p.orderId), c = o && (o.charges || []).filter(function (x) { return x.id === p.chargeId; })[0] || {};
-      return { at: p.at, method: p.method, text: '주문번호: ' + p.orderId + ' (' + MY.chargeName({ type: p.type }) + ' : ' + UI.won(p.amount) + ')', orderId: p.orderId,
-        sub: METHOD[p.method] + '  /  결제비용 : ' + UI.won(p.amount) + '  /  사용예치금 : ' + UI.won(p.method === 'deposit' ? p.amount : 0) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0),
-        amount: p.method === 'deposit' ? 0 : p.amount, state: '결제완료' };
+    /* 비용 건 하나(+취소 여부)가 한 줄: 결제비용 = 예치금+무통장+카드, 결제금액 = 실제 무통장·카드로 낸 돈 */
+    var groups = {}, order = [];
+    PW.db.payments.filter(function (p) { return p.memberId === me.id; }).forEach(function (p) {
+      var cancel = p.state === 'CANCEL', key = (p.chargeId || p.id) + (cancel ? '|x' : '');
+      var g = groups[key]; if (!g) { g = groups[key] = { chargeId: p.chargeId, orderId: p.orderId, type: p.type, at: p.at, deposit: 0, bank: 0, card: 0, cancel: cancel, depositor: '' }; order.push(key); }
+      g[p.method] = (g[p.method] || 0) + p.amount; if (p.at > g.at) g.at = p.at; if (p.method === 'bank' && p.depositor) g.depositor = p.depositor;
+    });
+    var pays = order.map(function (k) {
+      var g = groups[k], o = PW.order(g.orderId), c = o && (o.charges || []).filter(function (x) { return x.id === g.chargeId; })[0] || {};
+      var v = !g.cancel && o && c.id && PW.chargeView ? PW.chargeView(o, c) : null, dep = g.deposit, total = dep + g.bank + g.card, real = g.bank + g.card;
+      var mt = v && v.methodText ? v.methodText : [dep > 0 ? '예치금' : '', g.bank > 0 ? '무통장입금' + (g.depositor ? ' [' + g.depositor + ']' : '') : '', g.card > 0 ? '카드' : ''].filter(Boolean).join(' + ');
+      var part = !g.cancel && c.state && c.state !== 'PAID';
+      return { at: g.at, method: dep > 0 && !real ? 'deposit' : g.bank > 0 ? 'bank' : g.card > 0 ? 'card' : 'deposit', has: { deposit: dep > 0, bank: g.bank > 0, card: g.card > 0 }, orderId: g.orderId,
+        text: '주문번호: ' + g.orderId + ' (' + MY.chargeName({ type: g.type }) + ' : ' + UI.won(c.origAmount != null ? c.origAmount : total) + ')',
+        sub: (mt || '결제') + '  /  결제비용 : ' + UI.won(total) + '  /  사용예치금 : ' + UI.won(dep) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0),
+        amount: real, state: g.cancel ? '결제취소' : part ? '일부 결제' : '결제완료' };
     });
     var waits = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && r.state === 'WAIT' && (r.orderIds || []).length; }).map(function (r) {
       return { at: r.at, method: 'bank', text: '주문번호: ' + r.orderIds.join(', '), orderId: r.orderIds[0], sub: '무통장입금  /  입금자명 : ' + r.depositor + '  /  입금할 금액 : ' + UI.won(r.amount), amount: r.amount, state: '입금대기중', reqId: r.id };
     });
     var all = waits.concat(pays).sort(function (a, b) { return (b.reqId ? 1 : 0) - (a.reqId ? 1 : 0) || b.at.localeCompare(a.at); });
-    var list = all.filter(function (x) { var d = x.at.slice(0, 10); return (!hCrit.method || x.method === hCrit.method) && (!hCrit.from || d >= hCrit.from) && (!hCrit.to || d <= hCrit.to); });
+    var list = all.filter(function (x) { var d = x.at.slice(0, 10); return (!hCrit.method || (x.has ? x.has[hCrit.method] : x.method === hCrit.method)) && (!hCrit.from || d >= hCrit.from) && (!hCrit.to || d <= hCrit.to); });
     $('#history').innerHTML = '<form class="srch" id="hSearch" onsubmit="return false"><select id="hMethod" aria-label="결제수단"><option value="">= 결제수단</option><option value="bank">무통장입금</option><option value="card">신용카드</option><option value="deposit">예치금 결제</option></select>' +
       '<input type="date" id="hFrom" aria-label="시작일" title="시작일" value="' + E(hCrit.from) + '"><input type="date" id="hTo" aria-label="종료일" title="종료일" value="' + E(hCrit.to) + '"><button type="submit" class="btn btn--sm" style="flex:0 0 auto">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></form>' +
       '<p class="total">Total : ' + list.length + '</p><div class="clist hlist"><div class="clist__h"><span>No</span><span>결제내역</span><span>처리일자</span><span>결제금액</span><span>상태</span></div>' +
       (list.length ? list.map(function (x, i) {
         return '<div class="crow"><div class="crow__ck">' + (list.length - i) + '</div><div><div class="crow__t"><a href="order.html?id=' + encodeURIComponent(x.orderId) + '">' + E(x.text) + '</a></div><div class="hrow__sub">' + E(x.sub) + '</div></div>' +
           '<div class="crow__date">' + E(x.at.slice(0, 10).replace(/-/g, '.')) + '</div><div class="crow__amt">' + UI.won(x.amount) + '</div>' +
-          '<div>' + (x.reqId ? '<span class="chip chip--wait">입금대기중</span> <button type="button" class="btn btn--xs btn--danger" data-dcancel="' + E(x.reqId) + '">취소</button>' : '결제완료') + '</div></div>';
+          '<div>' + (x.reqId ? '<span class="chip chip--wait">입금대기중</span> <button type="button" class="btn btn--xs btn--danger" data-dcancel="' + E(x.reqId) + '">취소</button>' : E(x.state)) + '</div></div>';
       }).join('') : '<div class="empty"><b>결제 내역이 없습니다</b>비용을 결제하면 여기에 쌓입니다.</div>') + '</div>';
     $('#hMethod').value = hCrit.method;
   }
@@ -138,15 +150,15 @@
     var me = PW.me(), list = sel(dues(me)), s = sums(dues(me));
     if (!list.length) return;
     busy = true;
-    var done = 0, fail = [], paid = 0, wait = 0, ids = [], m = s.dep >= s.sum ? 'deposit' : method;
-    if (m === 'bank') {
+    var done = 0, fail = [], paid = 0, wait = 0, ids = [], m = s.dep >= s.sum ? 'deposit' : method, bk = bankObjs()[0] || { id: '' };
+    if (m === 'bank' || (m === 'card' && s.dep > 0)) {
       var by = {}, order = []; list.forEach(function (x) { if (!by[x.o.id]) { by[x.o.id] = []; order.push(x.o.id); } by[x.o.id].push(x.c); });
       var left = s.dep;
       order.forEach(function (oid) {
         var need = by[oid].reduce(function (a, c) { return a + rest(c); }, 0), use = Math.min(left, need), r;
-        if (PW.payMixed) r = PW.payMixed(oid, by[oid].map(function (c) { return c.id; }), { deposit: use, depositor: depositor.trim(), actor: '회원' });
-        else { PW.requestDeposit(me.id, need, depositor.trim(), [oid]); r = { ok: true, paid: 0, wait: need }; }
-        if (r.ok) { left -= r.paid || 0; paid += r.paid || 0; wait += r.wait || 0; done += by[oid].length; ids.push(oid); by[oid].forEach(function (c) { delete picked[c.id]; }); }
+        if (PW.payMixed) r = PW.payMixed(oid, by[oid].map(function (c) { return c.id; }), { deposit: use, depositor: depositor.trim(), payDate: PW.today(), bankId: bk.id, rest: m === 'card' ? 'card' : 'bank', actor: '회원' });
+        else { PW.requestDeposit(me.id, need, depositor.trim(), [oid], { chargeIds: by[oid].map(function (c) { return c.id; }), payDate: PW.today(), bankId: bk.id }); r = { ok: true, paid: 0, wait: need }; }
+        if (r.ok) { left -= Math.min(use, r.paid || 0); paid += r.paid || 0; wait += r.wait || 0; done += by[oid].length; ids.push(oid); by[oid].forEach(function (c) { delete picked[c.id]; }); }
         else fail.push(oid + ' ' + (r.why || ''));
       });
     } else {
@@ -156,7 +168,7 @@
         else fail.push(x.o.id + ' ' + (r.why || ''));
       });
     }
-    result = { ok: !fail.length, method: m, paid: paid, wait: wait, done: done, fail: fail, ids: ids, depositor: depositor.trim() || me.name };
+    result = { ok: !fail.length, mix: s.dep > 0 && s.dep < s.sum, method: m, paid: paid, wait: wait, done: done, fail: fail, ids: ids, depositor: depositor.trim() || me.name };
     dep = 0; onlyNote = false; busy = false;
     render(); UI.refreshHeader();
     $('#result').scrollIntoView({ block: 'center' });
@@ -165,7 +177,7 @@
     var me = PW.me(), all = dues(me), list = sel(all), s = sums(all);
     if (!list.length) { UI.toast('결제할 비용을 선택해 주십시오'); return; }
     var full = s.dep >= s.sum;
-    if (!full && method === 'card' && s.dep > 0) { UI.toast('카드결제는 예치금과 함께 쓸 수 없습니다. 예치금 사용액을 0원 또는 전액으로 해 주십시오'); return; }
+    if (!full && method === 'card' && s.dep > 0 && !PW.payMixed) { UI.toast('카드결제는 예치금과 함께 쓸 수 없습니다. 예치금 사용액을 0원 또는 전액으로 해 주십시오'); return; }
     if (!full && method === 'bank' && s.dep > 0 && !PW.payMixed) { UI.toast('예치금은 전액 또는 0원만 쓸 수 있습니다'); return; }
     if (!full && method === 'bank' && !depositor.trim()) { var d = $('#depositor'); UI.toast('입금자명을 적어 주십시오. 통장에 찍히는 이름과 같아야 확인됩니다'); d.focus(); return; }
     var name = full ? '예치금 결제' : METHOD[method] + (s.dep > 0 ? ' + 예치금' : '');

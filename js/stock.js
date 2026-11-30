@@ -65,7 +65,17 @@
       f('barcode', '쿠팡 상품 바코드', 'f--12', t('barcode', '쿠팡 상품 바코드', 'maxlength="30"'), '<small>쿠팡 로켓그로스로 보낼 상품이면 바코드를 적어 두십시오. 입고 때 상품과 맞춰 봅니다.</small>') +
       '</div></div></div>';
   }
-  function drawRows() { $('#rows').innerHTML = rows.map(rowHtml).join(''); }
+  function locked(r) { return r._i != null && r._lock; }
+  function drawRows() {
+    $('#rows').innerHTML = rows.map(rowHtml).join('');
+    UI.$$('.srow', $('#rows')).forEach(function (el) {
+      var r = rows[+el.dataset.i]; if (!locked(r)) return;
+      UI.$$('input,select', el).forEach(function (x) { x.disabled = true; });
+      UI.$$('[data-act=reg],[data-act=del]', el).forEach(function (x) { x.hidden = true; });
+      var lb = el.querySelector('label[for$=file]'); if (lb) lb.style.display = 'none';
+      var bar = el.querySelector('.srow__bar b'); if (bar) bar.insertAdjacentHTML('beforeend', ' <span class="chip chip--done">입고됨 · 수정할 수 없습니다</span>');
+    });
+  }
 
   $('#rows').addEventListener('input', function (e) {
     var k = e.target.dataset.k; if (!k) return; var i = +e.target.closest('.srow').dataset.i, r = rows[i];
@@ -99,8 +109,8 @@
   $('#rows').addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return; var i = +b.closest('.srow').dataset.i; sync();
     if (b.dataset.act === 'add') { rows.splice(i + 1, 0, blank()); drawRows(); }
-    if (b.dataset.act === 'copy') { var c = JSON.parse(JSON.stringify(rows[i])); rows.splice(i + 1, 0, c); drawRows(); UI.toast('상품 줄을 복사했습니다. 트래킹번호는 다시 확인해 주십시오.'); }
-    if (b.dataset.act === 'del') { if (rows.length <= 1) { UI.toast('더 이상 삭제할 수 없습니다. 상품은 최소 1개는 있어야 합니다.'); return; } rows.splice(i, 1); drawRows(); }
+    if (b.dataset.act === 'copy') { var c = JSON.parse(JSON.stringify(rows[i])); delete c._i; delete c._lock; c.tracking = ''; rows.splice(i + 1, 0, c); drawRows(); UI.toast('상품 줄을 복사했습니다. 트래킹번호를 새로 적어 주십시오.'); }
+    if (b.dataset.act === 'del') { if (locked(rows[i])) { UI.toast('입고된 상품은 지울 수 없습니다.'); return; } if (rows.length <= 1) { UI.toast('더 이상 삭제할 수 없습니다. 상품은 최소 1개는 있어야 합니다.'); return; } rows.splice(i, 1); drawRows(); }
     if (b.dataset.act === 'reg') {
       PWRegPro.pick(function (list) {
         sync();
@@ -121,6 +131,7 @@
     var els = UI.$$('.srow', $('#rows')), seen = {};
     rows.forEach(function (r, i) {
       var el = els[i], q = function (k) { return el.querySelector('[data-k=' + k + ']'); };
+      if (locked(r)) { var lt = PW.norm(r.tracking); if (lt) seen[lt] = 1; return; }
       var trk = PW.norm(r.tracking), hit = trk ? PW.findByTracking(r.tracking) : null;
       if (hit && hit.order.id === editId) hit = null;
       bad(q('tracking'), !trk ? '트래킹번호를 입력하십시오.' : seen[trk] ? '이번 신청서 안에 같은 트래킹번호가 있습니다. 같은 트래킹번호에 여러 상품이면 [트래킹번호-1] 식으로 바꿔 신청해 주십시오.' : hit ? '이미 등록된 트래킹번호입니다. (' + hit.order.id + ')' : '');
@@ -150,10 +161,16 @@
     busy = true;
     try {
       if (editId) {
-        var its = itemsOut().map(function (i) { i.state = 'WAIT'; i.remain = i.qty; i.rack = ''; i.inAt = ''; return i; });
         var o = PW.order(editId);
         if (!o || o.status !== 'STOCK_REQ') { UI.toast('재고신청 상태에서만 수정할 수 있습니다.'); return; }
-        PW.updateOrder(editId, { items: its, centerId: centerId, centerMemo: $('#memo').value.trim() }, '회원');
+        var outs = itemsOut(), its = rows.map(function (r, k) {
+          var old = r._i != null ? o.items[r._i] : null;
+          if (old && (locked(r) || old.state !== 'WAIT')) return old;                 // 입고된 줄은 그대로(상태·남은 수량·입고 정보 보존)
+          var n = outs[k]; n.state = 'WAIT'; n.remain = n.qty; n.rack = ''; n.inAt = '';
+          return old ? Object.assign({}, old, n) : n;
+        });
+        var anyIn = its.some(function (i) { return i.state !== 'WAIT'; });
+        PW.updateOrder(editId, { items: its, centerId: anyIn ? o.centerId : centerId, centerMemo: $('#memo').value.trim() }, '회원');
         UI.toast('재고 신청을 수정했습니다.');
       } else {
         var r = PW.requestStock({ memberId: me0.id, centerId: centerId, items: itemsOut(), memo: $('#memo').value.trim(), actor: '회원' });
@@ -171,10 +188,11 @@
   function startEdit(id) {
     var o = PW.order(id); if (!o || o.status !== 'STOCK_REQ') { UI.toast('재고신청 상태에서만 수정할 수 있습니다.'); return; }
     editId = id; centerId = o.centerId; $('#memo').value = o.centerMemo || '';
-    rows = o.items.map(function (i) { var r = blank(); ['shop', 'brand', 'shopOrderNo', 'tracking', 'category', 'hs', 'nameEn', 'qty', 'price', 'color', 'size', 'url', 'img', 'barcode'].forEach(function (k) { if (i[k] != null) r[k] = i[k]; }); if (!r.nameEn) r.nameEn = i.name || '';
-      var c = customs().filter(function (x) { return x.cat === i.category && (x.hs === i.hs || !i.hs); })[0]; r.customsId = c ? c.id : ''; return r; });
-    $('#editnote').innerHTML = '<div class="note" style="margin-bottom:12px"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>재고번호 ' + esc(id) + ' 를 수정하고 있습니다. 입고가 시작되면 고칠 수 없습니다.</span></div>';
-    $('#submit').textContent = '수정 저장'; $('#cancelEdit').hidden = false; drawCenters(); drawRows(); tab('apply'); history.replaceState(null, '', '#apply');
+    rows = o.items.map(function (i, idx) { var r = blank(); ['shop', 'brand', 'shopOrderNo', 'tracking', 'category', 'hs', 'nameEn', 'qty', 'price', 'color', 'size', 'url', 'img', 'barcode'].forEach(function (k) { if (i[k] != null) r[k] = i[k]; }); if (!r.nameEn) r.nameEn = i.name || '';
+      var c = customs().filter(function (x) { return x.cat === i.category && (x.hs === i.hs || !i.hs); })[0]; r.customsId = c ? c.id : ''; r._i = idx; r._lock = i.state !== 'WAIT'; return r; });
+    $('#editnote').innerHTML = '<div class="note" style="margin-bottom:12px"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>재고번호 ' + esc(id) + ' 를 수정하고 있습니다. 이미 입고된 상품 줄은 고칠 수 없고 입고 전 줄만 고칠 수 있습니다.</span></div>';
+    $('#submit').textContent = '수정 저장'; $('#cancelEdit').hidden = false; drawCenters(); drawRows();
+    var anyLock = rows.some(locked); UI.$$('input[name=center]', $('#centers')).forEach(function (x) { x.disabled = anyLock; }); tab('apply'); history.replaceState(null, '', '#apply');
   }
 
   /* ================= 재고 관리 ================= */
@@ -213,7 +231,7 @@
     return uses;
   }
   $('#flow').addEventListener('click', function (e) { var b = e.target.closest('[data-flow]'); if (!b) return; flowSel = b.dataset.flow; page = 1; renderList(); });
-  $('#s_center').innerHTML += S.centers.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
+  $('#s_center').innerHTML += S.centers.filter(function (c) { return c.use !== false; }).map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
   $('#sf').addEventListener('submit', function (e) {
     e.preventDefault(); filt = { center: $('#s_center').value, state: $('#s_state').value, goods: $('#s_goods').value, from: $('#s_from').value, to: $('#s_to').value, no: $('#s_no').value.trim(), trk: $('#s_trk').value.trim(), name: $('#s_name').value.trim() };
     if (filt.state) flowSel = 'all'; page = 1; renderList();
@@ -298,7 +316,7 @@
       var t = el.querySelector('[name=sd]:checked').value, ids = [], err = '';
       Object.keys(groups).forEach(function (oid) {
         if (err) return;
-        var r = PW.shipFromStock(oid, groups[oid], { dest: { type: t, centerName: t === 'HOME' ? '' : el.querySelector('#sd_center').value.trim(), bookingDate: el.querySelector('#sd_book').value, memo: '재고에서 출고' }, centerMemo: el.querySelector('#sd_memo').value.trim() }, '회원');
+        var r = PW.shipFromStock(oid, groups[oid], { memberId: me0.id, dest: { type: t, centerName: t === 'HOME' ? '' : el.querySelector('#sd_center').value.trim(), bookingDate: el.querySelector('#sd_book').value, memo: '재고에서 출고' }, centerMemo: el.querySelector('#sd_memo').value.trim() }, '회원');
         if (r.ok) ids.push(r.id); else err = r.why || '배송 신청을 하지 못했습니다.';
       });
       sel = {}; el.close(); renderList();

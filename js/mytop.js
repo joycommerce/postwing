@@ -27,6 +27,11 @@
   var MY = window.MY = {
     DEST: DEST, itemName: itemName, sumYuan: sumYuan, sumQty: sumQty, usd: usd, fix2: fix2, trkCount: trkCount, centerName: centerName, methodName: methodName,
     destType: function (o) { return (o.dest && o.dest.type) || 'HOME'; },
+    /* 화면에 보이는 상태 이름: 관리자 상태판과 같은 공용 이름표(PW.statusLabel) + 덧글(포장중·미도착·환불) */
+    stLabel: function (code, o) {
+      var n = PW.statusLabel ? PW.statusLabel(code, o) : PW.STATUS(code), sub = (PW.STATUS_SUB || {})[code];
+      return n + (sub ? '(' + sub + ')' : '');
+    },
     itemNo: function (o, i) { return o.id + '-' + (i + 1); },
     wareState: function (o) { return PW.wareState ? PW.wareState(o) : (PW.arrived(o) === o.items.length && o.items.length ? '입고완료' : PW.arrived(o) ? '부분입고' : '입고예정'); },
     chargeName: function (c) { return ({ SHIP: '국제 배송비용', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' })[c.type] || PW.CHARGE_TYPE[c.type] || c.type; },
@@ -87,8 +92,8 @@
       return UI.modal('실사보기', l.length ? '<div class="pop-photos">' + l.map(function (s) { return '<img src="' + E(s) + '" alt="실사 사진">'; }).join('') + '</div>' : '<div class="empty"><b>실사 사진이 없습니다</b></div>');
     },
 
-    /* 묶음배송 팝업: 같은 센터·운송방식·받을 곳의 내 주문(비용 청구 전)을 골라 묶음 신청 */
-    canBundle: function (o) { return ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED'].indexOf(o.status) >= 0 && !(o.charges || []).length && o.type !== 'stock' && o.type !== 'return'; },
+    /* 묶음배송 팝업: 접수신청·입고처리중인 내 주문끼리만(공용 PW.MERGE_STATES — 아름 실측: 입고완료 뒤에는 묶음 불가). 같은 센터·운송방식·받을 곳, 비용 청구 전 */
+    canBundle: function (o) { return (PW.MERGE_STATES || ['REQ', 'IN_PROG']).indexOf(o.status) >= 0 && !(o.charges || []).length && o.type !== 'stock' && o.type !== 'return'; },
     bundle: function (o) {
       var me = PW.me();
       function line(x) { return sumQty(x) + ' 개 / ¥' + fix2(sumYuan(x)) + ' ($' + fix2(usd(sumYuan(x))) + ')'; }
@@ -102,18 +107,19 @@
       } else {
         html += '<p class="pop-h">주문목록</p>' + (list.length
           ? '<div class="pop-scroll"><table class="pop-tbl"><thead><tr><th></th><th>주문번호</th><th>주문상태 (입고상태)</th><th>총수량/가격</th><th>트래킹수/입고수</th></tr></thead><tbody>' + list.map(function (x) {
-            return '<tr><td><input type="checkbox" data-bd="' + E(x.id) + '" aria-label="' + E(x.id) + ' 고르기"></td><td>' + E(x.id) + '</td><td>' + E(PW.STATUS(x.status)) + ' (' + E(MY.wareState(x)) + ')</td><td>' + line(x) + '</td><td>' + trkCount(x) + ' / ' + PW.arrived(x) + '</td></tr>';
+            return '<tr><td><input type="checkbox" data-bd="' + E(x.id) + '" aria-label="' + E(x.id) + ' 고르기"></td><td>' + E(x.id) + '</td><td>' + E(MY.stLabel(x.status, x)) + ' (' + E(MY.wareState(x)) + ')</td><td>' + line(x) + '</td><td>' + trkCount(x) + ' / ' + PW.arrived(x) + '</td></tr>';
           }).join('') + '</tbody></table></div>'
-          : '<div class="empty" style="padding:20px"><b>묶을 수 있는 주문이 없습니다</b>같은 센터·운송방식·받을 곳이고 비용이 청구되기 전인 주문만 묶을 수 있습니다.</div>') +
+          : '<div class="empty" style="padding:20px"><b>묶을 수 있는 주문이 없습니다</b>접수신청·입고처리중이고 같은 센터·운송방식·받을 곳인 주문끼리만 묶을 수 있습니다.</div>') +
           '<div class="actions" style="margin-top:14px;justify-content:center">' + (list.length ? '<button type="button" class="btn btn--sm" id="bdGo">묶음</button>' : '') + '<button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>';
       }
       var m = UI.modal('묶음배송', html);
       var go = $('#bdGo', m), cc = $('#bdCancel', m);
       if (go) go.addEventListener('click', function () {
         var ids = [o.id].concat($$('[data-bd]:checked', m).map(function (c) { return c.dataset.bd; }));
-        if (ids.length < 2) { UI.toast('묶을 주문을 골라 주십시오'); return; }
-        var r = PW.requestMerge(ids, me.id); m.close();
-        UI.toast(r.ok ? '묶음을 신청했습니다 (' + ids.join(', ') + ')' : '묶음을 신청하지 못했습니다. ' + (r.why || ''));
+        if (ids.length < 2) { UI.toast('주문번호를 선택하십시오.'); return; }
+        var r = PW.requestMerge(ids, me.id);
+        if (!r.ok) { UI.toast(r.why || '묶음을 신청하지 못했습니다'); return; }   // 공용 규칙이 알려 준 까닭 그대로
+        m.close(); UI.toast('묶음을 신청했습니다 (' + ids.join(', ') + ')');
       });
       if (cc) cc.addEventListener('click', function () { PW.cancelMerge([o.id]); m.close(); UI.toast('묶음 신청을 취소했습니다'); });
       return m;

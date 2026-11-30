@@ -4,15 +4,20 @@
   var me0 = PW.me(); if (!me0) return;
   var E = UI.esc, $ = UI.$, $$ = UI.$$;
   MY.head('#top', '예치금 내역');
-  var KIND = { CHARGE: '예치금 충전', USE: '결제비용 사용', REFUND: '환불·되돌림', ADJ: '관리자 예치금 적립/차감', HOLD: '예치금 환불 신청', WITHDRAW: '예치금 환불' };
+  var KIND = { CHARGE: '예치금 충전', USE: '결제비용 사용', REFUND: '결제비용 취소', ADJ: '관리자 예치금 적립/차감', HOLD: '예치금 환불', WITHDRAW: '예치금 환불' };
   var REQ = { WAIT: '입금대기중', DONE: '적립완료', CANCEL: '신청취소' };
-  var RET = { WAIT: '확인중', DONE: '환불완료', REJECT: '환불거절' };
+  var RET = { WAIT: '환불 대기', DONE: '환불 완료', REJECT: '거절' };
   var tab = ({ ret: 'ret', use: 'use' })[UI.qs('tab')] || 'req';
   var uCrit = { kind: '', from: '', to: '' };
 
-  var banks = (PW.db.settings.banks || []).filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return b.bank + ' ' + b.no + ' ' + b.holder; });
-  if (!banks.length) banks = [PW.db.settings.company.bank];
-  $('#bankSel').innerHTML = banks.map(function (b) { return '<option>' + E(b) + '</option>'; }).join('');
+  /* 입금 계좌: settings.banks 중 사용하는 것. 목록이 있는데 전부 사용안함이면 신청할 수 없음 */
+  var allBanks = PW.db.settings.banks || [];
+  var banks = allBanks.filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return { id: b.id || '', text: b.bank + ' ' + b.no + ' ' + b.holder }; });
+  var noBank = !banks.length && allBanks.length > 0;
+  if (!banks.length && !noBank) banks = [{ id: '', text: PW.db.settings.company.bank }];
+  $('#bankSel').innerHTML = noBank ? '<option value="">입금 계좌가 없습니다</option>' : banks.map(function (b, i) { return '<option value="' + i + '">' + E(b.text) + '</option>'; }).join('');
+  if (noBank) { $('#bankSel').disabled = true; $('#go').disabled = true; $('#bankSel').parentNode.insertAdjacentHTML('beforeend', '<p class="err" style="color:#C62828;font-size:13px;margin-top:6px">입금 계좌가 없습니다. 고객센터에 문의해 주십시오.</p>'); }
+  function bankPick() { return banks[+$('#bankSel').value] || { id: '', text: '' }; }
   $('#who').value = me0.name; $('#payDate').value = PW.today(); $('#rHolder').value = me0.name;
   $('#uKind').insertAdjacentHTML('beforeend', Object.keys(KIND).map(function (k) { return '<option value="' + k + '">' + E(KIND[k]) + '</option>'; }).join(''));
 
@@ -33,7 +38,7 @@
     var reqs = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && recent(r); }).sort(function (a, b) { return (a.state === 'WAIT' ? 0 : 1) - (b.state === 'WAIT' ? 0 : 1) || b.at.localeCompare(a.at); });
     $('#reqTotal').textContent = 'Total : ' + reqs.length;
     $('#reqs').innerHTML = '<div class="dlist"><div class="dlist__h"><span>No</span><span>신청내역</span><span>신청일</span><span>입금일</span><span>상태</span></div>' + (reqs.length ? reqs.map(function (r, i) {
-      return '<div class="drow"><div>' + (reqs.length - i) + '</div><div><b class="t">' + E(r.bank || banks[0]) + '</b><div class="s">입금자명 : ' + E(r.depositor) + ' / 예치금 : <span class="red">' + UI.won(r.amount) + '</span>' +
+      return '<div class="drow"><div>' + (reqs.length - i) + '</div><div><b class="t">' + E((PW.depositReqView ? PW.depositReqView(r).bankText : r.bank) || (banks[0] || {}).text || '') + '</b><div class="s">입금자명 : ' + E(r.depositor) + ' / 예치금 : <span class="red">' + UI.won(r.amount) + '</span>' +
         ((r.orderIds || []).length ? ' <small style="font-weight:500;color:var(--mute)">주문 ' + r.orderIds.map(E).join(', ') + ' 결제용</small>' : '') + '</div></div>' +
         '<div data-th="신청일">' + day(r.at) + '</div><div data-th="입금일">' + day(r.payDate || (r.state === 'DONE' ? r.doneAt : '')) + '</div>' +
         '<div>' + E(REQ[r.state] || r.state) + (r.state === 'WAIT' ? ' <button type="button" class="xbtn" data-cancel="' + E(r.id) + '" aria-label="예치금 신청 취소">X</button>' : '') + '</div></div>';
@@ -61,10 +66,10 @@
     var a = $('#amt'), w = $('#who'), v = Math.round(+a.value || 0);
     var ok = err(a, v > 0 ? '' : '예치금액을 적어 주십시오') & err(w, w.value.trim() ? '' : '입금자명을 적어 주십시오');
     if (!ok) return;
-    var m = UI.modal('예치금 신청', '<p>' + UI.won(v) + ' 예치금을 신청하시겠습니까?<br>입금계좌 : ' + E($('#bankSel').value) + '</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="goOk">예치금 신청</button></div>');
+    var m = UI.modal('예치금 신청', '<p>' + UI.won(v) + ' 예치금을 신청하시겠습니까?<br>입금계좌 : ' + E(bankPick().text) + '</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="goOk">예치금 신청</button></div>');
     $('#goOk', m).addEventListener('click', function () {
-      var r = PW.requestDeposit(me0.id, v, w.value.trim());
-      if (r) { r.payDate = $('#payDate').value; r.bank = $('#bankSel').value; PW.save(); }   // 입금일·입금계좌는 신청서에 얹어 둠
+      var bk = bankPick(), r = PW.requestDeposit(me0.id, v, w.value.trim(), [], { payDate: $('#payDate').value, bankId: bk.id });
+      if (r && !bk.id) { r.bank = bk.text; PW.save(); }   // 계좌 번호표가 없는 옛 설정은 글자로 얹어 둠
       m.close(); a.value = ''; UI.toast(UI.won(v) + ' 예치금을 신청했습니다. 입금이 확인되면 반영됩니다.');
     });
   });

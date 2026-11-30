@@ -60,7 +60,8 @@
     } else if (e.target.closest('#toBuy')) {
       var sel = selected();
       if (!sel.length) { er.textContent = '주문할 상품을 선택하십시오.'; er.hidden = false; return; }
-      sessionStorage.setItem('pw_buy_prefill', JSON.stringify(sel.map(function (c) { return { url: c.url || '', shop: c.shop || (c.src === '1688' ? '1688' : ''), name: c.name, color: c.color || '', size: c.size || '', qty: c.qty, price: unit(c), img: c.img || '' }; })));
+      if (sel.length > 30) { er.textContent = '한 번에 30개까지 신청할 수 있습니다. 지금 ' + sel.length + '개를 골랐습니다.'; er.hidden = false; return; }
+      sessionStorage.setItem('pw_buy_prefill', JSON.stringify(sel.map(function (c) { return { url: c.url || '', shop: c.shop || (c.src === '1688' ? '1688' : ''), name: c.name, nameEn: c.nameEn || '', customsId: c.customsId || '', color: c.color || '', size: c.size || '', qty: c.qty, price: unit(c), img: c.img || '' }; })));
       location.href = 'buy.html';
     }
   });

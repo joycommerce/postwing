@@ -1,4 +1,4 @@
-/* 쪽지: PW.db.notices 중 kind 'note'(또는 글이 "["로 시작). 삭제는 PW.hideNotice, 읽음은 read */
+/* 쪽지: PW.db.notices 중 kind 'note' 만(PW.isNote). 삭제는 PW.hideNotice, 읽음은 read */
 (function () {
   'use strict';
   var me = PW.me(); if (!me) return;
@@ -11,7 +11,7 @@
   }
   function mine() {
     var a = $('#d1').value, z = $('#d2').value, rs = $('#rs').value;
-    return PW.db.notices.filter(function (n) { return n.memberId === me.id && !n.hidden && (n.kind === 'note' || n.title || String(n.text || '').charAt(0) === '['); })
+    return PW.db.notices.filter(function (n) { return n.memberId === me.id && !n.hidden && (PW.isNote ? PW.isNote(n) : n.kind === 'note'); })
       .filter(function (n) { var d = n.at.slice(0, 10); return (!a || d >= a) && (!z || d <= z) && (!rs || (rs === 'Y') === !!n.read); })
       .sort(function (x, y) { return y.at.localeCompare(x.at); });
   }

@@ -85,7 +85,7 @@
     }
 
     if (mine) {
-    var logs = (o.log || []).slice();
+    var logs = (PW.publicLog ? PW.publicLog(o) : (o.log || []).filter(function (l) { return !l.internal; })).slice();
     logs.reverse();
     h += '<div class="panel"><h2 class="panel__title">진행 기록</h2>' + (logs.length ? '<ul class="tk-log">' + logs.map(function (l) {
       return '<li><time>' + esc(l.at) + '</time><span>' + esc(l.text) + '</span></li>';
@@ -97,27 +97,40 @@
   }
 
   /* ---------- 이번 주 출항 일정 ---------- */
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function md(s) { var p = String(s).split('-'); return +p[1] + '/' + +p[2]; }
   function schedule() {
     var set = PW.db.settings, real = set.schedule, rows;
     var temp = !(real && real.length);
     if (temp) rows = [{ methodId: 'SEA', days: [1, 4] }, { methodId: 'AIR', days: [1, 2, 3, 4, 5] }, { methodId: 'LCL', days: [2, 5] }];
-    else rows = real;
+    else rows = real.filter(function (r) { var c = PW.center && PW.center(r.centerId); return !c || c.use !== false; });
+    var many = {}; rows.forEach(function (r) { if (r.centerId) many[r.centerId] = 1; });
+    var multi = Object.keys(many).length > 1;
     var now = new Date(), sun = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
-    var cells = '<div></div>';
+    var cells = '<div></div>', week = [];
     for (var i = 0; i < 7; i++) {
-      var d = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + i);
+      var d = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + i); week.push(ymd(d));
       cells += '<div class="h' + (i === now.getDay() ? ' is-today' : '') + '">' + DAYS[i] + '<small>' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div>';
     }
+    var info = '';
     rows.forEach(function (r) {
-      var name = r.name || (PW.METHODS[r.methodId] || {}).name || r.methodId;
-      cells += '<div class="m">' + esc(name) + '</div>';
+      var name = r.name || (PW.METHODS[r.methodId] || {}).name || r.methodId, cn = multi && r.centerId && PW.center(r.centerId) ? PW.center(r.centerId).name : '';
+      cells += '<div class="m">' + esc(name) + (cn ? '<small style="display:block;color:var(--mute)">' + esc(cn) + '</small>' : '') + '</div>';
       for (var i = 0; i < 7; i++) {
-        var on = (r.days || []).indexOf(i) >= 0;
-        cells += '<div class="d' + (on ? ' on' : '') + (i === now.getDay() ? ' today' : '') + '" aria-label="' + DAYS[i] + '요일 ' + (on ? '출항' : '출항 없음') + '">' + (on ? '출항' : '·') + '</div>';
+        var onDay = (r.days || []).indexOf(i) >= 0, closed = onDay && (r.closed || []).indexOf(week[i]) >= 0, on = onDay && !closed;
+        cells += '<div class="d' + (on ? ' on' : '') + (i === now.getDay() ? ' today' : '') + '" aria-label="' + DAYS[i] + '요일 ' + (on ? '출항' : closed ? '마감' : '출항 없음') + '">' + (on ? '출항' : closed ? '마감' : '·') + '</div>';
+      }
+      if (!temp) {
+        var ns = PW.nextSail ? PW.nextSail(r.centerId, r.methodId, ymd(now)) : null, bits = [];
+        if (ns) bits.push('다음 출항 ' + md(ns.date) + ' · 도착 예정 ' + md(ns.arrive));
+        var cl = (r.closed || []).filter(function (x) { return x >= ymd(now); }).sort();
+        if (cl.length) bits.push('마감 ' + cl.map(md).join(', '));
+        if (r.memo) bits.push(r.memo);
+        if (bits.length) info += '<li><b>' + esc(name + (cn ? ' (' + cn + ')' : '')) + '</b> ' + esc(bits.join(' / ')) + '</li>';
       }
     });
-    var center = (set.centers && set.centers[0] || {}).name || '';
-    $('#schedule').innerHTML = '<h2 class="panel__title">이번 주 출항 일정<small>' + esc(center) + '</small></h2><div class="tk-sch">' + cells + '</div>' +
+    $('#schedule').innerHTML = '<h2 class="panel__title">이번 주 출항 일정</h2><div class="tk-sch">' + cells + '</div>' +
+      (info ? '<ul style="margin:12px 0 0;padding-left:18px;font-size:13.5px;line-height:1.7">' + info + '</ul>' : '') +
       (temp ? '<p class="note note--warn" style="margin-top:16px"><i class="ph ph-warning" aria-hidden="true"></i><span>일정은 확정 전 임시입니다. 실제 출항 요일은 오픈 때 공지합니다.</span></p>' : '');
   }
 

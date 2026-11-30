@@ -4,8 +4,8 @@
   var $ = UI.$, esc = UI.esc;
   var DRAFT = '<div class="note note--warn" style="margin-bottom:14px"><i class="ph ph-warning" aria-hidden="true"></i><span>초안: 법률 검토 전</span></div>';
   function clauses(list) { return '<div class="cl">' + list.map(function (c) { return '<h3>' + c[0] + '</h3><p>' + c[1] + '</p>'; }).join('') + '</div>'; }
-  /* 관리자가 페이지 관리에서 쓴 글이 있으면 그것을 보임 (관리자만 쓰는 글이라 html 그대로) */
-  function page(slug) { var p = PW.pageBySlug && PW.pageBySlug(slug); return p && String(p.body || '').trim() ? '<div class="cl">' + p.body + '</div>' : ''; }
+  /* 관리자가 페이지 관리에서 쓴 글이 있으면 그것을 보임 (PW.pageHtml 이 위험한 태그·속성을 걸러 줌) */
+  function page(slug) { var h = PW.pageHtml ? PW.pageHtml(slug) : ''; return String(h).trim() ? '<div class="cl">' + h + '</div>' : ''; }
   var NAV = [
     ['이용안내', [['배송대행 이용 방법', 'guide.html#delivery'], ['구매대행 이용 방법', 'guide.html#buy'], ['로켓그로스·N배송 직출고', 'guide.html#direct'], ['타오바오 주소 입력 방법', 'address.html'], ['배송비용 안내', 'rates.html'], ['부가서비스', 'rates.html#addons'], ['관·부가세 안내', 'guide.html#tax'], ['수입 금지 품목', 'guide.html#banned'], ['폐기·검역 안내', 'guide.html#disposal'], ['교환·반품 안내', 'guide.html#return'], ['재고 관리 시스템', 'guide.html#stock'], ['노데이터 처리 방법', 'guide.html#nodata']]],
     ['배송대행', [['배송대행 신청', 'apply.html'], ['엑셀 대량 등록', 'bulk.html'], ['재고 신청', 'stock.html']]],

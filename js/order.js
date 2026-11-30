@@ -8,11 +8,11 @@
 
   var DEST = MY.DEST;
   var PAY_NAME = { deposit: '예치금', bank: '무통장입금', card: '카드결제' };
-  var ROCKET_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'];
+  /* 쿠팡 로켓그로스 문서 잠금(네오티 실측): 예약번호·물류센터·예약일은 결제완료부터, 상품 바코드는 입고완료부터 잠기고 동봉·부착 문서는 출고완료 뒤에도 올리고 지울 수 있다 */
+  var INFO_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED', 'IN_DONE', 'PACK', 'PAY_WAIT', 'ERR_IN', 'ERR_IGN', 'CN_HOLD', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE'];
+  var BAR_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED', 'CN_HOLD', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE'];
   var BUY_OPEN = ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE'];
   var GUIDE = {
-    ERR_IN: ['err', '입고한 상품에 확인할 점이 있습니다. 아래에서 내용을 보고 오류무시 또는 반품신청을 골라 주십시오.'],
-    STOCK_ERR: ['err', '재고로 맡긴 상품에 확인할 점이 있습니다.'],
     NOT_ARRIVED: ['warn', '상품이 아직 센터에 도착하지 않았습니다. 트래킹번호가 맞는지 확인해 주십시오.'],
     HOLD: ['warn', '출고를 잠시 멈췄습니다. 까닭은 아래 주문 문의에 남겨 드립니다.'],
     ERR_IGN: ['', '확인을 마쳤습니다. 곧 입고 처리를 이어 갑니다.'],
@@ -30,8 +30,14 @@
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function itemName(it) { return it.name || it.nameEn || '상품'; }
-  function rights(o) { return PW.canCustomerEdit ? PW.canCustomerEdit(o) : { items: ['TEMP', 'REQ'].indexOf(o.status) >= 0, waitItemsOnly: false, receiver: ['TEMP', 'REQ', 'IN_PROG'].indexOf(o.status) >= 0, cancel: ['TEMP', 'REQ'].indexOf(o.status) >= 0 }; }
-  function canItem(o, it) { var r = rights(o); return r.items && (!r.waitItemsOnly || it.state === 'WAIT'); }
+  /* 고객이 고칠 수 있는 범위: 공용 규칙 PW.canEdit(주문, 항목, 'member') 를 그대로 따른다(없으면 PW.canCustomerEdit) */
+  function rights(o) {
+    var c = PW.canCustomerEdit ? PW.canCustomerEdit(o) : { items: false, receiver: false, cancel: false };
+    function can(what, dflt) { return PW.canEdit ? PW.canEdit(o, what, 'member').ok : !!dflt; }
+    return { items: can('items', c.items), receiver: can('receiver', c.receiver), addons: can('addons', c.items), center: can('center', o.status === 'TEMP'), cancel: !!c.cancel };
+  }
+  function canItem(o, it) { return rights(o).items && it.state === 'WAIT'; }   // 수정·삭제·Sub Tracking 은 입고예정 상품만
+  function errItems(o) { return o.status === 'ERR_IGN' ? [] : o.items.filter(function (it) { return it.state === 'ERR'; }); }
   function sec(title, body, btn, attr) { return '<section class="panel is-flat"' + (attr || '') + '><h2 class="panel__title"><span>' + title + '</span>' + (btn || '') + '</h2>' + body + '</section>'; }
   function kv(rows) {
     return '<dl class="kv">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd' + (r[2] ? ' class="is-wide"' : '') + '>' + (r[1] || '') + '</dd>'; }).join('') + '</dl>';
@@ -51,68 +57,98 @@
     var at = PW.FLOW.indexOf(st), html = '';
     if (at >= 0) {
       html = '<div class="panel">' + '<ol class="prog" aria-label="진행 단계">' + PW.FLOW.map(function (c, i) {
-        return '<li class="' + (i < at ? 'is-done' : i === at ? 'is-now' : '') + '"' + (i === at ? ' aria-current="step"' : '') + '><span>' + E(PW.STATUS(c)) + '</span></li>';
+        return '<li class="' + (i < at ? 'is-done' : i === at ? 'is-now' : '') + '"' + (i === at ? ' aria-current="step"' : '') + '><span>' + E(MY.stLabel(c)) + '</span></li>';
       }).join('') + '</ol></div>';
       if (o.status === 'EXTRA_WAIT') html += '<div class="note note--warn" style="margin-top:12px"><i class="ph ph-warning" aria-hidden="true"></i><span>출고 뒤 추가비용이 생겼습니다. 아래 결제정보에서 내역을 보고 결제해 주십시오.</span></div>';
-    } else {
-      var g = GUIDE[o.status] || ['', PW.STATUS(o.status) + ' 상태입니다.'];
+    } else if (o.status !== 'ERR_IN' && o.status !== 'STOCK_ERR') {   // 오류입고는 아래 오류 상자가 안내
+      var g = GUIDE[o.status] || ['', MY.stLabel(o.status, o) + ' 상태입니다.'];
       html = '<div class="note' + (g[0] ? ' note--' + g[0] : '') + '"><i class="ph ph-info" aria-hidden="true"></i><span>' + E(g[1]) + E(reasonText(o)) + '</span></div>';
     }
     if (o.mergeReq) html += '<div class="note" style="margin-top:12px"><i class="ph ph-stack" aria-hidden="true"></i><span>묶음 신청 중입니다 (' + E((o.mergeReq.ids || []).join(', ')) + ').</span></div>';
     return html;
   }
-  /* 오류입고: 사유와 고를 것 */
+  /* 오류입고는 상품 단위: 위에는 몇 개인지만 알리고, 사유와 [오류무시]·[반품신청]은 상품 줄에 둔다 */
   function secError(o) {
-    if (o.status !== 'ERR_IN' && o.status !== 'STOCK_ERR') return '';
-    var errs = o.items.filter(function (it) { return it.state === 'ERR'; });
-    return '<div class="errbox" id="err"><b class="red">오류입고</b> 아래 상품에 오류가 있습니다.<ul>' + errs.map(function (it) {
-      return '<li><b>' + E(itemName(it)) + '</b> : ' + E(it.errReason || '사유 확인 중') + (it.errMemo ? ' (' + E(it.errMemo) + ')' : '') + ((it.errPhotos || []).length ? ' <button type="button" class="btn btn--xs btn--gray" data-errphoto="' + o.items.indexOf(it) + '">오류 사진 ' + it.errPhotos.length + '장</button>' : '') + '</li>';
-    }).join('') + '</ul><div class="item__btns" style="justify-content:flex-start"><button type="button" class="btn btn--sm" data-act="errIgnore">오류무시 (그대로 진행)</button><button type="button" class="btn btn--sm btn--danger" data-act="errReturn">반품신청</button></div></div>';
+    var n = errItems(o).length;
+    if (!n) return '';
+    return '<div class="errbox" id="err"><b class="red">오류입고</b> 상품 ' + n + '개에 확인할 점이 있습니다. <a class="blue" href="#items">상품정보</a>에서 상품마다 사유를 보고 오류무시 또는 반품신청을 골라 주십시오.</div>';
   }
 
   /* ---------- 구역 ---------- */
   function secInfo(o) {
-    var r = rights(o), canCenter = r.items && !r.waitItemsOnly && o.type !== 'buy' && o.type !== 'stock';
+    var canCenter = rights(o).center && o.type !== 'stock' && o.type !== 'return';
     var kr = o.krTracking ? E(o.krCarrier) + ' : <a class="blue" href="track.html?q=' + encodeURIComponent(o.id) + '"><b>' + E(o.krTracking) + '</b></a>' + (o.shippedAt ? ' <small style="color:var(--mute)">출고 ' + E(o.shippedAt) + '</small>' : '') : '';
     return sec('주문정보', kv([
       ['주문번호', '<b>' + E(o.id) + '</b>'],
-      ['진행상태', E(PW.STATUS(o.status)) + ' (상품 : ' + E(MY.wareState(o)) + ')'],
+      ['진행상태', E(MY.stLabel(o.status, o)) + ' (상품 : ' + E(MY.wareState(o)) + ')'],
       ['센터/운송방식', E(MY.centerName(o)) + ' / ' + E(MY.methodName(o))],
       ['신청구분', E(PW.orderKind ? PW.orderKind(o) : '배송대행') + ' (예치금결제 : ' + (o.autoPay ? '자동결제' : '수동결제') + ')'],
       ['운송장번호', kr, true]
     ]), canCenter ? tbtn('center', 'ph-pencil-simple', '센터 수정') : '');
   }
   function yes(v) { return v === true ? '신청함' : v === false || v == null ? '' : E(v); }
-  function canEditRocket(o) { var t = (o.dest || {}).type; return (t === 'ROCKET' && ROCKET_OPEN.indexOf(o.status) >= 0) || (o.type === 'buy' && !!t && t !== 'HOME' && BUY_OPEN.indexOf(o.status) >= 0); }
+  function isRocket(o) { return (o.dest || {}).type === 'ROCKET' && o.status !== 'CANCEL' && o.type !== 'stock' && o.type !== 'return'; }
+  /* 잠금: 공용 PW.canCustomerEdit 에 destInfo·barcode·destDocs 칸이 생기면 그것을 따르고, 없으면 주문 상태로 판단 */
+  function destLock(o) {
+    var c = (PW.canCustomerEdit && PW.canCustomerEdit(o)) || {}, st = o.status;
+    function pick(v, dflt) { return v == null ? dflt : !!v; }
+    return { info: pick(c.destInfo, INFO_OPEN.indexOf(st) >= 0), bar: pick(c.barcode, BAR_OPEN.indexOf(st) >= 0), docs: pick(c.destDocs, st !== 'CANCEL') };
+  }
+  function canEditBuyDest(o) { var t = (o.dest || {}).type; return o.type === 'buy' && !!t && t !== 'HOME' && t !== 'ROCKET' && BUY_OPEN.indexOf(o.status) >= 0; }
+  function fileName(v) { return v === true ? '등록됨' : v ? String(v) : ''; }
+  function docRow(d, k, label) {
+    return '<div class="f"><label for="rkDoc_' + k + '">' + label + '</label>' +
+      (d[k] ? '<span class="with-btn" style="margin-bottom:6px"><span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:13.5px">' + E(fileName(d[k])) + '</span><button type="button" class="btn btn--xs btn--gray" data-docdel="' + k + '">삭제</button></span>' : '') +
+      '<input type="file" id="rkDoc_' + k + '" data-doc="' + k + '" accept=".pdf,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.zip" aria-label="' + label + ' 파일 고르기" style="font-size:13px;max-width:100%"></div>';
+  }
   function secDest(o) {
     if (o.type === 'stock' || o.type === 'return') return '';
-    var d = o.dest || {}, type = d.type || 'HOME', edit = canEditRocket(o), rocket = type === 'ROCKET', buyEdit = edit && o.type === 'buy';
-    var bar = o.items.filter(function (it) { return it.barcode; });
-    var body = dl([
-      ['받는 방식', E(DEST[type] || DEST.HOME)],
-      ['물류센터', buyEdit ? '' : E(d.centerName)],
-      ['입고 예약번호', edit ? '' : E(d.bookingNo)],
-      ['입고 예약일', edit ? '' : E(d.bookingDate)],
-      ['바코드 파일', E(d.barcodeFile)],
-      ['동봉 문서', yes(d.docsInside)],
-      ['부착 문서', yes(d.docsAttach)],
-      ['파렛트', yes(d.pallet)],
-      ['박스 라벨', d.labelReq ? '박스마다 쿠팡 입고 라벨 부착' : ''],
-      ['메모', E(d.memo)]
-    ]);
-    if (edit) {
-      body += '<div class="pad"><div class="form-grid">' +
-        (buyEdit ? '<div class="f"><label for="rkCenter">물류센터</label><input type="text" id="rkCenter" data-keep="rkCenter" maxlength="60" value="' + E(d.centerName) + '"></div>' : '') +
-        (rocket ? '<div class="f"><label for="rkNo">입고 예약번호</label><input type="text" id="rkNo" data-keep="rkNo" value="' + E(d.bookingNo) + '"><small>쿠팡 윙에서 입고를 예약하고 받은 번호</small></div>' : '') +
-        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>' +
-        (rocket ? o.items.map(function (it, i) {
-          return '<div class="f"><label for="rkBar' + i + '">' + E(itemName(it)) + ' 바코드</label><input type="text" id="rkBar' + i + '" data-keep="rkBar' + i + '" data-bar="' + i + '" value="' + E(it.barcode) + '" placeholder="쿠팡 상품 바코드"></div>';
-        }).join('') : '') + '</div>' +
-        '<div class="actions" style="margin-top:12px"><button type="button" class="btn btn--sm" id="rkSave">' + (rocket ? '쿠팡 입고 정보 저장' : '받을 곳 저장') + '</button></div></div>';
-    } else if (rocket) {
-      if (bar.length) body += dl(bar.map(function (it) { return [E(itemName(it)) + ' 바코드', E(it.barcode)]; }));
-      if (o.status !== 'CANCEL') body += '<div class="pad"><div class="note"><i class="ph ph-info" aria-hidden="true"></i><span>입고완료 뒤에는 예약번호·예약일·바코드를 여기서 바꿀 수 없습니다. 바꿔야 하면 아래 주문 문의로 요청해 주십시오.</span></div></div>';
+    var d = o.dest || {}, type = d.type || 'HOME', body;
+    if (!isRocket(o)) {
+      var buyEdit = canEditBuyDest(o), bar = o.items.filter(function (it) { return it.barcode; });
+      body = dl([
+        ['받는 방식', E(DEST[type] || DEST.HOME)],
+        ['물류센터', buyEdit ? '' : E(d.centerName)],
+        ['입고 예약번호', E(d.bookingNo)],
+        ['입고 예약일', buyEdit ? '' : E(d.bookingDate)],
+        ['바코드 파일', E(fileName(d.barcodeFile))],
+        ['동봉 문서', E(fileName(d.docsInside))],
+        ['부착 문서', E(fileName(d.docsAttach))],
+        ['파렛트', yes(d.pallet)],
+        ['박스 라벨', d.labelReq ? '박스마다 쿠팡 입고 라벨 부착' : ''],
+        ['메모', E(d.memo)]
+      ].concat(bar.map(function (it) { return [E(itemName(it)) + ' 바코드', E(it.barcode)]; })));
+      if (buyEdit) body += '<div class="pad"><div class="form-grid">' +
+        '<div class="f"><label for="rkCenter">물류센터</label><input type="text" id="rkCenter" data-keep="rkCenter" maxlength="60" value="' + E(d.centerName) + '"></div>' +
+        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div></div>' +
+        '<div class="actions" style="margin-top:12px"><button type="button" class="btn btn--sm" id="rkSave">받을 곳 저장</button></div></div>';
+      return sec('받을 곳', body);
     }
+    /* 쿠팡 로켓그로스: 열린 칸은 입력, 잠긴 칸은 값만 보이고 까닭 한 줄 */
+    var L = destLock(o), rows = [['받는 방식', E(DEST[type])]];
+    if (!L.info) rows.push(['물류센터', E(d.centerName)], ['입고 예약번호', E(d.bookingNo)], ['입고 예약일', E(d.bookingDate)]);
+    rows.push(['파렛트', yes(d.pallet)], ['박스 라벨', d.labelReq ? '박스마다 쿠팡 입고 라벨 부착' : ''], ['메모', E(d.memo)]);
+    if (!L.bar) { rows.push(['바코드 라벨 파일', E(fileName(d.barcodeFile))]); o.items.forEach(function (it) { if (it.barcode) rows.push([E(itemName(it)) + ' 바코드', E(it.barcode)]); }); }
+    if (!L.docs) rows.push(['동봉 문서', E(fileName(d.docsInside))], ['부착 문서', E(fileName(d.docsAttach))]);
+    body = dl(rows);
+    var f = '';
+    if (L.info) {
+      var names = (S.coupangCenters || []).filter(function (c) { return c && (typeof c === 'string' || c.use !== false); }).map(function (c) { return typeof c === 'string' ? c : c.name; }).filter(Boolean);
+      if (d.centerName && names.indexOf(d.centerName) < 0) names.unshift(d.centerName);
+      f += '<div class="f"><label for="rkCenter">쿠팡 물류센터</label><select id="rkCenter"><option value="">= 물류센터 선택</option>' + names.map(function (n) { return '<option' + (n === d.centerName ? ' selected' : '') + '>' + E(n) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="f"><label for="rkNo">입고 예약번호</label><input type="text" id="rkNo" data-keep="rkNo" maxlength="30" value="' + E(d.bookingNo) + '"><small>쿠팡 윙에서 입고를 예약하고 받은 번호</small></div>' +
+        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>';
+    }
+    if (L.bar) f += o.items.map(function (it, i) {
+      return '<div class="f"><label for="rkBar' + i + '">' + E(itemName(it)) + ' 바코드</label><input type="text" id="rkBar' + i + '" data-keep="rkBar' + i + '" data-bar="' + i + '" maxlength="40" value="' + E(it.barcode) + '" placeholder="쿠팡 상품 바코드"></div>';
+    }).join('') + docRow(d, 'barcodeFile', '상품 바코드 라벨 파일');
+    var lock = !L.info ? '결제완료 뒤에는 예약번호·물류센터·예약일과 상품 바코드를 바꿀 수 없습니다. 바꿔야 하면 아래 주문 문의로 요청해 주십시오.'
+      : !L.bar ? '입고완료 뒤에는 상품 바코드를 바꿀 수 없습니다. 바꿔야 하면 아래 주문 문의로 요청해 주십시오.' : '';
+    body += '<div class="pad">' +
+      (f ? '<div class="form-grid">' + f + '</div><div class="actions" style="margin:12px 0 0"><button type="button" class="btn btn--sm" id="rkSave">쿠팡 입고 정보 저장</button></div>' : '') +
+      (lock ? '<div class="note" id="rkLock"' + (f ? ' style="margin-top:12px"' : '') + '><i class="ph ph-lock" aria-hidden="true"></i><span>' + lock + '</span></div>' : '') +
+      (L.docs ? '<div class="form-grid" id="rkDocs" style="margin-top:14px">' + docRow(d, 'docsInside', '동봉 문서') + docRow(d, 'docsAttach', '부착 문서') +
+        '<div class="f f--12"><small>파일을 고르면 바로 저장합니다. 동봉·부착 문서는 출고완료 뒤에도 올리거나 지울 수 있습니다.</small></div></div>' : '') + '</div>';
     return sec('받을 곳', body);
   }
   function secReceiver(o) {
@@ -131,21 +167,24 @@
     return sec('받는 사람 정보', body, rights(o).receiver ? tbtn('receiver', 'ph-pencil-simple', '수취인 수정') : '');
   }
   function ctmsItem(it) {
-    var c = it.category || '', n = it.customsItem || '';
+    var c = it.category || '', n = it.customsName || it.customsItem || '';
     return c || n ? '[' + (it.listOk === false ? '일반통관' : '목록통관') + '] ' + E([c, n].filter(Boolean).join(', ')) : '';
   }
   function secItems(o) {
-    var r = rights(o);
+    var r = rights(o), errs = errItems(o);
     var body = o.items.map(function (it, i) {
-      var mine = canItem(o, it), ph = MY.photosOf(o, it);
+      var mine = canItem(o, it), ph = MY.photosOf(o, it), isErr = errs.indexOf(it) >= 0;
       var btns = (mine ? '<button type="button" class="btn btn--xs" data-item="edit|' + i + '"><i class="ph ph-pencil-simple" aria-hidden="true"></i>수정</button><button type="button" class="btn btn--xs btn--danger" data-item="del|' + i + '"><i class="ph ph-trash" aria-hidden="true"></i>삭제</button>' : '') +
-        (r.items ? '<button type="button" class="btn btn--xs btn--gray" data-item="copy|' + i + '"><i class="ph ph-copy" aria-hidden="true"></i>복사</button><button type="button" class="btn btn--xs btn--green" data-item="sub|' + i + '">Sub Tracking 등록</button>' : '') +
+        (r.items ? '<button type="button" class="btn btn--xs btn--gray" data-item="copy|' + i + '"><i class="ph ph-copy" aria-hidden="true"></i>복사</button>' : '') +
+        (mine && o.type !== 'buy' ? '<button type="button" class="btn btn--xs btn--green" data-item="sub|' + i + '">Sub Tracking 등록</button>' : '') +   // 입고된 상품 줄에는 등록·수정·삭제 단추를 두지 않음
+        (isErr ? '<button type="button" class="btn btn--xs" data-item="errIgnore|' + i + '">오류무시</button><button type="button" class="btn btn--xs btn--danger" data-item="errReturn|' + i + '">반품신청</button>' : '') +
         (ph.length ? '<button type="button" class="btn btn--xs btn--gray" data-item="photo|' + i + '">실사보기 ' + ph.length + '</button>' : '');
       var trk = it.tracking ? E(it.tracking) + (it.carrier ? ' <small style="color:var(--mute)">' + E(it.carrier) + '</small>' : '')
         : (mine && o.type !== 'buy' && it.state === 'WAIT') ? '<span class="with-btn" style="max-width:320px"><input class="input" type="text" data-trk="' + i + '" data-keep="trk' + i + '" placeholder="트래킹번호" aria-label="' + E(itemName(it)) + ' 트래킹번호"><button type="button" class="btn btn--xs" data-trk-save="' + i + '">저장</button></span>' : '';
       if ((it.subTrackings || []).length) trk += '<br><small>Sub Tracking : ' + E(it.subTrackings.join(', ')) + '</small>';
       var sum = (+it.qty || 0) * (+it.price || 0);
-      var st = '(' + E(PW.ITEM_STATE[it.state] || it.state) + ')' + (it.state === 'ERR' && it.errReason ? ' <span class="red">' + E(it.errReason) + '</span>' : '');
+      var st = '(' + E(PW.ITEM_STATE[it.state] || it.state) + ')' + (it.state === 'ERR' ? ' <span class="red">' + E(it.errReason || '사유 확인 중') + '</span>' + (it.errMemo ? ' ' + E(it.errMemo) : '') +
+        ((it.errPhotos || []).length ? ' <button type="button" class="btn btn--xs btn--gray" data-errphoto="' + i + '">오류 사진 ' + it.errPhotos.length + '장</button>' : '') : '');
       return '<div class="item"><div class="item__side"><div class="item__no">상품번호 <b>' + E(MY.itemNo(o, i)) + '</b></div>' +
         '<div class="item__img">' + (it.img ? '<img src="' + E(it.img) + '" alt="">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</div><div class="item__btns">' + btns + '</div></div>' +
         kv([
@@ -198,10 +237,10 @@
   }
   function secAddons(o) {
     if (o.type === 'return' || o.type === 'stock') return '';
-    return sec('부가서비스', addonForm(o, false), rights(o).items ? tbtn('addons', 'ph-pencil-simple', '부가서비스 수정') : '');
+    return sec('부가서비스', addonForm(o, false), rights(o).addons ? tbtn('addons', 'ph-pencil-simple', '부가서비스 수정') : '');
   }
   function secLog(o) {
-    var l = (o.log || []).slice().reverse();
+    var l = (PW.publicLog ? PW.publicLog(o) : o.log || []).slice().reverse();   // 고객에게 보여도 되는 기록만
     if (!l.length) return '';
     return '<section class="panel"><h2 class="panel__title"><span>진행 기록</span></h2><ol class="logs">' + l.map(function (x) { return '<li><time>' + E(x.at) + '</time><span>' + E(x.text) + '</span></li>'; }).join('') + '</ol></section>';
   }
@@ -220,7 +259,7 @@
     if (o.status === 'TEMP') b.push('<a class="btn btn--line" href="' + (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?id=' + encodeURIComponent(o.id) + '">이어 쓰기</a>', '<button type="button" class="btn" data-act="submit">접수신청</button>');
     if (o.status === 'CANCEL' && o.type !== 'buy' && PW.canMove(o, 'REQ') && !o.returnOrderId) b.push('<button type="button" class="btn" data-act="again">다시 신청</button>');
     if (o.type !== 'return' && o.type !== 'stock') b.push('<button type="button" class="btn btn--line" data-act="copyOrder">주문복사</button>');
-    if (MY.canBundle(o) && o.status !== 'TEMP') b.push('<button type="button" class="btn btn--line" data-act="bundle">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
+    if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--line" data-act="bundle">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
     if (PW.canReturn && PW.canReturn(o) && o.status !== 'ERR_IN' && PW.arrived(o) > 0) b.push('<button type="button" class="btn btn--line" data-act="return">반품신청</button>');
     if (o.status === 'TEMP' || o.status === 'CANCEL') { if (!(o.charges || []).some(function (c) { return c.state === 'PAID'; })) b.push('<button type="button" class="btn btn--danger" data-act="delete">주문삭제</button>'); }
     else if (r.cancel && PW.canMove(o, 'CANCEL')) b.push('<button type="button" class="btn btn--danger" data-act="cancel">신청취소</button>');
@@ -259,13 +298,15 @@
       fld('pcCenter', '센터', '', { req: 1, html: '<select id="pcCenter">' + cs.map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === o.centerId ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select>' }) +
       fld('pcMethod', '운송방식', '', { req: 1, html: '<select id="pcMethod"></select>' }) + '</div>' + foot('pcSave', '저장'));
     function methods() {
-      var c = $('#pcCenter', m).value, list = Object.keys(PW.METHODS).filter(function (k) { return PW.rate(c, k); });
+      var c = $('#pcCenter', m).value, cen = PW.center(c) || {}, list = cen.methods || Object.keys(PW.METHODS).filter(function (k) { return PW.rate(c, k); });   // 그 센터가 하는 운송방식만
       $('#pcMethod', m).innerHTML = list.map(function (k) { return '<option value="' + k + '"' + (k === o.methodId ? ' selected' : '') + '>' + E(PW.METHODS[k].name) + '</option>'; }).join('');
     }
     methods(); $('#pcCenter', m).addEventListener('change', methods);
     $('#pcSave', m).addEventListener('click', function () {
       var c = $('#pcCenter', m).value, me = $('#pcMethod', m).value; if (!c || !me) { UI.toast('센터와 운송방식을 골라 주십시오'); return; }
-      PW.updateOrder(o.id, { centerId: c, methodId: me }, '회원'); m.close(); UI.toast('센터를 수정했습니다');
+      var r = PW.setCenter ? PW.setCenter(o.id, c, me, '회원') : (PW.updateOrder(o.id, { centerId: c, methodId: me }, '회원') ? { ok: true } : { ok: false, why: PW.updateOrder.why });
+      if (!r || !r.ok) { UI.toast('센터를 수정하지 못했습니다. ' + ((r && r.why) || '')); return; }
+      m.close(); UI.toast('센터를 수정했습니다');
     });
   }
   function popReceiver(o) {
@@ -292,15 +333,29 @@
       var n = clone(r); n.kind = biz ? 'biz' : 'person'; n.nameKo = $('#prKo', m).value.trim(); n.nameEn = $('#prEn', m).value.trim().toUpperCase(); n.phone = $('#prPhone', m).value.trim();
       n.zip = $('#prZip', m).value.trim(); n.addr = $('#prAddr', m).value.trim(); n.memo = $('#prMemo', m).value.trim();
       if (biz) n.bizNo = $('#prNo', m).value.trim(); else n.pccc = $('#prNo', m).value.trim().toUpperCase();
-      PW.updateOrder(o.id, { receiver: n }, '회원'); m.close(); UI.toast('수취인을 수정했습니다');
+      function saveRcv() {
+        var ce = PW.canEdit ? PW.canEdit(PW.order(o.id), 'receiver', 'member') : { ok: true };
+        if (!ce.ok || !PW.updateOrder(o.id, { receiver: n }, '회원')) { UI.toast('수취인을 수정하지 못했습니다. ' + (ce.why || PW.updateOrder.why || '')); return; }
+        var auto = biz ? S.addons.filter(function (a) { return a.auto === 'biz' && a.use !== false; })[0] : null, cur = PW.order(o.id).addons || [];   // 사업자면 사업자통관을 함께 신청(아름)
+        if (auto && PW.setAddons && !cur.some(function (a) { return a.code === auto.code; })) PW.setAddons(o.id, cur.concat([{ code: auto.code }]), '회원');
+        m.close(); UI.toast('수취인을 수정했습니다' + (biz ? '. 사업자는 사업자통관이 함께 신청됩니다' : ''));
+      }
+      if (biz || !(window.PWCustoms && PWCustoms.checkPccc)) { n.pcccChecked = false; return saveRcv(); }
+      PWCustoms.checkPccc(n.nameKo, n.pccc, n.phone.replace(/\D/g, '')).then(function (c) {
+        if (!c.ok) { UI.fieldError($('#prNo', m), c.why || '개인통관고유부호를 확인해 주십시오'); return; }
+        n.pcccChecked = true; saveRcv();
+      }, function () { UI.toast('통관부호를 확인하지 못했습니다. 잠시 뒤 다시 눌러 주십시오'); });
     });
   }
+  /* 상품 추가(상품등록)·상품 수정. 아름 실측: 추가는 트래킹번호·쇼핑몰이 없어도 되고, 수정은 상품 URL 이 없어도 된다. 바뀐 칸만 PW.updateItem 으로 저장 */
   function popItem(o, idx) {
     var isNew = idx == null, it = isNew ? {} : o.items[idx];
-    var ci = (S.customsItems || []).filter(function (c) { return c.use !== false; });
-    var cur = it.customsItem ? it.category + '|' + it.customsItem : '';
-    var cats = ci.length ? '<select id="piCat"><option value="">= 통관품목 선택</option>' + ci.map(function (c) { var v = c.cat + '|' + c.name; return '<option value="' + E(v) + '"' + (v === cur ? ' selected' : '') + '>[' + (c.listOk === false ? '일반통관' : '목록통관') + '] ' + E(c.cat) + '> ' + E(c.name) + '</option>'; }).join('') + '</select>'
-      : '<select id="piCat"><option value="">= 통관품목 선택</option>' + S.categories.map(function (c) { return '<option value="' + E(c) + '|"' + (c === it.category ? ' selected' : '') + '>' + E(c) + '</option>'; }).join('') + '</select>';
+    var ci = (S.customsItems || []).filter(function (c) { return c.use !== false || c.id === it.customsId; });
+    var oldName = it.customsName || it.customsItem || '';
+    var cur = ci.filter(function (c) { return it.customsId && c.id === it.customsId; })[0] || ci.filter(function (c) { return oldName && c.cat === it.category && c.name === oldName; })[0] || null;
+    var keep = !isNew && !cur && (it.category || oldName);   // 목록에 없는 예전 품목: 다시 고르지 않아도 그대로 둘 수 있게
+    var cats = '<select id="piCat"><option value="">= 통관품목 선택</option>' + (keep ? '<option value="__keep" selected>' + E([it.category, oldName].filter(Boolean).join('> ')) + ' (지금 값)</option>' : '') +
+      ci.map(function (c) { return '<option value="' + E(c.id) + '"' + (c === cur ? ' selected' : '') + '>[' + (c.listOk === false ? '일반통관' : '목록통관') + '] ' + E(c.cat) + '> ' + E(c.name) + '</option>'; }).join('') + '</select>';
     var m = UI.modal(isNew ? '상품등록' : '상품 수정', (isNew ? '' : '<p class="pop-h">상품No. ' + E(MY.itemNo(o, idx)) + '</p>') + '<div class="form-grid">' +
       (o.type === 'buy' ? '' : fld('piTrk', '트래킹번호', it.tracking, { help: '아직 없으면 비워 두고 나중에 주문 신청 현황에서 넣을 수 있습니다', attr: it.state && it.state !== 'WAIT' ? 'disabled' : '' })) +
       fld('piOrd', '오더번호', it.shopOrderNo) + fld('piUrl', '쇼핑몰 URL', it.url || it.shop, { w: 'f--12' }) +
@@ -308,29 +363,29 @@
       fld('piPrice', '단가(위안)', it.price, { req: 1, type: 'number', attr: 'min="0" step="0.01"' }) + fld('piQty', '수량', it.qty || 1, { req: 1, type: 'number', attr: 'min="1" step="1"' }) +
       fld('piColor', '색상', it.color, { req: 1 }) + fld('piSize', '사이즈', it.size, { req: 1 }) +
       fld('piImg', '이미지 주소', it.img, { w: 'f--12' }) + fld('piMemo', '상품메모', it.memo, { w: 'f--12' }) + '</div>' + foot('piSave', isNew ? '등록' : '저장'));
-    if (cur && !$('#piCat', m).value && it.category) { var op = $$('#piCat option', m).filter(function (x) { return x.value.split('|')[0] === it.category; })[0]; if (op) op.selected = true; }
     $('#piSave', m).addEventListener('click', function () {
       var ok = true;
-      [need(m, '#piName', '상품명을 영문으로 적어 주십시오'), need(m, '#piCat', '통관품목을 골라 주십시오'), need(m, '#piPrice', '단가를 0보다 크게 적어 주십시오', function (v) { return +v > 0; }),
-        need(m, '#piQty', '수량을 1 이상으로 적어 주십시오', function (v) { return +v >= 1 && Math.floor(+v) === +v; }), need(m, '#piColor', '색상을 적어 주십시오'), need(m, '#piSize', '사이즈를 적어 주십시오')].forEach(function (x) { if (!x) ok = false; });
+      [need(m, '#piCat', '통관품목을 선택하십시오.'), need(m, '#piName', '상품명을 영문으로 적어 주십시오'), need(m, '#piPrice', '단가를 입력하십시오(최소 단가는 0.1입니다).', function (v) { return +v >= 0.1; }),
+        need(m, '#piQty', '수량을 입력하십시오(최소 수량은 1입니다).', function (v) { return +v >= 1 && Math.floor(+v) === +v; }), need(m, '#piColor', '색상을 입력하십시오.'), need(m, '#piSize', '사이즈를 입력하십시오.')].forEach(function (x) { if (!x) ok = false; });
       if (!ok) return;
-      var cat = $('#piCat', m).value.split('|'), def = ci.filter(function (c) { return c.cat === cat[0] && c.name === cat[1]; })[0] || {};
-      var trk = $('#piTrk', m) ? $('#piTrk', m).value.trim() : '';
-      var patch = { shopOrderNo: $('#piOrd', m).value.trim(), url: $('#piUrl', m).value.trim(), nameEn: $('#piName', m).value.trim(), name: $('#piName', m).value.trim(), category: cat[0], customsItem: cat[1] || '', hs: def.hs || it.hs || '', listOk: def.listOk !== false,
-        price: +$('#piPrice', m).value, qty: +$('#piQty', m).value, color: $('#piColor', m).value.trim(), size: $('#piSize', m).value.trim(), img: $('#piImg', m).value.trim(), memo: $('#piMemo', m).value.trim() };
+      var cv = $('#piCat', m).value, def = ci.filter(function (c) { return c.id === cv; })[0];
+      var en = $('#piName', m).value.trim(), url = $('#piUrl', m).value.trim();
+      var patch = { shopOrderNo: $('#piOrd', m).value.trim(), nameEn: en, price: +$('#piPrice', m).value, qty: +$('#piQty', m).value,
+        color: $('#piColor', m).value.trim(), size: $('#piSize', m).value.trim(), img: $('#piImg', m).value.trim(), memo: $('#piMemo', m).value.trim() };
+      if (isNew || url !== (it.url || it.shop || '')) patch.url = url;
+      if (!it.name || it.name === (it.nameEn || '')) patch.name = en;   // 한글 상품명이 따로 있으면 그대로 두고 영문명만 바꿈
+      if (def) { patch.customsId = def.id; patch.category = def.cat; patch.customsName = def.name; patch.hs = def.hs || ''; patch.listOk = def.listOk !== false; }
+      var trkEl = $('#piTrk', m); if (trkEl && !trkEl.disabled) patch.tracking = trkEl.value.trim();
       var r;
       if (isNew) {
-        patch.tracking = trk; patch.shop = patch.url;
+        if (/^https?:/i.test(url)) patch.shop = url.replace(/^https?:\/\//i, '').split('/')[0]; else { patch.shop = url; patch.url = ''; }
         r = PW.addItem(o.id, patch, '회원');
         if (!r.ok) { UI.toast('등록하지 못했습니다. ' + (r.why || '')); return; }
-        m.close(); UI.toast('상품을 추가했습니다'); return;
+        m.close(); UI.toast('상품 추가가 완료되었습니다'); return;
       }
-      if ($('#piTrk', m) && !$('#piTrk', m).disabled && trk !== (it.tracking || '')) {
-        r = PW.setItemTracking(o.id, idx, trk, '회원');
-        if (!r.ok) { UI.fieldError($('#piTrk', m), r.why || '트래킹번호를 저장하지 못했습니다'); return; }
-      }
-      var items = clone(PW.order(o.id).items); Object.keys(patch).forEach(function (k) { items[idx][k] = patch[k]; });
-      PW.updateOrder(o.id, { items: items }, '회원'); m.close(); UI.toast('상품을 수정했습니다');
+      r = PW.updateItem ? PW.updateItem(o.id, idx, patch, '회원') : { ok: false, why: '' };
+      if (!r.ok) { if (trkEl && /송장번호|트래킹/.test(r.why || '')) UI.fieldError(trkEl, r.why); UI.toast('수정하지 못했습니다. ' + (r.why || '')); return; }
+      m.close(); UI.toast('상품 수정이 완료되었습니다');
     });
   }
   function popSub(o, idx) {
@@ -352,30 +407,36 @@
     $('#paSave', m).addEventListener('click', function () {
       var addons = $$('[data-addon]:checked', m).map(function (c) { var q = $('[data-addon-qty="' + c.dataset.addon + '"]', m); return { code: c.dataset.addon, qty: q ? Math.max(1, Math.floor(+q.value || 1)) : 1 }; });
       var auto = $('input[name=apE]:checked', m).value === '1';
-      PW.updateOrder(o.id, { addons: addons, centerMemo: $('#adMemo', m).value.trim() }, '회원');
+      var memo = $('#adMemo', m).value.trim();
+      if (PW.setAddons) {
+        var r = PW.setAddons(o.id, addons.map(function (a) { var d = PW.addon(a.code) || {}; return d.perQty ? a : { code: a.code }; }), '회원');
+        if (!r.ok) { UI.toast('부가서비스를 수정하지 못했습니다. ' + (r.why || '')); return; }
+        if (memo !== (o.centerMemo || '')) PW.updateOrder(o.id, { centerMemo: memo }, '회원');
+      } else PW.updateOrder(o.id, { addons: addons, centerMemo: memo }, '회원');
       if (auto !== !!o.autoPay) { if (PW.setAutoPay) PW.setAutoPay(o.id, auto, '회원'); else PW.updateOrder(o.id, { autoPay: auto }, '회원'); }
       m.close(); UI.toast('부가서비스를 수정했습니다');
     });
   }
   /* 반품신청: errOnly 면 오류입고 상품만(오류입고 주문) */
-  function popReturn(o, errOnly) {
-    var me = PW.me(), ways = PW.RETURN_WAYS || ['센터택배이용'];
+  function popReturn(o, errOnly, only) {   // only: 그 상품 줄 하나만 미리 고름(상품 줄의 [반품신청])
+    var ways = PW.RETURN_WAYS || ['센터택배이용'], first = only != null ? o.items[only] : null;
     var m = UI.modal('반품신청', '<p class="pop-h">반품할 상품</p><div class="pick-items">' + o.items.map(function (it, i) {
       var err = it.state === 'ERR', can = errOnly ? err : true;
-      return '<label><input type="checkbox" data-ri="' + i + '"' + (errOnly && err ? ' checked' : '') + (can ? '' : ' disabled') + '> ' + E(itemName(it)) + ' · ' + E(it.qty) + '개 (' + E(PW.ITEM_STATE[it.state] || it.state) + ')</label>';
+      return '<label><input type="checkbox" data-ri="' + i + '"' + (errOnly && err && (only == null || only === i) ? ' checked' : '') + (can ? '' : ' disabled') + '> ' + E(itemName(it)) + ' · ' + E(it.qty) + '개 (' + E(PW.ITEM_STATE[it.state] || it.state) + ')</label>';
     }).join('') + '</div>' + (errOnly ? '<p style="font-size:12.5px;color:var(--mute);margin-top:6px">정상 상품을 반품하려면 주문 문의로 알려 주십시오.</p>' : '') +
-      '<div class="form-grid" style="margin-top:14px">' + fld('rtReason', '반품 사유', '', { req: 1, w: 'f--12' }) +
+      '<div class="form-grid" style="margin-top:14px">' + fld('rtReason', '반품 사유', first && first.errReason ? '오류입고: ' + first.errReason : '', { req: 1, w: 'f--12' }) +
       fld('rtWay', '반품 방법', '', { html: '<select id="rtWay">' + ways.map(function (w, i) { return '<option' + (i === ways.length - 1 ? ' selected' : '') + '>' + E(w) + '</option>'; }).join('') + '</select>' }) + fld('rtTrk', '반품접수번호 / 판매자 안내 번호', '') +
-      fld('rtName', '수취인명 (판매자)', '', { req: 1 }) + fld('rtPhone', '연락처', '', { req: 1, type: 'tel' }) + fld('rtZip', '우편번호', '') + fld('rtAddr', '주소 (중국 반품지)', '', { req: 1 }) +
+      fld('rtName', '수취인명 (판매자)', '', { req: 1 }) + fld('rtPhone', '연락처', '', { req: 1, type: 'tel' }) + fld('rtZip', '우편번호', '', { req: 1, attr: 'maxlength="10" inputmode="numeric"' }) + fld('rtAddr', '주소 (중국 반품지)', '', { req: 1 }) +
       fld('rtMemo', '요청사항', '', { w: 'f--12' }) + '</div>' + foot('rtGo', '반품신청'));
     $('#rtGo', m).addEventListener('click', function () {
       var idxs = $$('[data-ri]:checked', m).map(function (c) { return +c.dataset.ri; }), ok = true;
-      if (!idxs.length) { UI.toast('반품할 상품을 골라 주십시오'); return; }
-      [need(m, '#rtReason', '반품 사유를 적어 주십시오'), need(m, '#rtName', '반품 받을 판매자 이름을 적어 주십시오'), need(m, '#rtPhone', '연락처를 적어 주십시오'), need(m, '#rtAddr', '반품 받을 주소를 적어 주십시오')].forEach(function (x) { if (!x) ok = false; });
+      if (!idxs.length) { UI.toast(errOnly ? '반품하실 상품을 선택하십시오. 오류입고 상태의 상품만 선택할 수 있습니다' : '반품하실 상품을 선택하십시오'); return; }
+      [need(m, '#rtReason', '반품 사유를 적어 주십시오'), need(m, '#rtName', '수취인명을 입력하십시오.'), need(m, '#rtPhone', '연락처를 입력하십시오.'), need(m, '#rtZip', '우편번호를 입력하십시오.'), need(m, '#rtAddr', '주소상세를 입력하십시오.')].forEach(function (x) { if (!x) ok = false; });
       if (!ok) return;
       var info = { reason: $('#rtReason', m).value.trim(), way: $('#rtWay', m).value, tracking: $('#rtTrk', m).value.trim(), memo: $('#rtMemo', m).value.trim(),
         receiver: { name: $('#rtName', m).value.trim(), phone: $('#rtPhone', m).value.trim(), zip: $('#rtZip', m).value.trim(), addr: $('#rtAddr', m).value.trim() } };
-      var r = PW.requestReturn(o.id, idxs, info, '회원');
+      if (errOnly) info.idxs = idxs;
+      var r = errOnly && PW.customerResolveError ? PW.customerResolveError(o.id, 'return', info) : PW.requestReturn(o.id, idxs, info, '회원');
       if (!r.ok) { UI.toast('반품을 신청하지 못했습니다. ' + (r.why || '')); return; }
       m.close(); UI.toast('반품을 신청했습니다 (' + r.id + ')');
       setTimeout(function () { location.href = 'order.html?id=' + encodeURIComponent(r.id); }, 700);
@@ -395,14 +456,27 @@
     UI.toast('트래킹번호를 저장했습니다' + (r.linked ? ' · 먼저 도착한 화물과 연결했습니다' : ''));
   }
   function saveRocket(o) {
-    if (!canEditRocket(o)) { UI.toast('입고완료 뒤에는 주문 문의로 요청해 주십시오'); return; }
-    var dest = clone(o.dest), items = clone(o.items);
-    if ($('#rkNo')) dest.bookingNo = $('#rkNo').value.trim();
-    if ($('#rkCenter')) dest.centerName = $('#rkCenter').value.trim();
-    dest.bookingDate = $('#rkDate').value;
-    $$('[data-bar]', view).forEach(function (i) { if (items[+i.dataset.bar]) items[+i.dataset.bar].barcode = i.value.trim(); });
-    PW.updateOrder(o.id, { dest: dest, items: items }, '회원');
-    UI.toast(dest.type === 'ROCKET' ? '쿠팡 입고 정보를 저장했습니다' : '받을 곳을 저장했습니다');
+    var rocket = isRocket(o), L = rocket ? destLock(o) : { info: canEditBuyDest(o), bar: false };
+    if (!L.info && !L.bar) { UI.toast('지금은 바꿀 수 없습니다. 주문 문의로 요청해 주십시오'); return; }
+    var dest = clone(o.dest || {}), patch = {};
+    if (L.info) {
+      if ($('#rkNo')) dest.bookingNo = $('#rkNo').value.trim();
+      if ($('#rkCenter')) { if (rocket && !$('#rkCenter').value) { UI.fieldError($('#rkCenter'), '쿠팡입고센터를 선택하십시오.'); return; } dest.centerName = $('#rkCenter').value.trim(); }
+      if ($('#rkDate')) dest.bookingDate = $('#rkDate').value;
+      patch.dest = dest;
+    }
+    if (L.bar) { var items = clone(o.items), ch = false; $$('[data-bar]', view).forEach(function (i) { var it = items[+i.dataset.bar], v = i.value.trim(); if (it && (it.barcode || '') !== v) { it.barcode = v; ch = true; } }); if (ch) patch.items = items; }
+    if (!PW.updateOrder(o.id, patch, '회원')) { UI.toast('저장하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
+    UI.toast(rocket ? '쿠팡 입고 정보를 저장했습니다' : '받을 곳을 저장했습니다');
+  }
+  /* 쿠팡 문서(동봉·부착·바코드 라벨 파일): 파일을 고르면 바로 저장, 이름만 보관. 바코드 라벨 파일은 입고완료부터 잠김 */
+  var DOC_NAME = { docsInside: '동봉 문서', docsAttach: '부착 문서', barcodeFile: '상품 바코드 라벨 파일' };
+  function docOpen(o, k) { if (!isRocket(o) || !DOC_NAME[k]) return false; var L = destLock(o); return k === 'barcodeFile' ? L.bar : L.docs; }
+  function setDoc(o, k, name) {
+    if (!docOpen(o, k)) { UI.toast(k === 'barcodeFile' ? '입고완료 뒤에는 바코드 파일을 바꿀 수 없습니다. 주문 문의로 요청해 주십시오' : '지금은 문서를 바꿀 수 없습니다'); return; }
+    var dest = clone(o.dest || {}); dest[k] = name;
+    if (!PW.updateOrder(o.id, { dest: dest }, '회원')) { UI.toast('저장하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
+    UI.toast(DOC_NAME[k] + (name ? '를 올렸습니다 (' + name + ')' : '를 지웠습니다'));
   }
   function saveTax(o, req) {
     var em = $('#taxEmail'), email = em ? em.value.trim() : ((o.taxInvoice || {}).email || PW.me().taxEmail || PW.me().email || '');
@@ -414,12 +488,6 @@
     center: popCenter, receiver: popReceiver, addons: popAddons, addItem: function (o) { popItem(o, null); },
     bundle: function (o) { MY.bundle(o); },
     'return': function (o) { popReturn(o, false); },
-    errReturn: function (o) { popReturn(o, true); },
-    errIgnore: function (o) {
-      ask('오류무시', '오류를 무시하고 그대로 진행하시겠습니까? 오류가 있던 상품도 그대로 입고 처리됩니다.', '그대로 진행', false, function () {
-        var r = PW.customerResolveError(o.id, 'ignore', {}); UI.toast(r.ok ? '그대로 진행합니다' : '처리하지 못했습니다. ' + (r.why || ''));
-      });
-    },
     submit: function (o) { ask('접수신청', '접수신청 하시겠습니까?', '접수신청', false, function () { var r = PW.setStatus(o.id, 'REQ', '회원'); UI.toast(r.ok ? '접수신청했습니다' : '접수하지 못했습니다. ' + (r.why || '')); }); },
     again: function (o) { var r = PW.setStatus(o.id, 'REQ', '회원'); UI.toast(r.ok ? '다시 접수신청했습니다' : '다시 신청하지 못했습니다. ' + (r.why || '')); },
     cancel: function (o) {
@@ -447,6 +515,10 @@
       var p = x.dataset.item.split('|'), i = +p[1], it = o.items[i], r;
       if (p[0] === 'edit') popItem(o, i);
       else if (p[0] === 'sub') popSub(o, i);
+      else if (p[0] === 'errReturn') popReturn(o, true, i);
+      else if (p[0] === 'errIgnore') ask('오류무시', E(itemName(it)) + ' 상품을 오류무시 처리하시겠습니까? 오류가 있던 상품도 그대로 입고 처리됩니다.', '오류무시', false, function () {
+        var g = PW.customerResolveError(o.id, 'ignore', { idxs: [i] }); UI.toast(g.ok ? '처리완료되었습니다' : '처리하지 못했습니다. ' + (g.why || ''));
+      });
       else if (p[0] === 'photo') UI.modal(itemName(it) + ' 실사보기', '<div class="pop-photos">' + MY.photosOf(o, it).map(function (s) { return '<img src="' + E(s) + '" alt="실사 사진">'; }).join('') + '</div>');
       else if (p[0] === 'copy') { r = PW.copyItem(o.id, i, '회원'); UI.toast(r.ok ? '상품을 복사했습니다. 트래킹번호는 비워 두었습니다' : '복사하지 못했습니다. ' + (r.why || '')); }
       else if (p[0] === 'del') ask('상품 삭제', E(itemName(it)) + ' 상품을 삭제하시겠습니까?', '삭제', true, function () { var d = PW.removeItem(o.id, i, '회원'); UI.toast(d.ok ? '상품을 삭제했습니다' : '삭제하지 못했습니다. ' + (d.why || '')); });
@@ -454,6 +526,7 @@
     else if ((x = t.closest('[data-errphoto]'))) UI.modal('오류 사진', '<div class="pop-photos">' + (o.items[+x.dataset.errphoto].errPhotos || []).map(function (s) { return '<img src="' + E(s) + '" alt="오류 사진">'; }).join('') + '</div>');
     else if ((x = t.closest('[data-trk-save]'))) saveTrk(o, +x.dataset.trkSave);
     else if (t.closest('#rkSave')) saveRocket(o);
+    else if ((x = t.closest('[data-docdel]'))) { var dk = x.dataset.docdel; ask(DOC_NAME[dk] + ' 삭제', '올린 ' + DOC_NAME[dk] + '를 삭제하시겠습니까?', '삭제', true, function () { setDoc(PW.order(id), dk, ''); }); }
     else if (t.closest('#taxSave')) saveTax(o, true);
     else if (t.closest('#chatSend')) {
       var box = $('#chatText'), text = box.value.trim();
@@ -462,8 +535,13 @@
     }
   });
   view.addEventListener('change', function (e) {
-    if (e.target.id !== 'taxReq') return;
-    var o = PW.order(id); if (o) saveTax(o, e.target.checked);
+    var o = PW.order(id), t = e.target; if (!o || o.memberId !== PW.me().id) return;
+    if (t.dataset.doc) {
+      var file = t.files && t.files[0], k = t.dataset.doc; if (!file) return;
+      if (window.confirm('파일을 저장하시겠습니까?')) setDoc(o, k, file.name); else t.value = '';
+      return;
+    }
+    if (t.id === 'taxReq') saveTax(o, t.checked);
   });
   view.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.matches('[data-trk]')) { var o = PW.order(id); if (o) saveTrk(o, +e.target.dataset.trk); }
