@@ -10,7 +10,7 @@
   /* [칸 이름, 양식 머리글, 필수] */
   var COLS = [['dest', '받을곳', 0], ['shop', '쇼핑몰', 0], ['shopOrderNo', '주문번호', 0], ['tracking', '송장번호', 0], ['nameEn', '상품명', 1], ['category', '품목', 1],
     ['qty', '수량', 1], ['price', '단가', 1], ['color', '색상', 0], ['size', '사이즈', 0], ['url', '상품주소', 0]];
-  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송', '3PL': '3PL·자사 창고', HOME: '직접 수령' };
+  var DEST = { HOME: '직접 입력 (B2C)', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
   /* 양식의 받을곳 칸에 적는 짧은 이름 */
   var DEST_WORD = { ROCKET: '로켓그로스', NAVER: 'N배송', '3PL': '3PL', HOME: '직접수령' };
   function cpCenters() { return (S.coupangCenters || []).filter(function (c) { return c && (typeof c === 'string' || c.use !== false); }).map(function (c) { return typeof c === 'string' ? c : c.name; }); }
@@ -32,7 +32,7 @@
     $('#center').innerHTML = '<option value="">= 센터 선택</option>' + cs.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === centerId ? ' selected' : '') + '>' + esc(c.name.replace(/\s*센터$/, '')) + '</option>'; }).join('');
     var ms = centerId ? PW.center(centerId).methods : []; if (ms.indexOf(methodId) < 0) methodId = '';
     $('#method').innerHTML = '<option value="">= 운송방식 선택</option>' + ms.map(function (m) { return '<option value="' + esc(m) + '"' + (m === methodId ? ' selected' : '') + '>' + esc((PW.METHODS[m] || {}).name || m) + '</option>'; }).join('');
-    $('#destSeg').innerHTML = Object.keys(DEST).map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('');
+    $('#destSeg').innerHTML = ['HOME', 'ROCKET', 'NAVER'].map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('');
   }
   function drawDest() {
     var t = dest.type, v = function (k) { return esc(dest[k] || ''); }, h = '';
