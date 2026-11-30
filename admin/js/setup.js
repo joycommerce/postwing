@@ -41,7 +41,7 @@
     render() {
       const rows = S().grades.map(g => `<tr><td>${g.no}</td><td class="l"><b>${esc(g.name)}</b></td><td>${g.from} ~ ${g.to}</td><td>${g.buyFee}%</td><td>￦${g.couponAmt} / ${g.couponCnt}개</td><td>${g.pointRate}%</td><td>${YN(g.use)}</td>
         <td><button class="btn" data-edit="${g.no}">수정</button> <button class="btn red" data-del="${g.no}">삭제</button></td></tr>`).join('');
-      return `<div class="btnrow"><button class="btn" id="add">회원등급 등록</button></div><br><table class="list">${head(['등급번호', '등급이름', '배송건수', '구매수수료(%)', '등업쿠폰', '포인트적립(%)', '사용여부', '-'])}${rows}</table>
+      return `<div class="btnrow"><button class="btn" id="add">회원등급 등록</button></div><br><table class="list">${head(['등급번호', '등급이름', '배송건수', '구매수수료(％)', '등업쿠폰', '포인트적립(％)', '사용여부', '-'])}${rows}</table>
         <p class="note">배송건수 구간을 넘으면 회원이 자동으로 다음 등급이 됩니다. 구매수수료는 구매대행 견적에, 배송비요율의 등급별 줄은 배송비에 쓰입니다.</p>`;
     },
     after(p, r) {
@@ -221,31 +221,7 @@
       return Array.from(row, x => (x == null ? '' : x));
     });
   }
-  function makeXlsx(rows) {
-    const te = new TextEncoder(), cell = (v, ci, ri) => `<c r="${String.fromCharCode(65 + ci)}${ri + 1}" t="inlineStr"><is><t>${String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</t></is></c>`;
-    const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/', RT = NS + 'officeDocument/2006/relationships';
-    const sheet = H + `<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetData>` + rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('') + '</sheetData></worksheet>';
-    const files = [
-      ['[Content_Types].xml', H + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
-      ['_rels/.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', H + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${RT}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-      ['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
-      ['xl/worksheets/sheet1.xml', sheet]];
-    const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
-    const crc = d => { let c = 0xFFFFFFFF; for (const b of d) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-    const parts = [], cen = []; let pos = 0;
-    files.forEach(([name, text]) => {
-      const nb = te.encode(name), d = te.encode(text), c = crc(d), h = new DataView(new ArrayBuffer(30));
-      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nb.length, true);
-      parts.push(new Uint8Array(h.buffer), nb, d);
-      const g = new DataView(new ArrayBuffer(46));
-      g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint32(16, c, true); g.setUint32(20, d.length, true); g.setUint32(24, d.length, true); g.setUint16(28, nb.length, true); g.setUint32(42, pos, true);
-      cen.push(new Uint8Array(g.buffer), nb); pos += 30 + nb.length + d.length;
-    });
-    const csz = cen.reduce((a, x) => a + x.length, 0), end = new DataView(new ArrayBuffer(22));
-    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csz, true); end.setUint32(16, pos, true);
-    return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  }
+  const makeXlsx = rows => ADM.xlsx(rows);   // 엑셀 파일 만들기는 공용(core.js ADM.xlsx)
   window.__setupXlsx = { readXlsx, makeXlsx };
   function bandPastePop() {
     const b = modal('■ 엑셀 운송장대역폭 업로드', rowsForm([['운송장업로드샘플', '<button class="btn" id="smp">엑셀 운송장대역폭 업로드 샘플 다운로드</button>'], ['제목', inp('title', PW.today() + ' - 엑셀 운송장대역폭 등록', 'style="width:718px"')],
@@ -417,7 +393,7 @@
       const cid = rackCenter(p), gs = PW.rackGroups(cid);
       const rows = gs.map(g => `<tr><td>${esc(g.kind)}</td><td><b>${esc(g.prefix)}</b></td><td>${esc(g.size)}</td><td><b>${g.from} ~ ${g.to}</b></td><td>${g.total}</td><td class="blue bold">${g.free}</td><td>${g.used}</td><td class="${g.use ? '' : 'red'}">${g.use ? '사용' : '중지'}</td><td>${esc(dots(g.created))}</td>
         <td><button class="btn" data-dt="${esc(g.key)}">랙번호상세</button> <button class="btn" data-mr="${esc(g.key)}">랙번호추가</button> <button class="btn" data-ed="${esc(g.key)}">수정</button> <button class="btn red" data-rs="${esc(g.key)}">초기화</button>${g.used ? '' : ` <button class="btn red" data-del="${esc(g.key)}">삭제</button>`}</td></tr>`).join('');
-      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid, '= 선택')}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button></div><br>
+      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid, cid ? null : '= 선택')}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button></div><br>
         <table class="list">${head(['사용 구분', '랙코드', '사이즈', '시작 ~ 종료번호', '총 랙수', '사용가능 랙 수', '사용한 랙 수', '사용여부', '등록일', '-'])}${rows || `<tr><td colspan="10" class="empty">${cid ? '이 센터에는 랙이 없습니다. 「랙 등록」으로 만들어 주십시오.' : '랙이 없습니다.'}</td></tr>`}</table>`;
     },
     after(p, r) {
@@ -471,9 +447,9 @@
       f('from', x => x.at.slice(0, 10) >= p.from); f('to', x => x.at.slice(0, 10) <= p.to); f('rack', x => PW.norm(x.rack).includes(PW.norm(p.rack))); f('trk', x => PW.norm(x.tracking).includes(PW.norm(p.trk)));
       f('stock', x => PW.norm(x.stockNo).includes(PW.norm(p.stock))); f('nd', x => x.nodataNo === p.nd); f('who', x => x.actor.toLowerCase().includes(p.who.toLowerCase()));
       const PGS = [10, 15, 20, 25, 30, 35, 40, 45, 50], size = PGS.includes(+p.size) ? +p.size : 15, pg = paginate(rows, p.page, size);
-      return `<div class="rlog"><div class="search"><label>page<select id="lz" class="w-s">${PGS.map(n => `<option ${n === size ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>일자<input type="date" id="lf" value="${esc(p.from || '')}"></label><label>&nbsp;<input type="date" id="lt" value="${esc(p.to || '')}"></label>
+      return `<div class="rlog"><div class="search"><label>page<select id="lz" class="w-s">${PGS.map(n => `<option ${n === size ? 'selected' : ''}>${n}</option>`).join('')}</select></label><span class="su-range"><i>일자</i><span><input type="date" id="lf" value="${esc(p.from || '')}" aria-label="시작일"><button type="button" class="su-clr" data-suclr="lf" title="지우기">×</button> ~ <input type="date" id="lt" value="${esc(p.to || '')}" aria-label="종료일"><button type="button" class="su-clr" data-suclr="lt" title="지우기">×</button></span></span>
         <label>랙번호<input id="lr" value="${esc(p.rack || '')}"></label><label>트래킹번호<input id="ltk" value="${esc(p.trk || '')}"></label><label>재고번호<input id="ls" value="${esc(p.stock || '')}"></label><label>노데이터번호<input id="ln" value="${esc(p.nd || '')}"></label><label>회원명<input id="lw" value="${esc(p.who || '')}"></label><button class="btn fill" id="go">검색</button></div>
         <table class="list">${head(['로그번호', '랙번호', '트래킹번호', '재고번호', '노데이터번호', '등록구분', '회원명', '등록일'])}${pg.rows.map(x => `<tr><td>${x.no}</td><td class="mono"><b>${esc(x.rack)}</b></td><td class="mono navy">${esc(x.tracking)}</td><td class="navy">${esc(x.stockNo)}</td><td class="navy">${esc(x.nodataNo)}</td><td>${esc(x.kind)}${x.from ? ' <small class="muted">(' + esc(x.from) + ' → ' + esc(x.rack) + ')</small>' : ''}</td><td>${esc(logMember(x))}</td><td>${esc(x.at)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">기록이 없습니다.</td></tr>'}</table>${pg.html}</div>`;
     },
-    after(p, r) { $('#go', r).onclick = () => ADM.setParams({ size: $('#lz', r).value, from: $('#lf', r).value, to: $('#lt', r).value, rack: $('#lr', r).value.trim(), trk: $('#ltk', r).value.trim(), stock: $('#ls', r).value.trim(), nd: $('#ln', r).value.trim(), who: $('#lw', r).value.trim(), page: '' }); } });
+    after(p, r) { r.querySelectorAll('[data-suclr]').forEach(x => (x.onclick = () => { $('#' + x.dataset.suclr, r).value = ''; })); $('#go', r).onclick = () => ADM.setParams({ size: $('#lz', r).value, from: $('#lf', r).value, to: $('#lt', r).value, rack: $('#lr', r).value.trim(), trk: $('#ltk', r).value.trim(), stock: $('#ls', r).value.trim(), nd: $('#ln', r).value.trim(), who: $('#lw', r).value.trim(), page: '' }); } });
 })();

@@ -8,7 +8,7 @@
   const yn = (b, y, n) => (b ? (y || '사용') : (n || '사용안함'));
   const today = () => PW.today();
   const D = () => PW.db;
-  const PAGES = ['10', '20', '30', '40', '50', '60', '70', '80', '90', '100'];
+  const PAGES10 = ['10', '20', '30', '40', '50', '60', '70', '80', '90', '100'], PAGES = ['10', '15', '20', '25', '30', '35', '40', '45', '50'];   // 아름: 게시판·홈페이지관리·작업자로그는 5단위, 미니몰 상품목록은 10단위
 
   /* ---------- 공통 도구 ---------- */
   const thumb = src => (src ? `<img class="st-th" src="${esc(src)}" alt="">` : '<span class="st-th st-th--none">NO IMAGE</span>');
@@ -53,11 +53,14 @@
   const sf = (label, html) => `<label>${label}${html}</label>`;
   const sIn = (k, v, ph) => `<input data-s="${k}" value="${esc(v || '')}" ${ph ? `placeholder="${ph}"` : ''}>`;
   const sDate = (k, v) => `<input type="date" data-s="${k}" value="${esc(v || '')}">`;
+  /* 일자 범위: 아름처럼 한 칸 안에 「시작일 × ~ 종료일 ×」 (× = 지우기) */
+  const sRange = (label, k1, v1, k2, v2) => `<span class="st-range"><i>${label}</i><span>${sDate(k1, v1)}<button type="button" class="st-clr" data-sclr="${k1}" title="지우기">×</button> ~ ${sDate(k2, v2)}<button type="button" class="st-clr" data-sclr="${k2}" title="지우기">×</button></span></span>`;
   const sSel = (k, v, list, first) => `<select data-s="${k}">${ADM.opts(list, v, first)}</select>`;
-  const sPage = (p, def) => { const cur = String(+p.size || def || 10); return sf('page', sSel('size', cur, PAGES.includes(cur) ? PAGES : PAGES.concat(cur).sort((a, b) => a - b))); };
+  const sPage = (p, def, list) => { const L = list || PAGES, cur = String(+p.size || def || 10); return sf('page', sSel('size', cur, L.includes(cur) ? L : L.concat(cur).sort((a, b) => a - b))); };
   function bindSearch(root) {
     const go = () => { const v = { page: '' }; $$('[data-s]', root).forEach(e => { if (e.type === 'radio') { if (e.checked) v[e.dataset.s] = e.value; } else v[e.dataset.s] = e.value; }); ADM.setParams(v); };
     const b = $('.js-search', root); if (b) b.onclick = go;
+    $$('[data-sclr]', root).forEach(x => (x.onclick = () => { const i = $(`[data-s="${x.dataset.sclr}"]`, root); if (i) i.value = ''; }));
     $$('.search input, [data-auto-in]', root).forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
     $$('[data-tab]', root).forEach(t => (t.onclick = () => ADM.setParams({ tab: t.dataset.tab, page: '' })));
     $$('select[data-auto]', root).forEach(s => (s.onchange = () => ADM.setParams({ [s.dataset.auto]: s.value, page: '' })));
@@ -147,7 +150,7 @@
       .sort((a, c) => (c.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || c.created.localeCompare(a.created));
     const size = +p.size || b.pageSize || 10, pg = ADM.paginate(rows, p.page, size);
     const tabs = b.useState ? `<div class="tabs"><button data-tab="" class="${!p.tab ? 'on' : ''}">전체</button>${b.states.map(s => `<button data-tab="${esc(s)}" class="${p.tab === s ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : '';
-    const search = `<div class="search">${sPage(p, b.pageSize)}${sf('일자', sDate('from', p.from) + ' ~ ' + sDate('to', p.to))}${b.useClass ? sf('머릿말', sSel('cls', p.cls, b.classes, '= 선택')) : ''}${sf('회원이름', sIn('author', p.author))}${sf('제목', sIn('title', p.title))}${sf('내용', sIn('body', p.body))}<button class="btn fill js-search">검색</button><button class="btn" data-act="write">글쓰기</button></div>`;
+    const search = `<div class="search">${sPage(p, b.pageSize)}${sRange('일자', 'from', p.from, 'to', p.to)}${b.useClass ? sf('머릿말', sSel('cls', p.cls, b.classes, '= 선택')) : ''}${sf('회원이름', sIn('author', p.author))}${sf('제목', sIn('title', p.title))}${sf('내용', sIn('body', p.body))}<button class="btn fill js-search">검색</button><button class="btn" data-act="write">글쓰기</button></div>`;
     const body = pg.rows.map((r, i) => `<tr class="${r.pinned ? 'st-pinned' : ''} ${r.use ? '' : 'st-hide'}"><td>${r.pinned ? '공지' : rowNo(i, rows.length, pg.page, size)}</td><td class="l">${r.cls && (b.useClass) ? `<span class="muted">[${esc(r.cls)}]</span> ` : ''}<a href="#/board/view?code=${esc(code)}&id=${encodeURIComponent(r.key)}">${esc(r.title)}</a>${r.cmt ? `<small class="blue">[${r.cmt}]</small>` : ''}${r.use ? '' : ' <span class="tag gray">숨김</span>'}</td>${b.useState ? `<td class="bold">${esc(r.state || '-')}</td>` : ''}<td class="bold">${esc(r.author)}</td><td>${r.views}</td><td class="muted">${esc(r.created)}</td></tr>`).join('');
     return `${tabs}${search}<div class="tablewrap"><table class="list"><thead><tr><th style="width:70px">번호</th><th>제목</th>${b.useState ? '<th style="width:100px">진행상태</th>' : ''}<th style="width:130px">작성자</th><th style="width:70px">조회수</th><th style="width:140px">등록일</th></tr></thead><tbody>${body || `<tr><td colspan="${b.useState ? 6 : 5}" class="empty">글이 없습니다</td></tr>`}</tbody></table></div>${pg.html}`;
   }
@@ -366,7 +369,7 @@
       }
       const size = sizeOf(p), list = bySort(D().shopSites).filter(s => (!p.country || s.country === p.country) && (!p.cat || s.cat === p.cat) && (!p.q || s.name.toLowerCase().includes(p.q.toLowerCase())));
       const pg = ADM.paginate(list, p.page, size);
-      return `${tabs}<div class="search">${sPage(p)}${sf('국가', sSel('country', p.country, [['CN', '중국']], '= 전체'))}${sf('카테고리', sSel('cat', p.cat, D().shopCats.map(c => [c.id, c.name]), '= 전체'))}${sf('상품이름', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">사이트 등록</button></div>
+      return `${tabs}<div class="search">${sPage(p)}${sf('국가', sSel('country', p.country, [['CN', '중국']], '= 전체'))}${sf('카테고리', sSel('cat', p.cat, D().shopCats.slice().sort((a, c) => String(a.name).localeCompare(String(c.name), 'ko')).map(c => [c.id, c.name]), '= 전체'))}${sf('상품이름', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">사이트 등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>이미지</th><th>국가</th><th>카테고리</th><th>사이트 이름</th><th>사이트 URL</th><th>-</th></tr></thead><tbody>${
         pg.rows.map((s, i) => `<tr class="${s.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(s.img)}</td><td>중국</td><td>${esc(scName(s.cat))}</td><td class="bold">${esc(s.name)}</td><td class="l"><a href="${esc(PW.safeUrl(s.url, 'rel'))}" target="_blank" rel="noopener">${esc(s.url)}</a></td><td><button class="btn" data-act="edit" data-id="${s.id}">수정</button> <button class="btn red" data-act="del" data-id="${s.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">등록된 사이트가 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
@@ -431,7 +434,7 @@
       const pg = ADM.paginate(list, p.page, size);
       return `<div class="search">${sPage(p)}${sf('제목', sIn('q', p.q))}${sf('오픈여부', sSel('open', p.open, [['Y', '오픈중'], ['N', '종료']], '= 선택'))}${sf('사용여부', sSel('use', p.use, [['Y', '사용'], ['N', '중지']], '= 선택'))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">팝업등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>제목</th><th>좌표</th><th>중앙여부</th><th>사이즈</th><th>오픈여부</th><th>사용여부</th><th>-</th></tr></thead><tbody>${
-        pg.rows.map(x => `<tr class="${x.use ? '' : 'st-off'}" title="기간 ${esc(per(x.from, x.to))}"><td>${x.no || ''}</td><td class="l">${esc(x.title)}</td><td>${x.x || 0} * ${x.y || 0}</td><td>${x.center ? '중앙' : '-'}</td><td>${x.w} x ${x.h}</td><td class="bold ${open(x) ? '' : 'red'}">${open(x) ? '오픈중' : '종료'}</td><td>${yn(x.use, '사용', '중지')}</td><td><button class="btn" data-act="edit" data-id="${x.id}">수정</button> <button class="btn red" data-act="del" data-id="${x.id}">삭제</button> <button class="btn gray" data-act="view" data-id="${x.id}">미리보기</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">등록된 팝업이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
+        pg.rows.map(x => `<tr class="${x.use ? '' : 'st-off'}" title="기간 ${esc(per(x.from, x.to))}"><td>${x.no || ''}</td><td class="l"><button type="button" class="st-link" style="font-weight:400" data-act="edit" data-id="${x.id}">${esc(x.title)}</button></td><td>${x.x || 0} * ${x.y || 0}</td><td>${x.center ? '중앙' : '-'}</td><td>${x.w} x ${x.h}</td><td class="bold ${open(x) ? '' : 'red'}">${open(x) ? '오픈중' : '종료'}</td><td>${yn(x.use, '사용', '중지')}</td><td><button class="btn" data-act="edit" data-id="${x.id}">수정</button> <button class="btn red" data-act="del" data-id="${x.id}">삭제</button> <button class="btn gray" data-act="view" data-id="${x.id}">미리보기</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">등록된 팝업이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
     after(p, root) {
       bindSearch(root);
@@ -461,7 +464,7 @@
     render() {
       const list = D().pages.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       return `<div class="btnrow"><button class="btn" data-act="new">페이지 등록</button></div><div class="tablewrap" style="margin-top:8px"><table class="list"><thead><tr><th>순번</th><th>페이지이름</th><th>사용여부</th><th>-</th></tr></thead><tbody>${
-        list.map(x => `<tr class="${x.use ? '' : 'st-off'}"><td>${x.no}</td><td class="l">${esc(x.name)}</td><td>${x.use ? '사용' : '사용안함'}</td><td><button class="btn" data-act="edit" data-id="${x.id}">수정</button>${x.system ? '' : ` <button class="btn red" data-act="del" data-id="${x.id}">삭제</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">페이지가 없습니다</td></tr>'}</tbody></table></div>`;
+        list.map(x => `<tr class="${x.use ? '' : 'st-off'}"><td>${x.no}</td><td class="l"><button type="button" class="st-link" data-act="edit" data-id="${x.id}">${esc(x.name)}</button></td><td>${x.use ? '사용' : '사용안함'}</td><td><button class="btn" data-act="edit" data-id="${x.id}">수정</button>${x.system ? '' : ` <button class="btn red" data-act="del" data-id="${x.id}">삭제</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">페이지가 없습니다</td></tr>'}</tbody></table></div>`;
     },
     after(p, root) {
       act(root, 'new', () => pageForm({}));
@@ -500,8 +503,8 @@
       const strip = `<div class="st-cats"><button data-cat="" class="${!p.cat ? 'on' : ''}">전체</button>${tops.map(n => `<button data-cat="${n.cat.id}" class="${p.cat === n.cat.id ? 'on' : ''}">${esc(n.cat.name)}<small>(${cnt(n.cat.id)})</small></button>`).join('')}<button data-cat="-" class="${p.cat === '-' ? 'on' : ''}">미분류<small>(${D().mall.filter(i => !i.cat).length})</small></button></div>`;
       const sub = p.cat && p.cat !== '-' ? D().mallCats.filter(c => c.parent === p.cat) : [];
       const subStrip = sub.length ? `<div class="st-cats st-sub">${sub.map(c => `<button data-cat="${c.id}">${esc(c.name)}<small>(${cnt(c.id)})</small></button>`).join('')}</div>` : '';
-      return `${strip}${subStrip}<div class="search">${sPage(p)}${sf('사용여부', sSel('use', p.use, [['Y', '사용중'], ['N', '중지']], '= 전체'))}${sf('판매여부', sSel('sale', p.sale, [['판매중', '판매중'], ['미오픈', '미오픈'], ['종료', '종료']], '= 전체'))}${sf('사이트', sIn('shop', p.shop))}${sf('브랜드', sIn('brand', p.brand))}${sf('상품명', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">상품등록</button></div>
-      <div class="tablewrap"><table class="list"><thead><tr><th>No.</th><th>카테고리</th><th>이미지</th><th>상품명</th><th>브랜드</th><th>표시가격(￥)</th><th>판매가격(￦)</th><th>사용여부</th><th>판매여부</th><th>판매기간</th><th>등록일</th><th>-</th></tr></thead><tbody>${
+      return `${strip}${subStrip}<div class="search">${sPage(p, 10, PAGES10)}${sf('사용여부', sSel('use', p.use, [['Y', '사용중'], ['N', '중지']], '= 전체'))}${sf('판매여부', sSel('sale', p.sale, [['판매중', '판매중'], ['미오픈', '미오픈'], ['종료', '종료']], '= 전체'))}${sf('사이트', sIn('shop', p.shop))}${sf('브랜드', sIn('brand', p.brand))}${sf('상품명', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">상품등록</button></div>
+      <div class="tablewrap"><table class="list"><thead><tr><th>No.</th><th>카테고리</th><th>이미지</th><th>상품명</th><th>브랜드</th><th title="위안(￥)">표시가격</th><th title="원(￦)">판매가격</th><th>사용여부</th><th>판매여부</th><th>판매기간</th><th>등록일</th><th>-</th></tr></thead><tbody>${
         pg.rows.map(i => { const s = PW.mallState(i); return `<tr class="${i.use ? '' : 'st-off'}"><td>${i.no || ''}</td><td>${esc(((PW.siteFind('mallCats', i.cat) || {}).name) || '')}</td><td>${thumb(i.img)}</td><td class="l"><span class="muted">${esc(i.url || i.shop || '')}</span><br><b>${esc(i.name)}</b></td><td class="bold">${esc(i.brand)}</td><td class="r">${cny(i.cny)}</td><td class="r red bold">₩${num(i.price)}</td><td>${yn(i.use)}</td><td class="bold ${s === '판매중' || s === '품절' ? '' : 'red'}">${saleNm(s)}</td><td>${i.always ? '상시판매' : `${esc(i.from)} ~ ${esc(i.to)}`}</td><td class="muted">${esc(i.created.slice(0, 16))}</td><td><button class="btn" data-act="edit" data-id="${i.id}">수정</button> <button class="btn green" data-act="copy" data-id="${i.id}">복사</button> <button class="btn red" data-act="del" data-id="${i.id}">삭제</button> ${+i.stock <= 0 ? '<span class="tag bad">품절</span>' : `<span class="muted">재고 ${num(i.stock)}</span>`}${i.hot ? ' <span class="tag warn">추천</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },
     after(p, root) {
@@ -701,7 +704,7 @@
       const from = p.from || today(), to = p.to || today(), sort = p.sort || 'T', rev = from > to;
       const rows = PW.stats.workers({ from, to }).filter(r => (!p.q || r.worker.includes(p.q)) && (!p.wid || wid(r.worker).toLowerCase().includes(p.wid.toLowerCase()))).sort((a, b) => (sort === 'P' ? b.pack - a.pack : b.inbound - a.inbound) || a.worker.localeCompare(b.worker));
       const span = rows[0] ? rows[0].span : 1, avg = n => { const v = Math.round((n / span) * 100) / 100; return v; };
-      return `<div class="search">${sf('일자', sDate('from', from) + ' ~ ' + sDate('to', to))}${sf('정렬방식', sSel('sort', sort, [['T', '실사건수'], ['P', '포장건수']]))}${sf('작업자 이름', sIn('q', p.q))}${sf('작업자 아이디', sIn('wid', p.wid))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>${rev ? '<p class="note" style="color:#b00">시작일이 종료일보다 늦습니다. 날짜를 확인해 주십시오.</p>' : ''}
+      return `<div class="search">${sRange('일자', 'from', from, 'to', to)}${sf('정렬방식', sSel('sort', sort, [['T', '실사건수'], ['P', '포장건수']]))}${sf('작업자 이름', sIn('q', p.q))}${sf('작업자 아이디', sIn('wid', p.wid))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>${rev ? '<p class="note" style="color:#b00">시작일이 종료일보다 늦습니다. 날짜를 확인해 주십시오.</p>' : ''}
       <div class="tablewrap"><table class="list"><thead><tr><th>작업자이름</th><th>실사건수</th><th>실사평균</th><th>포장건수</th><th>포장평균</th><th>출고건수</th><th>합계</th></tr></thead><tbody>${
         rows.map(r => `<tr><td><b>${esc(r.worker)}</b> (${esc(wid(r.worker))})</td><td class="bold">${r.inbound}</td><td class="bold">${avg(r.inbound)}</td><td class="bold">${r.pack}</td><td class="bold">${avg(r.pack)}</td><td class="bold">${r.out}</td><td class="bold">${r.total}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">작업자가 없습니다</td></tr>'}</tbody></table></div>
       <p class="note">실사건수 = 입고스캔(입고 기록), 포장건수 = "포장준비중"으로 넘긴 주문, 출고건수 = "출고대기"로 넘긴 주문입니다. 평균은 기간(${span}일) 하루 평균입니다.</p>`;
@@ -721,7 +724,7 @@
     id: 'stat/workerlog', menu: '통계관리', sub: '작업자로그', order: 4,
     render(p) {
       const N = PW.norm, size = sizeOf(p), list = logRows(p), pg = ADM.paginate(list, p.page, size);
-      return `<div class="search">${sPage(p)}${sf('트래킹번호', sIn('trk', p.trk))}${sf('운송장번호', sIn('kr', p.kr))}${sf('주문번호', sIn('oid', p.oid))}${sf('회원이름', sIn('mem', p.mem))}${sf('수취인이름', sIn('rcv', p.rcv))}${sf('사서함번호', sIn('box', p.box))}${sf('작업자이름', sIn('worker', p.worker))}${sf('작업자아이디', sIn('wid', p.wid))}${sf('포장일자', sDate('from', p.from) + ' ~ ' + sDate('to', p.to))}<button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>
+      return `<div class="search">${sPage(p)}${sf('트래킹번호', sIn('trk', p.trk))}${sf('운송장번호', sIn('kr', p.kr))}${sf('주문번호', sIn('oid', p.oid))}${sf('회원이름', sIn('mem', p.mem))}${sf('수취인이름', sIn('rcv', p.rcv))}${sf('사서함번호', sIn('box', p.box))}${sf('작업자이름', sIn('worker', p.worker))}${sf('작업자아이디', sIn('wid', p.wid))}<button class="btn fill js-search">검색</button>${sRange('포장일자', 'from', p.from, 'to', p.to)}<button class="btn green" data-act="xls">엑셀 내려받기</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>주문번호</th><th>회원이름/사서함</th><th>수취인이름</th><th>운송장번호</th><th>포장일시</th><th>작업자이름</th><th>출고일자</th><th>-</th></tr></thead><tbody>${
         pg.rows.map((r, i) => `<tr><td>${rowNo(i, list.length, pg.page, size)}</td><td class="bold"><a href="#/order/view?id=${encodeURIComponent(r.orderId)}">${esc(r.orderId)}</a></td><td><b class="blue">${esc(r.memberName)} (${esc(r.box)})</b></td><td>${esc(r.receiver)}</td><td class="bold blue mono">${esc(r.krTracking)}</td><td class="muted">${esc(r.packedAt)}</td><td><b>${esc(r.worker)}</b> (${esc(wid(r.worker))})</td><td class="muted">${esc((r.shippedAt || '').slice(0, 10))}</td><td></td></tr>`).join('') || '<tr><td colspan="9" class="empty">기록이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
     },

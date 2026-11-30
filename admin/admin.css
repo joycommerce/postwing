@@ -21,7 +21,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top__brand{font-size:15px;font-weight:700;padding-right:14px;border-right:1px solid rgba(255,255,255,.18);line-height:38px}
 .top__nav{background:none;border:0;color:#fff;font-size:17px;cursor:pointer;padding:0 6px}
 .top__who b{color:#FFD24A}
-.top__counts{display:flex;gap:22px;overflow:hidden}
+.top__counts{display:flex;gap:18px;overflow:hidden;min-width:0}
+.top__counts a{white-space:nowrap;flex:none}
 .top__counts b{color:#FFD24A}
 .top__right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .top__m{border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 8px;margin-left:8px}
@@ -140,3 +141,8 @@ table.form input[type=text],table.form input[type=number],table.form select{heig
 
 .fresh{position:sticky;top:0;z-index:50;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid #F0C98A;padding:6px 20px;font-weight:600;display:flex;gap:10px;align-items:center}
 .modal__stale{background:var(--bad-bg);color:var(--bad);border:1px solid #F3B8BF;padding:8px 12px;margin-bottom:10px;font-weight:700}
+
+/* 목록 표에서 단추가 든 칸은 아름처럼 왼쪽부터 놓는다 */
+table.list > tbody > tr > td:has(> .btn):not(:has(> br)),table.list > tr > td:has(> .btn):not(:has(> br)){text-align:left}
+/* 검색 줄 안의 라디오·체크 칸은 글자 칸 크기를 따르지 않는다 */
+.search input[type=radio],.search input[type=checkbox]{width:auto;height:auto;min-width:0}

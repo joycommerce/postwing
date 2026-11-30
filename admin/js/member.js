@@ -394,7 +394,7 @@
       const all = PW.db.bankIn.map((b, i) => Object.assign({ no: i + 1 }, b));
       const rows = all.filter(b => inR(b.at, q) && (!p.state || b.state === p.state) && (!p.done || (p.done === 'Y') === (b.state === '2')) && has(b.account, p.account) && has(b.depositor, p.depositor) && (!p.amount || String(b.amount) === String(p.amount).replace(/,/g, ''))).sort((a, b) => b.at.localeCompare(a.at));
       const pg = pager(rows, p, 10);
-      const btns = (b, by) => b.state === '2' ? '' : `<br><button class="btn" data-find="${b.id}" data-by="${by}" data-kind="pay">결제</button> <button class="btn green" data-find="${b.id}" data-by="${by}" data-kind="dep">예치금</button>`;
+      const btns = (b, by) => b.state === '2' ? '' : `<br><button class="btn" data-find="${b.id}" data-by="${by}" data-kind="pay">결제</button><br><button class="btn green mem-stack" data-find="${b.id}" data-by="${by}" data-kind="dep">예치금</button>`;
       const body = pg.rows.map(b => { const [d, t] = b.at.split(' '), sp = b.account.indexOf(' ');
         return `<tr class="${p.sel === b.id ? 'mem-hl' : ''}"><td>${b.no}</td><td>${esc(d)}<br>${esc(t || '')}</td><td>${esc(sp > 0 ? b.account.slice(0, sp) : b.account)}<br>${esc(sp > 0 ? b.account.slice(sp + 1) : '')}</td>
           <td>${esc(b.depositor)}${btns(b, 'name')}</td><td><b>${num(b.amount)} 원</b>${btns(b, 'amount')}</td>

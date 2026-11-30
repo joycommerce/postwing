@@ -26,11 +26,41 @@
     return { rows: rows.slice((page - 1) * size, page * size), page, pages, total,
       html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">total count ${total} / page ${page} / total ${pages}</span></div>` };
   };
-  /* 엑셀로 내려받기(쉼표 파일, 엑셀에서 바로 열림). rows = [[칸,…],…] 첫 줄이 머리글 */
+  /* 엑셀(xlsx) 파일 만들기 — 외부 부품 없이 zip(무압축) 안에 시트 xml 을 넣는다. rows = [[칸,…],…] 첫 줄이 머리글. 숫자는 숫자 칸으로 */
+  ADM.xlsx = function (rows) {
+    const te = new TextEncoder(), col = i => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+    const x = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const cell = (v, ci, ri) => { const r = col(ci) + (ri + 1); if (v == null || v === '') return ''; return typeof v === 'number' && isFinite(v) ? `<c r="${r}"><v>${v}</v></c>` : `<c r="${r}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`; };
+    const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/', RT = NS + 'officeDocument/2006/relationships';
+    const sheet = H + `<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetData>` + rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('') + '</sheetData></worksheet>';
+    const files = [
+      ['[Content_Types].xml', H + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+      ['_rels/.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', H + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${RT}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+      ['xl/worksheets/sheet1.xml', sheet]];
+    const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+    const crc = d => { let c = 0xFFFFFFFF; for (const b of d) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const parts = [], cen = []; let pos = 0;
+    files.forEach(([name, text]) => {
+      const nb = te.encode(name), d = te.encode(text), c = crc(d), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, d);
+      const g = new DataView(new ArrayBuffer(46));
+      g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint16(8, 0x0800, true); g.setUint32(16, c, true); g.setUint32(20, d.length, true); g.setUint32(24, d.length, true); g.setUint16(28, nb.length, true); g.setUint32(42, pos, true);
+      cen.push(new Uint8Array(g.buffer), nb); pos += 30 + nb.length + d.length;
+    });
+    const csz = cen.reduce((a, y) => a + y.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csz, true); end.setUint32(16, pos, true);
+    return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  };
+  /* 엑셀로 내려받기(아름과 같이 엑셀 파일 .xlsx). rows = [[칸,…],…] 첫 줄이 머리글. 이름이 .csv 로 와도 .xlsx 로 바꿔 내려준다 */
   ADM.download = function (name, rows) {
-    const csv = '﻿' + rows.map(r => r.map(c => { c = String(c ?? ''); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    ADM.lastDownload = { name, rows };
+    name = String(name || '내려받기').replace(/\.(csv|xls)$/i, '') ; if (!/\.xlsx$/i.test(name)) name += '.xlsx';
+    rows = (rows || []).map(r => (r || []).map(c => (c == null ? '' : typeof c === 'number' ? c : String(c))));
+    const blob = ADM.xlsx(rows), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    ADM.lastDownload = { name, rows, blob };
   };
   /* 엑셀에서 복사해 붙인 글 → [[칸,…],…] */
   ADM.parsePaste = text => String(text || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(r => r.some(Boolean));
@@ -41,6 +71,7 @@
     opt = opt || {};
     const el = document.createElement('div'); el.className = 'modal';
     el.innerHTML = `<div class="modal__bg"></div><div class="modal__box" style="width:${opt.width || 900}px" role="dialog" aria-modal="true"><div class="modal__head"><h3>${esc(title)}</h3><button class="modal__x" aria-label="닫기">×</button></div><div class="modal__body">${html}</div></div>`;
+    if (opt.live) el.dataset.live = '1';
     document.body.appendChild(el); stack.push({ el, opt });
     const close = () => ADM.closeModal(el);
     $('.modal__x', el).onclick = close; $('.modal__bg', el).onclick = close;
@@ -105,7 +136,9 @@
   ADM.topCounts = [];  // [{label, count:()=>n, href, unit}] — 화면 파일이 넣음(1:1문의, 주문문의, 무통장결제, SMS 잔여 포인트)
   ADM.topbar = function () {
     $('#who').innerHTML = `<b>${esc(ADM.ME)}</b> 관리자님 접속중`;
-    $('#topcounts').innerHTML = ADM.topCounts.map(c => { let n = 0; try { n = c.count(); } catch (e) { n = 0; } return `<a href="${c.href}">${esc(c.label)} : <b>${ADM.num(n)}</b> ${esc(c.unit || '개')}</a>`; }).join('');
+    const AR = ['1:1문의 문의중', '주문문의 문의중', '무통장결제', 'SMS 잔여 포인트'], rank = c => { const i = AR.indexOf(c.label); return i < 0 ? AR.length : i; };
+    $('#topcounts').innerHTML = ADM.topCounts.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]).map(c => { let n = 0; try { n = c.count(); } catch (e) { n = 0; } if (rank(c) >= AR.length && !(+n > 0)) return '';   // 우리가 더한 칸은 0 이면 싣지 않음(아름 4칸은 늘 보임)
+      return `<a href="${c.href}" class="${rank(c) < AR.length ? '' : 'top__ours'}">${esc(c.label)} : <b>${ADM.num(+n || 0)}</b> ${esc(c.unit || '개')}</a>`; }).join('');
   };
 
   ADM.start = function () {
@@ -119,7 +152,7 @@
       if (ADM._quiet) return;
       if (PW.changeSource !== 'remote') return ADM.refresh();
       stack.forEach(s => {
-        if (s.el.querySelector('.modal__stale')) return;
+        if (s.opt.live || s.el.dataset.live === '1' || s.el.querySelector('[data-live]') || s.el.querySelector('.modal__stale')) return;   // {live:true} 팝업은 잠그지 않음
         const body = s.el.querySelector('.modal__body'), n = document.createElement('div');
         n.className = 'modal__stale'; n.textContent = '다른 화면에서 자료가 바뀌었습니다. 이 창을 닫고 다시 열어 주십시오.';
         body.insertBefore(n, body.firstChild);
