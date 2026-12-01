@@ -736,3 +736,5 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 .hero__badges{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .hero__badges[hidden]{display:none}
 .hero__badges span{background:#fff;color:var(--ink);font-weight:800;font-size:15px;padding:8px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+/* 첫 배너 사진 위 AI 겹그림(사진과 함께 다가오고 같은 자리에 붙는다) */
+.hero__bg i .hero__fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
