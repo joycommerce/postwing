@@ -728,3 +728,8 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .home .top.is-clear .mark-box{fill:transparent;stroke:#fff}
 }
 
+/* 첫 화면 설명: 줄바꿈을 그대로, 아래에 한 줄 수치 */
+.hero .hero__lead{white-space:pre-line}
+.home .hero .hero__lead{max-width:36em}
+.hero__stat{margin:18px 0 0;display:inline-block;align-self:flex-start;padding:8px 16px;border-radius:10px;background:color-mix(in srgb,#fff 12%,transparent);border:1px solid color-mix(in srgb,#fff 24%,transparent);color:#fff;font-weight:700;font-size:16px;backdrop-filter:blur(6px)}
+.hero__stat[hidden]{display:none}

@@ -189,7 +189,8 @@ document.querySelectorAll('.nav__item').forEach(it => {
         const f = PW.db.members.filter(x => x.loginId === id || x.id === id)[0];
         if (f && f.approved === false) return fail('승인되지 않은 계정입니다. 승인 뒤 다시 로그인해 주십시오.');
         if (f && f.left) return fail('탈퇴를 신청한 계정입니다. 고객센터로 문의해 주십시오.');
-        if (!PW.login(id)) return fail('아이디 또는 비밀번호가 틀립니다.');
+        if (f && PW.checkPassword && !PW.checkPassword(f.id, $('mbPw').value)) { $('mbPw').value = ''; return fail('아이디 또는 비번이 틀립니다.'); }
+        if (!PW.login(id, $('mbPw').value)) return fail('아이디 또는 비번이 틀립니다.');
         all(); ndPop();
       });
       return;
@@ -220,7 +221,8 @@ document.querySelectorAll('.nav__item').forEach(it => {
     if (!bg || !nav || !ti || !le) return;
     /* [사진, 머리 꼬리표, 제목 줄들(앞에 * 가 붙은 줄은 강조색), 설명] */
     const SL = [
-      ['img/port-ship.jpg', '물류에 날개를 달다 · AI 스마트물류 시스템', ['상품이 도착하기 전에,', '*통관 준비는 이미', '*끝났습니다'], '중국 창고 입고부터 통관, 쿠팡·네이버 물류센터 입고까지 한 회사가 한 시스템으로 처리합니다.'],
+      ['img/port-ship.jpg', '물류에 날개를 달다', ['AI 스마트물류 시스템', '*통관 준비까지 미리 끝냅니다'], '상품이 도착하기 전에 통관 준비는 이미 끝났습니다.
+중국 창고 입고부터 B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%'],
       ['img/buy-card.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
       ['img/port-aerial.jpg', '보세창고 직출고', ['통관이 끝나는 순간,', '화물은 *물류센터로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.']
     ];
@@ -238,6 +240,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
       if (tag) tag.textContent = SL[cur][1];
       ti.innerHTML = SL[cur][2].map(line).join(' ');
       le.textContent = SL[cur][3];
+      /* 설명 아래 한 줄 수치(있는 장에서만) */
+      let stEl = $('heroStat'); if (!stEl) { stEl = document.createElement('p'); stEl.id = 'heroStat'; stEl.className = 'hero__stat'; le.after(stEl); }
+      stEl.textContent = SL[cur][5] || ''; stEl.hidden = !SL[cur][5];
       /* 글이 줄마다 차례로 올라오게 다시 틀고, 켜진 점은 넘어갈 때까지 차오른다 */
       const cp = ti.parentNode; cp.classList.remove('is-swap'); void cp.offsetWidth; cp.classList.add('is-swap');
       ti.querySelectorAll('span').forEach((sp, i) => sp.style.setProperty('--d', (0.12 + i * 0.12) + 's'));

@@ -10,14 +10,17 @@
   function show(o) {
     var s = stage(o);
     $('#res').innerHTML = '<section class="panel"><h2 class="panel__title">운송장번호 ' + esc(o.krTracking) + '</h2>' +
-      '<dl class="dl"><dt>주문번호</dt><dd><a href="order.html?id=' + encodeURIComponent(o.id) + '">' + esc(o.id) + '</a></dd><dt>택배사</dt><dd>' + esc(o.krCarrier || '') + '</dd><dt>출고일</dt><dd>' + esc(o.shippedAt || '') + '</dd></dl>' +
+      '<dl class="dl"><dt>신청구분</dt><dd>' + esc(PW.orderKind ? PW.orderKind(o) : '배송대행') + '</dd><dt>주문번호</dt><dd><a href="order.html?id=' + encodeURIComponent(o.id) + '">' + esc(o.id) + '</a></dd>' +
+      '<dt>운송방식</dt><dd>' + esc((PW.METHODS[o.methodId] || {}).name || '') + '</dd><dt>수량</dt><dd>' + o.items.reduce(function (s, i) { return s + (+i.qty || 0); }, 0) + '개</dd>' +
+      '<dt>금액</dt><dd>¥' + (Math.round(o.items.reduce(function (s, i) { return s + (+i.qty || 0) * (+i.price || 0); }, 0) * 100) / 100).toFixed(2) + '</dd>' +
+      '<dt>택배사</dt><dd>' + esc(PW.krCarrierName ? PW.krCarrierName(o.krCarrier) : o.krCarrier || '') + '</dd><dt>출고일</dt><dd>' + esc(o.shippedAt || '') + '</dd></dl>' +
       '<div class="st">' + STEPS.map(function (t, i) { return '<div class="' + (i <= s ? 'on' : '') + '">' + t + '</div>'; }).join('') + '</div>' +
       '<p style="margin:0;font-size:13.5px">' + (s === 3 ? '통관이 끝나 국내 택배로 배송 중입니다.' : '통관 접수 중입니다. 추가 비용이 있으면 결제 관리에서 결제해 주십시오.') + '</p></section>';
   }
   $('#f').addEventListener('submit', function (e) {
     e.preventDefault();
     var v = $('#no').value.replace(/[\s-]/g, '');
-    if (!v) { $('#res').innerHTML = '<p class="empty">검색된 운송장번호가 없습니다.</p>'; return; }
+    if (!v) { $('#res').innerHTML = '<p class="empty">운송장번호를 입력하십시오.</p>'; $('#no').focus(); return; }
     var o = mine().filter(function (x) { return String(x.krTracking).replace(/[\s-]/g, '') === v; })[0];
     if (!o) { $('#res').innerHTML = '<p class="empty">검색된 운송장번호가 없습니다.</p>'; return; }
     show(o);
@@ -34,4 +37,7 @@
     var o = PW.order(a.dataset.o); $('#no').value = o.krTracking; show(o); window.scrollTo(0, 0);
   });
   PW.on(render); render();
+  /* 주문 목록의 [통관조회] 는 customs.html?q=운송장번호 로 온다: 칸을 채우고 바로 조회 */
+  var q0 = (UI.qs('q') || '').trim();
+  if (q0) { $('#no').value = q0; var o0 = mine().filter(function (x) { return String(x.krTracking).replace(/[\s-]/g, '') === q0.replace(/[\s-]/g, ''); })[0]; if (o0) show(o0); else $('#res').innerHTML = '<p class="empty">검색된 운송장번호가 없습니다.</p>'; }
 })();

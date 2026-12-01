@@ -34,7 +34,7 @@
       : list.map(function (n) {
           return '<div class="nt' + (n.read ? '' : ' nt--new') + (isOld(n) ? ' nt--old' : '') + '"><span class="nt__dot" aria-hidden="true"></span>' +
             '<div><div class="nt__text">' + UI.esc(fill(n)) + '</div><div class="nt__meta"><span>' + UI.esc(n.at) + '</span>' +
-            (n.tpl ? '<span class="chip">' + UI.esc(PW.STATUS(n.tpl)) + '</span>' : '') + '</div></div>' +
+            (n.tpl ? '<span class="chip">' + UI.esc(UI.stName(n.tpl)) + '</span>' : '') + '</div></div>' +
             '<div class="nt__go">' + (n.orderId ? '<a class="btn btn--line btn--xs" href="order.html?id=' + encodeURIComponent(n.orderId) + '" data-read="' + UI.esc(n.id) + '">주문 ' + UI.esc(n.orderId) + '</a>' : '') + '</div></div>';
         }).join('');
   }
