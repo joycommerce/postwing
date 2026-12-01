@@ -20,7 +20,7 @@
     if (!cs.length) { $('#calc').innerHTML = '<div class="empty"><b>지금 이용할 수 있는 센터가 없습니다</b></div>'; $('#table').hidden = true; state.none = true; return; }
     state.centerId = cs[0].id;
     $('#calc-center').innerHTML = cs.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-    $('#calc-center').addEventListener('change', function () { state.centerId = this.value; renderMethods(); renderRateTable(); recalc(); });
+    $('#calc-center').addEventListener('change', function () { state.centerId = this.value; renderMethods(); state.rt = state.centerId + '|' + state.methodId; renderTabs(); renderRateTable(); recalc(); });
     if (cs.length < 2) $('#center-wrap').hidden = true;
     renderMethods();
   }
@@ -30,7 +30,7 @@
     $('#calc-method').innerHTML = ms.map(function (m) {
       return '<label><input type="radio" name="method" value="' + m + '"' + (m === state.methodId ? ' checked' : '') + '><span>' + esc(methodName(m)) + '</span></label>';
     }).join('');
-    $$m().forEach(function (r) { r.addEventListener('change', function () { state.methodId = r.value; state.tab = r.value; renderTabs(); renderRateTable(); recalc(); }); });
+    $$m().forEach(function (r) { r.addEventListener('change', function () { state.methodId = r.value; state.tab = r.value; state.rt = state.centerId + '|' + r.value; renderTabs(); renderRateTable(); recalc(); }); });
     state.tab = state.methodId;
     renderMethodHelp();
   }
@@ -111,48 +111,61 @@
     $('#calc-note').textContent = note;
   }
 
-  /* ---------- 요율표 ---------- */
+  /* ---------- 요율표: 센터·운송방식 탭 + 무게 줄 × 회원 등급 칸 ---------- */
+  function combos() { var l = []; activeCenters().forEach(function (c) { (c.methods || []).forEach(function (m) { l.push({ c: c, m: m, key: c.id + '|' + m }); }); }); return l; }
+  function curCombo() { var l = combos(), k = state.rt || (state.centerId + '|' + state.tab); return l.filter(function (x) { return x.key === k; })[0] || l[0]; }
+  function gradesOn() { return S().grades.filter(function (g) { return g.use !== false && g.use !== 'N'; }); }
   function renderTabs() {
-    var ms = center().methods;
-    $('#rt-tabs').innerHTML = ms.map(function (m) {
-      return '<button type="button" role="tab" data-m="' + m + '" aria-selected="' + (m === state.tab) + '">' + esc(methodName(m)) + '</button>';
+    var cur = curCombo(), one = activeCenters().length < 2;
+    $('#rt-tabs').innerHTML = combos().map(function (x) {
+      return '<button type="button" role="tab" data-k="' + esc(x.key) + '" aria-selected="' + (cur && x.key === cur.key) + '">' + esc(one ? methodName(x.m) : x.c.name.replace(/\s*센터$/, '') + ' (' + methodName(x.m) + ')') + '</button>';
     }).join('');
-    UI.$$('#rt-tabs button').forEach(function (b) { b.addEventListener('click', function () { state.tab = b.dataset.m; renderTabs(); renderRateTable(); }); });
+    UI.$$('#rt-tabs button').forEach(function (b) { b.addEventListener('click', function () { state.rt = b.dataset.k; renderTabs(); renderRateTable(); }); });
   }
   function points(m, rate) {
     var p = [], x;
     var max = +rate.max || (m === 'LCL' ? 3 : 30);          // 관리자가 정한 요율표 끝(종료 무게)
     if (m === 'LCL') { [0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.5, 2, 3, 5, 10].forEach(function (v) { p.push(v); }); }
     else {
-      for (x = rate.min; x <= 5 + 1e-9; x += rate.step) p.push(Math.round(x * 100) / 100);
-      for (x = 6; x <= 10; x += 1) p.push(x);
-      [15, 20, 25, 30].forEach(function (v) { p.push(v); });
+      for (x = rate.min; x <= 10 + 1e-9; x += rate.step) p.push(Math.round(x * 100) / 100);
+      for (x = 11; x <= 30; x += 1) p.push(x);
     }
     return p.filter(function (v) { return v <= max + 1e-9; });
   }
   function renderRateTable() {
-    var m = state.tab, rate = PW.rate(state.centerId, m), unit = unitName(m);
-    $('#rt-center').textContent = center().name + ' 출발';
+    var cb = curCombo(); if (!cb) return;
+    var m = cb.m, cid = cb.c.id, unit = unitName(m), gs = gradesOn(), me = PW.me();
+    var rate = PW.rate(cid, m, me ? me.grade : (gs[0] || {}).no) || PW.rate(cid, m);
+    $('#rt-center').textContent = cb.c.name + ' 출발 · ' + methodName(m);
     if (!rate) { $('#rt-grid').innerHTML = '<div class="empty"><b>이 운송방식의 요율이 아직 없습니다</b>다른 운송방식을 골라 주십시오.</div>'; $('#rt-rule').innerHTML = ''; return; }
-    var rules = [
-      '배송비 = 기본요금 ' + UI.won(rate.base) + ' + ' + UI.won(rate.per) + ' × 적용 ' + (m === 'LCL' ? '부피' : '무게') + '(' + unit + ')',
-      '최소 ' + fmt(rate.min) + unit + ', ' + fmt(rate.step) + unit + ' 단위로 올려 계산합니다.'
-    ];
+    var rules = ['최소 ' + fmt(rate.min) + unit + ', ' + fmt(rate.step) + unit + ' 단위로 올려 계산합니다.'];
     if (m === 'AIR') rules.push('실제 무게와 부피무게(가로 × 세로 × 높이 cm ÷ ' + PW.VOL_DIVISOR.toLocaleString('ko-KR') + ') 중 큰 쪽을 적용합니다.');
     if (m === 'SEA') rules.push('해운은 실제 무게를 기준으로 합니다.');
     if (m === 'LCL') rules.push('박스의 가로 × 세로 × 높이(cm) ÷ 1,000,000 으로 구한 CBM 을 기준으로 합니다.');
     $('#rt-rule').innerHTML = rules.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
-    $('#rt-grid').innerHTML = points(m, rate).map(function (v) {
+    var fee = function (v, g) {
       var box = m === 'LCL' ? { w: 0, l: v * 1000000, wd: 1, h: 1 } : { w: v, l: 0, wd: 0, h: 0 };
-      var r = PW.calcFee({ centerId: state.centerId, methodId: m, boxes: [box], addons: [] });
-      return '<div class="rate-cell"><span>' + fmt(v) + unit + '</span><b>' + UI.won(r.ship) + '</b></div>';
-    }).join('');
+      if (!PW.rate(cid, m, g)) return '-';
+      return UI.won(PW.calcFee({ centerId: cid, methodId: m, boxes: [box], addons: [], grade: g }).ship);
+    };
+    var mine = function (g) { return me && String(me.grade) === String(g.no); };
+    $('#rt-grid').innerHTML = '<div class="rt-scroll"><table class="rt-tbl"><thead><tr><th>' + (m === 'LCL' ? '부피' : '무게') + '</th>' +
+      gs.map(function (g) { return '<th' + (mine(g) ? ' class="is-me"' : '') + '>' + esc(g.name) + (mine(g) ? '<small>내 등급</small>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      points(m, rate).map(function (v) {
+        return '<tr><th>' + fmt(v) + unit + '</th>' + gs.map(function (g) { return '<td' + (mine(g) ? ' class="is-me"' : '') + '>' + fee(v, g.no) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
-  /* ---------- 부가서비스·수수료 ---------- */
+  /* ---------- 부가서비스: 묶음 탭 + 서비스명 · 내용 · 요금 ---------- */
   function renderAddonTable() {
-    $('#ad-body').innerHTML = shownAddons(false).map(function (a) {
-      return '<tr><td data-th="서비스"><b>' + esc(a.name) + '</b></td><td data-th="기준">' + (a.perQty ? '개당' : '건당') + '</td><td class="num" data-th="요금">' + UI.won(a.price) + '</td></tr>';
+    var list = shownAddons(false), order = PW.ADDON_GROUPS || [], gs = [];
+    list.forEach(function (a) { var g = a.group || '기타옵션'; if (gs.indexOf(g) < 0) gs.push(g); });
+    gs.sort(function (a, b) { var x = order.indexOf(a), y = order.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+    if (gs.indexOf(state.adG) < 0) state.adG = gs[0];
+    $('#ad-tabs').innerHTML = gs.map(function (g) { return '<button type="button" role="tab" data-g="' + esc(g) + '" aria-selected="' + (g === state.adG) + '">' + esc(g) + '</button>'; }).join('');
+    UI.$$('#ad-tabs button').forEach(function (b) { b.addEventListener('click', function () { state.adG = b.dataset.g; renderAddonTable(); }); });
+    $('#ad-body').innerHTML = list.filter(function (a) { return (a.group || '기타옵션') === state.adG; }).map(function (a) {
+      return '<tr><th>' + esc(a.name) + '</th><td class="ad-desc">' + esc(a.desc || '') + '</td><td class="ad-fee">' + (+a.price ? UI.won(a.price) + (a.perQty ? '<small>개당</small>' : '') : '무료') + '</td></tr>';
     }).join('');
   }
   function renderGrades() {

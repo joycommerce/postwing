@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12012348">
-<link rel="stylesheet" href="app.css?v=12012348">
+<link rel="stylesheet" href="styles.css?v=12012351">
+<link rel="stylesheet" href="app.css?v=12012351">
 <style>
   .calc-box{border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px;background:var(--bg)}
   .calc-box+.calc-box{margin-top:12px}
@@ -32,6 +32,30 @@
   .rate-cell{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--white);font-variant-numeric:tabular-nums}
   .rate-cell span{color:var(--mute);font-weight:600}
   .rate-cell b{font-weight:800}
+  /* 운임표 · 부가서비스 표: 큰 탭 + 어두운 머리 줄 + 줄무늬 */
+  body[data-page] .rt-tabs{gap:0;margin-bottom:0;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-bottom:0;overflow-x:auto}
+  body[data-page] .rt-tabs button{flex:1 0 auto;min-width:120px;padding:14px 16px;font-size:15.5px;border:0;border-left:1px solid color-mix(in srgb,var(--ink) 14%,#fff);background:#fff;color:var(--mute)}
+  body[data-page] .rt-tabs button:first-child{border-left:0}
+  body[data-page] .rt-tabs button[aria-selected="true"]{background:var(--accent);color:#fff}
+  .rt-scroll{max-height:640px;overflow:auto;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}
+  .rt-scroll--free{max-height:none}
+  .rt-tbl{width:100%;border-collapse:collapse;font-size:15.5px;font-variant-numeric:tabular-nums}
+  .rt-tbl thead th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:700;padding:13px 12px;text-align:center;white-space:nowrap}
+  .rt-tbl thead th small{display:block;font-size:11.5px;font-weight:600;opacity:.8}
+  .rt-tbl thead th.is-me{background:var(--accent)}
+  .rt-tbl tbody th{background:color-mix(in srgb,var(--ink) 4%,#fff);font-weight:700;text-align:center;padding:12px;white-space:nowrap;width:22%}
+  .rt-tbl td{padding:12px;text-align:center;border-top:1px solid color-mix(in srgb,var(--ink) 9%,#fff)}
+  .rt-tbl tbody th{border-top:1px solid color-mix(in srgb,var(--ink) 9%,#fff)}
+  .rt-tbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--ink) 2%,#fff)}
+  .rt-tbl tbody tr:hover td,.rt-tbl tbody tr:hover th{background:var(--tint)}
+  .rt-tbl td.is-me{font-weight:800;color:var(--accent)}
+  .ad-tbl tbody th{width:22%;white-space:normal}
+  .ad-tbl .ad-desc{text-align:left;white-space:pre-line;color:var(--mute);font-size:14.5px;line-height:1.7}
+  .ad-tbl .ad-fee{width:16%;font-weight:800;white-space:nowrap}
+  .ad-tbl .ad-fee small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+  #rt-rule{margin-top:14px}
+  #rt-grid{display:block}
+  @media (max-width:640px){.rt-tbl{font-size:14px}.rt-tbl td,.rt-tbl tbody th{padding:10px 6px}.ad-tbl tbody th{width:30%}.ad-tbl .ad-fee{width:22%}}
   .rate-rule{margin:0 0 16px;padding-left:18px;color:var(--mute);font-size:14.5px;line-height:1.7}
   .zero{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
   .zero__num{font-size:48px;font-weight:800;letter-spacing:-.04em;line-height:1}
@@ -83,8 +107,8 @@
 
   <!-- 요율표 -->
   <section id="table" class="panel" aria-labelledby="rt-h">
-    <h2 class="panel__title" id="rt-h">운송방식별 요율표 <small id="rt-center"></small></h2>
-    <div class="tabs" role="tablist" id="rt-tabs" aria-label="운송방식"></div>
+    <h2 class="panel__title" id="rt-h">국제 운임표 <small id="rt-center"></small></h2>
+    <div class="tabs rt-tabs" role="tablist" id="rt-tabs" aria-label="센터와 운송방식"></div>
     <ul class="rate-rule" id="rt-rule"></ul>
     <div class="rate-grid" id="rt-grid"></div>
   </section>
@@ -92,7 +116,8 @@
   <!-- 부가서비스 -->
   <section id="addons" class="panel" aria-labelledby="ad-h">
     <h2 class="panel__title" id="ad-h">부가서비스 요금</h2>
-    <div class="table-wrap"><table class="table table--cards"><thead><tr><th>서비스</th><th>기준</th><th class="num">요금</th></tr></thead><tbody id="ad-body"></tbody></table></div>
+    <div class="tabs rt-tabs" role="tablist" id="ad-tabs" aria-label="부가서비스 묶음"></div>
+    <div class="rt-scroll rt-scroll--free"><table class="rt-tbl ad-tbl"><thead><tr><th>서비스명</th><th>내용</th><th>요금</th></tr></thead><tbody id="ad-body"></tbody></table></div>
     <p class="calc-total-note">신청서에서 고르는 서비스 외에, 박스를 여러 개로 나누면 멀티박스, 산간 지역 배송은 도서산간, 사업자 통관은 사업자 통관 요금이 붙습니다.</p>
   </section>
 
@@ -103,8 +128,8 @@
     <div class="table-wrap" style="margin-top:18px"><table class="table table--cards"><thead><tr><th>회원 등급</th><th class="num">오픈 특가 수수료</th><th class="num">특가 종료 후 기준</th></tr></thead><tbody id="grade-body"></tbody></table></div>
   </section>
 </div></main>
-<script src="../shared/store.js?v=12012348"></script>
-<script src="shell.js?v=12012348"></script>
-<script src="js/rates.js?v=12012348"></script>
+<script src="../shared/store.js?v=12012351"></script>
+<script src="shell.js?v=12012351"></script>
+<script src="js/rates.js?v=12012351"></script>
 </body>
 </html>
