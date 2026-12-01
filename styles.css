@@ -603,3 +603,10 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .net__arw{transform:rotate(90deg)}
   .voices{padding:72px 0}.voices__row{padding-left:20px;padding-right:20px}.voice{flex-basis:290px}
 }
+
+/* 첫 화면 머리 꼬리표와 강조 줄 */
+.hero__tag{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;margin:0 0 20px;padding:7px 16px;border-radius:99px;border:1px solid color-mix(in srgb,#7FD4FF 55%,transparent);background:color-mix(in srgb,#0C2357 45%,transparent);color:#9BE1FF;font-size:14px;font-weight:700;letter-spacing:.01em}
+.hero__tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#5FD6FF;box-shadow:0 0 0 4px color-mix(in srgb,#5FD6FF 25%,transparent)}
+.hero .hero__title em{font-style:normal;color:#5FD6FF}
+@media (min-width:1000px){.home .hero .hero__title{font-size:clamp(40px,4.1vw,66px);line-height:1.16}}
+@media (max-width:600px){.hero__tag{font-size:12.5px;padding:6px 12px;margin-bottom:14px}}
