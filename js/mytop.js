@@ -11,6 +11,7 @@
     'body[data-page] .my-band{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:20px}.my-band .stat{gap:2px}.my-band .stat a{display:grid;gap:2px;color:inherit;text-decoration:none}.my-band .stat b.is-grade{color:#8FE3E8}' +
     '.pop-tbl{width:100%;border-collapse:collapse;font-size:13.5px}.pop-tbl th,.pop-tbl td{border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);padding:8px 10px;text-align:left}.pop-tbl th{background:color-mix(in srgb,var(--ink) 4%,#fff);font-weight:700;white-space:nowrap}.pop-tbl td.num{text-align:right}.pop-tbl tr.is-total td,.pop-tbl tr.is-total th{font-weight:800;color:#C62828}' +
     '.pop-h{font-size:14px;font-weight:800;margin:14px 0 6px}.pop-h:first-child{margin-top:0}.pop-scroll{overflow-x:auto}.pop-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.pop-photos img{width:100%;display:block;border-radius:3px}' +
+    '.pop-cap{margin:0 0 10px;font-size:14px}.pop-shots th.pop-item{width:190px;white-space:normal;text-align:center;font-weight:500;vertical-align:top}.pop-item b,.pop-item span{display:block}.pop-item span{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}.pop-item img{width:110px;height:110px;object-fit:cover;border-radius:6px;margin:8px auto 0;display:block;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}.pop-shots .pop-photos{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.pop-shots .pop-photos img{aspect-ratio:1;object-fit:cover}.pop-none{color:var(--mute);font-size:13px}' +
     '@media (max-width:640px){.my-3{gap:8px}.my-3 a span{display:none}body[data-page] .my-band{grid-template-columns:repeat(6,minmax(0,1fr))}.my-band .stat{grid-column:span 2}.my-band .stat:nth-child(n+4){grid-column:span 3}.my-band .stat:nth-child(odd){border-left:1px solid color-mix(in srgb,#fff 16%,transparent)}.my-band .stat:nth-child(1),.my-band .stat:nth-child(4){border-left:0}.my-band .stat:nth-child(3){border-top:0}}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
@@ -88,8 +89,15 @@
 
     /* 실사보기 */
     photos: function (o) {
-      var l = MY.allPhotos(o);
-      return UI.modal('실사보기', l.length ? '<div class="pop-photos">' + l.map(function (s) { return '<img src="' + E(s) + '" alt="실사 사진">'; }).join('') + '</div>' : '<div class="empty"><b>실사 사진이 없습니다</b></div>');
+      var r = o.receiver || {}, n = 0;
+      var cell = function (l) { n += l.length; return l.length ? '<div class="pop-photos">' + l.map(function (u) { return '<a href="' + E(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="pop-none">실사 사진이 없습니다</span>'; };
+      var rows = o.items.map(function (it) {
+        var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
+        return '<tr><th class="pop-item"><b>' + E(itemName(it)) + '</b><span>' + E(it.tracking || '') + '</span><span>' + E([it.size, it.color].filter(Boolean).join(' / ')) + '</span>' + (im ? '<img src="' + E(im) + '" alt="">' : '') + '</th><td>' + cell(MY.photosOf(o, it)) + '</td></tr>';
+      }).join('');
+      if ((o.photos || []).length) rows += '<tr><th class="pop-item"><b>주문 전체</b><span>포장 · 출고 사진</span></th><td>' + cell(o.photos) + '</td></tr>';
+      return UI.modal('상품 실사촬영 목록', '<p class="pop-cap">주문번호 : <b>' + E(o.id) + '</b> · 수취인 : <b>' + E(r.nameKo || '') + '</b> · 사진 ' + n + '장</p>' +
+        '<div class="pop-scroll"><table class="pop-tbl pop-shots"><thead><tr><th>품목명 · 트래킹번호 · 사이즈/색상</th><th>실사사진</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
     },
 
     /* 묶음배송 팝업: 접수신청·입고처리중인 내 주문끼리만(공용 PW.MERGE_STATES — 아름 실측: 입고완료 뒤에는 묶음 불가). 같은 센터·운송방식·받을 곳, 비용 청구 전 */

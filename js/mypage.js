@@ -116,19 +116,24 @@
     if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html?q=' + encodeURIComponent(o.krTracking || '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
     if (o.status === 'ERR_IN' || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
-    if (MY.allPhotos(o).length) b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '">실사보기</button>');
+    if (o.status !== 'TEMP') b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>');
     if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
     return b.join('');
   }
   function moreRows(o) {
     var edit = PW.canCustomerEdit ? PW.canCustomerEdit(o) : { items: TRK_OPEN.indexOf(o.status) >= 0 };
-    return '<div class="orow__more"><table><thead><tr><th>상품번호</th><th>트래킹번호</th><th>오더번호</th><th>상품명</th><th>수량 / 단가</th><th>입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
+    return '<div class="orow__more"><table><thead><tr><th>번호</th><th>상품 이미지</th><th>상품명</th><th>트래킹번호<br>오더번호</th><th>색상<br>사이즈</th><th>단가(¥) × 수량 (합계)</th><th>입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
       var can = edit.items && it.state === 'WAIT' && o.type !== 'buy';
       var subs = (it.subTrackings || []).length ? '<br><small>Sub : ' + E(it.subTrackings.join(', ')) + '</small>' : '';
-      return '<tr><td>' + E(MY.itemNo(o, i)) + '</td>' +
-        '<td>' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs + '</td>' +
-        '<td>' + (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
-        '<td>' + E(MY.itemName(it)) + '</td><td>' + E(it.qty) + ' 개 / ' + UI.yuan(it.price) + '</td><td>' + E(PW.ITEM_STATE[it.state] || it.state) + '</td></tr>';
+      var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
+      var sum = (+it.qty || 0) * (+it.price || 0);
+      return '<tr><td>' + (i + 1) + '<br><small>' + E(MY.itemNo(o, i)) + '</small></td>' +
+        '<td class="orow__pic">' + (im ? '<a href="' + E(im) + '" target="_blank" rel="noopener noreferrer"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
+        '<td>' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
+        '<td>' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs + '<br>' +
+        (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
+        '<td>' + E(it.color || '-') + '<br>' + E(it.size || '-') + '</td>' +
+        '<td>' + MY.fix2(it.price) + ' × ' + E(it.qty) + ' (' + MY.fix2(sum) + ')</td><td><b class="orow__ist">' + E(PW.ITEM_STATE[it.state] || it.state) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   var lastRows = [];
@@ -149,7 +154,7 @@
         '<div><a class="orow__id" href="' + orderUrl(o) + '">' + E(kind(o)) + ' ' + E(o.id) + '</a>' +
         ((o.prevOrderIds || []).length ? '<div class="orow__sub">이전 주문번호 : ' + E(o.prevOrderIds.join(', ')) + '</div>' : '') +
         '<div><span class="badge">' + E(MY.centerName(o)) + '(' + E(MY.methodName(o)) + ') / ' + (o.autoPay ? '자동결제' : '수동결제') + ' / ' + E(r.nameKo || '') + ' / ' + ctmsText(o) + '<span class="orow__destm"> / ' + E(MY.DEST[dt]) + '</span></span>' + chargeBadges(o, wm) + '</div>' +
-        '<div class="orow__sub">' + MY.sumQty(o) + ' 개 / ¥' + MY.fix2(MY.sumYuan(o)) + '</div>' +
+        '<div class="orow__sub">' + MY.sumQty(o) + ' 개 / ¥' + MY.fix2(MY.sumYuan(o)) + ' <button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button></div>' +
         (o.krTracking ? '<div class="orow__sub"><a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '"><i class="ph ph-map-pin" aria-hidden="true"></i>' + E(o.krTracking) + '</a></div>' : '') + '</div>' +
         '<div class="orow__dest">' + E(MY.DEST[dt]) + (destSub ? '<small>' + E(destSub) + '</small>' : '') + '</div>' +
         '<div class="orow__state"><dl class="orow__st"><dt>등록일</dt><dd>' + E(o.created) + '</dd><dt>처리일</dt><dd>' + E(o.updated || o.created) + '</dd><dt>주문상태</dt><dd>' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</dd><dt>입고상태</dt><dd>' + E(MY.wareState(o)) + '</dd></dl>' +
