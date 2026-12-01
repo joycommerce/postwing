@@ -18,7 +18,7 @@ form.addEventListener('submit', e => {
   let firstBad = null;
   form.querySelectorAll('.err').forEach(n => n.remove());
   for (const [name, text] of Object.entries(ERR)) {
-    const input = form.elements[name];
+    const input = form.querySelector('[name="' + name + '"]');   // form.elements.item 은 브라우저 내장 함수라 칸을 직접 찾는다
     const bad = !input.value.trim() || (name === 'qty' && !/^\d+$/.test(input.value.trim()));
     input.setAttribute('aria-invalid', String(bad));
     if (bad) {
