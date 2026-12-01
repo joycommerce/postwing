@@ -111,6 +111,12 @@
   }
   function rowButtons(o) {
     var b = [], id = E(o.id), enc = encodeURIComponent(o.id);
+    /* 견적(비용 청구)이 나오기 전: 임시저장·접수신청 건은 목록에서 바로 수정·삭제 */
+    var rt = PW.canCustomerEdit ? PW.canCustomerEdit(o) : {}, billed = (o.charges || []).some(function (c) { return c.state === 'WAIT' || c.state === 'PAID'; });
+    if (rt.cancel && !billed && o.type !== 'stock' && o.type !== 'return') {
+      b.push('<a class="btn btn--xs is-edit" href="' + (o.status === 'TEMP' ? (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?id=' + enc : orderUrl(o)) + '"><i class="ph ph-pencil-simple" aria-hidden="true"></i> 수정</a>');
+      b.push('<button type="button" class="btn btn--xs is-edit" data-del="' + id + '"><i class="ph ph-trash" aria-hidden="true"></i> 삭제</button>');
+    }
     if (PW.chats(o.id).length) b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '#chat">주문문의확인</a>');
     if (PW.due(o) > 0) b.push('<a class="btn btn--xs is-pay" href="pay.html?id=' + enc + '"><i class="ph ph-credit-card" aria-hidden="true"></i> 결제하기</a>');
     if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html?q=' + encodeURIComponent(o.krTracking || '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
@@ -252,6 +258,14 @@
     else if ((x = t.closest('[data-open]'))) { openRows[x.dataset.open] = !openRows[x.dataset.open]; render(); }
     else if ((x = t.closest('[data-charge]'))) { var p = x.dataset.charge.split('|'), o = PW.order(p[0]); var c = o && o.charges.filter(function (y) { return y.id === p[1]; })[0]; if (c) MY.chargeDetail(o, c); }
     else if ((x = t.closest('[data-photos]'))) MY.photos(PW.order(x.dataset.photos));
+    else if ((x = t.closest('[data-del]'))) {
+      var od = PW.order(x.dataset.del); if (!od) return;
+      if (!window.confirm(od.id + ' 건을 삭제하시겠습니까? 삭제한 주문은 목록에서 사라집니다.')) return;
+      var rr = { ok: true };
+      if (od.status !== 'TEMP' && od.status !== 'CANCEL') rr = PW.setStatus(od.id, 'CANCEL', '회원');   // 접수신청 건은 먼저 신청취소한 뒤 지운다
+      if (rr.ok) rr = PW.deleteOrder(od.id, '회원');
+      UI.toast(rr.ok ? '주문을 삭제했습니다' : '삭제하지 못했습니다. ' + (rr.why || '')); render();
+    }
     else if ((x = t.closest('[data-bundle]'))) MY.bundle(PW.order(x.dataset.bundle));
     else onSave(e);
   });
