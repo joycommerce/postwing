@@ -289,6 +289,44 @@ document.querySelectorAll('.nav__item').forEach(it => {
   } catch (e) { console.error(e); }
 })();
 
+/* 홈 구역: 펼쳐지는 사업소개 카드 · 탭 · 센터 안내 · 후기 줄 */
+(function () {
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var row = document.getElementById('svcRow');
+  if (row) {
+    var cards = row.querySelectorAll('.svc__card');
+    var on = function (c) { cards.forEach(function (x) { x.classList.toggle('is-on', x === c); }); };
+    cards.forEach(function (c) { c.addEventListener('mouseenter', function () { on(c); }); c.addEventListener('focusin', function () { on(c); }); c.addEventListener('click', function () { on(c); }); });
+  }
+  document.querySelectorAll('[data-osx]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('[data-osx]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+      document.querySelectorAll('.osx__panel').forEach(function (p) { p.hidden = p.id !== 'osx-' + b.dataset.osx; });
+    });
+  });
+  if (typeof PW === 'undefined') return;
+  function net() {
+    var map = document.getElementById('netMap'), side = document.getElementById('netSide'); if (!map || !side) return;
+    var st = PW.db.settings || {}, cs = (st.centers || []).filter(function (c) { return c.use !== false; }), arr = (st.arrive || {}).name || '국내 보세창고';
+    var mname = function (c) { return (c.methods || []).map(function (m) { return (PW.METHODS[m] || {}).name || m; }); };
+    map.innerHTML = '<div class="net__col"><small>중국 센터</small>' + cs.map(function (c) { return '<span class="net__node">' + esc(c.name) + '</span>'; }).join('') + '</div>' +
+      '<i class="ph ph-arrow-right net__arw"></i><div class="net__col"><small>통관</small><span class="net__node net__node--hub">' + esc(arr) + '</span></div>' +
+      '<i class="ph ph-arrow-right net__arw"></i><div class="net__col"><small>받을 곳</small><span class="net__node">쿠팡 로켓그로스</span><span class="net__node">네이버 N배송</span><span class="net__node">직접 배송</span></div>';
+    side.innerHTML = '<div class="net__total"><b>' + cs.length + '</b><span>중국 센터 운영 중</span></div>' +
+      cs.map(function (c) { return '<div class="net__item"><b>' + esc(c.name) + mname(c).map(function (m) { return '<em>' + esc(m) + '</em>'; }).join('') + '</b><span>중국 · 입고 · 검수 · 포장</span></div>'; }).join('') +
+      '<div class="net__item"><b>' + esc(arr) + '<em>통관</em></b><span>국내 · 통관 · 라벨 작업 · 출고</span></div>';
+  }
+  function voices() {
+    var sec = document.getElementById('voices'), box = document.getElementById('voiceRow'); if (!sec || !box || !PW.publicPosts) return;
+    var list = []; try { list = PW.publicPosts('review', { member: PW.me() }).slice(0, 12); } catch (e) { list = []; }
+    sec.hidden = !list.length;
+    var txt = function (h) { var d = document.createElement('div'); d.innerHTML = PW.safeHtml ? PW.safeHtml(h || '') : ''; return (d.textContent || String(h || '')).trim(); };
+    box.innerHTML = list.map(function (p) { var t = txt(p.body); return '<a class="voice" href="review.html"><b>' + esc(p.title) + '</b><p>' + esc(t.length > 90 ? t.slice(0, 90) + '…' : t) + '</p><small>' + esc(p.author || '') + ' · ' + esc(String(p.created || '').slice(0, 10)) + '</small></a>'; }).join('');
+  }
+  var run = function () { try { net(); } catch (e) { console.warn(e); } try { voices(); } catch (e) { console.warn(e); } };
+  run(); if (PW.on) PW.on(run);
+})();
+
 /* 홈 다듬기: 맨 위에서는 머리 줄을 사진 위에 투명하게, 내려가면 구역이 아래에서 스르륵 나타난다 */
 (function () {
   var top = document.querySelector('.home .top');
