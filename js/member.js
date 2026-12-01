@@ -20,6 +20,7 @@
     var h = row('회원 구분', (biz ? '사업자' : '개인') + ' · ' + esc(PW.gradeName ? PW.gradeName(me.grade) : '') + ' <small>가입일 ' + esc(String(me.joined || '').slice(0, 10)) + '</small>');
     if (biz) {
       h += row('사업자등록번호', inp('bizNo', me.bizNo, 'text', 'placeholder="000-00-00000"'), 0, 1) +
+        row('상호', inp('bizName', me.bizName || '')) + row('대표자명', inp('ceo', me.ceo || '')) + row('업태', inp('bizType', me.bizType || '')) + row('종목', inp('bizItem', me.bizItem || '')) + row('담당자 휴대폰', inp('managerPhone', me.managerPhone || '', 'tel')) +
         row('영문 상호', inp('bizNameEn', me.bizNameEn || me.nameEn, 'text', 'placeholder="예: MONO LIVING CO., LTD."')) + row('담당자', inp('manager', me.manager || '')) +
         row('영문 주소', inp('bizAddrEn', me.bizAddrEn || '', 'text', 'placeholder="인보이스에 적는 영문 사업장 주소"'), 1) +
         row('사업자등록증', '<input type="file" id="bizFile" accept=".pdf,.jpg,.jpeg,.png" aria-label="사업자등록증 파일"><small id="bizFileName">' + (me.bizFile ? '올린 파일 : ' + esc(me.bizFile) : '아직 올린 파일이 없습니다') + '</small>', 1) +
@@ -59,8 +60,10 @@
     if ($('#phone').value.trim() !== me.phone) patch.phone = $('#phone').value.trim();
     if (biz) {
       patch.bizNo = $('#bizNo').value.trim(); patch.manager = $('#manager').value.trim(); patch.bizNameEn = $('#bizNameEn').value.trim(); patch.bizAddrEn = $('#bizAddrEn').value.trim(); patch.taxEmail = $('#taxEmail').value.trim();
+      ['bizName', 'ceo', 'bizType', 'bizItem', 'managerPhone'].forEach(function (k) { if ($('#' + k)) patch[k] = $('#' + k).value.trim(); });
       var f = $('#bizFile').files && $('#bizFile').files[0]; if (f) patch.bizFile = f.name;
     } else patch.pccc = $('#pccc').value.trim().toUpperCase();
+    if (!window.confirm('수정하시겠습니까?')) return;
     var r;
     if (PW.updateMember) r = PW.updateMember(me.id, patch, '회원');
     else { Object.keys(patch).forEach(function (k) { me[k] = patch[k]; }); PW.save(); r = { ok: true }; }
