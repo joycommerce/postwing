@@ -238,11 +238,19 @@ document.querySelectorAll('.nav__item').forEach(it => {
       if (tag) tag.textContent = SL[cur][1];
       ti.innerHTML = SL[cur][2].map(line).join(' ');
       le.textContent = SL[cur][3];
+      /* 글이 줄마다 차례로 올라오게 다시 틀고, 켜진 점은 넘어갈 때까지 차오른다 */
+      const cp = ti.parentNode; cp.classList.remove('is-swap'); void cp.offsetWidth; cp.classList.add('is-swap');
+      ti.querySelectorAll('span').forEach((sp, i) => sp.style.setProperty('--d', (0.12 + i * 0.12) + 's'));
     };
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const play = () => { clearInterval(t); if (!still) t = setInterval(() => { if (!box.matches(':hover') && !box.contains(document.activeElement)) go(cur + 1); }, 6000); };
+    const GAP = 5000;   // 넘어가는 간격
+    box.style.setProperty('--gap', GAP + 'ms');
+    /* 마우스를 올려도 멈추지 않는다. 로그인 칸에 글을 쓰는 중이거나 다른 탭을 보고 있을 때만 쉰다 */
+    const busy = () => document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    const play = () => { clearInterval(t); if (!still) t = setInterval(() => { if (!busy()) go(cur + 1); }, GAP); };
     nav.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.go ? cur + (+b.dataset.go) : +b.dataset.i); play(); });
-    play();
+    bg.firstChild.classList.remove('is-on'); void bg.offsetWidth;   // 첫 장도 처음부터 다가오게
+    go(0); play();
   })();
 
   /* 노데이터 알림 팝업: 로그인한 회원 앞으로 주문서 없이 들어온 물품이 있으면 띄운다.
