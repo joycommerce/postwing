@@ -474,3 +474,56 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .facts .facts__in{background:#fff;border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);max-width:1176px;padding:0}
 }
 @media (min-width:901px) and (max-width:1300px){.facts .facts__in{margin:0 32px}}
+
+/* ===== 홈 다듬기: 화면을 가득 채운 첫 화면 + 사진 위에 뜬 머리 줄 + 내려가며 나타나는 구역 ===== */
+@media (min-width:901px){
+  .home .top{margin-bottom:-73px;transition:background .3s,border-color .3s}
+  .home .top.is-clear{background:transparent;backdrop-filter:none;border-bottom-color:color-mix(in srgb,#fff 22%,transparent)}
+  .home .top.is-clear .logo__en,.home .top.is-clear .nav__top,.home .top.is-clear .link{color:#fff}
+  .home .top.is-clear .logo__en i{color:#8EC5FF}
+  .home .top.is-clear .logo__ko{color:color-mix(in srgb,#fff 70%,transparent)}
+  .home .top.is-clear .mark-box{fill:transparent;stroke:#fff}
+  .home .top.is-clear .mark-wing{fill:#8EC5FF}
+  .home .top.is-clear .mark-speed{stroke:#8EC5FF}
+  .home .top.is-clear .nav__top .ph{opacity:.8}
+
+  .home .hero{margin:0;padding:140px 0 110px;min-height:max(680px,calc(100svh - 41px));display:flex;align-items:center}
+  .home .hero > .wrap{width:100%}
+  .home .hero__bg::after{background:linear-gradient(180deg,rgba(6,12,28,.62) 0%,rgba(6,12,28,.28) 30%,rgba(6,12,28,.40) 100%),linear-gradient(90deg,rgba(6,12,28,.62) 0%,rgba(6,12,28,.18) 62%,rgba(6,12,28,.30) 100%)}
+  .home .hero .hero__in{padding:0 32px;grid-template-columns:minmax(0,1fr) 340px;gap:0 72px;align-items:center}
+  .home .hero .hero__copy{grid-row:1;align-self:center;min-height:0}
+  .home .hero .hero__title{font-size:clamp(46px,5vw,80px);line-height:1.12;letter-spacing:-.04em;text-shadow:0 2px 24px rgba(0,0,0,.25)}
+  .home .hero .hero__title span{display:block}
+  .home .hero .hero__lead{margin-top:28px;font-size:20px;max-width:30em;color:color-mix(in srgb,#fff 90%,transparent)}
+  .home .hero .hero__cta{margin-top:40px}
+  .home .hero .hero__cta .btn{padding:16px 30px}
+  .home .hero .hero__cta .btn--ghost{background:color-mix(in srgb,#fff 8%,transparent);backdrop-filter:blur(6px)}
+  .home .hero .hero__media{display:none}
+  .home .hero .mybox{grid-row:1;gap:10px}
+  .home .hero .mybox__card{border:0;border-radius:20px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.32)}
+  .home .hero .mybox__go{background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 30%,transparent);color:#fff;backdrop-filter:blur(10px);border-radius:14px;font-size:15.5px;font-weight:700}
+  .home .hero .mybox__go .ph:first-child,.home .hero .mybox__go .ph:last-child{color:#fff}
+  .home .hero .mybox__go:hover{background:color-mix(in srgb,#fff 22%,transparent);border-color:#fff}
+  /* 넘김: 화살표는 양옆 가운데, 점은 아래 가운데 */
+  .home .hero__nav{bottom:40px;gap:12px}
+  .home .hero__dot{width:9px;height:9px;box-shadow:none;background:color-mix(in srgb,#fff 45%,transparent);transition:width .3s,background .3s}
+  .home .hero__dot[aria-current]{width:30px;border-radius:9px;background:#fff}
+  .home .hero__arw{position:absolute;bottom:auto;top:calc(-50svh + 80px);width:52px;height:52px;font-size:30px;box-shadow:none;opacity:.75}
+  .home .hero__arw:hover{background:none;color:#fff;opacity:1}
+  .home .hero__arw[data-go="-1"]{left:20px}
+  .home .hero__arw[data-go="1"]{right:20px}
+  /* 특징 세 칸: 걸친 카드 대신 담백한 한 줄 */
+  .home .facts{margin-top:0;padding:0;border-bottom:1px solid var(--line)}
+  .home .facts .facts__in{background:none;border:0;border-radius:0;box-shadow:none;max-width:1240px;padding:0 32px;margin:0 auto}
+  .home .fact{padding:34px 24px}
+  .home .quick{padding-top:56px}
+}
+@media (min-width:901px) and (max-width:1500px){.home .hero__arw{display:none}}
+@media (min-width:1700px){
+  .home .wrap,.home .facts .facts__in{max-width:1480px}
+}
+/* 내려가며 나타나기 (움직임을 줄이도록 설정한 사람에게는 쓰지 않는다) */
+@media (prefers-reduced-motion:no-preference){
+  .js-rv .rv{opacity:0;transform:translateY(34px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--rv-d,0ms)}
+  .js-rv .rv.is-in{opacity:1;transform:none}
+}
