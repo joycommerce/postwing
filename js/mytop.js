@@ -13,7 +13,20 @@
     '.pop-h{font-size:14px;font-weight:800;margin:14px 0 6px}.pop-h:first-child{margin-top:0}.pop-scroll{overflow-x:auto}.pop-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.pop-photos img{width:100%;display:block;border-radius:3px}' +
     '.pop-cap{margin:0 0 10px;font-size:14px}.pop-shots th.pop-item{width:190px;white-space:normal;text-align:center;font-weight:500;vertical-align:top}.pop-item b,.pop-item span{display:block}.pop-item span{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}.pop-item img{width:110px;height:110px;object-fit:cover;border-radius:6px;margin:8px auto 0;display:block;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}.pop-shots .pop-photos{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.pop-shots .pop-photos img{aspect-ratio:1;object-fit:cover}.pop-none{color:var(--mute);font-size:13px}' +
     '@media (max-width:640px){.my-3{gap:8px}.my-3 a span{display:none}body[data-page] .my-band{grid-template-columns:repeat(6,minmax(0,1fr))}.my-band .stat{grid-column:span 2}.my-band .stat:nth-child(n+4){grid-column:span 3}.my-band .stat:nth-child(odd){border-left:1px solid color-mix(in srgb,#fff 16%,transparent)}.my-band .stat:nth-child(1),.my-band .stat:nth-child(4){border-left:0}.my-band .stat:nth-child(3){border-top:0}}';
+  CSS += '.pw-zoom{cursor:zoom-in;display:block}.pw-zoombox{position:fixed;inset:0;z-index:9999;background:rgba(8,14,30,.86);display:grid;place-items:center;padding:24px;cursor:zoom-out}.pw-zoombox img{max-width:100%;max-height:calc(100vh - 48px);border-radius:6px;background:#fff;box-shadow:0 20px 70px rgba(0,0,0,.5)}.pw-zoombox button{position:fixed;top:14px;right:18px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#111;font-size:22px;cursor:pointer}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  /* 사진 크게 보기: a.pw-zoom 을 누르면 새 탭 대신 그 자리에서 사진만 키워 보여 준다. 바깥·닫기·Esc 로 닫는다 */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a.pw-zoom'); if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    var box = document.createElement('div'); box.className = 'pw-zoombox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '사진 크게 보기');
+    box.innerHTML = '<button type="button" aria-label="닫기">×</button><img src="' + E(a.getAttribute('href')) + '" alt="크게 본 사진">';
+    function close() { box.remove(); document.removeEventListener('keydown', key, true); }
+    function key(ev) { if (ev.key === 'Escape') { ev.stopImmediatePropagation(); close(); } }
+    box.addEventListener('click', close);
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(box); box.querySelector('button').focus();
+  }, true);
 
   function itemName(it) { return it.name || it.nameEn || '상품'; }
   function sumYuan(o) { return o.items.reduce(function (s, i) { return s + (+i.qty || 0) * (+i.price || 0); }, 0); }
@@ -90,7 +103,7 @@
     /* 실사보기 */
     photos: function (o) {
       var r = o.receiver || {}, n = 0;
-      var cell = function (l) { n += l.length; return l.length ? '<div class="pop-photos">' + l.map(function (u) { return '<a href="' + E(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="pop-none">실사 사진이 없습니다</span>'; };
+      var cell = function (l) { n += l.length; return l.length ? '<div class="pop-photos">' + l.map(function (u) { return '<a class="pw-zoom" href="' + E(u) + '"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="pop-none">실사 사진이 없습니다</span>'; };
       var rows = o.items.map(function (it) {
         var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
         return '<tr><th class="pop-item"><b>' + E(itemName(it)) + '</b><span>' + E(it.tracking || '') + '</span><span>' + E([it.size, it.color].filter(Boolean).join(' / ')) + '</span>' + (im ? '<img src="' + E(im) + '" alt="">' : '') + '</th><td>' + cell(MY.photosOf(o, it)) + '</td></tr>';

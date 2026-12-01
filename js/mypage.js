@@ -135,7 +135,7 @@
       var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
       var sum = (+it.qty || 0) * (+it.price || 0);
       return '<tr><td>' + (i + 1) + '<br><small>' + E(MY.itemNo(o, i)) + '</small></td>' +
-        '<td class="orow__pic">' + (im ? '<a href="' + E(im) + '" target="_blank" rel="noopener noreferrer"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
+        '<td class="orow__pic">' + (im ? '<a class="pw-zoom" href="' + E(im) + '"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
         '<td>' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
         '<td>' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs + '<br>' +
         (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
