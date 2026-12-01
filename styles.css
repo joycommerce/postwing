@@ -707,6 +707,7 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .hero__bg i:nth-child(3n+2){transform-origin:25% 60%}
   .hero__bg i:nth-child(3n){transform-origin:55% 75%}
   .hero__bg::before{content:"";position:absolute;inset:-20% -60%;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.10) 50%,transparent 58%);animation:heroSweep 6.5s linear infinite}
+  .hero__bg{isolation:isolate;z-index:0}
   .hero__bg::after{z-index:2}
   .hero__copy.is-swap .hero__tag,.hero__copy.is-swap .hero__lead,.hero__copy.is-swap .hero__cta{animation:heroUp .9s var(--ease) both}
   .hero__copy.is-swap .hero__lead{animation-delay:.42s!important}
