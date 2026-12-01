@@ -222,14 +222,14 @@ document.querySelectorAll('.nav__item').forEach(it => {
     /* [사진, 머리 꼬리표, 제목 줄들(앞에 * 가 붙은 줄은 강조색), 설명] */
     const SL = [
       ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냈습니다'], '중국 창고 입고부터 통관, B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%', null, 'img/hero-ai.svg'],
-      ['img/buy-card.jpg', '사업자 지원', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
-      ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', ['쿠팡 로켓그로스', '네이버 N배송']]
+      ['img/buy-card.jpg', '사업자 전폭 지원', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
+      ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', null, 'img/hero-b2b.svg']
     ];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
     let cur = 0, t = null;
     bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '"></i>').join('') +
-      SL.map((x, i) => x[7] ? '<b class="hero__fx" data-i="' + i + '"><img src="' + x[7] + '" alt=""></b>' : '').join('');
+      SL.map((x, i) => x[7] ? '<b class="hero__fx" data-i="' + i + '" style="transform-origin:' + ['70% 40%', '25% 60%', '55% 75%'][i % 3] + '"><img src="' + x[7] + '" alt=""></b>' : '').join('');
     nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
       SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
       '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
@@ -336,7 +336,8 @@ document.querySelectorAll('.nav__item').forEach(it => {
   var RINGS = [['입고율', 99.9, '정확하고 신속한 입고', 0], ['출고율', 99.8, '빠르고 정확한 출고', 0], ['배송율', 99.9, '안정적인 배송 운영', 0], ['문의 처리율', 96, '신속한 고객 응대', 0], ['반품 처리율', 99.8, '빠른 반품·교환 처리', 1], ['오배송율', 0.01, '정확한 배송 품질', 1]];
   var num = function (n) { return Number(n).toLocaleString('ko-KR'); };
   var mq = document.getElementById('marq');
-  if (mq) mq.innerHTML = MARQ.map(function (col) { var one = col.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join(''); return '<div class="marq__col">' + one + one + '</div>'; }).join('');
+  var BRAND = { '타오바오': '#FF5000', '1688': '#FF6A00', '티몰': '#E2231A', '핀둬둬': '#E02E24', '징둥': '#E1251B', '알리바바': '#FF6A00', '더우인': '#161823', '쿠팡 로켓그로스': '#C4302B', '네이버 N배송': '#03C75A', '스마트스토어': '#03C75A', '11번가': '#F43142', 'G마켓': '#2DB400', '옥션': '#E4001C', '카페24': '#1A2B6D', '자사몰': '#1677E8', '3PL 창고': '#5B4BDB', '위해 센터': '#0F7AD8', '광저우 센터': '#0F7AD8', '이우 센터': '#0F7AD8', '인천 보세창고': '#0B3C8C', '직접 배송': '#F08C00' };
+  if (mq) mq.innerHTML = MARQ.map(function (col) { var one = col.map(function (t) { return '<span style="--bc:' + (BRAND[t] || '#0F2A4A') + '">' + esc(t) + '</span>'; }).join(''); return '<div class="marq__col">' + one + one + '</div>'; }).join('');
   var pc = document.getElementById('proofCards'), pb = document.getElementById('proofBars'), cur = 0;
   function bars() {
     var st = STATS[cur], max = Math.max.apply(null, st.y);
@@ -359,15 +360,40 @@ document.querySelectorAll('.nav__item').forEach(it => {
       '<div class="ring__in"><span>' + esc(r[0]) + '</span><b>' + r[1] + '<small>%</small></b></div></div><p>' + esc(r[2]) + '</p></div>';
   }).join('');
 
+  /* 성과 원: 화면에 들어오면 숫자도 0부터 차오른다 */
+  if (wg && 'IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    var bs = wg.querySelectorAll('.ring__in b');
+    bs.forEach(function (b, i) { b.dataset.v = RINGS[i][1]; b.firstChild.nodeValue = '0'; });
+    var ro = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting; })) return; ro.disconnect();
+      var t0 = performance.now();
+      (function step(t) {
+        var k = Math.min(1, Math.max(0, (t - t0) / 1600)), e = 1 - Math.pow(1 - k, 3);
+        bs.forEach(function (b) { var v = +b.dataset.v, d = (String(v).split('.')[1] || '').length; b.firstChild.nodeValue = (v * e).toFixed(d); });
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }, { threshold: 0.3 });
+    ro.observe(wg);
+  }
   if (typeof PW === 'undefined') return;
   (function () { var t = ((PW.db.settings || {}).company || {}), tel = t.csTel || t.tel, a = document.getElementById('ctaTel'); if (a && tel) { a.textContent = '전화 상담 ' + tel; a.href = 'tel:' + String(tel).replace(/[^0-9+]/g, ''); } })();
   function net() {
     var map = document.getElementById('netMap'), side = document.getElementById('netSide'); if (!map || !side) return;
     var st = PW.db.settings || {}, cs = (st.centers || []).filter(function (c) { return c.use !== false; }), arr = (st.arrive || {}).name || '국내 보세창고';
     var mname = function (c) { return (c.methods || []).map(function (m) { return (PW.METHODS[m] || {}).name || m; }); };
-    map.innerHTML = '<div class="net__col"><small>중국 센터</small>' + cs.map(function (c) { return '<span class="net__node">' + esc(c.name) + '</span>'; }).join('') + '</div>' +
-      '<i class="ph ph-arrow-right net__arw"></i><div class="net__col"><small>통관</small><span class="net__node net__node--hub">' + esc(arr) + '</span></div>' +
-      '<i class="ph ph-arrow-right net__arw"></i><div class="net__col"><small>받을 곳</small><span class="net__node">쿠팡 로켓그로스</span><span class="net__node">네이버 N배송</span><span class="net__node">직접 배송</span></div>';
+    /* 지도 위 자리(%): 중국 동부·한국 지도 img/map-east.svg 기준 */
+    var GEO = [['위해', 64.8, 18.7], ['상해', 62.4, 44.9], ['상하이', 62.4, 44.9], ['이우', 57.4, 52.9], ['광주', 33.1, 78.6], ['광저우', 33.1, 78.6]], HUB = [81.1, 18.9];
+    var at = function (name) { var g = GEO.filter(function (x) { return String(name).indexOf(x[0]) >= 0; })[0]; return g ? [g[1], g[2]] : null; };
+    var pins = cs.map(function (c) { return { c: c, p: at(c.name) }; }).filter(function (x) { return x.p; });
+    var X = function (v) { return (v * 7.27).toFixed(1); }, Y = function (v) { return (v * 7.2).toFixed(1); };
+    var route = function (p) { var mx = (p[0] + HUB[0]) / 2 + 6, my = Math.min(p[1], HUB[1]) + (p[1] - HUB[1]) * 0.25 - 6; return 'M' + X(p[0]) + ' ' + Y(p[1]) + 'Q' + X(mx) + ' ' + Y(my) + ' ' + X(HUB[0]) + ' ' + Y(HUB[1]); };
+    map.classList.add('net__map--geo');
+    map.innerHTML = '<div class="geo"><img src="img/map-east.svg" alt="">' +
+      '<svg class="geo__fx" viewBox="0 0 727 720" aria-hidden="true">' + pins.map(function (x, i) { var d = route(x.p); return '<path class="geo__rt" d="' + d + '"/><circle r="5" class="geo__run"><animateMotion dur="' + (3 + i * 0.6) + 's" repeatCount="indefinite" path="' + d + '"/></circle>'; }).join('') + '</svg>' +
+      pins.map(function (x) { return '<span class="geo__pin" style="left:' + x.p[0] + '%;top:' + x.p[1] + '%"><i></i><b>' + esc(x.c.name) + '</b></span>'; }).join('') +
+      '<span class="geo__pin geo__pin--hub" style="left:' + HUB[0] + '%;top:' + HUB[1] + '%"><i></i><b>' + esc(arr) + '</b></span></div>' +
+      '<div class="geo__head"><small>물류 거점 지도</small><b>중국 센터에서 인천으로</b></div>' +
+      '<div class="geo__key"><p>센터 구분</p><span><i></i>중국 센터</span><span><i class="is-hub"></i>통관 · 출고</span></div>';
     side.innerHTML = '<div class="net__total"><b>' + cs.length + '</b><span>중국 센터 운영 중</span></div>' +
       cs.map(function (c) { return '<div class="net__item"><b>' + esc(c.name) + mname(c).map(function (m) { return '<em>' + esc(m) + '</em>'; }).join('') + '</b><span>중국 · 입고 · 검수 · 포장</span></div>'; }).join('') +
       '<div class="net__item"><b>' + esc(arr) + '<em>통관</em></b><span>국내 · 통관 · 라벨 작업 · 출고</span></div>';
