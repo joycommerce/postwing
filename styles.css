@@ -718,3 +718,11 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 @keyframes heroSweep{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
 @keyframes heroUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
 @keyframes heroFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* 사진 위 투명 머리 줄의 로고: 원래 로고 색(WING · 날개 = 파랑, 상자 = 흰 바탕 남색 선). POST 만 사진 위라 흰색 */
+@media (min-width:901px){
+  .home .top.is-clear .logo__en i{color:var(--accent)}
+  .home .top.is-clear .mark-wing{fill:var(--accent)}
+  .home .top.is-clear .mark-speed{stroke:var(--accent)}
+  .home .top.is-clear .mark-box{fill:#fff;stroke:var(--ink)}
+}
