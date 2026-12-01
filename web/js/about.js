@@ -17,7 +17,14 @@
     ['마이페이지', [['주문 신청 현황', 'mypage.html'], ['결제 관리', 'pay.html'], ['예치금', 'deposit.html'], ['쿠폰', 'coupon.html'], ['쪽지', 'note.html'], ['1:1 문의', 'help.html#inquiry'], ['알림함', 'inbox.html'], ['회원정보 수정', 'member.html']]],
     ['회사소개', [['이용약관', 'about.html#terms'], ['개인정보 처리방침', 'about.html#privacy'], ['사이트맵', 'about.html#sitemap']]]
   ];
+  function company() {
+    var c = (PW.db.settings || {}).company || {}, rows = [['상호', c.name], ['대표자', c.ceo], ['사업자등록번호', c.bizNo], ['주소', c.addr], ['전화', c.tel], ['고객센터', c.cs], ['이메일', c.email]].filter(function (r) { return r[1]; });
+    return (page('company') || '<div class="cl"><p>포스트윙은 중국에서 산 상품을 한국의 집·쿠팡 로켓그로스·네이버 N배송 물류센터까지 한 번에 보내 드리는 배송대행·구매대행 서비스입니다. 중국 창고 입고부터 검수·포장·통관·국내 배송까지 진행 상황을 주문 신청 현황에서 확인할 수 있습니다.</p></div>') +
+      (rows.length ? '<dl class="dl" style="margin-top:16px">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' : '') +
+      '<div class="actions" style="justify-content:flex-start;margin-top:16px"><a class="btn btn--sm" href="guide.html">이용안내</a><a class="btn btn--sm btn--line" href="help.html">고객센터</a></div>';
+  }
   var TABS = [
+    { id: 'company', name: '회사소개', html: company },
     { id: 'terms', name: '이용약관', html: function () { return page('terms') || DRAFT + clauses([
       ['제1조 (목적)', '이 약관은 주식회사 포스트윙(대표 김지은, 이하 "회사")이 제공하는 중국발 배송대행·구매대행 서비스의 이용 조건과 절차, 회사와 회원의 권리와 의무를 정합니다.'],
       ['제2조 (정의)', '"회원"은 이 약관에 동의하고 가입한 사람, "사서함"은 회원마다 부여하는 창고 식별 번호, "배송대행"은 회원이 산 상품을 회사 창고로 받아 한국으로 보내는 일을 말합니다.'],
@@ -45,7 +52,7 @@
   ];
   $('#tabs').innerHTML = TABS.map(function (t) { return '<a href="#' + t.id + '" role="tab" id="tab-' + t.id + '">' + t.name + '</a>'; }).join('');
   function show() {
-    var id = location.hash.replace('#', ''); if (!TABS.some(function (t) { return t.id === id; })) id = 'terms';
+    var id = location.hash.replace('#', ''); if (!TABS.some(function (t) { return t.id === id; })) id = 'company';
     var t = TABS.filter(function (x) { return x.id === id; })[0];
     TABS.forEach(function (x) { var a = $('#tab-' + x.id); a.setAttribute('aria-selected', String(x.id === id)); if (x.id === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     $('#body').innerHTML = '<section class="panel"><h2 class="panel__title">' + t.name + '</h2>' + t.html() + '</section>';

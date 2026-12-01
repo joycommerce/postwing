@@ -92,6 +92,7 @@
 
   /* ---------- 1:1 문의 ---------- */
   var INQ_CATS = ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품', '기타'];
+  var adminCats = PW.inquiryCats ? PW.inquiryCats() : []; if (adminCats.length) INQ_CATS = adminCats;   // 관리자 게시판관리 > 1:1문의 머릿글이 있으면 그것을 쓴다
   function renderInqForm() {
     var me = PW.me(), box = $('#inqForm');
     if (!me) {

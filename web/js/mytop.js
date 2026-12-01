@@ -48,7 +48,7 @@
     },
     itemNo: function (o, i) { var it = o.items[i]; return it && it.proNo ? String(it.proNo) : o.id + '-' + (i + 1); },   // 상품 고유번호(관리자 상품전체와 같은 번호), 없으면 주문번호-순번
     /* 주문 상세의 「(상품 : …)」: 스캔만 된 상품이 있으면 센터도착(아름 실측). 목록은 wareState 그대로 */
-    wareDetail: function (o) { var w = MY.wareState(o); return w === '입고예정' && PW.needRack && PW.needRack(o) ? '센터도착' : w; },
+    wareDetail: function (o) { if (PW.wareState && PW.wareState.length > 1) return PW.wareState(o, true); var w = MY.wareState(o); return w === '입고예정' && PW.needRack && PW.needRack(o) ? '센터도착' : w; },
     wareState: function (o) { return PW.wareState ? PW.wareState(o) : (PW.arrived(o) === o.items.length && o.items.length ? '입고완료' : PW.arrived(o) ? '부분입고' : '입고예정'); },
     chargeName: function (c) { return ({ SHIP: '국제 배송비용', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' })[c.type] || PW.CHARGE_TYPE[c.type] || c.type; },
     /* 입금 확인을 기다리는 무통장 신청(주문이 걸린 것) → {주문번호: 신청} */
@@ -71,7 +71,7 @@
           '<div class="stats my-band">' +
           '<div class="stat"><span>' + E(me.name) + '</span><b class="is-grade">' + E(PW.gradeName ? PW.gradeName(me.grade) : '') + '</b></div>' +
           '<div class="stat"><span>나의 사서함</span><b>' + E(me.box) + '</b></div>' +
-          '<div class="stat"><a href="deposit.html"><span>예치금(₩)</span><b>' + Math.round(me.balance || 0).toLocaleString('ko-KR') + '</b></a></div>' +
+          '<div class="stat"><a href="deposit.html"' + (+me.point ? ' title="포인트 ' + Math.round(me.point).toLocaleString('ko-KR') + 'P"' : '') + '><span>예치금(₩)' + (+me.point ? ' · 포인트 ' + Math.round(me.point).toLocaleString('ko-KR') + 'P' : '') + '</span><b>' + Math.round(me.balance || 0).toLocaleString('ko-KR') + '</b></a></div>' +
           '<div class="stat"><a href="coupon.html"><span>쿠폰</span><b>' + cp + '</b></a></div>' +
           '<div class="stat"><a href="pay.html"><span>미결제</span><b>' + w + '</b></a></div></div>';
       }

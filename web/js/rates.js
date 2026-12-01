@@ -100,7 +100,9 @@
       '<div class="sum__total"><dt>합계</dt><dd id="r-total">' + esc(UI.won(r.total)) + '</dd></div>';
 
     var ls = [];
-    if (r.applyW) ls.push('<tr><td>' + esc(methodName(q.methodId)) + ' 배송비<small>' + UI.won(rate.base) + ' + ' + UI.won(rate.per) + ' × ' + fmt(r.applyW) + unit + '</small></td><td>' + UI.won(r.ship) + '</td></tr>');
+    /* 구간 요율(rate.tiers)이면 그 무게가 속한 구간의 식을 보인다(공용 PW.rateAmount 와 같은 규칙) */
+    var tr = rate, tl = (rate.tiers || []).filter(function (t) { return r.applyW <= t.upto + 1e-9; })[0]; if (tl) tr = tl;
+    if (r.applyW) ls.push('<tr><td>' + esc(methodName(q.methodId)) + ' 배송비<small>' + (tl ? fmt(tl.upto) + unit + ' 이하 구간 · ' : '') + UI.won(+tr.base || 0) + ' + ' + UI.won(+tr.per || 0) + ' × ' + fmt(r.applyW) + unit + '</small></td><td>' + UI.won(r.ship) + '</td></tr>');
     r.lines.forEach(function (l) { ls.push('<tr><td>' + esc(l.name) + (l.qty > 1 ? '<small>' + UI.won(l.amount / l.qty) + ' × ' + l.qty + '</small>' : '') + '</td><td>' + UI.won(l.amount) + '</td></tr>'); });
     $('#lines').innerHTML = ls.length ? ls.join('') : '<tr><td>무게를 넣으면 내역이 나옵니다.</td><td></td></tr>';
 
@@ -139,6 +141,7 @@
     $('#rt-center').textContent = cb.c.name + ' 출발 · ' + methodName(m);
     if (!rate) { $('#rt-grid').innerHTML = '<div class="empty"><b>이 운송방식의 요율이 아직 없습니다</b>다른 운송방식을 골라 주십시오.</div>'; $('#rt-rule').innerHTML = ''; return; }
     var rules = ['최소 ' + fmt(rate.min) + unit + ', ' + fmt(rate.step) + unit + ' 단위로 올려 계산합니다.'];
+    if ((rate.tiers || []).length) rules.push('무게 구간마다 요율이 다릅니다 (' + rate.tiers.map(function (t) { return fmt(t.upto) + unit + ' 이하'; }).join(' · ') + ' · 그 위). 아래 표의 금액이 그대로 청구됩니다.');
     if (m === 'AIR') rules.push('실제 무게와 부피무게(가로 × 세로 × 높이 cm ÷ ' + PW.VOL_DIVISOR.toLocaleString('ko-KR') + ') 중 큰 쪽을 적용합니다.');
     if (m === 'SEA') rules.push('해운은 실제 무게를 기준으로 합니다.');
     if (m === 'LCL') rules.push('박스의 가로 × 세로 × 높이(cm) ÷ 1,000,000 으로 구한 CBM 을 기준으로 합니다.');

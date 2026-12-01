@@ -170,7 +170,7 @@
           return old ? Object.assign({}, old, n) : n;
         });
         var anyIn = its.some(function (i) { return i.state !== 'WAIT'; });
-        PW.updateOrder(editId, { items: its, centerId: anyIn ? o.centerId : centerId, centerMemo: $('#memo').value.trim() }, '회원');
+        if (!PW.updateOrder(editId, { items: its, centerId: anyIn ? o.centerId : centerId, centerMemo: $('#memo').value.trim() }, '회원')) { UI.toast('수정하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
         UI.toast('재고 신청을 수정했습니다.');
       } else {
         var r = PW.requestStock({ memberId: me0.id, centerId: centerId, items: itemsOut(), memo: $('#memo').value.trim(), actor: '회원' });

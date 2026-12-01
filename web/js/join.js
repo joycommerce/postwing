@@ -36,6 +36,7 @@
   }
   $('#dup').addEventListener('click', function () { if (!$('#loginId').value.trim()) { UI.fieldError($('#loginId'), '아이디를 먼저 적어 주십시오.'); return; } checkId(true); });
   $('#loginId').addEventListener('input', function () { hint.textContent = ''; });
+  $('#loginId').addEventListener('blur', function () { if ($('#loginId').value.trim()) checkId(true); });   // 아름: 칸을 벗어나면 자동 중복확인
 
   function req(id, test, msg) {
     var inp = $('#' + id), v = inp.value.trim(), bad = !v ? '필수 항목입니다.' : (test && !test(v) ? msg : '');
@@ -65,12 +66,21 @@
     if (!$('#t1').checked || !$('#t2').checked) { top.textContent = '필수 약관 두 가지에 모두 동의해 주십시오.'; top.hidden = false; ok = false; }
     if (!ok) { var first = $('[aria-invalid="true"]', f); if (first) first.focus(); else top.scrollIntoView({ block: 'center' }); return; }
 
+    var dupWhy = PW.registerWhy ? PW.registerWhy({ loginId: idv, phone: $('#phone').value.trim(), email: $('#email').value.trim() }) : '';
+    if (dupWhy) { var dupEl = /휴대폰/.test(dupWhy) ? $('#phone') : /이메일/.test(dupWhy) ? $('#email') : $('#loginId'); UI.fieldError(dupEl, dupWhy + '. 가입 여부를 확인바랍니다.'); dupEl.focus(); return; }
+    var bz = function (id) { var e = $('#' + id); return k === 'biz' && e ? e.value.trim() : ''; };
     var m = PW.register({
+      ceo: bz('ceo'), bizName: bz('bizName'), bizType: bz('bizType'), bizItem: bz('bizItem'), managerPhone: bz('managerPhone'),
       loginId: idv, name: $('#name').value.trim(), nameEn: $('#nameEn').value.trim().toUpperCase(), phone: $('#phone').value.trim(), email: $('#email').value.trim(),
       kind: k, bizNo: k === 'biz' ? $('#bizNo').value.trim() : '', pccc: k === 'person' ? $('#pccc').value.trim().toUpperCase() : '', zip: $('#zip').value.trim(), addr: $('#addr').value.trim(),
       pw: $('#pw').value, smsOk: $('#t3').checked, kakaoOk: $('#t3').checked, manager: k === 'biz' ? $('#manager').value.trim() : '',
       shops: $$('input[name=shop]:checked').map(function (c) { return c.value; })
     });
+    if (m && m.approved === false) {   // 가입 승인제: 자동 로그인 없이 승인 대기 안내
+      $('#formView').hidden = true; var w = $('#doneView'); w.hidden = false;
+      w.innerHTML = '<div class="panel okbox"><h1 class="page__title">가입 신청을 받았습니다</h1><p class="page__desc" style="margin:8px auto 0">관리자 승인 뒤 로그인할 수 있습니다. 승인되면 문자로 알려 드립니다.</p><div class="actions" style="justify-content:center;margin-top:16px"><a class="btn" href="index.html">홈으로</a></div></div>';
+      return;
+    }
     PW.login(idv); UI.refreshHeader();
 
     $('#formView').hidden = true;

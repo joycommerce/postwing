@@ -57,7 +57,7 @@
     $('#ledger').innerHTML = '<div class="dlist is-use"><div class="dlist__h"><span>No</span><span>사용내역</span><span>사용구분</span><span>사용일</span><span>사용금액</span><span>잔액</span></div>' + (rows.length ? rows.map(function (x, i) {
       var l = x.l, plus = l.amount >= 0;
       return '<div class="drow"><div>' + (rows.length - i) + '</div><div>' + E(l.memo || KIND[l.kind] || l.kind) + (l.orderId ? ' - 주문번호 : <a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + E(l.orderId) + '</a>' : '') + '</div>' +
-        '<div>' + E(KIND[l.kind] || l.kind) + '</div><div>' + day(l.at) + '</div><div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '' : '-') + UI.won(Math.abs(l.amount)) + '</div><div data-th="잔액">' + UI.won(l.balance) + '</div></div>';
+        '<div>' + E(PW.ledgerKindName ? PW.ledgerKindName(l) : KIND[l.kind] || l.kind) + '</div><div>' + day(l.at) + '</div><div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '' : '-') + UI.won(Math.abs(l.amount)) + '</div><div data-th="잔액">' + UI.won(l.balance) + '</div></div>';
     }).join('') : '<div class="empty"><b>사용 내역이 없습니다</b>예치금을 적립하거나 결제에 쓰면 여기에 쌓입니다.</div>') + '</div>';
   }
 

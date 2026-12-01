@@ -257,7 +257,7 @@
     var m = UI.modal('무통장입금 취소', '<p>해당 결제를 취소하시겠습니까? 취소하면 다시 미입금으로 돌아갑니다.</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm btn--danger" id="dcGo">취소</button></div>');
     $('#dcGo', m).addEventListener('click', function () {
       var rq = PW.db.depositReqs.filter(function (q) { return q.id === x.dataset.dcancel; })[0], bal0 = PW.me().balance, left = 0;
-      var ok = PW.cancelDeposit(x.dataset.dcancel); m.close(); result = null;
+      var ok = PW.cancelDeposit(x.dataset.dcancel, '회원'); m.close(); result = null;
       if (!ok) { UI.toast('무통장입금 취소를 할 수 없습니다'); return; }
       var back = Math.round((PW.me().balance || 0) - bal0);
       ((rq && rq.orderIds) || []).forEach(function (oid) { var o = PW.order(oid); if (o) (o.charges || []).forEach(function (c) { if (c.state === 'WAIT') left += +c.paidPart || 0; }); });
