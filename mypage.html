@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12020059">
-<link rel="stylesheet" href="app.css?v=12020059">
+<link rel="stylesheet" href="styles.css?v=12020102">
+<link rel="stylesheet" href="app.css?v=12020102">
 <style>
 [hidden]{display:none!important}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:20px}
@@ -128,7 +128,7 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .orow__more td,.trk-tbl td{border:0;padding:5px 10px 5px 112px;position:relative;min-height:28px;overflow-wrap:anywhere;text-align:left!important}
   .orow__more td::before,.trk-tbl td::before{content:attr(data-th);position:absolute;left:10px;top:5px;width:96px;font-weight:700;color:var(--mute);font-size:12.5px}
   .orow__pic{width:auto}.orow__pic img{margin:0}.inl{min-width:0}
-  .orow{grid-template-columns:1fr;gap:8px}
+  .orow{grid-template-columns:minmax(0,1fr);gap:8px}.orow__more{min-width:0}
   .oc-state .orow__btns{flex-direction:row;flex-wrap:wrap}
   .oc-state .orow__btns .btn{flex:1 1 auto}
 }
@@ -163,9 +163,9 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   </div>
   <div id="list"></div>
 </div></main>
-<script src="../shared/store.js?v=12020059"></script>
-<script src="shell.js?v=12020059"></script>
-<script src="js/mytop.js?v=12020059"></script>
-<script src="js/mypage.js?v=12020059"></script>
+<script src="../shared/store.js?v=12020102"></script>
+<script src="shell.js?v=12020102"></script>
+<script src="js/mytop.js?v=12020102"></script>
+<script src="js/mypage.js?v=12020102"></script>
 </body>
 </html>
