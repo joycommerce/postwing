@@ -169,7 +169,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
   function mybox() {
     const el = $('mybox'); if (!el) return;
     const me = PW.me(), top = $('topLogin');
-    if (top) { top.textContent = me ? '마이페이지' : '로그인'; top.href = me ? 'mypage.html' : 'login.html'; }
+    if (top) { top.textContent = me ? '로그아웃' : '로그인'; top.href = me ? '#' : 'login.html'; top.onclick = me ? (e => { e.preventDefault(); PW.logout(); all(); }) : null; }
     const go = '<a class="mybox__go" href="buy.html"><i class="ph ph-shopping-cart" aria-hidden="true"></i>구매대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>' +
       '<a class="mybox__go" href="apply.html"><i class="ph ph-airplane-tilt" aria-hidden="true"></i>배송대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>';
     if (!me) {
