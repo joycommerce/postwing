@@ -15,11 +15,14 @@
      PW.orderNotice(orderId, code, vars, opt)                                       주문에 딸린 알림(실사 사진·트래킹 요청·화물택배·통관·국내 배송처럼 화면이 일으키는 일)
      PW.sendSms(회원 id 또는 전화번호 목록, text, {force, by, title, orderId})      손으로 보내는 문자
      PW.resendNotice(noticeId, by) · PW.noNotify(fn)(fn 안에서 일어난 일은 알림을 내지 않음)
+     PW.canResend(noticeId) → {ok, why}(재발송 단추를 보일지) · PW.smsPlan(targets, {force}) → {total, send, skipped[{to,name,why}]}(보내기 전 예상 인원)
+     PW.isBackMove(from, to)(되돌리는 상태 변경인지) · PW.fillText(글, memberId, orderId, vars)(쪽지·직접 글의 #{변수} 채우기) · PW.NOTIFY_HOOKS{code: 걸려 있는지}
    규칙 — 한 가지 일에 알림은 한 번
      · 알림 글은 이 파일만 만든다. 화면 파일은 db.notices 에 직접 넣지 않고, 끄고 켜기만 한다:
        끄기 = PW.noNotify(fn) 로 감싸거나 opt.notify === false (setStatus opt · pay 의 p · addCharge 의 c · createOrder draft · register f ·
               confirmDeposit(reqId, actor, {notify:false}) · addChat(orderId, from, text, {notify:false}) · answerInquiry(…, {notify:false}) · requestDeposit 의 opt)
      · 쪽지(PW.sendNote, kind 'note')와 알림(그 밖)은 따로다. 한 가지 일에 둘 다 보내지 않는다(PW.isNote · PW.myNotes · PW.myNotices)
+       예외(아름 실측 — 4차 q6 표2-11 · q8 표2-86): 구매비용·국제 배송비용·반품비용을 청구하면 알림과 함께 쪽지 한 건(제목 「구매비용 - 주문번호 : PW…」, 내용 주문번호·비용구분·총 비용, 보낸사람 관리자)이 쪽지함에 쌓인다
      · 같은 알림 10분 막기는 대상까지 본다: 같은 회원·틀·주문이어도 열쇠(opt.key — 비용 건·송장·신청 번호)나 글이 다르면 다른 알림
      · SMS 잔여 포인트가 모자라면 보내지 않고 '실패 · 포인트 부족'으로 남긴다(고객 알림함에는 보임)
      PW.notifyTpl(code) · PW.saveNotifyTpl(code, patch) · PW.addNotifyTpl(t) · PW.removeNotifyTpl(code) · PW.notifyPreview(code, vars)
@@ -56,33 +59,33 @@
     ['RESET_PW', '회원 - 비밀번호 찾기', '회원', '비밀번호 찾기 요청', 1, 1, '[포스트윙] 비밀번호 다시 설정: #{링크} (10분 안에 눌러 주십시오)', '', 'DLKKO020_02'],
     ['AUTH', '본인 확인 번호', '회원', '가입·휴대폰 바꿀 때', 1, 1, '[포스트윙] 본인 확인 번호 #{인증번호} (3분 안에 넣어 주십시오)', '', ''],
 
-    ['REQ', '접수신청', '배송대행', 'REQ', 0, 1, '[포스트윙] 주문 #{주문번호} 접수했습니다. #{상품명}. 화물이 #{센터}에 도착하면 알려 드립니다.', '주문 보기', 'DLKKO002'],
-    ['IN_PROG', '입고(부분)', '배송대행', 'IN_PROG', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개 중 #{입고수}개가 센터에 도착했습니다. 나머지가 오면 다시 알려 드립니다.', '주문 보기', 'DLKKO002'],
-    ['IN_DONE', '입고(완료)', '배송대행', 'IN_DONE', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개가 모두 센터에 도착했습니다. 무게를 재는 대로 배송비를 알려 드립니다.', '주문 보기', 'DLKKO002'],
+    ['REQ', '접수신청', '배송대행', 'REQ', 0, 1, '[포스트윙] 주문 #{주문번호} 접수했습니다. #{상품명}. 화물이 #{센터}에 도착하면 알려 드립니다.', '주문 보기', ''],
+    ['IN_PROG', '입고(부분)', '배송대행', 'IN_PROG', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개 중 #{입고수}개가 센터에 도착했습니다. 나머지가 오면 다시 알려 드립니다.', '주문 보기', ''],
+    ['IN_DONE', '입고(완료)', '배송대행', 'IN_DONE', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개가 모두 센터에 도착했습니다. 무게를 재는 대로 배송비를 알려 드립니다.', '주문 보기', ''],
     ['PHOTO_DONE', '실사처리완료', '배송대행', '실사 사진 올림', 0, 1, '[포스트윙] 주문 #{주문번호} 실사 사진이 올라왔습니다. 송장 #{트래킹}.', '사진 보기', 'DLKKO012'],
     ['ERR_IN', '오류입고', '배송대행', 'ERR_IN', 1, 1, '[포스트윙] 주문 #{주문번호} 도착 화물에 확인할 점이 있습니다: #{까닭}. 사진을 보고 그대로 진행할지 알려 주십시오.', '확인하기', 'DLKKO003'],
     ['ERR_FIXED', '오류 해결 안내', '배송대행', '오류 풀기', 0, 1, '[포스트윙] 주문 #{주문번호} 확인을 마쳤습니다. 정상 진행합니다.', '', ''],
-    ['NODATA', '노데이터 안내', '배송대행', '노데이터 등록·회원 지정', 0, 1, '[포스트윙] #{이름}님 사서함으로 신청서 없는 화물이 도착했습니다. 송장 #{트래킹}. 신청서를 쓰면 바로 입고 처리됩니다.', '신청서 쓰기', 'DLKKO32'],
+    ['NODATA', '노데이터 안내 기본', '배송대행', '노데이터 등록·회원 지정', 0, 1, '[포스트윙] #{이름}님 사서함으로 신청서 없는 화물이 도착했습니다. 송장 #{트래킹}. 신청서를 쓰면 바로 입고 처리됩니다.', '신청서 쓰기', 'DLKKO32'],
     ['NOT_ARRIVED', '미도착 안내', '배송대행', 'NOT_ARRIVED', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개 중 #{입고수}개만 도착했습니다. 판매자에게 확인해 주십시오.', '주문 보기', ''],
     ['TRK_ASK', '트래킹 입력 요청', '배송대행', '직원이 누름', 0, 1, '[포스트윙] 주문 #{주문번호}에 송장번호가 빠진 상품이 있습니다. 넣어 주셔야 입고됩니다.', '송장번호 넣기', ''],
     ['MERGE', '묶음·나눔 처리 안내', '배송대행', '묶음·나눔 저장', 0, 1, '[포스트윙] 주문을 #{처리}했습니다. 새 주문번호 #{주문번호}.', '주문 보기', ''],
-    ['CANCEL', '신청취소 안내', '배송대행', 'CANCEL', 0, 1, '[포스트윙] 주문 #{주문번호} 신청을 취소했습니다. #{까닭}', '', 'DLKKO002'],
+    ['CANCEL', '신청취소 안내', '배송대행', 'CANCEL', 0, 1, '[포스트윙] 주문 #{주문번호} 신청을 취소했습니다. #{까닭}', '', ''],
     ['HOLD', '출고보류 안내', '배송대행', 'HOLD', 1, 1, '[포스트윙] 주문 #{주문번호} 출고를 잠시 멈췄습니다: #{까닭}. 확인해 주십시오.', '주문 보기', ''],
-    ['STATUS', '주문서 상태 변경', '배송대행', '따로 틀이 없는 상태로 바뀜', 0, 0, '[포스트윙] 주문 #{주문번호} 상태가 #{상태}(으)로 바뀌었습니다.', '주문 보기', 'DLKKO002'],
+    ['STATUS', '주문서 상태 변경', '배송대행', '따로 틀이 없는 상태로 바뀜·상태를 되돌림', 0, 1, '[포스트윙] 주문 #{주문번호} 상태가 #{상태}(으)로 바뀌었습니다.', '주문 보기', 'DLKKO002'],
 
-    ['PAY_WAIT', '결제요청(배송비)', '결제', 'PAY_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 배송비 #{금액}. 적용무게 #{무게}. 결제하시면 출고합니다.', '결제하기', 'DLKKO004_04'],
-    ['BUY_PAY_WAIT', '결제요청(구매비)', '결제', 'BUY_PAY_WAIT', 1, 1, '[포스트윙] 구매대행 #{주문번호} 견적 #{금액}. 결제하시면 구매합니다.', '결제하기', 'DLKKO005'],
-    ['EXTRA_WAIT', '결제요청(추가비용)', '결제', 'EXTRA_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 추가비용 #{금액}. #{까닭}', '결제하기', 'DLKKO014'],
-    ['RET_PAY_WAIT', '결제요청(반품비)', '결제', 'RET_PAY_WAIT', 1, 1, '[포스트윙] 반품 #{주문번호} 비용 #{금액}. 결제하시면 판매자에게 보냅니다.', '결제하기', 'DLKKO006'],
-    ['PAY_ASK', '입금요청', '결제', '직원이 [입금요청] 누름', 1, 1, '[포스트윙] 주문 #{주문번호} 미결제 #{금액}이 있습니다. 결제하셔야 다음 단계로 갑니다. 무통장: #{입금계좌}', '결제하기', 'DLKKO017'],
-    ['PAID', '결제완료', '결제', 'PAID', 1, 1, '[포스트윙] 주문 #{주문번호} 결제 #{금액} 완료. 남은 예치금 #{잔액}.', '주문 보기', 'DLKKO013'],
-    ['BANK_OK', '무통장 입금 확인', '결제', '무통장 입금 확인', 1, 1, '[포스트윙] 주문 #{주문번호} 무통장 입금 #{금액} 확인했습니다.', '주문 보기', 'DLKKO008'],
+    ['PAY_WAIT', '배송비 요금안내', '결제', 'PAY_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 배송비 #{금액}. 적용무게 #{무게}. 결제하시면 출고합니다.', '결제하기', 'DLKKO004_04'],
+    ['BUY_PAY_WAIT', '구매비 측정', '결제', 'BUY_PAY_WAIT', 1, 1, '[포스트윙] 구매대행 #{주문번호} 견적 #{금액}. 결제하시면 구매합니다.', '결제하기', 'DLKKO005'],
+    ['EXTRA_WAIT', '추가결제', '결제', 'EXTRA_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 추가비용 #{금액}. #{까닭}', '결제하기', 'DLKKO014'],
+    ['RET_PAY_WAIT', '리턴비용 측정', '결제', 'RET_PAY_WAIT', 1, 1, '[포스트윙] 반품 #{주문번호} 비용 #{금액}. 결제하시면 판매자에게 보냅니다.', '결제하기', 'DLKKO006'],
+    ['PAY_ASK', '비용입금요청안내', '결제', '직원이 [입금요청] 누름', 1, 1, '[포스트윙] 주문 #{주문번호} 미결제 #{금액}이 있습니다. 결제하셔야 다음 단계로 갑니다. 무통장: #{입금계좌}', '결제하기', 'DLKKO017'],
+    ['PAID', '결제 완료 처리', '결제', 'PAID', 1, 1, '[포스트윙] 주문 #{주문번호} 결제 #{금액} 완료. 남은 예치금 #{잔액}.', '주문 보기', 'DLKKO013'],
+    ['BANK_OK', '무통장 입금 완료 처리', '결제', '무통장 입금 확인', 1, 1, '[포스트윙] 주문 #{주문번호} 무통장 입금 #{금액} 확인했습니다.', '주문 보기', 'DLKKO008'],
     ['DEPOSIT_REQ', '예치금 신청 안내', '결제', '무통장 충전 신청', 1, 1, '[포스트윙] #{충전금액} 입금을 기다립니다. #{입금계좌}. 입금자명 #{입금자}(으)로 보내 주십시오.', '', 'DLKKO033'],
     ['DEPOSIT_OK', '예치금 충전', '결제', '충전 입금 확인', 1, 1, '[포스트윙] #{충전금액} 입금 확인. 예치금 #{잔액}.', '예치금 보기', 'DLKKO007'],
     ['DEPOSIT_REFUND', '예치금 환불', '결제', '예치금 환불 송금', 1, 1, '[포스트윙] 예치금 #{금액} 환불했습니다. 남은 예치금 #{잔액}.', '예치금 보기', ''],
     ['DEPOSIT_REFUND_NO', '예치금 환불 반려', '결제', '예치금 환불 신청 거절', 1, 1, '[포스트윙] 예치금 환불 신청 #{금액}을 처리하지 못했습니다. #{까닭} 신청 금액은 예치금으로 되돌렸습니다.', '예치금 보기', ''],
 
-    ['OUT_DONE', '출고완료(운송장)', '출고·배송', 'OUT_DONE', 1, 1, '[포스트윙] 주문 #{주문번호} 출고했습니다. #{택배사} #{운송장} (박스 #{박스수}). 통관 뒤 국내 배송이 시작됩니다.', '배송 조회', 'DLKKO011'],
+    ['OUT_DONE', '출고완료 완료 처리', '출고·배송', 'OUT_DONE', 1, 1, '[포스트윙] 주문 #{주문번호} 출고했습니다. #{택배사} #{운송장} (박스 #{박스수}). 통관 뒤 국내 배송이 시작됩니다.', '배송 조회', 'DLKKO011'],
     ['FREIGHT', '화물택배 안내', '출고·배송', '화물 운송장 등록', 1, 1, '[포스트윙] 주문 #{주문번호} 화물택배로 보냅니다. #{택배사} #{운송장}. 화물 운임은 받으실 때 내는 착불입니다.', '배송 조회', ''],
     ['CUSTOMS_ING', '통관 진행', '출고·배송', '국내 도착·통관 진행', 0, 1, '[포스트윙] 주문 #{주문번호} 국내에 도착해 통관 중입니다.', '배송 조회', ''],
     ['CUSTOMS_DONE', '통관 완료', '출고·배송', '통관 완료', 0, 1, '[포스트윙] 주문 #{주문번호} 통관을 마쳤습니다. 택배사로 넘깁니다.', '배송 조회', ''],
@@ -90,7 +93,7 @@
     ['DELIVERED', '배송 완료', '출고·배송', '배송 완료', 0, 0, '[포스트윙] 주문 #{주문번호} 배송을 마쳤습니다. #{택배사} #{운송장}', '', ''],
 
     ['BUY_QUOTE', '구매 견적 접수', '구매대행', 'BUY_QUOTE', 0, 1, '[포스트윙] 구매대행 #{주문번호} 견적 요청을 받았습니다. #{상품명}. 견적이 나오면 알려 드립니다.', '주문 보기', ''],
-    ['BUY_DONE', '구매완료', '구매대행', 'BUY_DONE', 0, 1, '[포스트윙] 구매대행 #{주문번호} 구매를 마쳤습니다. 센터에 도착하면 알려 드립니다.', '주문 보기', 'DLKKO015'],
+    ['BUY_DONE', '구매대행 상태 변경', '구매대행', 'BUY_DONE', 0, 1, '[포스트윙] 구매대행 #{주문번호} 구매를 마쳤습니다. 센터에 도착하면 알려 드립니다.', '주문 보기', 'DLKKO015'],
     ['BUY_SOLDOUT', '구매대행 품절 안내', '구매대행', '품절 처리', 1, 1, '[포스트윙] 구매대행 #{주문번호} \'#{상품명}\' 품절입니다. #{금액}을 예치금으로 돌려 드렸습니다.', '주문 보기', 'DLKKO016'],
 
     ['RET_REQ', '반품 접수', '반품', 'RET_REQ', 0, 1, '[포스트윙] 반품 #{주문번호} 신청을 받았습니다. 비용이 나오면 알려 드립니다.', '주문 보기', ''],
@@ -103,6 +106,11 @@
     ['STOCK_REQ', '재고 신청 접수', '재고', '재고 신청', 0, 1, '[포스트윙] 재고 신청 #{주문번호} 접수했습니다. #{상품명}. 화물이 #{센터}에 도착하면 알려 드립니다.', '주문 보기', ''],
     ['STOCK_READY', '재고 등록(사용가능)', '재고', 'STOCK_READY', 0, 1, '[포스트윙] 재고 #{주문번호} 등록을 마쳤습니다. 이제 재고에서 출고 신청을 하실 수 있습니다.', '재고 보기', '']
   ];
+  /* 이 틀을 실제로 부르는 곳이 있는지 — 알림톡(SMS) 관리 화면의 「걸림 / 걸리는 곳 없음」 표시는 이 표만 읽는다(화면 파일에 목록을 따로 두지 않음).
+     false = 틀만 있고 아직 부르는 곳이 없음(트래킹 입력 요청·통관 진행/완료·국내 배송 시작·배송 완료). 관리자가 더한 틀(custom)은 표에 없음 → 화면이 '직접 발송용'으로 보임 */
+  PW.NOTIFY_HOOKS = {};
+  BASE.forEach(function (a) { PW.NOTIFY_HOOKS[a[0]] = ['TRK_ASK', 'CUSTOMS_ING', 'CUSTOMS_DONE', 'KR_SHIP', 'DELIVERED'].indexOf(a[0]) < 0; });
+  PW.notifyHooked = function (code) { return PW.NOTIFY_HOOKS[code] === true; };
   /* 단추 주소: 카카오 심사는 주소의 앞부분(도메인)이 고정이어야 하므로 #{링크} 통째가 아니라 고정 주소 + 변수로 둔다 */
   var SITE = 'https://postwing.co.kr', ORDER = SITE + '/order.html?id=#{주문번호}';
   var BTN_URL = { JOIN: SITE + '/address.html', COUPON: SITE + '/mypage.html', NODATA: SITE + '/nodata.html', INQUIRY: SITE + '/help.html',
@@ -135,6 +143,22 @@
       s._tplArmFirst = true;
       var armKey = function (t) { var x = /(\d+)(?:_(\d+))?$/.exec(t.arm || ''); return x ? +x[1] * 100 + (+x[2] || 0) : 1e9; };
       s.notifyTpl = s.notifyTpl.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return armKey(a.t) - armKey(b.t) || a.i - b.i; }).map(function (x) { return x.t; });
+    }
+    if (!s._tplArm2) { // 4차: 아름 표는 한 코드 한 줄. DLKKO002(주문서 상태 변경)는 STATUS 틀 하나만 갖고, 우리가 나눠 둔 접수·입고·취소 틀은 우리 것(맨 끝)으로. 제목은 아름 글자로(관리자가 고친 제목은 그대로)
+      s._tplArm2 = true;
+      var OURS = { REQ: 1, IN_PROG: 1, IN_DONE: 1, CANCEL: 1 };
+      var TITLE = { PAY_WAIT: ['결제요청(배송비)', '배송비 요금안내'], BUY_PAY_WAIT: ['결제요청(구매비)', '구매비 측정'], RET_PAY_WAIT: ['결제요청(반품비)', '리턴비용 측정'], BANK_OK: ['무통장 입금 확인', '무통장 입금 완료 처리'],
+        OUT_DONE: ['출고완료(운송장)', '출고완료 완료 처리'], PAID: ['결제완료', '결제 완료 처리'], EXTRA_WAIT: ['결제요청(추가비용)', '추가결제'], BUY_DONE: ['구매완료', '구매대행 상태 변경'], PAY_ASK: ['입금요청', '비용입금요청안내'], NODATA: ['노데이터 안내', '노데이터 안내 기본'] };
+      s.notifyTpl.forEach(function (t) {
+        if (OURS[t.code] && t.arm === 'DLKKO002') t.arm = '';
+        var x = TITLE[t.code]; if (x && t.name === x[0]) t.name = x[1];
+      });
+      var armKey2 = function (t) { var x = /(\d+)(?:_(\d+))?$/.exec(t.arm || ''); return x ? +x[1] * 100 + (+x[2] || 0) : 1e9; };
+      s.notifyTpl = s.notifyTpl.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return armKey2(a.t) - armKey2(b.t) || a.i - b.i; }).map(function (x) { return x.t; });
+    }
+    if (!s._statusOn) { // 「주문서 상태 변경」(아름 DLKKO002)은 아름 기본값이 '사용'. 따로 틀이 없는 상태(중국창고 임시보류·재고 입고·재고소진 등)와 되돌리는 상태 변경이 이 틀로 나간다 — 한 번만 켬(그 뒤에는 관리자가 고른 값 그대로)
+      s._statusOn = true;
+      var st = s.notifyTpl.filter(function (t) { return t.code === 'STATUS'; })[0]; if (st) st.on = true;
     }
     s.notifyApi = s.notifyApi || {};
     var d = { provider: '없음', endpoint: '', token: '', sender: '', senderKey: '', apiKey: '', userId: '', fallbackSms: true, siteUrl: 'https://postwing.co.kr' };
@@ -238,6 +262,11 @@
     return V;
   }
   PW.notifyVars = buildVars;
+  /* 쪽지·직접 쓴 글의 #{변수}를 이 회원(·주문) 값으로 채움. 값이 없는 변수는 빈칸으로 남기지 않고 그 낱말·짧은 문장을 뺀다(문구 틀과 같은 규칙) */
+  PW.fillText = function (text, memberId, orderId, vars) {
+    if (String(text == null ? '' : text).indexOf('#{') < 0) return String(text == null ? '' : text);
+    return fill(text, buildVars(memberId ? PW.member(memberId) : null, orderId ? PW.order(orderId) : null, vars || {}));
+  };
   /* 미리보기: 변수 설명표의 보기 값으로 채운 글 */
   PW.notifyPreview = function (codeOrText, vars) {
     var t = PW.notifyTpl(codeOrText), V = {};
@@ -287,7 +316,8 @@
     if (!t.on && !opt.force) return { ok: false, why: '사용안함으로 둔 문구입니다', off: true };
     var m = memberId ? PW.member(memberId) : null; if (!m && !opt.to) return { ok: false, why: '회원이 없습니다' };   // opt.to: 회원이 아닌 번호(가입 전 본인 확인 등)
     var o = opt.orderId ? PW.order(opt.orderId) : null;
-    if (code === 'ERR_IN') vars = Object.assign({ errItems: true }, vars || {});   // 오류입고 틀은 주문 상태와 상관없이 오류 표시된 상품의 까닭·이름을 채움
+    if (code === 'ERR_IN') vars = Object.assign({ errItems: true }, vars || {});
+    if (code === 'RET_DONE' && o && o.returnInfo && o.returnInfo.tracking) vars = Object.assign({ '트래킹': o.returnInfo.tracking }, vars || {});   // 반품 완료 알림의 송장 = 등록한 반품 운송장(원래 입고 송장이 아님)   // 오류입고 틀은 주문 상태와 상관없이 오류 표시된 상품의 까닭·이름을 채움
     var V = buildVars(m, o, vars), channel = opt.channel || t.channel || '알림톡', strict = channel === '알림톡' && !!t.kakaoCode;
     if (opt.test) PW.NOTIFY_VARS.forEach(function (a) { if (V[a[0]] == null || V[a[0]] === '') V[a[0]] = a[2]; });   // 시험 발송: 빈 변수는 보기 값으로
     var f = fillX(channel === '문자' && t.sms ? t.sms : t.text, V, strict), text = f.text, sms = fill(t.sms || t.text, V);
@@ -318,7 +348,22 @@
     opt = Object.assign({}, opt || {}, { orderId: o.id });
     return PW.sendNotice(o.memberId, code, vars || {}, opt);
   };
-  /* 손으로 보내는 문자. targets: 회원 id·전화번호(섞어도 됨). 수신 거부 회원은 건너뜀(force 면 보냄) */
+  /* 받는 사람 한 명 판정(직접 발송·예상 인원이 같이 씀) → {m 회원, to 받을 번호, skip 보내지 않는 까닭} · 이미 본 번호면 null */
+  function smsWho(t, opt, seen) {
+    var m = PW.member(t) || PW.db.members.filter(function (x) { return digits(x.phone) && digits(x.phone) === digits(t); })[0];
+    var to = m ? m.phone : String(t), key = digits(to) || (m && m.id); if (!key || seen[key]) return null; seen[key] = 1;
+    if (m && !isMobile(to) && isMobile(phoneOf(m))) to = phoneOf(m);
+    var skip = m && m.left ? '탈퇴 회원' : !isMobile(to) ? '휴대폰 번호 아님' : (m && m.smsOk === false && !(opt && opt.force)) ? '수신 거부' : '';
+    return { m: m || null, to: to, skip: skip };
+  }
+  /* 보내기 전 예상: 실제 발송과 같은 기준으로 센다(탈퇴 회원·휴대폰 아닌 번호·수신 거부·같은 번호 겹침은 뺌)
+     → {total 고른 수(겹침 뺀), send 실제로 나갈 수, skipped [{to, name, why}]} */
+  PW.smsPlan = function (targets, opt) {
+    var list = (Array.isArray(targets) ? targets : [targets]).filter(Boolean), seen = {}, out = { total: 0, send: 0, skipped: [] };
+    list.forEach(function (t) { var w = smsWho(t, opt || {}, seen); if (!w) return; out.total++; if (w.skip) out.skipped.push({ to: w.to, name: w.m ? w.m.name : '', why: w.skip }); else out.send++; });
+    return out;
+  };
+  /* 손으로 보내는 문자. targets: 회원 id·전화번호(섞어도 됨). 수신 거부 회원은 건너뜀(force 면 보냄). opt.test: 시험 발송(고객 알림함에 남기지 않음) */
   PW.sendSms = function (targets, text, opt) {
     if (typeof opt === 'string') opt = { by: opt };   // 예전 호출(세 번째 인자에 보낸 사람 이름)도 받음
     opt = opt || {}; text = String(text || '').trim();
@@ -326,14 +371,13 @@
     var list = (Array.isArray(targets) ? targets : [targets]).filter(Boolean), seen = {}, out = { ok: true, total: 0, sent: 0, skipped: 0, failed: 0, cost: 0, ids: [], blank: [] };
     if (!list.length) return { ok: false, why: '받는 사람을 골라 주십시오' };
     list.forEach(function (t) {
-      var m = PW.member(t) || PW.db.members.filter(function (x) { return digits(x.phone) && digits(x.phone) === digits(t); })[0];
-      var to = m ? m.phone : String(t), key = digits(to) || (m && m.id); if (!key || seen[key]) return; seen[key] = 1;
-      if (m && !isMobile(to) && isMobile(phoneOf(m))) to = phoneOf(m);
-      var skip = m && m.left ? '탈퇴 회원' : !isMobile(to) ? '휴대폰 번호 아님' : (m && m.smsOk === false && !opt.force) ? '수신 거부' : '';
+      var w = smsWho(t, opt, seen); if (!w) return;
+      var m = w.m, to = w.to, skip = w.skip;
       var o = opt.orderId ? PW.order(opt.orderId) : null, f = fillX(text, buildVars(m, o, {}));
       f.blank.forEach(function (k) { if (out.blank.indexOf(k) < 0) out.blank.push(k); });
-      var n = record({ memberId: m ? m.id : null, orderId: o ? o.id : null, code: 'SMS', name: opt.title || '직접 발송', channel: '문자', to: to,
-        text: f.text, by: opt.by || '관리자', manual: true, skip: skip }, { noSave: true });
+      // opt.test: 시험 발송 — 그 번호로 나가되 회원 알림함에는 남기지 않음(회원 연결 없이 testFor 에만 적음)
+      var n = record({ memberId: m && !opt.test ? m.id : null, orderId: o ? o.id : null, code: 'SMS', name: (opt.test ? '시험 발송 · ' : '') + (opt.title || '직접 발송'), channel: '문자', to: to,
+        text: f.text, by: opt.by || '관리자', manual: true, skip: skip, test: !!opt.test, testFor: opt.test && m ? m.id : '' }, { noSave: true });
       out.total++; out.ids.push(n.id);
       if (skip) out.skipped++; else if (n.state === '실패') out.failed++; else { out.sent++; out.cost += n.cost; }
     });
@@ -344,9 +388,20 @@
     return out;
   };
   /* 다시 보내기: 같은 글을 새 건으로(사람이 누른 것이라 중복 막기 예외) */
+  /* 재발송할 수 있는 줄인지. 막는 것: 쪽지 · 「SMS 발송안함」으로 알림함에만 남긴 줄 · 탈퇴 회원 · 수신 거부 회원(필수 알림 틀은 됨) · 휴대폰 번호 없음 */
+  PW.canResend = function (id) {
+    var a = typeof id === 'string' ? find(id) : id; if (!a) return { ok: false, why: '발송 내역이 없습니다' };
+    if (a.kind === 'note' || a.channel === '쪽지') return { ok: false, why: '쪽지는 다시 보낼 수 없습니다. 알림메시지 발송으로 새로 보내 주십시오' };
+    if (a.inboxOnly || a.channel === '알림함' || a.kind === '알림함') return { ok: false, why: '「SMS 발송안함」으로 알림함에만 남긴 글이라 문자로 다시 보낼 수 없습니다' };
+    var m = a.memberId ? PW.member(a.memberId) : null, t = PW.notifyTpl(a.code);
+    if (m && m.left) return { ok: false, why: '탈퇴 회원에게는 보낼 수 없습니다' };
+    if (m && m.smsOk === false && !(t && t.must)) return { ok: false, why: '수신을 거부한 회원입니다' };
+    if (!isMobile(a.to)) return { ok: false, why: '휴대폰 번호가 없어 보낼 수 없습니다' };
+    return { ok: true };
+  };
   PW.resendNotice = function (id, by) {
     var a = find(id); if (!a) return { ok: false, why: '발송 내역이 없습니다' };
-    if (!isMobile(a.to)) return { ok: false, why: '휴대폰 번호가 없어 보낼 수 없습니다' };
+    var can = PW.canResend(a); if (!can.ok) return can;
     var n = record({ memberId: a.memberId, orderId: a.orderId, tpl: a.tpl, code: a.code, name: a.name, channel: a.channel, to: a.to, text: a.text, sms: a.sms,
       buttons: a.buttons, kakaoCode: a.kakaoCode, by: by || '관리자', manual: true });
     n.resendOf = a.id; PW.save();
@@ -414,6 +469,7 @@
   PW.removeSmsText = function (id) { PW.db.smsTexts = PW.db.smsTexts.filter(function (x) { return x.id !== id; }); PW.save(); return { ok: true }; };
   PW.addSmsPoint = function (point, where, by, memo) {
     point = Math.round(+point || 0); if (!point) return { ok: false, why: '포인트를 숫자로 적어 주십시오' };
+    if (point < 0) return { ok: false, why: '충전 포인트는 1 이상으로 적어 주십시오' };
     PW.db.smsPoints.push({ id: uid('sp'), at: PW.now(), point: point, where: where || '관리자 등록', by: by || '관리자', memo: memo || '' });
     PW.db.settings.smsPoint = (PW.db.settings.smsPoint || 0) + point; PW.save(); return { ok: true };
   };
@@ -425,6 +481,8 @@
       if (digits(f.sender).length < 8) return { ok: false, why: '발신번호를 적어 주십시오' };
     }
     ['provider', 'endpoint', 'token', 'sender', 'fallbackSms', 'siteUrl'].forEach(function (k) { if (f[k] !== undefined) a[k] = f[k]; });
+    if (f.cost && ['알림톡', 'SMS', 'LMS', 'MMS'].some(function (k) { return f.cost[k] != null && f.cost[k] !== '' && !(+f.cost[k] >= 0); })) return { ok: false, why: '건당 포인트는 0 이상의 숫자로 적어 주십시오' };
+    if (f.lmsFrom != null && f.lmsFrom !== '' && !(+f.lmsFrom > 0)) return { ok: false, why: '긴 문자 기준 바이트는 1 이상으로 적어 주십시오' };
     if (f.cost) PW.db.settings.notifyCost = { '알림톡': +f.cost['알림톡'] || 0, SMS: +f.cost.SMS || 0, LMS: +f.cost.LMS || 0, MMS: +(f.cost.MMS || PW.db.settings.notifyCost.MMS) || 100 };
     if (f.lmsFrom) PW.db.settings.lmsFrom = +f.lmsFrom || 80;
     PW.save(); return { ok: true };
@@ -434,6 +492,20 @@
      store.js 는 상태가 바뀔 때 notify(주문, 상태 코드, opt) 를 부른다(opt.notify === false 면 부르지 않음 = 발송안함).
      여기서 상태 코드를 문구 틀로 바꿔 보내고 true 를 돌려줘 기본 알림을 대신한다. */
   var SAME_AS = { EXTRA_PAID: 'PAID', BUY_PAID: 'PAID', RET_PAID: 'PAID' };
+  /* 되돌리는 상태 변경(출고대기 → 결제완료, 입고완료 → 입고처리중, 출고보류 → 결제완료 …)인지.
+     같은 흐름 안에서 앞 단계로 가거나, 멈춤·오류 상태(출고보류·오류입고·오류무시·미도착·중국창고 임시보류)에서 풀려 돌아가는 것. 신청취소 → 접수신청(다시 신청)은 새 접수라 되돌림이 아님.
+     되돌림에는 앞으로 갈 때의 글("결제 완료", "화물이 도착했습니다")이 아니라 「주문서 상태 변경」(STATUS) 글이 나간다 */
+  var CHAINS = [['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'], ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'BUY_FINAL'],
+    ['RET_REQ', 'RET_PAY_WAIT', 'RET_PAID', 'RET_DONE', 'REFUND_DONE'], ['STOCK_REQ', 'STOCK_IN', 'STOCK_READY', 'STOCK_OUT']];
+  var PAUSED = ['HOLD', 'ERR_IN', 'ERR_IGN', 'NOT_ARRIVED', 'CN_HOLD', 'STOCK_ERR'];
+  PW.isBackMove = function (from, to) {
+    if (!from || !to || from === to) return false;
+    if (PAUSED.indexOf(from) >= 0) return PAUSED.indexOf(to) < 0 && to !== 'CANCEL';
+    for (var i = 0; i < CHAINS.length; i++) { var a = CHAINS[i].indexOf(from), b = CHAINS[i].indexOf(to); if (a >= 0 && b >= 0) return b < a; }
+    return false;
+  };
+  var lastMove = {};   // 주문별 방금 바뀐 상태 {from, to} — 상태 훅(알림보다 먼저 불림)이 적고 알림 훅이 읽는다
+  PW.hooks.status.push(function (o, from, to) { lastMove[o.id] = { from: from, to: to }; });
   var payVia = '';   // 'bank': 무통장 받음 처리·입금 신청 확인으로 결제하는 동안 → 결제완료 대신 무통장 입금 확인(BANK_OK) 틀로
   function chargeKey(list) { return list.map(function (c) { return c.id + ':' + c.amount; }).join(','); }
   PW.hooks.notify.push(function (o, tpl, extra) {
@@ -442,9 +514,16 @@
     if (tpl === 'PAY_WAIT' && last && (last.type === 'EXTRA' || last.type === 'CUSTOMS')) code = 'EXTRA_WAIT'; // 결제대기로 되돌린 추가·통관 비용은 추가비용 틀로
     if (code === 'PAID' && payVia === 'bank' && PW.notifyTpl('BANK_OK')) code = 'BANK_OK';
     if (!PW.notifyTpl(code)) code = PW.STATUS_TABLE[tpl] ? 'STATUS' : code;
+    var mv = lastMove[o.id], back = !!(mv && mv.to === tpl && o.status === tpl && PW.STATUS_TABLE[tpl] && PW.isBackMove(mv.from, tpl));
+    if (extra.back === true) back = true; else if (extra.back === false) back = false;   // 화면이 직접 알려 줄 수도 있음: PW.setStatus(id, to, actor, {back: true})
+    if (code === 'STATUS' && (tpl === 'TEMP' || tpl === 'PACK')) return true;   // 임시저장(고객이 스스로 되돌림)·포장준비중(우리 안쪽 단계)은 상태 변경 글을 내지 않음
+    if (back && (tpl === 'TEMP' || tpl === 'PACK')) return true;
+    if (back) code = 'STATUS';                                                            // 되돌림: 「주문서 상태 변경」 글 하나
+    else if (code === 'IN_PROG' && PW.arrived(o) === 0 && !o.items.some(function (i) { return i.state === 'CENTER' || i.state === 'PART'; })) code = 'STATUS';   // 도착한 화물 없이 손으로 입고처리중으로 옮김 → "0개가 도착" 대신 상태 변경 글
     var vars = {}; if (extra.amount != null) vars.amount = extra.amount; if (extra.memo) vars.memo = extra.memo;
     if (code === 'EXTRA_WAIT' && !vars.memo && last && last.memo) vars.memo = last.memo;   // 추가비용 까닭(비용 건의 메모)
     // 같은 알림 막기의 열쇠: 결제 알림은 지금까지 결제된 비용 건, 결제요청은 아직 안 낸 비용 건 → 배송비 결제 뒤 추가비용 결제는 다른 알림
+    if (code === 'STATUS') { vars['상태'] = PW.STATUS(tpl); key = 'st:' + ((mv && mv.to === tpl && mv.from) || '') + '>' + tpl; }
     if (code === 'PAID' || code === 'BANK_OK') key = 'paid:' + chargeKey((o.charges || []).filter(function (c) { return c.state === 'PAID'; }));
     else if (/_WAIT$/.test(code)) key = 'due:' + chargeKey(open);
     Object.keys(extra).forEach(function (k) { if (/[가-힣]/.test(k)) vars[k] = extra[k]; });
@@ -497,6 +576,7 @@
     PW.sendNotice(r.memberId, 'DEPOSIT_REQ', vars, { key: 'req:' + r.id });
   }, function (a) { return isOff(a[4]); });
   // 결제: 무통장 받음 처리(method 'bank')·입금 신청 확인으로 낸 결제는 무통장 입금 확인(BANK_OK) 틀. p.notify === false 면 끔
+  var noted = {};   // 비용 청구 쪽지를 이미 낸 비용 건
   var inConfirm = 0, basePay = PW.pay, baseConfirm = PW.confirmDeposit, baseAddCharge = PW.addCharge;
   PW.pay = function (orderId, p) {
     var quiet = isOff(p), prev = payVia;
@@ -524,6 +604,12 @@
     if (!muted && !quiet && o && r && r.id && r.state === 'WAIT' && o.status === st && PW.db.notices.length === n0) {
       var code = (c.type === 'EXTRA' || c.type === 'CUSTOMS') && /_WAIT$/.test(st) ? 'EXTRA_WAIT' : c.type === 'SHIP' && st === 'PAY_WAIT' ? 'PAY_WAIT' : '';
       if (code) PW.sendNotice(o.memberId, code, code === 'EXTRA_WAIT' ? { amount: r.amount, memo: r.memo || '' } : { amount: PW.due(o) }, { orderId: o.id, key: 'due:' + chargeKey(PW.openCharges(o)) });
+    }
+    // 비용 청구 쪽지(아름): 구매비용·국제 배송비용·반품비용 청구 건마다 쪽지함에 한 건. 주문번호 칸에 주문번호가 들어감
+    var NOTE_KIND = { BUY: '구매비용', SHIP: '국제 배송비용', RETURN: '반품비용' };
+    if (!muted && !quiet && o && r && r.id && r.state === 'WAIT' && NOTE_KIND[r.type] && PW.sendNote && !noted[r.id]) {
+      noted[r.id] = 1;
+      PW.sendNote(o.memberId, NOTE_KIND[r.type] + ' - 주문번호 : ' + o.id, '주문번호 : ' + o.id + '\n비용구분 : ' + NOTE_KIND[r.type] + '\n총 비용 : ' + PW.won(r.amount), '관리자', o.id);
     }
     return r;
   };

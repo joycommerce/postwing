@@ -146,3 +146,30 @@ table.form input[type=text],table.form input[type=number],table.form select{heig
 table.list > tbody > tr > td:has(> .btn):not(:has(> br)),table.list > tr > td:has(> .btn):not(:has(> br)){text-align:left}
 /* 검색 줄 안의 라디오·체크 칸은 글자 칸 크기를 따르지 않는다 */
 .search input[type=radio],.search input[type=checkbox]{width:auto;height:auto;min-width:0}
+
+/* 언어 고르는 곳의 국기 · 센터 국기 (그림 파일 없이 CSS 로 그림) */
+.flag{display:inline-block;width:18px;height:12px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25);border-radius:1px;position:relative;overflow:hidden;font-style:normal;flex:none}
+.flag--kr{background:radial-gradient(circle at 50% 50%,transparent 0 3.4px,#fff 3.6px),linear-gradient(to bottom,#CD2E3A 0 50%,#0047A0 50% 100%)}
+.flag--cn{background:#DE2910}
+.flag--cn::before{content:"★";position:absolute;left:1.5px;top:-1.5px;font-size:7px;line-height:1.3;color:#FFDE00}
+.top__flags{display:inline-flex;gap:4px;margin-left:8px;align-items:center}
+.top__flags button{background:none;border:1px solid transparent;border-radius:2px;padding:2px;cursor:pointer;line-height:0;opacity:.55}
+.top__flags button:hover{opacity:1}
+.top__flags button.on{opacity:1;border-color:#FFD24A}
+/* 로그인 화면 (구성은 아름: Login · ADMINISTRATOR · ID · Password · 아이디 기억하기 · [Login], 색은 포스트윙) */
+.login{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:linear-gradient(100deg,#0C2357 0%,#1677E8 100%);padding:16px}
+body.is-login{overflow:hidden}
+.login__box{width:400px;max-width:100%;background:#fff;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:30px 60px 44px;display:grid}
+.login__ic{font-size:34px;line-height:1;text-align:center;color:#222}
+.login__box h1{text-align:center;font-size:24px;font-weight:700;margin-top:6px;color:#222}
+.login__sub{text-align:center;color:#8A91A0;font-size:15px;margin:4px 0 22px;letter-spacing:.02em}
+.login__box > label{font-size:15px;color:#222;margin-bottom:2px}
+.login__box input[type=text],.login__box input[type=password]{height:40px;border:0;border-radius:20px;background:#E3E9F5;padding:0 18px;font-size:15px;margin-bottom:20px}
+.login__box > label.login__save{display:flex;align-items:center;gap:4px;font-size:12px;color:#444;margin:4px 0 14px}
+.login__err{color:var(--bad);font-size:12.5px;margin-bottom:10px}
+.login__go{height:42px;border:0;border-radius:21px;background:var(--accent);color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.login__go:hover{background:var(--accent-dk)}
+table.myadm th{width:110px;text-align:center}
+table.myadm input{width:100%}
+/* 단추 색 더함(아름 실측): 파랑 테두리는 기본, 보라 테두리 */
+.btn.purple{border-color:#7A3FD0;color:#7A3FD0}

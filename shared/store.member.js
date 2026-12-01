@@ -1,5 +1,6 @@
 /* 포스트윙 공용 자료 — 회원 확장: 등급 칸·쿠폰·포인트·탈퇴·쪽지·무통장 자동확인 (store.js 뒤에 자동으로 불림)
    회원에 얹는 칸: coupons[] · left/leftAt/leftReason/finalLeft · approved · lastLogin · memo · smsOk/kakaoOk/emailOk
+                   managerPhone(담당자 휴대폰 — 사업자 회원의 전화가 대표번호(02 등)일 때 알림을 받는 번호. 알림 쪽 PW.noticePhone 이 읽음)
    db 에 얹는 칸 : coupons(쿠폰 정의=이벤트) · points(포인트 장부) · bankIn(은행 입금 내역) · noteTpls(쪽지 문구 보관함) · taxDocs(세무정산 발행 기록) */
 (function (root) {
   'use strict';
@@ -27,6 +28,7 @@
     if (m.kakaoOk === undefined) m.kakaoOk = true;
     if (m.emailOk === undefined) m.emailOk = true;
     if (m.point === undefined) m.point = 0;
+    if (m.managerPhone === undefined) m.managerPhone = '';
     m.addrBook = m.addrBook || []; m.inquiries = m.inquiries || [];
   }
 
@@ -53,6 +55,14 @@
       if (!db.coupons.some(function (c) { return c.code === 'WELCOME2026'; })) db.coupons.push(mkDef('ev_welcome', 'WELCOME2026', '신규 가입 환영 쿠폰', 'FIXED', 3000, 0));
       if (!db.coupons.some(function (c) { return c.code === 'POSTWING10'; })) db.coupons.push(mkDef('ev_pw10', 'POSTWING10', '배송비 10% 할인 쿠폰', 'RATE', 10, 100));
     }
+    if (!db._inqCatFix) { // 시험 자료의 문의 머릿글 '배송'은 게시판 머릿글 선택지에 없는 낱말 → '신청·입고'로(한 번만, 그 시험 글만)
+      db._inqCatFix = true;
+      db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (q.cat === '배송' && q.title === '샌들 박스를 빼고 보내 주실 수 있나요?') q.cat = '신청·입고'; }); });
+    }
+    if (!db._mgrPhoneSeed) { // 시험 자료의 사업자 회원(대표번호 02)에 담당자 휴대폰을 한 번 넣어 둠 — 처음 만든 시험 자료에서만(쓰던 자료의 회원 정보는 건드리지 않음)
+      db._mgrPhoneSeed = true;
+      if (!db.rev) db.members.forEach(function (m) { if (m.id === 'm3' && m.loginId === 'mono' && !m.managerPhone && !/^01\d/.test(String(m.phone || '').replace(/\D/g, ''))) m.managerPhone = '010-5550-0103'; });
+    }
     if (db.memberSeeded) return;
     db.memberSeeded = true;
     var ago = U.ago;
@@ -67,7 +77,7 @@
     db.coupons.push({ id: 'ev1', name: '회원가입 이벤트', src: 'SIGNUP', kind: 'FIXED', value: 1000, qty: 5, from: '2023-07-05', to: '2023-08-31', days: 60, use: 'N', target: { type: 'new' }, created: ago(30), issuedCount: 0, issuedTo: {} });
     var par = db.members.filter(function (m) { return m.id === 'm4'; })[0];
     if (par && !db.members.some(function (m) { return (m.inquiries || []).length; })) {
-      par.inquiries.push({ id: 'iq' + Date.now().toString(36), at: ago(1, 14, 20), cat: '배송', title: '샌들 박스를 빼고 보내 주실 수 있나요?', text: '샌들 박스를 제거하고 포장해 주시면 부피가 줄 것 같은데 가능한지 궁금합니다.', answer: '' });
+      par.inquiries.push({ id: 'iq' + Date.now().toString(36), at: ago(1, 14, 20), cat: '신청·입고', title: '샌들 박스를 빼고 보내 주실 수 있나요?', text: '샌들 박스를 제거하고 포장해 주시면 부피가 줄 것 같은데 가능한지 궁금합니다.', answer: '' });
     }
     var req = db.depositReqs.filter(function (r) { return r.state === 'WAIT'; })[0];
     var acct = (db.settings.company || {}).bank || '기업은행 000-000000-00-000';
@@ -112,6 +122,7 @@
   /* 고객 알림함(db.notices)에 쪽지 한 건: kind 'note', title, text(본문만) */
   function pushNote(memberId, title, text, from, orderId) {
     var m = PW.member(memberId) || {};
+    if (PW.fillText) { title = PW.fillText(title, memberId, orderId); text = PW.fillText(text, memberId, orderId); }   // 쪽지 글의 #{이름}·#{사서함} 등을 그 회원 값으로
     PW.db.notices.push({ id: U.uid('n'), at: PW.now(), memberId: memberId, orderId: orderId || null, tpl: '', kind: 'note', title: title, text: text || '', from: from || '관리자', read: false,
       code: 'NOTE', name: title, channel: '쪽지', to: m.phone || '', state: '보내지 않음', result: '쪽지(알림함에만 남김)', cost: 0, by: from || '관리자' });
   }
@@ -149,8 +160,13 @@
     }
     if (patch.name !== undefined && !String(patch.name).trim()) return { ok: false, why: '이름을 적어 주십시오' };
     if (patch.pw !== undefined && patch.pw !== '' && PW.pwWhy(patch.pw)) return { ok: false, why: PW.pwWhy(patch.pw) };
-    Object.keys(patch).forEach(function (k) { m[k] = patch[k]; });
-    PW.save(); return { ok: true };
+    if (patch.managerPhone !== undefined && String(patch.managerPhone).trim() && !/^01\d{8,9}$/.test(String(patch.managerPhone).replace(/\D/g, ''))) return { ok: false, why: '담당자 휴대폰은 010 으로 시작하는 휴대폰 번호로 적어 주십시오' };
+    // 등급이 바뀌면 등급 변경 길(PW.upgradeMember)로 — 회원정보 수정 팝업에서 바꿔도 목록 [등급변경]과 같은 알림(올림 = 회원등업 알림, 내림 = 쪽지)이 나간다. patch.gradeNotify === false 면 알림 없이 값만
+    var gradeTo = patch.grade !== undefined && +patch.grade !== +m.grade && PW.grade(+patch.grade) ? +patch.grade : null, quiet = patch.gradeNotify === false;
+    Object.keys(patch).forEach(function (k) { if (k === 'gradeNotify' || (k === 'grade' && gradeTo != null && !quiet)) return; m[k] = k === 'grade' ? +patch[k] || patch[k] : patch[k]; });
+    var res = { ok: true };
+    if (gradeTo != null && !quiet) { var up = PW.upgradeMember(m.id, gradeTo, actor || '관리자', {}); res.gradeChanged = !!(up && up.ok); res.before = up && up.before; res.grade = up && up.grade; }
+    PW.save(); return res;
   };
   PW.leaveMember = function (memberId, reason, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
@@ -166,11 +182,15 @@
     var m = PW.member(memberId); if (!m || !m.left) return { ok: false, why: '탈퇴 회원이 아닙니다' };
     m.finalLeft = true; PW.save(); return { ok: true };
   };
-  /* 로그인: 탈퇴 회원은 막고, 들어오면 마지막 접속일을 남김 */
+  /* 로그인: 탈퇴 회원은 막고, 들어오면 마지막 접속일을 남김.
+     PW.login(아이디, 비밀번호) — 둘째 인자를 주면 비밀번호를 검사한다(틀리면 null, 까닭은 PW.login.why). 고객 로그인 화면은 반드시 비밀번호를 함께 넘긴다.
+     둘째 인자 없이 부르는 것은 관리자 「로그인 대행」·가입 직후 자동 로그인·시험용(비밀번호 검사 없음) */
   var baseLogin = PW.login;
-  PW.login = function (loginId) {
+  PW.login = function (loginId, pw) {
     var m = PW.db.members.filter(function (x) { return x.loginId === loginId || x.id === loginId; })[0];
-    if (m && m.left) return null;
+    PW.login.why = '';
+    if (m && m.left) { PW.login.why = '탈퇴한 계정입니다'; return null; }
+    if (pw !== undefined && (!m || !PW.checkPassword(m.id, pw))) { PW.login.why = '아이디 또는 비번이 틀립니다'; return null; }
     var r = baseLogin(loginId);
     if (r) { r.lastLogin = PW.now(); PW.save(); }
     return r;
@@ -225,6 +245,28 @@
     PW.save(); return { ok: true, balance: m.point };
   };
 
+  /* 결제 적립: 비용 건이 결제완료가 되면 회원 등급의 포인트 적립률(grades[].pointRate %)만큼 적립(원 미만 버림). 비용 건에 pointGiven 으로 남겨 두 번 주지 않고, 결제취소 때 그만큼 되가져감 */
+  function givePoint(o, c) {
+    if (!o || !c || c.state !== 'PAID' || c.pointGiven || !(c.amount > 0)) return 0;
+    var m = PW.member(o.memberId), g = m && PW.grade(m.grade), rate = g && PW.gradeOn(g) ? +g.pointRate || 0 : 0, pt = Math.floor(c.amount * rate / 100);
+    if (!m || pt <= 0) return 0;
+    m.point = (m.point || 0) + pt; c.pointGiven = pt;
+    PW.db.points.push({ id: U.uid('pt'), at: PW.now(), memberId: m.id, amount: pt, balance: m.point, memo: '결제 적립 ' + rate + '% (' + o.id + ' ' + (PW.CHARGE_TYPE[c.type] || c.type) + ' ' + PW.won(c.amount) + ')', by: '시스템', orderId: o.id, chargeId: c.id });
+    return pt;
+  }
+  function takePoint(o, c) {
+    if (!o || !c || !c.pointGiven) return 0;
+    var m = PW.member(o.memberId), pt = m ? Math.min(c.pointGiven, m.point || 0) : 0; delete c.pointGiven;
+    if (pt > 0) { m.point -= pt; PW.db.points.push({ id: U.uid('pt'), at: PW.now(), memberId: m.id, amount: -pt, balance: m.point, memo: '결제취소 적립 회수 (' + o.id + ' ' + (PW.CHARGE_TYPE[c.type] || c.type) + ')', by: '시스템', orderId: o.id, chargeId: c.id }); }
+    return pt;
+  }
+  /* 이 금액을 이 회원이 결제하면 쌓일 포인트(고객 결제 화면 안내용) */
+  PW.pointFor = function (memberId, amount) { var m = PW.member(memberId), g = m && PW.grade(m.grade), rate = g && PW.gradeOn(g) ? +g.pointRate || 0 : 0; return Math.floor((+amount || 0) * rate / 100); };
+  PW.pointLog = function (memberId) { return PW.db.points.filter(function (p) { return p.memberId === memberId; }); };
+  /* 예치금 장부 줄의 사용구분 글(관리자 예치금사용내역·고객 예치금 화면 공용). 줄에 kindName 이 있으면 그것(예: 환불 거절(되돌림)) */
+  PW.LEDGER_KIND = { CHARGE: '예치금 충전', WITHDRAW: '예치금 환불', HOLD: '예치금 환불', USE: '결제비용 사용', REFUND: '결제비용 취소', ADJ: '관리자 예치금 적립/차감' };
+  PW.ledgerKindName = function (l) { return !l ? '' : l.kindName || PW.LEDGER_KIND[l.kind] || l.kind || ''; };
+
   /* ---------- 쿠폰 ---------- */
   PW.couponState = function (c) {
     if (c.cancelled) return 'CANCEL';
@@ -246,7 +288,8 @@
   PW.issueCoupon = function (memberId, spec, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     var value = +spec.value || 0;
-    if (value <= 0) return { ok: false, why: '쿠폰 금액을 적어 주십시오' };
+    if (spec.kind !== 'RATE') value = Math.floor(value);   // 정액 쿠폰은 원 단위(0.4 → 0원 쿠폰이 발급되던 것 막음)
+    if (value <= 0) return { ok: false, why: spec.kind === 'RATE' ? '쿠폰 금액을 적어 주십시오' : '쿠폰 금액을 1원 이상으로 적어 주십시오' };
     if (spec.kind === 'RATE' && value > 100) return { ok: false, why: '정률 쿠폰은 100% 를 넘을 수 없습니다' };
     var c = { id: U.uid('cp'), defId: spec.defId || '', name: spec.name || '배송비 쿠폰', kind: spec.kind === 'RATE' ? 'RATE' : 'FIXED', value: value, src: spec.src || 'ADMIN',
       issuedAt: PW.now(), expires: addDays(PW.today(), spec.days == null ? 60 : spec.days), usedAt: '', orderId: '', cancelled: false, by: actor || '관리자' };
@@ -316,7 +359,12 @@
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0];
     var r = baseCancelPay(orderId, chargeId, actor, memo);
     if (r && r.ok && ch) { // 다시 결제 전으로: 일부 결제분·입금자명·결제 길 표시를 지움(남으면 다음 예치금 결제가 무통장으로 잘못 보임)
-      ch.paidPart = 0; delete ch.depositor; delete ch.via; delete ch.mixed; delete ch.free; PW.save();
+      ch.paidPart = 0; delete ch.depositor; delete ch.via; delete ch.mixed; delete ch.free;
+      takePoint(o, ch);
+      // 증빙을 이미 발행한 결제가 취소됨 → 발행 기록에 표시하고(세무정산에 '결제취소' 줄로 남음) 결과에 알림 글을 실어 줌
+      var hit = 0; PW.db.payments.forEach(function (p) { if (p.chargeId !== ch.id || p.state !== 'CANCEL') return; var d = taxDoc(p.id); if (d && d.state === 'DONE' && !d.payCancelAt) { d.payCancelAt = PW.now(); d.payCancelBy = actor || '관리자'; if (d.total == null) d.total = p.amount; hit++; } });
+      if (hit) { o.log = o.log || []; o.log.push({ at: PW.now(), actor: actor || '관리자', text: '증빙(세금계산서·현금영수증)을 발행한 결제가 취소되었습니다 — 세무정산에서 수정 발행 뒤 [발행취소] 처리가 필요합니다', internal: true }); r.taxWarn = '이미 증빙을 발행한 결제입니다. 세무정산 화면에 「결제취소」 줄로 남았으니 수정 발행 뒤 발행취소로 정리해 주십시오'; }
+      PW.save();
     }
     return r;
   };
@@ -346,7 +394,7 @@
       p = Object.assign({}, p, { chargeIds: list.map(function (c) { return c.id; }) }); delete p.chargeId;
     }
     r = list.some(function (c) { return c.paidPart > 0; }) ? payRest(o, m, p, list) : basePay(orderId, p);
-    if (r && r.ok) { tagPayments(o, p, n0, list); PW.save(); }
+    if (r && r.ok) { tagPayments(o, p, n0, list); var pts = 0; list.forEach(function (c) { pts += givePoint(o, c); }); if (pts) r.point = pts; PW.save(); }
     else if (zero.length) PW.save();
     return r;
   };
@@ -401,6 +449,11 @@
     if (use < 0) return { ok: false, why: '예치금 사용액이 올바르지 않습니다' };
     if (use > m.balance) return { ok: false, why: '예치금 잔액(' + PW.won(m.balance) + ')보다 많이 쓸 수 없습니다' };
     var pick = list.map(function (c) { return c.id; });
+    // 이미 입금 확인을 기다리는 신청이 걸린 비용은 다시 신청하지 않는다(같은 비용에 신청이 두 건 생겨 한 건이 충전으로만 처리되던 것). 예치금·카드로 전부 내는 것은 그대로 됨
+    if (use < total && opt.rest !== 'card') {
+      var waiting = PW.db.depositReqs.filter(function (r) { return r.state === 'WAIT' && (r.orderIds || []).indexOf(o.id) >= 0 && (!(r.chargeIds || []).length || r.chargeIds.some(function (id) { return pick.indexOf(id) >= 0; })); })[0];
+      if (waiting) return { ok: false, why: '이미 입금 확인을 기다리는 신청(' + PW.won(waiting.amount) + ')이 있습니다. 그 신청을 취소한 뒤 다시 신청해 주십시오', reqId: waiting.id, waiting: true };
+    }
     if (use >= total) { var rr = PW.pay(orderId, { method: 'deposit', actor: opt.actor, chargeIds: pick }); return rr.ok ? { ok: true, paid: total, wait: 0 } : rr; }
     var left = use;
     list.forEach(function (c) {
@@ -408,7 +461,7 @@
       left -= part; c.paidPart = (c.paidPart || 0) + part;
       U.ledger(m, 'USE', -part, o.id, PW.CHARGE_TYPE[c.type] + ' 일부 결제(예치금)');
       PW.db.payments.push({ id: U.uid('p'), at: PW.now(), memberId: m.id, orderId: o.id, chargeId: c.id, type: c.type, method: 'deposit', amount: part });
-      if (c.paidPart >= c.amount) { c.state = 'PAID'; c.method = 'deposit'; c.paidAt = PW.now(); }
+      if (c.paidPart >= c.amount) { c.state = 'PAID'; c.method = 'deposit'; c.paidAt = PW.now(); givePoint(o, c); }
     });
     var wait = total - use, open = list.filter(function (c) { return c.state === 'WAIT'; }).map(function (c) { return c.id; });
     if (opt.rest === 'card') {
@@ -485,7 +538,7 @@
   /* 이벤트 쿠폰(정의) 만들기: {name, src:'SIGNUP'|'EVENT', kind, value, qty, from, to, days, use, target:{type:'all'|'grade'|'members'|'new', grades:[], ids:[]}} */
   PW.addCouponDef = function (d) {
     if (!String(d.name || '').trim()) return { ok: false, why: '쿠폰 이름을 적어 주십시오' };
-    if (!(+d.value > 0)) return { ok: false, why: '금액을 적어 주십시오' };
+    if (!(+d.value > 0) || (d.kind !== 'RATE' && Math.floor(+d.value) < 1)) return { ok: false, why: '금액을 적어 주십시오' };
     if (d.kind === 'RATE' && +d.value > 100) return { ok: false, why: '정률은 100% 를 넘을 수 없습니다' };
     if (!(+d.days > 0)) return { ok: false, why: '유효일을 적어 주십시오' };
     if (d.from && d.to && d.from > d.to) return { ok: false, why: '이벤트 기간의 시작이 끝보다 늦습니다' };
@@ -542,15 +595,28 @@
   function boxNo(box) { var x = /^PW(\d+)$/i.exec(String(box || '').trim()); return x ? +x[1] : 0; }
   /* f 에 더 받는 칸: pw(비밀번호) · smsOk/kakaoOk/emailOk(수신 동의 — 가입 알림이 나가기 전에 여기서 반영됨) · notify:false(가입 알림 안 냄)
      사서함 번호는 탈퇴 회원까지 포함한 전체에서 가장 큰 번호 다음(겹치면 중국 창고 주소가 겹침) */
+  /* 가입해도 되는지(아름: 휴대폰·이메일이 이미 있으면 각각 "이미 가입된 …"). → 까닭 글, 되면 ''. 고객 가입 화면이 PW.register 앞에서 부른다(PW.register 는 전처럼 회원을 돌려줌) */
+  PW.registerWhy = function (f) {
+    f = f || {}; var id = String(f.loginId || '').trim(), ph = PW.norm(f.phone || ''), em = String(f.email || '').trim().toLowerCase();
+    if (id && PW.db.members.some(function (x) { return String(x.loginId || '').toLowerCase() === id.toLowerCase(); })) return '이미 사용 중인 아이디입니다';
+    if (ph && PW.db.members.some(function (x) { return !x.finalLeft && PW.norm(x.phone) === ph; })) return '이미 가입된 휴대폰 번호입니다';
+    if (em && PW.db.members.some(function (x) { return !x.finalLeft && String(x.email || '').trim().toLowerCase() === em; })) return '이미 가입된 이메일입니다';
+    return '';
+  };
+  /* 가입 승인제: settings.joinApprove 가 true 면 새 회원은 미승인(approved:false)으로 가입 → 관리자가 승인하기 전에는 로그인 화면이 「승인되지 않은 계정입니다」 */
+  PW.setJoinApprove = function (on) { PW.db.settings.joinApprove = !!on; PW.save(); return { ok: true, on: !!on }; };
   PW.register = function (f) {
     f = f || {};
     var m = baseRegister(f); fillMember(m);
+    if (PW.db.settings.joinApprove) m.approved = false;
     var max = 0; PW.db.members.forEach(function (x) { if (x !== m) max = Math.max(max, boxNo(x.box)); });
     if (boxNo(m.box) <= max) m.box = 'PW' + (max + 1);
     if (f.pw != null && String(f.pw) !== '') m.pw = String(f.pw);
     m.smsOk = f.smsOk !== false && f.smsOk !== 'N';
     m.kakaoOk = f.kakaoOk !== undefined ? f.kakaoOk !== false && f.kakaoOk !== 'N' : m.smsOk;
-    if (f.emailOk !== undefined) m.emailOk = f.emailOk !== false && f.emailOk !== 'N';
+    // 이메일 수신: 따로 받으면 그 값, 안 받았으면 문자 수신 동의를 따름(문자 수신을 끄고 가입했는데 이메일만 동의로 남던 것)
+    m.emailOk = f.emailOk !== undefined ? f.emailOk !== false && f.emailOk !== 'N' : m.smsOk;
+    if (f.managerPhone) m.managerPhone = String(f.managerPhone);
     var today = PW.today();
     PW.db.coupons.forEach(function (d) {
       if (d.src !== 'SIGNUP' || d.use !== 'Y') return;
@@ -705,6 +771,7 @@
   PW.rejectRefund = function (reqId, actor, memo) {
     var r = PW.db.refundReqs.filter(function (x) { return x.id === reqId; })[0], m = r && PW.member(r.memberId); if (!r || r.state !== 'WAIT') return { ok: false, why: '대기 중인 환불 신청이 아닙니다' };
     U.ledger(m, 'REFUND', r.amount, null, '예치금 환불 거절 · 잔액으로 되돌림' + (memo ? ' (' + memo + ')' : ''));
+    var back = PW.db.ledger[PW.db.ledger.length - 1]; if (back) { back.sub = 'REFUND_REJECT'; back.kindName = '환불 거절(되돌림)'; back.refundReqId = r.id; }   // 사용구분 글: 화면은 PW.ledgerKindName(줄) 로 읽는다
     r.state = 'REJECT'; r.doneAt = PW.now(); r.memo = memo || '';
     var why = String(memo || '').trim(); if (why && !/[.!?]$/.test(why)) why += '.';
     tell(r.memberId, 'DEPOSIT_REFUND_NO', { amount: r.amount, '까닭': why || '사유는 고객센터에 문의해 주십시오.' }, { by: actor, key: 'refund:' + r.id }, '예치금 환불 신청이 반려되었습니다', (why || '사유는 고객센터에 문의해 주십시오.') + ' 신청 금액 ' + PW.won(r.amount) + '은 예치금 잔액으로 되돌렸습니다.', actor);
@@ -748,10 +815,13 @@
     var o = PW.order(orderId); if (!o || !o.taxInvoice || !o.taxInvoice.req) return { ok: false, why: '세금계산서 요청이 없는 주문입니다' };
     o.taxInvoice.done = !!done; o.taxInvoice.doneAt = done ? PW.now() : '';
     // 세무정산 발행 기록(taxDocs)도 같은 값으로 맞춘다(카드 결제는 카드 전표가 증빙이라 뺌)
-    PW.livePayments().forEach(function (p) {
-      if (p.orderId !== o.id || p.method === 'card') return;
-      var d = taxDoc(p.id); if (!d) { d = { payId: p.id, kind: 'TAX', state: 'REQ', date: '', who: '', req: true }; PW.db.taxDocs.push(d); }
+    var rowsNow = PW.taxRows({});
+    taxGroups(PW.livePayments().filter(function (p) { return p.orderId === o.id && p.method !== 'card'; })).forEach(function (g) {
+      var d = groupDoc(g); if (!d) { d = { payId: g.primary, kind: 'TAX', state: 'REQ', date: '', who: '', req: true }; PW.db.taxDocs.push(d); }
+      PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return x === d || g.ids.indexOf(x.payId) < 0; }); d.payId = g.primary;
       d.kind = 'TAX'; d.req = true; d.state = done ? 'DONE' : 'REQ'; d.date = done ? PW.now().slice(0, 10) : ''; d.who = done ? (actor || '관리자') : '';
+      var row = rowsNow.filter(function (r) { return r.payId === g.primary && !r.cancelled; })[0];
+      if (done) d.total = row ? row.total : g.gross; else delete d.total;
     });
     U.log(o, actor || '관리자', '세금계산서 ' + (done ? '발행 처리' : '발행 취소')); PW.save(); return { ok: true };
   };
@@ -785,6 +855,21 @@
         if (m && m.kind === 'biz' && p.state !== 'CANCEL' && p.method !== 'card' && !has[p.id]) { db.taxDocs.push({ payId: p.id, kind: 'TAX', state: 'REQ', date: '', who: '', req: true }); has[p.id] = 1; }
       });
     }
+    if (!db._taxReqFix) { // 세금계산서 요청 기록(세무정산)은 있는데 주문에 요청 표시가 없어 세금계산서요청 화면·위 띠 건수와 어긋나던 것 — 주문 쪽 표시를 한 번 맞춤
+      db._taxReqFix = true;
+      db.taxDocs.forEach(function (d) {
+        if (!d.req || d.kind !== 'TAX') return;
+        var p = (db.payments || []).filter(function (x) { return x.id === d.payId; })[0]; if (!p || p.state === 'CANCEL') return;
+        var o = (db.orders || []).filter(function (x) { return x.id === p.orderId; })[0]; if (!o || (o.taxInvoice && o.taxInvoice.req)) return;
+        var mm = (db.members || []).filter(function (x) { return x.id === o.memberId; })[0] || {};
+        o.taxInvoice = { req: true, email: mm.taxEmail || mm.email || '', done: false, doneAt: '' };
+      });
+      (db.orders || []).forEach(function (o) { // done 은 그 주문의 결제 건이 모두 발행완료일 때만
+        var t = o.taxInvoice; if (!t || !t.req || t.done) return;
+        var ps = (db.payments || []).filter(function (p) { return p.orderId === o.id && p.state !== 'CANCEL' && p.method !== 'card'; });
+        if (ps.length && ps.every(function (p) { return db.taxDocs.some(function (d) { return d.payId === p.id && d.state === 'DONE'; }); })) { t.done = true; t.doneAt = t.doneAt || PW.now(); }
+      });
+    }
   });
   /* 합계 → 공급가액·부가세. 과세 종류면 공급가액 = 합계/(1+세율) 반올림, 부가세 = 합계 − 공급가액. 과세가 아닌 종류면 부가세 0 */
   PW.taxSplit = function (total, type) {
@@ -795,18 +880,63 @@
   };
   /* 세무정산 줄. filter = { from, to(결제일), q(회원 이름·아이디·사서함), mkind 'person'|'biz', doc 'TAX'|'CASH'|'NONE', state 'REQ'|'DONE'|'NONE', type(비용 종류) }
      결제 취소(CANCEL)는 뺀다. 발행 기록이 없는 결제는 증빙 미발행·발행상태 미요청(주문에 요청 표시가 있으면 세금계산서 요청으로 읽음) */
+  /* 결제 기록을 증빙 단위로 묶음: 비용 한 건 = 증빙 한 줄(예치금 + 무통장으로 나눠 낸 것은 한 줄, 카드로 낸 몫은 카드 전표가 증빙이라 따로 한 줄).
+     → [{ids[결제 id], primary(대표 결제 id), pays[], chargeId, card, gross(낸 돈 합)}]. list 를 안 주면 살아 있는 결제 전부 */
+  function taxGroups(list) {
+    var by = {}, out = [];
+    (list || PW.livePayments()).forEach(function (p) {
+      var k = p.chargeId ? p.chargeId + '|' + (p.method === 'card' ? 'card' : 'cash') : 'p|' + p.id, g = by[k];
+      if (!g) { g = by[k] = { ids: [], pays: [], primary: p.id, chargeId: p.chargeId || '', card: p.method === 'card', gross: 0 }; out.push(g); }
+      g.ids.push(p.id); g.pays.push(p); g.gross += Math.round(+p.amount || 0);
+    });
+    return out;
+  }
+  function groupOf(payId) { return taxGroups().filter(function (g) { return g.ids.indexOf(payId) >= 0; })[0]; }
+  function groupDoc(g) { var ds = (PW.db.taxDocs || []).filter(function (d) { return g.ids.indexOf(d.payId) >= 0; }); return ds.filter(function (d) { return d.state === 'DONE'; })[0] || ds[0]; }
+  function chargeOf(o, id) { return o && (o.charges || []).filter(function (c) { return c.id === id; })[0]; }
+  /* 그 비용 건에서 결제 뒤 돌려준 돈(구매대행 상품취소 환불 등): 결제 기록에 환불액이 연결돼 있으면(p.refunded) 그 합, 없으면 비용 건의 refunded */
+  function payBack(p) { return PW.payRefunded ? PW.payRefunded(p) : +p.refunded || 0; }
+  function refundedOf(o, chargeId, pays) {
+    var c = chargeOf(o, chargeId), byPay = (pays || []).reduce(function (s, p) { return s + payBack(p); }, 0);
+    return Math.max(byPay, c ? +c.refunded || 0 : 0);
+  }
+  function taxRow(g, o, cancelled) {
+    var p = g.pays[0], m = PW.member(p.memberId) || {}, d = groupDoc(g), t = o && o.taxInvoice, biz = m.kind === 'biz';
+    if (!d && !cancelled && t && t.req && !g.card) d = { payId: g.primary, kind: 'TAX', state: t.done ? 'DONE' : 'REQ', date: t.done ? String(t.doneAt || '').slice(0, 10) : '', who: '', req: true };
+    var kinds = {}, names = []; g.pays.forEach(function (x) { if (!kinds[x.method]) { kinds[x.method] = 1; names.push(PW.PAY_METHOD_NAME[x.method] || x.method); } });
+    var total = cancelled ? 0 : Math.max(0, g.gross - (g.refundShare || 0)), sp = PW.taxSplit(total, p.type);
+    // 발행완료 뒤에 금액이 달라졌으면(부분 환불) 정정 필요, 결제가 취소됐으면 수정 발행 필요
+    var amend = !cancelled && !!d && d.state === 'DONE' && d.total != null && +d.total !== total;
+    var stateName = d ? PW.TAX_STATE[d.state] : '미요청';
+    if (cancelled) stateName = '발행완료 · 결제취소(수정 발행 필요)'; else if (amend) stateName = '발행완료 · 금액 바뀜(정정 필요)';
+    return { payId: g.primary, payIds: g.ids.slice(), chargeId: g.chargeId, at: p.at, date: String(p.at || '').slice(0, 10), orderId: p.orderId, memberId: p.memberId, name: m.name || '(없는 회원)', loginId: m.loginId || '', box: m.box || '',
+      mkind: biz ? 'biz' : 'person', mkindName: biz ? '사업자' : '개인', bizNo: m.bizNo || '', bizName: biz ? (m.bizName || m.name || '') : '', ceo: m.ceo || '', addr: m.addr || '', email: (t && t.email) || m.taxEmail || m.email || '', phone: m.phone || '',
+      type: p.type, typeName: PW.TAX_TYPE[p.type] || PW.CHARGE_TYPE[p.type] || p.type, supply: sp.supply, vat: sp.vat, total: total,
+      gross: g.gross, refunded: cancelled ? 0 : (g.refundShare || 0), cancelled: !!cancelled, cancelAt: cancelled ? (d && d.payCancelAt) || p.cancelAt || '' : '', amend: amend, issuedTotal: d && d.total != null ? +d.total : null,
+      method: names.length > 1 ? 'mixed' : p.method, methodName: names.join(' + '), card: g.card,
+      kind: d ? d.kind : '', kindName: d ? PW.TAX_KIND[d.kind] : '미발행', state: d ? d.state : '', stateName: stateName, docDate: d ? d.date || '' : '', who: d ? d.who || '' : '' };
+  }
+  /* 4차에 바뀐 점
+     · 비용 한 건 = 한 줄: 예치금 + 무통장으로 나눠 낸 결제는 한 줄(payId = 대표 결제, payIds = 묶인 결제 전부, methodName '예치금 + 무통장'). 공급가액·부가세를 합계에서 한 번만 나눠 1원 어긋남이 없음
+     · 결제 뒤 돌려준 돈(구매대행 상품취소 환불)은 뺀 금액이 total(gross 낸 돈, refunded 돌려준 돈). 이미 발행완료한 줄의 금액이 달라졌으면 amend:true · stateName '발행완료 · 금액 바뀜(정정 필요)'
+     · 발행완료한 결제를 취소하면 줄을 지우지 않고 cancelled:true 줄(금액 0, stateName '발행완료 · 결제취소(수정 발행 필요)')로 남김 → PW.setTaxDoc(payId, '') (발행취소)로 정리하면 사라짐 */
   PW.taxRows = function (filter) {
-    var f = filter || {}, q = String(f.q || '').trim().toLowerCase();
-    return PW.livePayments().map(function (p) {
-      var m = PW.member(p.memberId) || {}, o = PW.order(p.orderId), d = taxDoc(p.id), t = o && o.taxInvoice;
-      if (!d && t && t.req && p.method !== 'card') d = { payId: p.id, kind: 'TAX', state: t.done ? 'DONE' : 'REQ', date: t.done ? String(t.doneAt || '').slice(0, 10) : '', who: '', req: true };
-      var sp = PW.taxSplit(p.amount, p.type), biz = m.kind === 'biz';
-      return { payId: p.id, at: p.at, date: String(p.at || '').slice(0, 10), orderId: p.orderId, memberId: p.memberId, name: m.name || '(없는 회원)', loginId: m.loginId || '', box: m.box || '',
-        mkind: biz ? 'biz' : 'person', mkindName: biz ? '사업자' : '개인', bizNo: m.bizNo || '', bizName: biz ? (m.bizName || m.name || '') : '', ceo: m.ceo || '', addr: m.addr || '', email: (t && t.email) || m.taxEmail || m.email || '', phone: m.phone || '',
-        type: p.type, typeName: PW.TAX_TYPE[p.type] || PW.CHARGE_TYPE[p.type] || p.type, supply: sp.supply, vat: sp.vat, total: Math.round(+p.amount || 0),
-        method: p.method, methodName: PW.PAY_METHOD_NAME[p.method] || p.method, card: p.method === 'card',
-        kind: d ? d.kind : '', kindName: d ? PW.TAX_KIND[d.kind] : '미발행', state: d ? d.state : '', stateName: d ? PW.TAX_STATE[d.state] : '미요청', docDate: d ? d.date || '' : '', who: d ? d.who || '' : '' };
-    }).filter(function (r) {
+    var f = filter || {}, q = String(f.q || '').trim().toLowerCase(), groups = taxGroups(), rows = [], left = {};
+    // 돌려준 돈: 결제 기록에 연결된 환불액(payments[].refunded)은 그 줄에서 그대로 빼고, 연결 없이 비용 건에만 적힌 옛 환불분은 현금성(예치금·무통장) 줄에서 먼저, 남으면 카드 줄에서 뺌
+    var own = {};
+    groups.forEach(function (g) { g.refundOwn = g.pays.reduce(function (s, p) { return s + payBack(p); }, 0); if (g.chargeId) own[g.chargeId] = (own[g.chargeId] || 0) + g.refundOwn; });
+    groups.forEach(function (g) {
+      var o = PW.order(g.pays[0].orderId); if (!g.chargeId || left[g.chargeId] !== undefined) return;
+      left[g.chargeId] = Math.max(0, refundedOf(o, g.chargeId, PW.livePayments().filter(function (p) { return p.chargeId === g.chargeId; })) - own[g.chargeId]);
+    });
+    groups.slice().sort(function (a, b) { return (a.card ? 1 : 0) - (b.card ? 1 : 0); }).forEach(function (g) {
+      var r = Math.min(g.gross, g.refundOwn), more = g.chargeId ? Math.min(g.gross - r, left[g.chargeId] || 0) : 0; g.refundShare = r + more; if (more) left[g.chargeId] -= more;
+    });
+    groups.forEach(function (g) { rows.push(taxRow(g, PW.order(g.pays[0].orderId), false)); });
+    // 발행완료 뒤 취소된 결제: 취소 줄로 남김
+    var gone = PW.db.payments.filter(function (p) { return p.state === 'CANCEL' && (PW.db.taxDocs || []).some(function (d) { return d.payId === p.id && d.state === 'DONE'; }); });
+    taxGroups(gone).forEach(function (g) { rows.push(taxRow(g, PW.order(g.pays[0].orderId), true)); });
+    return rows.filter(function (r) {
       if (f.from && r.date < f.from) return false;
       if (f.to && r.date > f.to) return false;
       if (q && [r.name, r.loginId, r.box].join(' ').toLowerCase().indexOf(q) < 0) return false;
@@ -818,32 +948,53 @@
     }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || String(b.payId).localeCompare(String(a.payId)); });
   };
   PW.taxSum = function (rows) { return (rows || []).reduce(function (s, r) { s.supply += r.supply; s.vat += r.vat; s.total += r.total; s.n++; return s; }, { supply: 0, vat: 0, total: 0, n: 0 }); };
+  /* 손봐야 할 증빙: 발행완료 뒤 결제가 취소됐거나(cancelled) 금액이 바뀐(amend) 줄 — 화면 머리·위 띠 건수용 */
+  PW.taxAlerts = function () { return PW.taxRows({}).filter(function (r) { return r.cancelled || r.amend; }); };
   /* 발행 기록 바꾸기. state: 'DONE'(발행완료 처리) · 'REQ'(요청으로) · ''(발행취소 — 요청에서 온 것은 요청으로 되돌리고, 아니면 기록을 지움)
      kind 를 안 주면 이미 있는 기록의 종류, 없으면 사업자 = 세금계산서 · 개인 = 현금영수증. 카드 결제는 카드 전표가 증빙이라 건너뜀(skipped) */
   PW.setTaxDoc = function (payIds, state, who, kind) {
     var ids = Array.isArray(payIds) ? payIds : [payIds], n = 0, skipped = 0, touched = {};
     if (['DONE', 'REQ', ''].indexOf(state || '') < 0) return { ok: false, why: '발행 상태 값이 올바르지 않습니다' };
     if (kind && !PW.TAX_KIND[kind]) return { ok: false, why: '증빙 종류가 올바르지 않습니다' };
+    var seenG = {}, rowsNow = null;
     ids.forEach(function (id) {
-      var p = PW.livePayments().filter(function (x) { return x.id === id; })[0]; if (!p) { skipped++; return; }
-      if (p.method === 'card') { skipped++; return; }
-      var d = taxDoc(id), m = PW.member(p.memberId) || {};
+      var any = PW.db.payments.filter(function (x) { return x.id === id; })[0]; if (!any) { skipped++; return; }
+      if (any.state === 'CANCEL') { // 취소된 결제의 발행 기록: 발행취소(수정 발행을 마침)만 받는다 — 같은 비용 건의 취소된 결제 기록을 함께 지움
+        var gone = PW.db.payments.filter(function (x) { return x.state === 'CANCEL' && (any.chargeId ? x.chargeId === any.chargeId && (x.method === 'card') === (any.method === 'card') : x.id === any.id); }).map(function (x) { return x.id; });
+        var had = PW.db.taxDocs.filter(function (x) { return gone.indexOf(x.payId) >= 0 && x.state === 'DONE'; });
+        if (state || !had.length) { skipped++; return; }
+        PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return gone.indexOf(x.payId) < 0; });
+        var oc = PW.order(any.orderId); if (oc) { oc.log = oc.log || []; oc.log.push({ at: PW.now(), actor: who || '관리자', text: '취소된 결제의 증빙 발행취소(수정 발행) 처리', internal: true }); }
+        n++; touched[any.orderId] = 1; return;
+      }
+      var g = groupOf(id); if (!g) { skipped++; return; }
+      if (seenG[g.primary]) return; seenG[g.primary] = 1;   // 같은 줄(묶인 결제)을 두 번 넘겨도 한 번만
+      var p = g.pays[0];
+      if (g.card) { skipped++; return; }
+      var d = groupDoc(g), m = PW.member(p.memberId) || {};
+      // 묶인 결제의 기록은 대표 결제 하나로 모음
+      PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return x === d || g.ids.indexOf(x.payId) < 0; }); if (d) d.payId = g.primary;
       if (!state) {
         if (!d || d.state !== 'DONE') { skipped++; return; }
-        if (d.req) { d.state = 'REQ'; d.date = ''; d.who = ''; } else PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return x !== d; });
+        if (d.req) { d.state = 'REQ'; d.date = ''; d.who = ''; delete d.total; } else PW.db.taxDocs = PW.db.taxDocs.filter(function (x) { return x !== d; });
       } else {
-        if (d && d.state === state && (!kind || d.kind === kind)) { skipped++; return; }
-        if (!d) { d = { payId: id, kind: kind || (m.kind === 'biz' ? 'TAX' : 'CASH'), state: state, date: '', who: '', req: state === 'REQ' }; PW.db.taxDocs.push(d); }
+        // 금액이 바뀐 발행완료 줄(정정 필요)은 다시 [발행완료]를 누르면 지금 금액으로 고쳐 적음
+        rowsNow = rowsNow || PW.taxRows({}); var row = rowsNow.filter(function (r) { return r.payId === g.primary && !r.cancelled; })[0], nowTotal = row ? row.total : g.gross;
+        if (d && d.state === state && (!kind || d.kind === kind) && !(state === 'DONE' && d.total != null && +d.total !== nowTotal)) { skipped++; return; }
+        if (!d) { d = { payId: g.primary, kind: kind || (m.kind === 'biz' ? 'TAX' : 'CASH'), state: state, date: '', who: '', req: state === 'REQ' }; PW.db.taxDocs.push(d); }
         if (kind) d.kind = kind;
         d.state = state; d.date = state === 'DONE' ? PW.now().slice(0, 10) : ''; d.who = state === 'DONE' ? (who || '관리자') : '';
+        if (state === 'DONE') d.total = nowTotal; else delete d.total;
+        // 세금계산서 요청으로 돌리면 주문에도 요청 표시(세금계산서요청 화면·위 띠 건수와 같게)
+        if (state === 'REQ' && d.kind === 'TAX') { var or = PW.order(p.orderId); if (or && !(or.taxInvoice && or.taxInvoice.req)) or.taxInvoice = { req: true, email: m.taxEmail || m.email || '', done: false, doneAt: '' }; }
       }
       n++; touched[p.orderId] = 1;
     });
     // 주문의 세금계산서 요청 표시(고객 화면이 읽음)를 결제 건 기록과 맞춤: 그 주문의 결제 건이 모두 발행완료면 done
     Object.keys(touched).forEach(function (oid) {
       var o = PW.order(oid); if (!o || !o.taxInvoice || !o.taxInvoice.req) return;
-      var ps = PW.livePayments().filter(function (p) { return p.orderId === oid && p.method !== 'card'; });
-      var all = ps.length > 0 && ps.every(function (p) { var d = taxDoc(p.id); return d && d.state === 'DONE'; });
+      var gs = taxGroups(PW.livePayments().filter(function (p) { return p.orderId === oid && p.method !== 'card'; }));
+      var all = gs.length > 0 && gs.every(function (g) { var d = groupDoc(g); return d && d.state === 'DONE'; });
       if (!!o.taxInvoice.done !== all) { o.taxInvoice.done = all; o.taxInvoice.doneAt = all ? PW.now() : ''; U.log(o, who || '관리자', '세금계산서 ' + (all ? '발행 처리' : '발행 취소')); }
     });
     if (!n) return { ok: false, why: skipped ? '바꿀 건이 없습니다(카드 결제·이미 같은 상태·발행 전인 건은 건너뜁니다)' : '결제 건을 선택해 주십시오', skipped: skipped };

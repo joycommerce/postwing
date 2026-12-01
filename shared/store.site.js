@@ -12,6 +12,22 @@
   function addDays(s, n) { var d = pd(s); d.setDate(d.getDate() + n); return dstr(d); }
   PW.dateAdd = addDays;
 
+  /* FAQ 분류(아름 글자 그대로) · 옛 기본 분류 → 새 분류 */
+  var FAQ_CLS = ['회원가입', '배송대행 신청', '합포장 신청', '해외반품 신청', '입/출고 및 배송', '서비스 비용', '통관 및 관/부가세', '보상'];
+  var FAQ_OLD = ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품'];
+  var FAQ_MOVE = ['배송대행 신청', '서비스 비용', '통관 및 관/부가세', '입/출고 및 배송', '해외반품 신청'];
+  var FAQ_BY_TITLE = { '처음 이용하는데 어떻게 시작하나요?': '회원가입', '상품이 창고에 도착했는지 어떻게 알 수 있나요?': '입/출고 및 배송', '신청서에 없는 송장번호의 화물(노데이터)이 창고에 도착하면요?': '입/출고 및 배송',
+    '여러 판매자에게 산 상품을 한 번에 보낼 수 있나요?': '합포장 신청', '상품이 파손되었거나 수량이 다르면요?': '보상' };
+  var GUIDE_STUB = {
+    'guide-delivery': '<ol><li>회원가입</li><li>내 중국 창고 주소 확인</li><li>중국 쇼핑몰에서 구매</li><li>배송대행 신청서 작성</li><li>입고·검품</li><li>배송비 결제</li><li>통관</li><li>국내 배송 또는 직출고</li></ol>',
+    'guide-buy': '<p>구매대행은 상품 링크와 수량을 알려 주시면 견적을 보내 드리고, 결제하시면 대신 구매합니다.</p>',
+    'guide-tax': '<p>수입 상품에는 품목별 관세와 부가세 10% 가 붙습니다. 개인 목록통관 한도 안의 상품은 면제됩니다.</p>',
+    'guide-banned': '<p>총포·도검, 마약류, 위조품, 식물·동물 검역 대상 등은 수입할 수 없습니다.</p>',
+    'disposal': '<p>검역 대상 상품은 검역에 걸리면 반송이 어려워 폐기될 수 있습니다.</p>',
+    'guide-return': '<p>입고 뒤 반품이 필요하면 신청 현황의 주문 상세에서 반품을 신청하십시오. 반품 비용은 따로 청구됩니다.</p>',
+    'stock-system': '<p>재고로 보관할 상품은 재고신청으로 등록하고, 필요할 때 배송을 신청합니다.</p>',
+    'nodata': '<p>신청서와 연결되지 않은 화물은 노데이터로 올라갑니다. 마이페이지의 노데이터에서 내 것을 찾아 연결해 주십시오.</p>'
+  };
   /* ================= 가짜 기본 자료 ================= */
   PW.ensure(function (db) {
     var u = _().uid, ago = _().ago;
@@ -32,6 +48,20 @@
       var list = db[k] || [], max = list.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0);
       list.slice().sort(function (a, b) { return String(a.created || '').localeCompare(String(b.created || '')); }).forEach(function (x) { if (!x.no) x.no = ++max; });
     });
+    // 4차: FAQ 분류를 아름 8개로(q7 표2-11 · q8 표2-83). 분류가 우리 옛 기본값 그대로일 때만 한 번 바꾸고, 그 분류의 글은 새 분류로 옮김(관리자가 고친 분류는 건드리지 않음)
+    if (db.boards && !db._faqCls8) {
+      db._faqCls8 = true;
+      var fb = db.boards.filter(function (x) { return x.code === 'faq'; })[0];
+      if (fb && (fb.classes || []).join('|') === FAQ_OLD.join('|')) {
+        fb.classes = FAQ_CLS.slice();
+        (db.posts || []).forEach(function (p) { if (p.board !== 'faq') return; var k = FAQ_OLD.indexOf(p.cls); if (k < 0) return; p.cls = FAQ_BY_TITLE[p.title] || FAQ_MOVE[k]; });
+      }
+    }
+    // 4차: 이용안내 탭의 페이지 글이 한두 줄짜리 처음 글 그대로면 비워 둔다 → 고객 이용안내 화면이 단계별 기본 안내를 보임(q8 표2-101). 관리자가 글을 쓰면 그 글이 보임
+    if (db.pages && !db._pgGuideBlank) {
+      db._pgGuideBlank = true;
+      db.pages.forEach(function (pg) { if (GUIDE_STUB[pg.slug] && pg.body === GUIDE_STUB[pg.slug]) pg.body = ''; });
+    }
     if (db.mall && !db.seq) db.seq = {};
     if (db.mall) { db.seq.mallItem = Math.max(db.seq.mallItem || 0, db.mall.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0)); var seenNo = {}; db.mall.forEach(function (x) { if (!x.no || seenNo[x.no]) x.no = ++db.seq.mallItem; seenNo[x.no] = 1; }); }
     if (db.boards) return;
@@ -48,7 +78,7 @@
       B('notice', '공지사항', 'NORMAL', { order: 2, system: true, no: 1 }),
       B('suggest', '서비스 문의/제안하기', 'ONE', { secret: true, writeAuth: true, viewAuth: 'MEMBER', order: 3, no: 6 }),
       B('review', '이용후기', 'REVIEW', { writeAuth: true, viewAuth: 'MEMBER', commentAuth: true, order: 4, no: 4 }),
-      B('faq', '자주하는질문(FAQ)', 'FAQ', { useClass: true, classes: ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품'], noticeCnt: 0, order: 5, system: true, no: 3 })
+      B('faq', '자주하는질문(FAQ)', 'FAQ', { useClass: true, classes: FAQ_CLS.slice(), noticeCnt: 0, order: 5, system: true, no: 3 })
     ];
     db.posts = []; db.reviews = [];
     var FAQ = [
@@ -75,7 +105,7 @@
       var p = { id: u('p'), board: board, no: b.seq, cls: '', state: '', title: '', body: '', author: '관리자', authorId: '', memberId: '', views: 0, pinned: false, use: true, files: [], comments: [], created: PW.now(), updated: PW.now() };
       Object.keys(o).forEach(function (k) { p[k] = o[k]; }); (board === 'review' ? db.reviews : db.posts).push(p); return p;
     }
-    FAQ.forEach(function (f, i) { P('faq', { cls: db.boards[4].classes[f[0]], title: f[1], body: f[2], created: '2026-11-25 09:' + pad(i), updated: '2026-11-25 09:' + pad(i), views: 20 + i * 7 }); });
+    FAQ.forEach(function (f, i) { P('faq', { cls: FAQ_BY_TITLE[f[1]] || FAQ_MOVE[f[0]], title: f[1], body: f[2], created: '2026-11-25 09:' + pad(i), updated: '2026-11-25 09:' + pad(i), views: 20 + i * 7 }); });
     P('notice', { title: '포스트윙 오픈 안내', body: '중국 현지 입고부터 보세창고, 통관, 쿠팡 로켓그로스·네이버 N배송 직출고까지 포스트윙이 한 곳에서 맡습니다. 회원가입을 하시면 중국 창고 사서함 주소가 바로 나옵니다.', created: '2026-11-25 10:00', views: 58 });
     P('notice', { title: '결제대행 수수료 0% 오픈 특가', body: '오픈을 기념해 타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 특가 기간은 따로 공지합니다.', created: '2026-11-28 10:00', views: 41, pinned: true });
     P('notice', { title: '시안 안내', body: '지금 보시는 화면은 가짜 자료로 움직이는 시안입니다. 입력한 내용은 이 브라우저에만 저장되며 실제 접수는 되지 않습니다. 실제 오픈 때 요금과 출항 일정이 확정됩니다.', created: '2026-11-30 09:00', views: 12, pinned: true });
@@ -137,7 +167,8 @@
       [19, '미사용', 'unused-19', ''],
       [20, '배송비용안내', 'rates', '<p>배송비는 센터에서 잰 실무게(항공은 부피무게 포함) 또는 CBM 으로 계산합니다. 세부 요금은 요금 화면의 계산기를 이용하십시오.</p>']
     ];
-    db.pages = PG.map(function (p) { return { id: 'pg' + p[0], no: p[0], name: p[1], slug: p[2], body: p[3], use: true, system: true, updated: ago(3, 10, 0) }; });
+    db.pages = PG.map(function (p) { return { id: 'pg' + p[0], no: p[0], name: p[1], slug: p[2], body: GUIDE_STUB[p[2]] ? '' : p[3], use: true, system: true, updated: ago(3, 10, 0) }; });   // 이용안내 탭 글은 비워 둠(고객 화면의 단계별 기본 안내가 보임)
+    db._faqCls8 = true; db._pgGuideBlank = true;
 
     // 미니몰
     var cs = [['의류', ''], ['원피스', 'c1'], ['바지', 'c1'], ['티셔츠', 'c1'], ['잡화', ''], ['가방', 'c5'], ['시계', 'c5'], ['신발', ''], ['슬리퍼', 'c8'], ['생활용품', '']];
@@ -306,6 +337,8 @@
     var on = b.use !== false;
     return { use: on, canView: on && (b.viewAuth !== 'MEMBER' || !!member), canWrite: on && !!b.writeAuth && !!member, canComment: on && !!b.commentAuth && !!member, classes: b.useClass ? (b.classes || []).slice() : [], states: b.useState ? (b.states || []).slice() : [], pageSize: b.pageSize || 10, secret: !!b.secret, noticeCnt: b.noticeCnt || 0 };
   };
+  /* 1:1 문의 분류 선택지 = 게시판관리 > 1:1문의의 머릿글(고객 문의 쓰기·관리자 글쓰기가 같은 목록을 쓰게) */
+  PW.inquiryCats = function () { var b = find('boards', 'qna'); return b && b.useClass ? (b.classes || []).slice() : []; };
   PW.faqCats = function () { var b = find('boards', 'faq'); return b && b.use !== false && b.useClass ? (b.classes || []).slice() : []; };
   PW.viewPost = function (id) { var p = find('posts', id); if (p) { p.views = (p.views || 0) + 1; PW.save(); } return p; };
   /* 회원에게 알림함 글(SMS 발송 선택 시) */

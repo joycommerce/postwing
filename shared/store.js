@@ -72,8 +72,10 @@
   /* 확장 파일(shared/store.*.js)을 위한 자리
      PW.ensure(fn)  : fn(db) — 자료에 새 칸을 채움. 등록할 때 한 번, 그 뒤 자료를 다시 읽을 때마다 불림. 이미 있으면 건드리지 않게 쓸 것
      PW.hooks.status: [fn(order, from, to, opt, actor)] 상태가 바뀔 때마다
-     PW.hooks.notify: [fn(order, tpl, extra) → true 면 기본 알림 대신 처리함] */
+     PW.hooks.notify: [fn(order, tpl, extra) → true 면 기본 알림 대신 처리함]
+     PW.hooks.guard : [fn(order, to, opt, actor) → 까닭 글이면 그 상태 변경을 거부] (4차) */
   PW.hooks = PW.hooks || { status: [], notify: [] };
+  PW.hooks.guard = PW.hooks.guard || [];   // [fn(order, to, opt, actor) → 막을 까닭(글) | ''] 사람이 옮기는 상태 변경(opt.system 이 아닌 것)을 확장 파일이 거부할 수 있는 자리
   var ensures = [];
   PW.ensure = function (fn) { ensures.push(fn); if (PW.db) fn(PW.db); };
   var listeners = [];
@@ -168,6 +170,13 @@
   PW.rate = function (centerId, methodId) {
     return PW.db.settings.rates.filter(function (r) { return r.centerId === centerId && r.methodId === methodId; })[0];
   };
+  /* 요율 한 줄로 적용무게 w 의 운임을 냄. 기본 식은 base + per × w.
+     구간 요율(r.tiers = [{upto, base, per}] — upto 가 작은 것부터)이 있으면 w 가 처음으로 upto 이하인 구간의 식을 쓰고, 모든 구간을 넘으면 기본 식 */
+  PW.rateAmount = function (r, w) {
+    var t = r.tiers || [], i;
+    for (i = 0; i < t.length; i++) if (w <= t[i].upto + 1e-9) return Math.round((+t[i].base || 0) + (+t[i].per || 0) * w);
+    return Math.round((+r.base || 0) + (+r.per || 0) * w);
+  };
   /* 입력 {centerId, methodId, boxes:[{w,l,wd,h}], addons:[{code,qty}], extras:[{name,amount}]}
      규칙: 해운 = 실무게 / 항공 = 실무게·부피무게 중 큰 쪽 / LCL = CBM. 단위(step)로 올림, 최소 무게(min) 적용. */
   PW.calcFee = function (q) {
@@ -181,7 +190,7 @@
     var applyW = basis > 0 ? Math.max(r.min, Math.ceil(basis / r.step - 1e-9) * r.step) : 0;
     var over = !!(r.max && basis > r.max + 1e-9);   // 요율표 끝(max)을 넘는 무게 — 금액은 같은 식으로 내되 화면이 알릴 수 있게 표시
     applyW = Math.round(applyW * 100) / 100;
-    var ship = applyW > 0 ? Math.round(r.base + r.per * applyW) : 0;
+    var ship = applyW > 0 ? PW.rateAmount(r, applyW) : 0;
     var lines = [], addonSum = 0;
     (q.addons || []).forEach(function (a) {
       var m = PW.addon(a.code); if (!m || a.code === 'MULTIBOX') return; // 멀티박스는 박스 수로 자동
@@ -252,6 +261,7 @@
     var before = it.tracking; if (PW.norm(before) === PW.norm(trk) && before === trk) return { ok: true, linked: false };
     it.tracking = trk;
     log(o, actor || '회원', '송장번호 ' + (before || '없음') + ' → ' + (trk || '없음') + ' (' + it.name + ')');
+    (it.log = it.log || []).push({ at: PW.now(), actor: actor || '회원', text: '트래킹번호 등록 / 트래킹번호 : ' + (before || '없음') + ' → ' + (trk || '없음') });   // 상품 로그(아름 「트래킹번호 등록」 줄)
     var linked = linkNodata(o, it); PW.save();
     return { ok: true, linked: linked };
   };
@@ -287,8 +297,13 @@
         if (o.status === to) return { ok: true };
       }
       if (to === 'RET_DONE' && !(o.status === 'RET_PAID' || (due === 0 && (o.charges || []).some(function (c) { return c.type === 'RETURN' && c.state === 'PAID'; })))) return { ok: false, why: '반품 비용 결제 뒤에만 반품완료로 넘길 수 있습니다' };
+      for (var gi = 0; gi < PW.hooks.guard.length; gi++) { var gw = ''; try { gw = PW.hooks.guard[gi](o, to, opt, actor); } catch (e) { console.error(e); } if (gw) return { ok: false, why: String(gw) }; }   // 확장 파일의 전이 검사(재고 상태 등)
     }
-    var from = o.status; o.status = to;
+    var from = o.status, back = !opt.system && PW.isBackward(o, to), hopt = {};   // back: 되돌리는 변경. 알림 쪽은 opt.back 을 보고 「주문서 상태 변경」 글로 바꿔 보내고, opt.quietBack:true 면 되돌림에는 알림을 만들지 않음
+    Object.keys(opt).forEach(function (k) { hopt[k] = opt[k]; }); hopt.back = back; opt = hopt;
+    var rk = rankOf(from, o); if (rk && rk.rank > ((o.reached || {})[rk.track] == null ? -1 : o.reached[rk.track])) { o.reached = o.reached || {}; o.reached[rk.track] = rk.rank; }
+    if (from === 'CANCEL') o.reached = {};   // 다시 신청하면 처음부터
+    o.status = to;
     if (to === 'OUT_DONE') { o.shippedAt = PW.now(); o.rackBefore = o.rack || ''; }
     if (from === 'OUT_DONE' && to === 'OUT_READY') { o.shippedAt = ''; delete o.archived; delete o.archivedAt; }
     if (to === 'HOLD') o.holdReason = opt.memo || '';
@@ -299,9 +314,30 @@
       var rk = PW.setRack({ orderId: o.id }, o.rackBefore, actor || '관리자');
       if (!rk || rk.ok === false) log(o, actor, '출고취소: 전에 쓰던 랙 ' + o.rackBefore + ' 을(를) 되돌리지 못했습니다' + (rk && rk.why ? ' (' + rk.why + ')' : '') + ' — 랙을 다시 지정해 주십시오');
     }
-    if (opt.notify !== false) notify(o, to, opt);
+    var told = opt.notify !== false && !(back && opt.quietBack);
+    if (told) notify(o, to, opt);
     if (!opt.noSave) PW.save();
-    return { ok: true };
+    return back ? { ok: true, back: true, notified: told } : { ok: true };
+  };
+  /* 되돌리는 상태 변경인지(4차 q1 표1-2 · q6 표1-1): 같은 흐름 안에서 이미 지나온 단계(또는 그 앞)로 돌아가는 것.
+     PW.isBackward(주문, to) → true/false. 흐름: 배송(임시저장→…→추가비용 결제완료) · 구매 · 반품 · 재고. 곁가지 상태(오류입고·오류무시·미도착·출고보류·중국창고 임시보류·재고 오류입고)로
+     가는 것은 되돌림이 아니고, 곁가지에서 본 흐름으로 돌아올 때는 전에 지나온 단계까지면 되돌림(출고보류 → 결제완료). 신청취소 → 접수신청(다시 신청)·흐름을 건너가는 것(구매완료 → 입고처리중)은 앞으로 가는 것.
+     PW.setStatus 는 사람이 옮긴 되돌림(opt.system 아님)이면 {ok:true, back:true, notified} 를 돌려주고, 상태 훅·알림 훅이 받는 opt 에 back:true/false 를 넣어 준다
+     (알림 쪽은 되돌림이면 "결제 완료" 같은 앞으로 갈 때의 글 대신 「주문서 상태 변경」 글을 보낸다). 되돌림에는 고객 알림을 아예 만들지 않으려면 opt.quietBack:true — 앞으로 가는 변경에는 영향 없음 */
+  var TRACKS = { ship: ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'], buy: ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'BUY_FINAL'],
+    ret: ['RET_REQ', 'RET_PAY_WAIT', 'RET_PAID', 'RET_DONE', 'REFUND_DONE'], stock: ['STOCK_REQ', 'STOCK_IN', 'STOCK_READY', 'STOCK_OUT'] };
+  var SIDE_FLOOR = { HOLD: ['ship', 6], ERR_IN: ['ship', 2], ERR_IGN: ['ship', 2], NOT_ARRIVED: ['ship', 2], CN_HOLD: ['ship', 1], STOCK_ERR: ['stock', 0] };   // 곁가지 상태에 오기 전 적어도 지나온 단계
+  function rankOf(code, o) {
+    for (var t in TRACKS) { var i = TRACKS[t].indexOf(code); if (i >= 0) return { track: t, rank: i }; }
+    var f = SIDE_FLOOR[code]; if (!f) return null;
+    return { track: f[0], rank: Math.max(f[1], o && o.reached && o.reached[f[0]] != null ? o.reached[f[0]] : -1), side: true };
+  }
+  PW.isBackward = function (o, to) {
+    if (typeof o === 'string') o = PW.order(o);
+    if (!o || o.status === to || o.status === 'CANCEL') return false;
+    var a = rankOf(o.status, o), b = rankOf(to, o);
+    if (!a || !b || b.side || a.track !== b.track) return false;
+    return a.side ? b.rank <= a.rank : b.rank < a.rank;
   };
 
   /* ================= 입고 ================= */
@@ -376,7 +412,14 @@
     });
     PW.save(); return true;
   };
-  PW.assignNodata = function (nodataId, memberId) { var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0]; if (n) { n.memberId = memberId; n.box = (PW.member(memberId) || {}).box || n.box; PW.save(); } };
+  /* 회원지정. 신청(claim)한 회원이 아닌 다른 회원으로 지정하면 그 신청은 정리한다(n.claimDenied 에 남김) → {ok, claimCleared, claimMemberId} */
+  PW.assignNodata = function (nodataId, memberId) {
+    var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0]; if (!n) return { ok: false, why: '노데이터 없음' };
+    n.memberId = memberId; n.box = (PW.member(memberId) || {}).box || n.box;
+    var out = { ok: true, claimCleared: false };
+    if (n.claim && memberId && n.claim.memberId !== memberId) { n.claimDenied = { memberId: n.claim.memberId, orderId: n.claim.orderId || '', at: PW.now(), why: '다른 회원으로 지정' }; out.claimCleared = true; out.claimMemberId = n.claim.memberId; n.claim = null; }
+    PW.save(); return out;
+  };
   PW.discardNodata = function (nodataId) { var n = PW.db.nodata.filter(function (x) { return x.id === nodataId; })[0]; if (n) { n.state = 'DISCARD'; PW.save(); } };
 
   /* ================= 비용·결제 ================= */
@@ -386,10 +429,13 @@
   PW.addCharge = function (orderId, c) {
     var o = PW.order(orderId); if (!o) return null;
     var actor = c.actor || '관리자', calc = null, amount = +c.amount || 0;
+    if (c.type !== 'SHIP' && !(amount > 0)) return { ok: false, why: PW.CHARGE_TYPE[c.type] ? PW.CHARGE_TYPE[c.type] + ' 금액을 입력해 주십시오' : '없는 비용 종류입니다' };   // 0원·금액 없는 청구는 만들지 않음(4차 q8 참고)
+    if (c.strict) { var cl = PW.checkChargeLines(c.type, c.lines); if (!cl.ok) return cl; }   // 화면의 비용 팝업: 항목 없이 금액만 넣은 추가·통관·반품비용은 거부(아름)
     if (c.type === 'SHIP') {
       var blocked = PW.shipChargeBlock(o); if (blocked) return { ok: false, why: blocked }; // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
       calc = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: (c.extras || []).concat(PW.codExtras(o)), applyBy: c.applyBy, applyW: c.applyW, multibox: c.multibox });
       amount = calc.total; o.boxes = clone(c.boxes);
+      markBoxOver(o, actor);
       var gone = o.charges.filter(function (x) { return x.type === 'SHIP' && x.state === 'WAIT'; });
       o.charges = o.charges.filter(function (x) { return !(x.type === 'SHIP' && x.state === 'WAIT'); }); // 다시 재면 앞 청구를 바꿈
       gone.forEach(function (x) { voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
@@ -408,6 +454,22 @@
     if (auto) { PW.save(); PW.pay(o.id, { method: 'deposit', actor: '자동결제', chargeId: ch.id }); return ch; }
     PW.save(); return ch;
   };
+  /* 추가·통관·반품비용은 항목을 한 개 이상 골라야 한다(아름 js_OrderCharge_W: 「부가서비스를 한개 이상 선택하십시오.」). 금액 조정 줄(code 'ADJ')만 있는 것은 항목이 없는 것.
+     PW.checkChargeLines(type, lines) → {ok, why}. PW.addCharge(id, {…, strict:true}) 가 이 검사를 한다(strict 가 없으면 예전처럼 금액만으로도 저장) */
+  PW.checkChargeLines = function (type, lines) {
+    if (['EXTRA', 'CUSTOMS', 'RETURN'].indexOf(type) < 0) return { ok: true };
+    return (lines || []).some(function (l) { return l && l.code !== 'ADJ' && (+l.amount || 0) > 0; }) ? { ok: true } : { ok: false, why: '부가서비스를 한개 이상 선택하십시오.' };
+  };
+  /* 박스 기준(국내 배송 방식별 세 변 합·무게)을 넘긴 채 배송비용을 저장하면 주문에 남긴다: o.boxOver = {at, by, name, undecided, over:[{no, sum, weight, why}]} (기준 안이면 지움).
+     화면은 PW.boxOverText(o) 로 한 줄 글을 받는다(없으면 ''). 저장을 막지는 않는다 */
+  function markBoxOver(o, actor) {
+    if (!PW.checkBoxLimit) return;
+    var r = PW.checkBoxLimit(o, o.boxes), had = !!o.boxOver;
+    if (r.ok) { if (had) { delete o.boxOver; log(o, actor, '박스 기준 초과 풀림 (다시 잰 박스가 기준 안)'); } return; }
+    o.boxOver = { at: PW.now(), by: actor || '', name: r.name, undecided: !!r.undecided, over: r.over };
+    log(o, actor, '박스 기준 초과 (' + r.name + ') / ' + r.over.map(function (x) { return x.no + '번 박스 ' + x.why; }).join(' / '));
+  }
+  PW.boxOverText = function (o) { var b = o && o.boxOver; return b && (b.over || []).length ? '박스 기준 초과 (' + b.name + '): ' + b.over.map(function (x) { return x.no + '번 ' + x.why; }).join(', ') : ''; };
   /* 결제된 배송비가 있으면 그 까닭(없으면 빈 글) */
   PW.shipChargeBlock = function (o) { return o && (o.charges || []).some(function (x) { return x.type === 'SHIP' && x.state === 'PAID'; }) ? '이미 결제된 배송비가 있습니다. 결제 취소 뒤 다시 청구하십시오' : ''; };
   /* 결제 기록은 지우지 않고 취소로 남긴다(state 'CANCEL', cancelAt, cancelBy). 정산·통계는 PW.livePayments() 로 센다 */
@@ -488,6 +550,11 @@
     voidPayments(ch.id, actor, memo || '결제 취소');
     if (ch.refunded) { ch.amount = back0; delete ch.refunded; refreshFees(o); }
     ch.state = 'WAIT'; ch.method = ''; ch.paidAt = ''; delete ch.depositor; delete ch.via;
+    if (o.status === 'CANCEL') {   // 4차 q3 표1-2: 신청취소 주문은 낼 돈이 되살아나지 않게 청구까지 함께 취소(기록은 o.voidCharges 에 남김)
+      o.charges = o.charges.filter(function (c) { return c !== ch; }); ch.state = 'VOID'; ch.voidAt = PW.now(); (o.voidCharges = o.voidCharges || []).push(ch); refreshFees(o);
+      log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(back0) + ' 결제 취소 → 예치금으로 돌려줌 · 신청취소 주문이라 청구도 함께 취소' + (memo ? ' · ' + memo : ''));
+      PW.save(); return { ok: true, amount: back0, removed: true };
+    }
     log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(back0) + ' 결제 취소 → 예치금으로 돌려줌' + (memo ? ' · ' + memo : ''));
     var back = { PAID: 'PAY_WAIT', EXTRA_PAID: 'EXTRA_WAIT', BUY_PAID: 'BUY_PAY_WAIT', RET_PAID: 'RET_PAY_WAIT' }[o.status];
     if (back) PW.setStatus(o.id, back, actor || '관리자', { system: true, noSave: true, notify: false });
@@ -554,7 +621,7 @@
     if (method === 'deposit') { if (m.balance < sum) return { ok: false, why: '예치금이 ' + PW.won(sum - m.balance) + ' 모자랍니다' }; ledger(m, 'USE', -sum, o.id, what); }
     else if (method === 'bank') { ledger(m, 'CHARGE', sum, o.id, '무통장 받음 처리' + (p.depositor ? ' (' + p.depositor + ')' : '')); ledger(m, 'USE', -sum, o.id, what); }
     list.forEach(function (c) { c.state = 'PAID'; c.method = method; c.paidAt = PW.now(); PW.db.payments.push({ id: uid('p'), at: PW.now(), memberId: m.id, orderId: o.id, chargeId: c.id, type: c.type, method: method, amount: c.amount }); });
-    log(o, p.actor || '회원', '결제 ' + PW.won(sum) + ' (' + ({ deposit: '예치금', bank: '무통장', card: '카드' })[method] + ')');
+    log(o, p.actor || '회원', '결제 ' + PW.won(sum) + ' (' + (p.actor === '입금 확인' ? '무통장입금' : ({ deposit: '예치금', bank: '무통장', card: '카드' })[method]) + ')');   // 입금 신청 확인으로 낸 결제는 고객 진행 기록에 무통장입금으로(4차 q8 표1-8)
     var to = { PAY_WAIT: 'PAID', EXTRA_WAIT: 'EXTRA_PAID', BUY_PAY_WAIT: 'BUY_PAID', RET_PAY_WAIT: 'RET_PAID' }[o.status];
     if (to && !PW.openCharges(o).length) PW.setStatus(o.id, to, p.actor || '회원', { system: true, noSave: true, amount: sum });
     if (method === 'bank') closeDeposit(o); else looseDeposit(o);
@@ -568,18 +635,49 @@
   PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
   /* 무통장 충전 신청 → 관리자가 입금 확인 */
   /* opt: {chargeIds[] 이 입금으로 낼 비용 건(없으면 걸린 주문의 미결제 전부), payDate 입금(예정)일, bankId 입금 계좌(settings.banks 의 id)} */
+  /* 4차(GPT 치명): 걸 주문·비용 건이 신청 회원의 것이 아니면 만들지 않고 {ok:false, why} 를 돌려준다(신청 객체가 아님 — id 가 없음) */
   PW.requestDeposit = function (memberId, amount, depositor, orderIds, opt) {
     opt = opt || {};
+    if (!PW.member(memberId)) return { ok: false, why: '회원이 없습니다' };
+    var own = PW.depositOwnerCheck(memberId, orderIds, opt.chargeIds); if (!own.ok) return own;
     var r = { id: uid('d'), at: PW.now(), memberId: memberId, amount: Math.round(+amount || 0), depositor: depositor || (PW.member(memberId) || {}).name, state: 'WAIT', doneAt: '', orderIds: (orderIds || []).slice(),
       chargeIds: (opt.chargeIds || []).slice(), payDate: opt.payDate || '', bankId: opt.bankId || '' };
     PW.db.depositReqs.push(r); PW.save(); return r;
   };
-  PW.cancelDeposit = function (reqId) { var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false; r.state = 'CANCEL'; r.doneAt = PW.now(); PW.save(); return true; };
+  /* 입금 신청 취소. 혼합 결제(예치금 일부 + 무통장)의 무통장 신청을 취소하면 그 비용에 먼저 쓴 예치금을 바로 돌려준다(아름: 결제 건이 사라지고 예치금 즉시 환급 — 4차 q8 표1-9).
+     돌려준 금액은 신청의 refundedPart, 장부는 REFUND 「서비스 무통장 결제취소」, 일부 결제 기록은 취소 줄로 남는다. 돌려줌 true/false(예전 그대로) */
+  PW.cancelDeposit = function (reqId, actor) {
+    var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false;
+    r.state = 'CANCEL'; r.doneAt = PW.now(); var back = 0;
+    (r.chargeIds || []).forEach(function (cid) {
+      if (PW.db.depositReqs.some(function (x) { return x !== r && x.state === 'WAIT' && (x.chargeIds || []).indexOf(cid) >= 0; })) return;   // 같은 비용에 다른 대기 신청이 남아 있으면 그대로
+      (r.orderIds || []).forEach(function (oid) {
+        var o = PW.order(oid), ch = o && o.charges.filter(function (c) { return c.id === cid && c.state === 'WAIT' && c.paidPart > 0; })[0], m = o && PW.member(o.memberId);
+        if (!ch || !m) return;
+        var part = ch.paidPart; ledger(m, 'REFUND', part, o.id, '서비스 무통장 결제취소 · 먼저 낸 예치금 환급'); voidPayments(ch.id, actor || '회원', '무통장입금 취소'); ch.paidPart = 0; delete ch.mixed; back += part;
+        log(o, actor || '회원', '무통장입금 신청 취소 · 먼저 낸 예치금 ' + PW.won(part) + ' 환급');
+      });
+    });
+    if (back) r.refundedPart = back;
+    PW.save(); return true;
+  };
   /* 1:1 문의 답변 (회원 inquiries[{id,at,cat,title,text,answer,answeredAt}]) */
   PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); PW.save(); return true; };
   PW.openInquiries = function () { var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (!q.answer) out.push({ member: m, q: q }); }); }); return out; };
+  /* 입금 신청에 건 주문·비용 건이 모두 그 회원 것인지 → {ok, why, orderId}. 없는(지워진) 주문은 통과시키고 확인 때 충전으로만 처리된다 */
+  PW.depositOwnerCheck = function (memberId, orderIds, chargeIds) {
+    var list = (orderIds || []).map(PW.order).filter(Boolean), bad = list.filter(function (o) { return o.memberId !== memberId; })[0];
+    if (bad) return { ok: false, orderId: bad.id, why: '다른 회원의 주문(' + bad.id + ')은 이 입금 신청에 걸 수 없습니다' };
+    var stray = (chargeIds || []).filter(function (cid) { return !list.some(function (o) { return (o.charges || []).some(function (c) { return c.id === cid; }); }) && PW.db.orders.some(function (o) { return (o.charges || []).some(function (c) { return c.id === cid; }); }); })[0];
+    if (stray) return { ok: false, why: '입금 신청에 건 주문의 비용이 아닌 건이 섞여 있습니다' };
+    return { ok: true };
+  };
+  /* 입금 확인. 거부되면 false, 까닭은 PW.confirmDeposit.why (4차: 신청 회원과 걸린 주문의 회원이 다르면 돈을 움직이기 전에 거부) */
   PW.confirmDeposit = function (reqId, actor) {
-    var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') return false;
+    PW.confirmDeposit.why = '';
+    var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r || r.state !== 'WAIT') { PW.confirmDeposit.why = '입금 확인을 기다리는 신청이 아닙니다'; return false; }
+    if (!PW.member(r.memberId)) { PW.confirmDeposit.why = '신청 회원을 찾지 못했습니다'; return false; }
+    var own = PW.depositOwnerCheck(r.memberId, r.orderIds, r.chargeIds); if (!own.ok) { PW.confirmDeposit.why = own.why + ' — 입금 확인을 하지 않았습니다. 신청을 취소하고 다시 받아 주십시오'; return false; }
     // 걸린 주문에 아직 낼 비용이 있는지 다시 확인: 없으면 그 주문은 풀고 충전으로만 처리
     var ids = r.chargeIds && r.chargeIds.length ? r.chargeIds : null, keep = [], drop = [];
     (r.orderIds || []).forEach(function (id) {
@@ -622,10 +720,30 @@
     PW.db.orders.some(function (o) { if (o.id !== exceptOrderId && krNos(o).indexOf(n) >= 0) { hit = o.id; return true; } return false; });
     return hit;
   };
+  /* 국내 운송장번호·출고일자를 넣을 수 있는 주문인지(운송장등록 팝업·운송장 업로드·모바일이 같은 기준을 쓰게 한 곳에 둠). PW.canKr(주문, 'no'|'date') → {ok, why}
+     · 'no'  운송장번호: 결제 전 주문에도 넣을 수 있다(접수 때 미리 배정하므로). 신청취소·재고 주문·반품 주문에는 못 넣는다
+     · 'date' 출고일자: 결제완료 뒤(결제완료·출고대기·출고보류·출고완료·추가비용 결제대기/완료) 주문에만 */
+  PW.canKr = function (o, what) {
+    if (!o) return { ok: false, why: '주문 없음' };
+    if (o.status === 'CANCEL') return { ok: false, why: '신청취소 주문에는 운송장번호·출고일자를 넣을 수 없습니다' };
+    if (o.type === 'stock' || o.type === 'return') return { ok: false, why: (o.type === 'stock' ? '재고' : '반품') + ' 주문에는 국내 운송장번호·출고일자를 넣지 않습니다' };
+    if (what === 'date' && ['PAID', 'OUT_READY', 'HOLD', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) < 0) return { ok: false, why: '출고일자는 결제완료 뒤 주문에만 넣을 수 있습니다 (' + PW.STATUS(o.status) + ')' };
+    return { ok: true };
+  };
+  /* 출고일자 넣기·지우기(운송장등록 팝업·운송장 업로드 공용). date 'YYYY-MM-DD' 또는 ''(지움) → {ok, why, same}. 출고완료 주문이면 출고 시각(shippedAt)의 날짜도 맞춘다 */
+  PW.setReleaseDate = function (orderId, date, actor) {
+    var o = PW.order(orderId); if (!o) return { ok: false, why: '주문 없음' };
+    date = String(date || '').trim(); var before = o.releaseDate || '';
+    if (date === before) return { ok: true, same: true };
+    if (date) { if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, why: '출고일자를 날짜(YYYY-MM-DD)로 적어 주십시오' }; var ck = PW.canKr(o, 'date'); if (!ck.ok) return ck; }
+    o.releaseDate = date; if (date && o.shippedAt) o.shippedAt = date + o.shippedAt.slice(10);
+    log(o, actor || '관리자', '출고일자 ' + (before || '없음') + ' → ' + (date || '없음')); PW.save(); return { ok: true };
+  };
   /* 국내 운송장 넣기. 결제 전 주문에도 넣을 수 있다(접수 때 미리 배정). 다른 주문에 있는 번호·같은 주문의 서브/화물 번호는 거부(false, 까닭 PW.setKrTracking.why). 값이 같으면 기록을 남기지 않는다 */
   PW.setKrTracking = function (orderId, carrier, no, actor) {
     var o = PW.order(orderId); PW.setKrTracking.why = ''; if (!o) { PW.setKrTracking.why = '주문 없음'; return false; }
     no = String(no == null ? '' : no).trim();
+    if (no && no !== o.krTracking) { var ck = PW.canKr(o, 'no'); if (!ck.ok) { PW.setKrTracking.why = ck.why; return false; } }
     if (no) {
       var used = PW.krTrackingUsed(no, o.id); if (used) { PW.setKrTracking.why = '다른 주문(' + used + ')에 이미 있는 운송장번호입니다'; return false; }
       var own = (o.subTrackings || []).concat(o.cargoTrackings || []).map(function (x) { return PW.norm(x && x.no ? x.no : x); });
@@ -633,7 +751,7 @@
     }
     if (o.krCarrier === carrier && o.krTracking === no) return true;
     var before = (o.krCarrier ? o.krCarrier + ' ' : '') + (o.krTracking || '없음');
-    o.krCarrier = carrier; o.krTracking = no; log(o, actor || '관리자', '국내 운송장 ' + before + ' → ' + (carrier ? carrier + ' ' : '') + (no || '없음')); PW.save(); return true;
+    o.krCarrier = carrier; o.krTracking = no; log(o, actor || '관리자', '운송장번호 등록 / 운송장번호 : ' + before + ' → ' + (carrier ? carrier + ' ' : '') + (no || '없음')); PW.save(); return true;   // 아름 주문로그 꼴(요청 u2)
   };
   /* 서브 운송장(박스가 여럿일 때 2번째 박스부터의 국내 운송장) 넣기 → {ok, why}. 같은 번호 두 번·대표 번호와 같은 번호·다른 주문에 있는 번호는 거부 */
   PW.setKrSubTrackings = function (orderId, list, actor) {
@@ -735,7 +853,8 @@
     var items = []; list.forEach(function (o) { items = items.concat(clone(o.items)); });
     var id = PW.createOrder({ type: a.type, memberId: a.memberId, centerId: a.centerId, methodId: a.methodId, receiver: clone(from.receiver), items: items, dest: from.dest ? clone(from.dest) : null, noStockSync: true,
       addons: unionAddons(list), centerMemo: list.map(function (o) { return o.centerMemo; }).filter(Boolean).join(' / '), autoPay: a.autoPay, actor: actor || '관리자' }, true);
-    var n = PW.order(id); n.prevOrderIds = ids.slice(); n.rack = from.rack || a.rack;
+    var n = PW.order(id); n.prevOrderIds = ids.slice();
+    n.rack = from.rack || a.rack || (list.filter(function (o) { return o.rack; })[0] || {}).rack || (n.items.filter(function (i) { return i.rack && i.state === 'ARRIVED'; })[0] || {}).rack || '';   // 묶인 주문 가운데 이미 랙에 든 것이 있으면 그 랙을 이어 씀(4차 q4 표1-4)
     var tax = (from.taxInvoice && from.taxInvoice.req ? from : list.filter(function (o) { return o.taxInvoice && o.taxInvoice.req; })[0] || from).taxInvoice;
     if (tax) n.taxInvoice = clone(tax);
     var cus = from.customs || (list.filter(function (o) { return o.customs; })[0] || {}).customs; if (cus) n.customs = clone(cus);
@@ -820,6 +939,10 @@
       PW.db.packages.forEach(function (p) { if (p.orderId === o.id && trks.indexOf(PW.norm(p.tracking)) >= 0) p.orderId = id; });
       PW.db.nodata.forEach(function (x) { if (x.orderId === o.id && (x.id === it.nodataId || trks.indexOf(PW.norm(x.tracking)) >= 0)) x.orderId = id; });
     });
+    // 랙: 새 주문은 옮겨 간(입고완료) 상품의 랙을, 원 주문은 남은 상품의 랙을 주문 랙번호로(4차 q2 표1-9 · q4 표1-4)
+    var rackOfItems = function (x) { return (x.items.filter(function (i) { return i.rack && i.state === 'ARRIVED'; })[0] || {}).rack || ''; }, oldRack = o.rack || '';
+    n.rack = rackOfItems(n) || (n.items.some(function (i) { return i.state === 'ARRIVED'; }) ? oldRack : '');
+    if (oldRack && !o.items.some(function (i) { return i.state === 'ARRIVED' && (!i.rack || i.rack === oldRack); })) o.rack = rackOfItems(o);
     log(o, actor || '관리자', '나눔: 상품 ' + moved.length + '줄 → ' + id); log(n, actor || '관리자', '나눔: ' + o.id + ' 에서 분리');
     PW.save(); return { ok: true, id: id };
   };
@@ -945,7 +1068,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12012323"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12020422"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

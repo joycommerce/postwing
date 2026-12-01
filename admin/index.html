@@ -7,7 +7,7 @@
 <title>포스트관리자</title>
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="admin.css?v=12012323">
+<link rel="stylesheet" href="admin.css?v=12020422">
 </head>
 <body>
 <header class="top">
@@ -15,7 +15,7 @@
   <button class="top__nav" id="navToggle" aria-label="메뉴 접기">☰</button>
   <span class="top__who" id="who"></span>
   <nav class="top__counts" id="topcounts"></nav>
-  <span class="top__right"><a href="#" id="myinfo">⚙ 정보수정</a> | <a href="#" id="logout">Logout</a> <a class="top__m" href="m/">작업자 모바일</a> <select class="top__lang" id="lang" aria-label="언어"><option value="ko">한국어</option><option value="zh">中文</option></select></span>
+  <span class="top__right"><a href="#" id="myinfo">⚙ 정보수정</a> | <a href="#" id="logout">Logout</a> <a class="top__m" href="m/">작업자 모바일</a> <span class="top__flags" aria-label="언어 바로 고르기"><button type="button" data-lang="ko" title="Korean"><i class="flag flag--kr" role="img" aria-label="대한민국"></i></button><button type="button" data-lang="zh" title="Chinese"><i class="flag flag--cn" role="img" aria-label="중국"></i></button></span><select class="top__lang" id="lang" aria-label="언어"><option value="ko">Korean</option><option value="zh">Chinese</option></select></span>
 </header>
 <nav class="gnb" id="gnb"></nav>
 <nav class="snb" id="snb"></nav>
@@ -28,19 +28,19 @@
 <div class="toast" id="toast" hidden></div>
 
 <!-- 자료·규칙: store.js 가 shared/store.*.js 확장 파일을 차례로 불러온다 -->
-<script src="../shared/store.js?v=12012323"></script>
+<script src="../shared/store.js?v=12020422"></script>
 <!-- 틀 -->
-<script src="core.js?v=12012323"></script>
+<script src="core.js?v=12020422"></script>
 <!-- 화면 (메뉴별 파일) -->
-<script src="js/order-all.js?v=12012323"></script>
-<script src="js/order-pop.js?v=12012323"></script>
-<script src="js/order-etc.js?v=12012323"></script>
-<script src="js/member.js?v=12012323"></script>
-<script src="js/tax.js?v=12012323"></script>
-<script src="js/sms.js?v=12012323"></script>
-<script src="js/setup.js?v=12012323"></script>
-<script src="js/site.js?v=12012323"></script>
-<script src="js/dev.js?v=12012323"></script>
+<script src="js/order-all.js?v=12020422"></script>
+<script src="js/order-pop.js?v=12020422"></script>
+<script src="js/order-etc.js?v=12020422"></script>
+<script src="js/member.js?v=12020422"></script>
+<script src="js/tax.js?v=12020422"></script>
+<script src="js/sms.js?v=12020422"></script>
+<script src="js/setup.js?v=12020422"></script>
+<script src="js/site.js?v=12020422"></script>
+<script src="js/dev.js?v=12020422"></script>
 <script>ADM.start();</script>
 </body>
 </html>

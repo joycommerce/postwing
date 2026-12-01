@@ -53,3 +53,24 @@ table.list.oe-sumtbl thead th{background:#F1F3F6 !important;color:#222 !importan
 table.list.oe-sumtbl thead th.oe-sumh{background:#E9ECF1 !important}
 
 .btn.oe-fillred{background:var(--bad);color:#fff}
+/* 재고 목록 · 재고배송내역 (아름 StockPro_L · StockUse_L) */
+table.sk-list td{vertical-align:middle}
+.sk-cell{text-align:left !important;min-width:150px}
+.sk-line{display:flex;gap:3px;align-items:center;flex-wrap:wrap;margin:2px 0}
+.sk-line select{height:24px}
+.sk-cell .btn,.sk-line .btn{padding:1px 6px;font-size:12px;background:#fff}
+.btn.sk-b{border:1px solid #1677E8;color:#1677E8}
+.btn.sk-r{border:1px solid #E5484D;color:#E5484D}
+.btn.sk-g{border:1px solid #14804A;color:#14804A}
+.btn.sk-k{border:1px solid #555;color:#333}
+.sk-line .btn.fill{background:var(--accent,#1677E8);color:#fff}
+.sk-qty{width:52px;height:24px;border:1px solid #C9CED8;padding:0 4px;text-align:right}
+.sk-foot{position:relative;min-height:48px}
+.sk-foot > .btnrow{position:absolute;left:0;top:8px;z-index:1}
+.sk-edit{display:flex;gap:12px;align-items:flex-start}
+.sk-editimg{width:150px;display:grid;gap:6px;justify-items:center;flex:none}
+.sk-editimg .oe-img{width:100px;height:100px}
+.sk-editimg input{width:100%}
+.sk-edit table.form{flex:1}
+.sk-edit table.form input[type=text]{width:95%}
+input.sk-ro{background:#F1F3F6;color:#777}

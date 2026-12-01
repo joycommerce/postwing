@@ -45,7 +45,8 @@
     if (!s._grade90) { s._grade90 = true; s.grades.forEach(function (g) { if (g.no === 3 && g.name === '3레벨' && g.from === 11 && g.to === 999999) g.to = 90; }); }
     // 센터: 코드·단위·사용 / 도착센터 상세
     s.centers.forEach(function (c) { if (!c.code) c.code = c.id; if (!c.unit) c.unit = 'kg'; if (c.use === undefined) c.use = true; });
-    var a = s.arrive; if (!a.code) { a.code = a.id; a.country = 'KR'; a.addr = a.addr || '인천광역시 중구 ○○로 00 포스트윙 인천센터'; a.tel = a.tel || '032-000-0000'; a.zip = a.zip || '22300'; a.methods = a.methods || ['SEA', 'AIR']; a.unit = 'kg'; a.use = true; }
+    var a = s.arrive; if (!a.code && !s._arriveSeed) { a.code = a.id; a.country = 'KR'; a.addr = a.addr || '인천광역시 중구 ○○로 00 포스트윙 인천센터'; a.tel = a.tel || '032-000-0000'; a.zip = a.zip || '22300'; a.methods = a.methods || ['SEA', 'AIR']; a.unit = 'kg'; a.use = true; }
+    s._arriveSeed = true;
     if (!s.centerSort) s.centerSort = s.centers.map(function (c) { return c.id; }).concat([a.id]);
     // 광저우·이우 (홈페이지 문구와 맞춤, 한 번만)
     if (!s._cityCenters) {
@@ -95,12 +96,17 @@
       if (x.auto === undefined) x.auto = { MULTIBOX: 'boxes', ISLAND: 'island', BIZ_CUSTOMS: 'biz' }[x.code] || '';
     });
     // 간이통관 2종 + 묶음(검수·포장·제거·통관·기타)과 같이 못 켜는 코드 (고객 신청서가 읽음)
-    if (!PW.addon('SIMPLE_CUSTOMS')) s.addons.push({ code: 'SIMPLE_CUSTOMS', name: '간이통관', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
-    if (!PW.addon('SIMPLE_CUSTOMS_SELF')) s.addons.push({ code: 'SIMPLE_CUSTOMS_SELF', name: '간이통관(본인선택)', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
-    if (!PW.addon('PALLET')) s.addons.push({ code: 'PALLET', name: '일회용 파렛트', price: 10000, perQty: true, pick: true, desc: '쿠팡·네이버 센터 입고용 일회용 파렛트 (1개당)', auto: '' });
-    if (!PW.addon('BOX_CHANGE')) s.addons.push({ code: 'BOX_CHANGE', name: '박스 교체', price: 0, perQty: false, pick: true, desc: '여분 박스 동봉 시 무료', auto: '' });
-    if (!PW.addon('BOX_SHAPE')) s.addons.push({ code: 'BOX_SHAPE', name: '박스성형', price: 0, perQty: false, pick: false, desc: '', auto: '' });
-    if (!PW.addon('CUSTOMS_FEE')) s.addons.push({ code: 'CUSTOMS_FEE', name: '통관수수료', price: 0, perQty: false, pick: false, desc: '', auto: '' });
+    // 처음 한 번만 넣는다(settings._addonBase). 읽을 때마다 넣으면 관리자가 지운 항목이 새로고침마다 되살아난다
+    if (!s._addonBase) {
+      s._addonBase = true;
+      var has = function (code) { return s.addons.some(function (x) { return x.code === code; }); };
+      if (!has('SIMPLE_CUSTOMS')) s.addons.push({ code: 'SIMPLE_CUSTOMS', name: '간이통관', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
+      if (!has('SIMPLE_CUSTOMS_SELF')) s.addons.push({ code: 'SIMPLE_CUSTOMS_SELF', name: '간이통관(본인선택)', price: 3000, perQty: false, pick: true, desc: '', auto: '' });
+      if (!has('PALLET')) s.addons.push({ code: 'PALLET', name: '일회용 파렛트', price: 10000, perQty: true, pick: true, desc: '쿠팡·네이버 센터 입고용 일회용 파렛트 (1개당)', auto: '' });
+      if (!has('BOX_CHANGE')) s.addons.push({ code: 'BOX_CHANGE', name: '박스 교체', price: 0, perQty: false, pick: true, desc: '여분 박스 동봉 시 무료', auto: '' });
+      if (!has('BOX_SHAPE')) s.addons.push({ code: 'BOX_SHAPE', name: '박스성형', price: 0, perQty: false, pick: false, desc: '', auto: '' });
+      if (!has('CUSTOMS_FEE')) s.addons.push({ code: 'CUSTOMS_FEE', name: '통관수수료', price: 0, perQty: false, pick: false, desc: '', auto: '' });
+    }
     var GRP = { PALLET: '포장옵션', BOX_CHANGE: '포장옵션', BOX_SHAPE: '포장옵션', CUSTOMS_FEE: '통관옵션', INSPECT: '검수옵션', INSPECT_PRO: '검수옵션', PHOTO: '검수옵션', REPACK: '포장옵션', MULTIBOX: '포장옵션', UNBOX: '제거옵션', LABEL_OFF: '제거옵션', SIMPLE_CUSTOMS: '통관옵션', SIMPLE_CUSTOMS_SELF: '통관옵션', BIZ_CUSTOMS: '통관옵션', ISLAND: '기타옵션' };
     var NOT = { INSPECT: ['INSPECT_PRO'], INSPECT_PRO: ['INSPECT'], SIMPLE_CUSTOMS: ['SIMPLE_CUSTOMS_SELF', 'BIZ_CUSTOMS'], SIMPLE_CUSTOMS_SELF: ['SIMPLE_CUSTOMS', 'BIZ_CUSTOMS'], BIZ_CUSTOMS: ['SIMPLE_CUSTOMS', 'SIMPLE_CUSTOMS_SELF'] };
     s.addons.forEach(function (x) { if (x.group === undefined) x.group = GRP[x.code] || '기타옵션'; if (x.not === undefined) x.not = NOT[x.code] || []; });
@@ -113,7 +119,11 @@
     if (!s.rolePerms) s.rolePerms = { '대표': PW.ADMIN_MENUS.slice(), 'CS': ['대행종합관리', '미니몰', '회원관리', '게시판관리', 'SMS관리', '쿠폰관리'], '센터장': ['대행종합관리', '회원관리', '랙관리', '통계관리'], '작업자': ['대행종합관리', '랙관리'] };
     // 기본 정보
     var co = s.company; ['ceo', 'bizNo', 'ecomNo', 'addr', 'tel', 'email', 'csTel', 'csHours', 'csKakao'].forEach(function (k) { if (co[k] === undefined) co[k] = ''; });
-    if (!co.ceo) { co.ceo = '대표자명'; co.bizNo = '000-00-00000'; co.addr = '서울특별시 ○○구 ○○로 00'; co.tel = '02-000-0000'; co.email = 'help@postwing.example'; co.csTel = '1600-0000'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
+    // 처음 자료일 때 한 번만 넣는다(settings._coSeed). 빈 값은 '관리자가 비운 것'이므로 다시 채우지 않는다(대표자를 비우고 저장하면 7칸이 가짜 값으로 바뀌던 오류)
+    if (!s._coSeed) {
+      s._coSeed = true;
+      if (!co.ceo && !co.bizNo && !co.addr && !co.tel && !co.email && !co.csTel && !co.csHours) { co.ceo = '대표자명'; co.bizNo = '000-00-00000'; co.addr = '서울특별시 ○○구 ○○로 00'; co.tel = '02-000-0000'; co.email = 'help@postwing.example'; co.csTel = '1600-0000'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
+    }
     // 국내 운송장 대역
     if (s.autoIvc === undefined) s.autoIvc = { on: true, carrier: '' };
     if (!d.ivcBands) {
@@ -134,6 +144,15 @@
     syncBanks(true); syncFx();
     // 랙
     d.racks.forEach(function (r) { if (r.kind === '노데이타') r.kind = '노데이터'; if (r.use === undefined) r.use = true; if (!r.created) r.created = PW.today(); });
+    if (!s._rackCenters) {   // 광저우·이우 센터에 랙이 한 칸도 없어 그 센터 주문을 입고완료할 수 없던 것 — 랙이 0칸일 때 한 번만 기본 칸을 넣음
+      s._rackCenters = true;
+      [['GZ', 'G'], ['YW', 'Y']].forEach(function (c) {
+        if (!s.centers.some(function (x) { return x.id === c[0]; }) || d.racks.some(function (r) { return r.centerId === c[0]; })) return;
+        [['A', '일반'], ['C', '노데이터']].forEach(function (z) {
+          for (var k = 1; k <= 8; k++) { var code = c[1] + z[0] + '-' + pad3(k); if (!d.racks.some(function (r) { return r.code === code; })) d.racks.push({ code: code, centerId: c[0], kind: z[1], size: k <= 4 ? '소' : k <= 6 ? '중' : '대', use: true, created: PW.today() }); }
+        });
+      });
+    }
     if (!d.rackLog) {
       d.rackLog = [];
       d.orders.forEach(function (o) { if (o.rack && activeOrder(o)) d.rackLog.push({ id: U.uid('rl'), no: d.rackLog.length + 1, at: o.updated || PW.now(), rack: o.rack, from: '', kind: '등록', orderId: o.id, tracking: (o.items[0] || {}).tracking || '', stockNo: '', nodataNo: '', actor: '시스템' }); });
@@ -187,10 +206,17 @@
     var a = arr(name); if (!a) return fail('알 수 없는 목록');
     var idf = name === 'addons' ? 'code' : 'id', row = a.filter(function (x) { return x[idf] === id; })[0]; if (!row) return fail('찾을 수 없습니다');
     if (name === 'addons' && ['MULTIBOX', 'ISLAND', 'BIZ_CUSTOMS'].indexOf(id) >= 0) return fail('자동 계산에 쓰이는 기본 서비스는 지울 수 없습니다(신청서 노출만 끌 수 있습니다)');
+    if (name === 'addons') {   // 진행 중인 주문이 쓰는 항목은 지우지 않는다(주문보기 부가서비스 칸이 비고 청구 때 이름·요금을 못 찾음)
+      var users = db().orders.filter(function (o) { return activeOrder(o) && (o.addons || []).some(function (x) { return x.code === id; }); });
+      if (users.length) return { ok: false, inUse: users.length, orderIds: users.map(function (o) { return o.id; }), why: '진행 중인 주문 ' + users.length + '건(' + users.slice(0, 3).map(function (o) { return o.id; }).join(', ') + (users.length > 3 ? ' 외' : '') + ')이 쓰는 부가서비스라 지울 수 없습니다. 신청서 노출을 꺼 주십시오' };
+    }
     if (name === 'customsCats' && S().customsItems.some(function (i) { return i.cat === row.name; })) return fail('이 카테고리에 품목이 있어 지울 수 없습니다');
     if ((name === 'fxHist' || name === 'fxCustoms') && a.filter(function (x) { return x.cur === row.cur; }).length < 2) return fail('이력이 하나는 남아 있어야 합니다');
     if (name === 'admins') { var left = a.filter(function (x) { return x.id !== id && x.role === '대표' && x.use; }); if (row.role === '대표' && !left.length) return fail('마지막 대표 계정은 지울 수 없습니다'); }
-    var i = a.indexOf(row); a.splice(i, 1); syncAll(); PW.save(); return { ok: true };
+    var i = a.indexOf(row); a.splice(i, 1); syncAll(); PW.save();
+    var res = { ok: true };
+    if (name === 'banks' && !PW.usedBanks().length) res.warn = '사용 중인 입금계좌가 없습니다. 고객 예치금·결제 화면에 입금 계좌가 나오지 않습니다';   // 저장(rowSave) 때와 같은 경고 — 화면이 res.warn 을 보여 준다
+    return res;
   };
 
   function syncAll() { syncCats(); syncWorkers(); syncBanks(); syncFx(); }
@@ -198,6 +224,9 @@
   function syncWorkers() {
     var d = db(), w = (d.admins || []).filter(function (a) { return a.use && a.role !== 'CS'; }).map(function (a) { return a.name; });
     S().workers = w.length ? w : ['관리자'];
+    // 작업자 이름 → 아이디(작업자통계 아이디 검색·엑셀이 읽음). 관리자를 등록·수정할 때마다 맞춘다(전에는 새로고침해야 들어갔음)
+    var ids = S().workerIds = S().workerIds || {};
+    (d.admins || []).forEach(function (a) { if (a.name && a.loginId) ids[a.name] = a.loginId; });
   }
   function syncBanks(keep) {
     var s = S(), used = (s.banks || []).filter(function (b) { return b.use; });
@@ -290,7 +319,7 @@
   PW.rateTable = function (centerId, methodId, grade) {
     var r = PW.rate(centerId, methodId, grade == null ? -1 : grade); if (!r) return { rate: null, rows: [] };
     var rows = [], max = r.max || (methodId === 'LCL' ? 3 : 30), x, n = 0;
-    for (x = r.min; x <= max + 1e-9 && n < 2000; x += r.step, n++) { var w = Math.round(x * 100) / 100; rows.push({ w: w, amount: Math.round(r.base + r.per * w) }); }
+    for (x = r.min; x <= max + 1e-9 && n < 4000; x += r.step, n++) { var w = Math.round(x * 100) / 100; rows.push({ w: w, amount: PW.rateAmount(r, w) }); }
     return { rate: r, rows: rows, own: S().rates.some(function (q) { return q.centerId === centerId && q.methodId === methodId && q.grade === grade; }) };
   };
   /* 등록 팝업 값 → 식. q: {centerId, methodId, grade(없으면 전 등급 공통), from, to, interval, startAmt, amtInterval} */
@@ -304,7 +333,7 @@
     var row = { centerId: q.centerId, methodId: q.methodId, base: Math.round(base * 100) / 100, per: Math.round(per * 100) / 100, min: from > 0 ? from : iv, step: iv, max: to };
     if (grade != null) row.grade = grade;
     var list = S().rates, old = list.filter(function (r) { return r.centerId === row.centerId && r.methodId === row.methodId && (r.grade == null ? null : r.grade) === grade; })[0];
-    if (old) Object.keys(row).forEach(function (k) { old[k] = row[k]; }); else list.push(row);
+    if (old) { Object.keys(row).forEach(function (k) { old[k] = row[k]; }); delete old.tiers; } else list.push(row);
     PW.save(); return { ok: true, rate: old || row, lines: Math.floor((to - row.min) / iv + 1e-9) + 1 };
   };
   PW.deleteRates = function (centerId, methodId, grade) {
@@ -347,7 +376,8 @@
   PW.shipQuote = function (orderId, q) {
     var o = PW.order(orderId); if (!o) return null; q = q || {};
     var m = PW.member(o.memberId), g = m ? m.grade : null, c = shipInput(o, { boxes: q.boxes || [], addons: q.addons, extras: q.extras });
-    return withGrade(g, function () { return _calc.call(PW, { centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: c.extras.concat(PW.codExtras(o)), applyBy: q.applyBy, applyW: q.applyW, multibox: q.multibox }); });
+    // 감싼 PW.calcFee 를 거친다 — 요율표 끝을 넘은 무게의 overMax 표시가 일반 계산과 같게 붙음
+    return PW.calcFee({ grade: g, centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: c.extras.concat(PW.codExtras(o)), applyBy: q.applyBy, applyW: q.applyW, multibox: q.multibox });
   };
 
   /* ================= 국내 운송장 대역 ================= */
@@ -410,6 +440,29 @@
   /* ================= 랙 ================= */
   function activeOrder(o) { return DONE.indexOf(o.status) < 0; }
   PW.RACK_KINDS = ['일반', '노데이터', '재고']; PW.RACK_SIZES = ['소', '중', '대'];
+  /* 랙 구분·크기 낱말 바로잡기: 화면 언어가 中文 일 때 선택지의 번역된 글자(无主包裹·库存·小 …)나 옛 표기(노데이타)가 값으로 들어와도 우리 값으로 읽는다.
+     PW.rackWord('无主包裹') → '노데이터' · PW.rackWord('大') → '대' · 모르는 글자는 그대로 돌려줌 */
+  var RACK_WORD = { '노데이타': '노데이터', '无主包裹': '노데이터', '無主包裹': '노데이터', '无数据': '노데이터', '库存': '재고', '庫存': '재고', '普通': '일반', '一般': '일반', '小': '소', '中': '중', '大': '대' };
+  PW.rackWord = function (v) {
+    v = String(v == null ? '' : v).trim(); if (RACK_WORD[v]) return RACK_WORD[v];
+    try { var T = root.ADM && root.ADM.T, all = PW.RACK_KINDS.concat(PW.RACK_SIZES); if (T) for (var i = 0; i < all.length; i++) if (T[all[i]] === v) return all[i]; } catch (e) { /* 사전 없음 */ }
+    return v;
+  };
+  /* 랙을 넣을 수 없는 주문(이미 나갔거나 끝난 주문) → 까닭 글, 넣을 수 있으면 '' */
+  var RACK_END = ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID', 'RET_DONE', 'REFUND_DONE', 'CANCEL', 'BUY_FINAL', 'STOCK_OUT'];   // store.order.js PW.canRack 의 목록과 같게
+  function rackBlock(e) {
+    if (!e || e.type !== 'order') return '';
+    if (RACK_END.indexOf(e.o.status) < 0) return '';   // 아직 도착 전인 주문은 여기서 막지 않는다(입고상태를 바꾸며 랙을 함께 넣는 길). 그 검사는 PW.assignRackAuto·화면이 PW.canRack 으로
+    var c = PW.canRack ? PW.canRack(e.o) : null;       // 글은 공용 한 곳(store.order.js PW.canRack)의 것
+    return c && c.ok === false ? c.why : '이미 끝난 주문에는 랙을 지정할 수 없습니다 (' + PW.STATUS(e.o.status) + ')';
+  }
+  PW.rackBlock = function (target) { var e = resolve(typeof target === 'string' ? { orderId: target } : target); return e ? rackBlock(e) : '주문 또는 화물을 찾지 못했습니다'; };
+  /* 그 크기에 빈 칸이 없을 때 덧붙일 안내: ' — 빈 칸: 소 2 · 중 1' (다른 크기에 빈 칸이 없으면 '') */
+  function freeHint(cid, kind, size) {
+    var parts = PW.RACK_SIZES.filter(function (z) { return z !== size; }).map(function (z) { var n = PW.emptyRacks(cid, kind, z).length; return n ? z + ' ' + n : ''; }).filter(Boolean);
+    return size && parts.length ? ' — 빈 칸: ' + parts.join(' · ') : '';
+  }
+  var justCleared = null;   // 방금 한 화물의 랙을 비운 기록 {id, rack, t} — 비운 직후 자동 배정이 실패하면 원래 랙으로 되돌린다
   function prefixOf(code) { return String(code).replace(/-\d+$/, ''); }
   function numOf(code) { return +String(code).match(/(\d+)$/)[1]; }
   function addLog(e) { var d = db(); e.id = U.uid('rl'); e.at = e.at || PW.now(); e.no = Math.max.apply(null, [0].concat(d.rackLog.map(function (x) { return x.no; }))) + 1; e.from = e.from || ''; e.orderId = e.orderId || ''; e.tracking = e.tracking || ''; e.stockNo = e.stockNo || ''; e.nodataNo = e.nodataNo || ''; d.rackLog.push(e); }
@@ -472,6 +525,7 @@
      주문에 센터도착(스캔만 된) 상품이 있으면 이 저장에서 입고완료가 된다 → 결과에 confirmed(입고완료된 상품 수)·done(주문이 입고완료인지) */
   PW.setRack = function (target, code, actor) {
     var e = resolve(target); if (!e) return fail('주문 또는 화물을 찾지 못했습니다');
+    var blk = rackBlock(e); if (blk) return fail(blk);
     var rack = db().racks.filter(function (r) { return r.code === code; })[0];
     if (!rack) return fail('없는 랙입니다'); if (rack.use === false) return fail('사용을 중지한 랙입니다');
     var cid = e.type === 'order' ? e.o.centerId : e.n.centerId; if (cid && rack.centerId !== cid) return fail('다른 센터의 랙입니다');
@@ -490,23 +544,46 @@
     u.orders.forEach(function (o) { n += clearOne({ type: 'order', o: o }, actor); if (o.rack === code) o.rack = ''; });
     u.nodata.forEach(function (x) { n += clearOne({ type: 'nodata', n: x }, actor); });
     (u.stock || []).forEach(function (s) { s.rack = ''; addLog({ rack: code, kind: '초기화', actor: actor || ADMNAME(), stockNo: s.no || s.id, tracking: s.tracking }); n++; });
+    // 끝난 주문(신청취소·출고완료 등)에 남아 있던 이 칸의 랙 값도 지운다(칸은 이미 빈 칸으로 세므로 건수에는 넣지 않음)
+    db().orders.forEach(function (o) {
+      if (activeOrder(o)) return; var hit = false;
+      if (o.rack === code) { o.rack = ''; hit = true; }
+      (o.items || []).forEach(function (i) { if (i.rack === code) { i.rack = ''; hit = true; } });
+      if (hit) stale++;
+    });
     return n;
   }
+  var stale = 0;   // clearCode 가 지운 '끝난 주문의 남은 랙 값' 수(저장할지 정할 때만 씀)
   PW.clearRack = function (target, actor) {
-    var n = 0;
+    var n = 0; stale = 0;
     if (target && target.rack) { if (!db().racks.some(function (r) { return r.code === target.rack; })) return fail('없는 랙입니다'); n = clearCode(target.rack, actor); }
-    else { var e = resolve(target); if (!e) return fail('주문 또는 화물을 찾지 못했습니다'); n = clearOne(e, actor); }
-    if (n) PW.save(); return { ok: true, count: n };
+    else {
+      var e = resolve(target); if (!e) return fail('주문 또는 화물을 찾지 못했습니다');
+      var was = curRack(e); n = clearOne(e, actor);
+      if (n) justCleared = { id: e.type === 'order' ? e.o.id : e.n.id, rack: was, t: Date.now() };
+    }
+    if (n || stale) PW.save(); return { ok: true, count: n };
   };
   /* 크기만 고르면 같은 센터·구분의 빈 랙을 자동 배정. key: 주문번호 | 트래킹번호 | 노데이터 id */
-  PW.assignRackAuto = function (key, size, actor) {
+  /* opt.move === true: 이미 랙이 있어도 그 크기의 빈 칸으로 옮긴다(랙 이동 팝업에서 크기만 고른 경우). 빈 칸이 없으면 거부하고 원래 랙은 그대로 둔다.
+     화면은 옮기기 전에 PW.clearRack 을 먼저 부르지 않는다 — 부른 직후(1초 안) 배정이 실패하면 비웠던 랙을 되돌려 놓는다(결과 kept) */
+  PW.assignRackAuto = function (key, size, actor, opt) {
     var d = db(), e = resolve({ orderId: key }) || resolve({ tracking: key }) || resolve({ nodataId: key });
     if (!e) return fail('주문 또는 화물을 찾지 못했습니다');
-    var cur = curRack(e); if (cur) { var c0 = confirmIn(e, { tracking: e.type === 'order' && !PW.order(key) ? key : '' }, cur, actor); return { ok: true, rack: cur, already: true, confirmed: c0 ? c0.count : 0, done: !!(c0 && c0.done) }; }
+    size = PW.rackWord(size); opt = opt || {};
+    var blk = rackBlock(e); if (blk) return fail(blk);
+    var cur = curRack(e); if (cur && !opt.move) { var c0 = confirmIn(e, { tracking: e.type === 'order' && !PW.order(key) ? key : '' }, cur, actor); return { ok: true, rack: cur, already: true, confirmed: c0 ? c0.count : 0, done: !!(c0 && c0.done) }; }
     if (e.type === 'order' && !(e.o.items || []).some(function (i) { return i.state === 'ARRIVED' || i.state === 'PART' || i.state === 'CENTER'; }) && ['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_QUOTE', 'BUY_WAIT', 'BUY_DONE', 'CANCEL'].indexOf(e.o.status) >= 0) return fail('아직 입고되지 않은 주문입니다 (' + PW.STATUS(e.o.status) + ')');
     var kind = e.type === 'order' ? '일반' : '노데이터', cid = e.type === 'order' ? e.o.centerId : e.n.centerId, occ = occMap();
     var rack = d.racks.filter(function (r) { return r.centerId === cid && r.kind === kind && r.use !== false && (!size || r.size === size) && !occ[r.code]; }).sort(function (a, b) { return nat(a.code, b.code); })[0];
-    if (!rack) return fail('빈 ' + kind + ' 랙이 없습니다' + (size ? ' (크기 ' + size + ')' : ''));
+    if (!rack) {
+      var why = '빈 ' + kind + ' 랙이 없습니다' + (size ? ' (크기 ' + size + ')' : '') + freeHint(cid, kind, size), selfId = e.type === 'order' ? e.o.id : e.n.id, jc = justCleared;
+      if (!cur && jc && jc.id === selfId && Date.now() - jc.t < 1000 && !PW.rackUse(jc.rack).count) {   // 방금 비운 랙을 되돌림(화물 위치를 잃지 않게)
+        justCleared = null; setOn(e, jc.rack); logFor(e, jc.rack, '', '등록', actor); PW.save();
+        return { ok: false, why: why + ' — 원래 랙 ' + jc.rack + ' 에 그대로 두었습니다', kept: jc.rack };
+      }
+      return { ok: false, why: why + (cur ? ' — 원래 랙 ' + cur + ' 에 그대로 두었습니다' : ''), kept: cur || '' };
+    }
     var r = PW.setRack(e.type === 'order' ? { orderId: e.o.id, tracking: PW.order(key) ? '' : key } : { nodataId: e.n.id }, rack.code, actor); if (r.ok) r.auto = true; return r;
   };
   /* 랙 묶음(코드 앞부분·구분·크기가 같은 칸들) */
@@ -523,6 +600,7 @@
   };
   function group(key) { return PW.rackGroups().filter(function (g) { return g.key === key; })[0]; }
   PW.addRacks = function (q) {
+    q = Object.assign({}, q, { kind: PW.rackWord(q.kind), size: PW.rackWord(q.size) });   // 번역된 선택지 글자가 값으로 와도 받음
     var d = db(), c1 = String(q.code1 || '').trim(), c2 = String(q.code2 || '').trim(), from = +q.from, to = +q.to;
     if (!c1) return fail('랙코드를 적어 주십시오'); if (/\s/.test(c1 + c2)) return fail('랙코드에는 빈칸을 넣을 수 없습니다');
     if (!/^[A-Za-z0-9-]+$/.test(c1) || (c2 && !/^[A-Za-z0-9-]+$/.test(c2))) return fail('랙코드는 영문·숫자·하이픈(-)만 쓸 수 있습니다');
@@ -543,6 +621,8 @@
   };
   PW.updateRackGroup = function (key, q) {
     var g = group(key); if (!g) return fail('랙 묶음을 찾지 못했습니다');
+    q = Object.assign({}, q); if (q.kind) q.kind = PW.rackWord(q.kind); if (q.size) q.size = PW.rackWord(q.size);
+    if ((q.kind && PW.RACK_KINDS.indexOf(q.kind) < 0) || (q.size && PW.RACK_SIZES.indexOf(q.size) < 0)) return fail('사용 구분과 크기를 골라 주십시오');
     if (q.kind && q.kind !== g.kind && g.used) return fail('들어 있는 화물이 있어 사용 구분을 바꿀 수 없습니다');
     if (g.used && q.size && q.size !== g.size) return fail('들어 있는 화물이 있어 크기를 바꿀 수 없습니다');
     db().racks.forEach(function (r) { if (g.codes.indexOf(r.code) >= 0 && r.centerId === g.centerId) { if (q.kind) r.kind = q.kind; if (q.size) r.size = q.size; if (q.use != null) r.use = !!q.use; } });
@@ -554,9 +634,9 @@
   };
   PW.resetRackGroup = function (key, actor) {
     var g = group(key); if (!g) return fail('랙 묶음을 찾지 못했습니다'); var n = 0;
-    g.codes.forEach(function (c) { n += clearCode(c, actor); }); if (n) PW.save(); return { ok: true, count: n };
+    stale = 0; g.codes.forEach(function (c) { n += clearCode(c, actor); }); if (n || stale) PW.save(); return { ok: true, count: n, stale: stale };
   };
-  PW.emptyRacks = function (centerId, kind, size) { var occ = occMap(); return db().racks.filter(function (r) { return r.centerId === centerId && r.kind === kind && r.use !== false && (!size || r.size === size) && !occ[r.code]; }).sort(function (a, b) { return nat(a.code, b.code); }); };
+  PW.emptyRacks = function (centerId, kind, size) { kind = PW.rackWord(kind); size = size ? PW.rackWord(size) : size; var occ = occMap(); return db().racks.filter(function (r) { return r.centerId === centerId && r.kind === kind && r.use !== false && (!size || r.size === size) && !occ[r.code]; }).sort(function (a, b) { return nat(a.code, b.code); }); };
   /* 빈 랙 찾기: 크기(소/중/대)와 쓰임(일반/노데이터)만 주면 비어 있는 첫 랙 (관리자 화면 파일에 있던 것을 공용으로) */
   PW.freeRack = function (centerId, size, kind) { return PW.emptyRacks(centerId, kind || '일반', size)[0] || null; };
   /* 랙지정: 크기만 고르면 그 쓰임의 빈 랙을 자동 배정. key = 주문번호 또는 트래킹번호. 랙 기록(rackLog)에 남는다 */
@@ -564,6 +644,8 @@
     var d = db(), o = PW.order(key), n = PW.norm(key), p = !o && d.packages.filter(function (x) { return PW.norm(x.tracking) === n; })[0];
     if (!o && !p) return fail('주문 또는 화물을 찾지 못했습니다');
     var ord = o || (p.orderId && PW.order(p.orderId)) || null, kind = ord ? '일반' : '노데이터', cid = ord ? ord.centerId : p.centerId;
+    size = PW.rackWord(size);
+    var blk = ord ? rackBlock({ type: 'order', o: ord }) : ''; if (blk) return fail(blk);
     var trk = o ? '' : p.tracking, tn = PW.norm(trk);
     // 이미 랙이 있는 주문에 뒤늦게 도착한(센터도착) 상품: 새 랙을 잡지 않고 같은 랙에 넣어 입고완료
     if (ord && ord.rack && PW.confirmInbound && ord.items.some(function (i) { return i.state === 'CENTER' && (!tn || PW.norm(i.tracking) === tn || (i.subTrackings || []).some(function (s) { return PW.norm(s) === tn; })); })) {
@@ -571,7 +653,7 @@
       d.packages.forEach(function (k) { if (k.orderId === ord.id && !k.rack && (!tn || PW.norm(k.tracking) === tn)) k.rack = ord.rack; });
       PW.save(); return { ok: true, rack: ord.rack, joined: true, confirmed: j.confirmed || 0, done: !!j.done };
     }
-    var r = PW.freeRack(cid, size, kind); if (!r) return fail(kind + '용 빈 랙이 없습니다 (크기 ' + size + ')');
+    var r = PW.freeRack(cid, size, kind); if (!r) return fail(kind + '용 빈 랙이 없습니다 (크기 ' + size + ')' + freeHint(cid, kind, size));
     var before = ord ? ord.rack : p.rack;
     var x = PW.setRack(ord ? { orderId: ord.id, tracking: trk } : { tracking: p.tracking }, r.code, actor); if (x && x.ok === false) return x;
     d.packages.forEach(function (k) { if (k === p || (ord && k.orderId === ord.id && (!k.rack || k.rack === before))) k.rack = r.code; });
@@ -579,7 +661,8 @@
   };
   /* 작업자 모바일·화면용: 이 주문·화물이 들어갈 수 있는 랙(같은 센터·같은 구분·사용 중·비어 있음, 지금 있는 칸 포함) */
   PW.rackChoices = function (target, size) {
-    var e = resolve(target); if (!e) return [];
+    var e = resolve(target); if (!e || rackBlock(e)) return [];
+    size = size ? PW.rackWord(size) : size;
     var kind = e.type === 'order' ? '일반' : '노데이터', cid = e.type === 'order' ? e.o.centerId : e.n.centerId, cur = curRack(e), occ = occMap();
     return db().racks.filter(function (r) { return (!cid || r.centerId === cid) && r.kind === kind && r.use !== false && (!size || r.size === size) && (r.code === cur || !occ[r.code]); }).sort(function (a, b) { return nat(a.code, b.code); });
   };
@@ -589,6 +672,9 @@
   /* 시험 자료 정리 — 함수들이 다 만들어진 뒤에 도는 자료 채우기 */
   PW.ensure(function (d) { try {
     // 시험 자료 정리(한 번만): 출고완료 주문에 남은 랙을 비우고, 한 칸에 두 주문이 든 것은 빈 칸으로 나눔
+    // 이미 쓰던 자료(한 번이라도 저장된 자료)는 건드리지 않는다 — 운영 중인 랙 위치를 읽을 때 자동으로 옮기면 현장 위치와 달라진다
+    var sample = !d.rev || PW._fresh === true;
+    if (!d._rackFix && !sample) d._rackFix = true;
     if (!d._rackFix) {
       d._rackFix = true;
       d.orders.forEach(function (o) { if (o.status === 'OUT_DONE' && o.rack) { o.lastRack = o.rack; o.rack = ''; (o.items || []).forEach(function (i) { if (i.rack) i.rack = ''; }); } });
@@ -613,6 +699,7 @@
   });
   /* ---------- 부가서비스 묶음 (직꾸 배송대행 신청서와 같은 항목·요금·설명·같이 못 켜는 조합) ----------
      한 번만 넣는다(settings.addonSet). 그 뒤에는 환경설정 > 부가서비스에서 고친 값이 그대로 남는다.
+     처음 만든 시험 자료(한 번도 저장되지 않은 자료)에는 묶음 값을 그대로 넣고, 이미 쓰던 자료(표시만 없는 옛 자료)에는 빠진 항목만 더한다 — 관리자가 고친 이름·요금·수량 기준·조합은 건드리지 않고 빈 칸(설명·묶음)만 채움
      줄: [코드, 이름, 요금, 수량마다, 묶음, 설명, 같이 못 켜는 코드, 처음부터 켜 둠] */
   PW.ADDON_GROUPS = ['검수옵션', '통관옵션', '포장옵션', '원산지작업 옵션', '로켓그로스작업', '가구옵션', '제거옵션', '기타옵션'];
   PW.ADDON_SET = [
@@ -682,10 +769,14 @@
   ];
   PW.applyAddonSet = function (d) {
     var s = (d || PW.db).settings; if (!s || !s.addons || s.addonSet === 'zk1') return false;
-    var old = {}; s.addons.forEach(function (a) { old[a.code] = a; });
+    var old = {}, fresh = !(d || PW.db).rev; s.addons.forEach(function (a) { old[a.code] = a; });
     var out = PW.ADDON_SET.map(function (r) {
-      var a = old[r[0]] || { code: r[0], pick: true, auto: '' }; delete old[r[0]];
-      a.name = r[1]; a.price = r[2]; a.perQty = !!r[3]; a.group = r[4]; a.desc = r[5]; a.not = r[6]; a.def = !!r[7];
+      var a = old[r[0]], isNew = !a; if (isNew) a = { code: r[0], pick: true, auto: '' }; delete old[r[0]];
+      if (isNew || fresh) { a.name = r[1]; a.price = r[2]; a.perQty = !!r[3]; a.group = r[4]; a.desc = r[5]; a.not = r[6]; a.def = !!r[7]; }
+      else {   // 쓰던 자료에 이미 있는 항목: 운영 값은 그대로, 빈 칸만
+        if (!a.name) a.name = r[1]; if (a.price === undefined || a.price === null || a.price === '') a.price = r[2]; if (a.perQty === undefined) a.perQty = !!r[3];
+        if (!a.group) a.group = r[4]; if (!a.desc) a.desc = r[5]; if (a.not === undefined) a.not = r[6]; if (a.def === undefined) a.def = !!r[7];
+      }
       if (a.pick === undefined) a.pick = true; if (a.auto === undefined) a.auto = '';
       return a;
     });
@@ -695,6 +786,36 @@
   };
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
+  /* 운임표 기본값 (2026-12-02 대표 지시 "직꾸 기준으로 일단 운임표는 만들어봐"): 직꾸 공개 운임표의 식을 옮김. 한 번만 넣는다(settings.rateSet).
+     그 뒤에는 환경설정 > 배송비 요율에서 고친 값이 그대로 남는다. 등급 없는 줄 = 1레벨(Basic), grade 2 = Seller, grade 3 = VIP.
+     줄: [센터, 방식, 최소, 단위, 끝, [등급별 기본 base], per, 구간([upto, [등급별 base], per])…] */
+  var ZK_RATES = [
+    ['WH', 'SEA', 1, 0.5, 1600, [4640, 4440, 4240], [1460, 1460, 1460], []],
+    ['WH', 'AIR', 0.5, 0.5, 400, [4580, 4290, 3990], [3040, 3040, 3040], [[0.5, [7120, 6830, 6530], [0, 0, 0]], [200, [4120, 3830, 3530], [4000, 4000, 4000]]]],
+    ['WH', 'LCL', 0.5, 0.1, 100, [5000, 5000, 5000], [105000, 102000, 100000], [[0.5, [90000, 87000, 85000], [0, 0, 0]], [1, [118000, 115000, 113000], [0, 0, 0]], [80, [5000, 5000, 5000], [113000, 110000, 108000]]]],
+    ['YW', 'LCL', 1, 0.1, 120, [5000, 5000, 5000], [107000, 104000, 102000], [[80, [5000, 5000, 5000], [117000, 114000, 112000]]]],
+    // 직꾸에 없는 구간은 위해 값을 임시로 씀(확정 전)
+    ['YW', 'SEA', 1, 0.5, 1600, [4640, 4440, 4240], [1460, 1460, 1460], []],
+    ['GZ', 'SEA', 1, 0.5, 1600, [4640, 4440, 4240], [1460, 1460, 1460], []],
+    ['GZ', 'AIR', 0.5, 0.5, 400, [4580, 4290, 3990], [3040, 3040, 3040], [[0.5, [7120, 6830, 6530], [0, 0, 0]], [200, [4120, 3830, 3530], [4000, 4000, 4000]]]]
+  ];
+  PW.applyRateSet = function (d) {
+    var s = (d || PW.db).settings; if (!s || !s.rates || s.rateSet === 'zk1') return false;
+    ZK_RATES.forEach(function (z) {
+      if (!s.centers.some(function (c) { return c.id === z[0]; })) return;
+      s.rates = s.rates.filter(function (r) { return !(r.centerId === z[0] && r.methodId === z[1]); });
+      [null, 2, 3].forEach(function (g, i) {
+        if (g != null && !(s.grades || []).some(function (x) { return x.no === g; })) return;
+        var row = { centerId: z[0], methodId: z[1], base: z[5][i], per: z[6][i], min: z[2], step: z[3], max: z[4] };
+        if (z[7].length) row.tiers = z[7].map(function (t) { return { upto: t[0], base: t[1][i], per: t[2][i] }; });
+        if (g != null) row.grade = g;
+        s.rates.push(row);
+      });
+    });
+    s.rateSet = 'zk1';
+    return true;
+  };
+  PW.ensure(function (d) { try { PW.applyRateSet(d); } catch (e) { console.error(e); } });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   PW.setMenu = function (key, on) { var s = PW.db.settings, l = (s.menuOff || []).filter(function (k) { return k !== key; }); if (!on) l.push(key); s.menuOff = l; PW.save(); return { ok: true }; };
 })(typeof window !== 'undefined' ? window : globalThis);

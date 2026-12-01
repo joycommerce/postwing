@@ -42,3 +42,8 @@ td.usedrow{background:#F3F8FF}
 .su-range > span{display:inline-flex;align-items:center;gap:4px}
 .search .su-range input[type=date]{width:118px;padding:0 3px}
 .su-clr{border:0;background:var(--bad);color:#fff;width:16px;height:16px;border-radius:50%;line-height:14px;padding:0;cursor:pointer;font-size:12px}
+/* 배송비요율: 구간 요율 줄 · 더 보기 */
+table.ratetier td{padding:5px 8px;text-align:left}
+table.ratetier input[type=number]{width:106px;height:26px}
+table.ratetier input.w-s{width:70px}
+.ratemore{margin-top:8px;align-items:center}

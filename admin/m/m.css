@@ -90,3 +90,13 @@ input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
 .tabs2 button.on{background:var(--ink);color:#fff}
 #sq input,#pq input{height:44px;font-size:16px}
 #sq button,#pq button{width:64px;height:44px;font-size:15px}
+/* 4차: 머리줄 센터·메뉴(아름 모바일 구성), 입고스캔 [등록], 박스 기준 초과 표시 */
+.bar__ctr{width:auto;max-width:96px;height:32px;padding:0 6px;font-size:13px;border-radius:8px;background:#fff;color:var(--ink)}
+.bar__menu{border:0;background:none;color:#fff;font-size:24px;width:40px;height:44px;line-height:1}
+.nav{position:sticky;top:54px;z-index:9;background:#fff;border-bottom:1px solid var(--line);display:grid;box-shadow:0 6px 14px rgba(12,35,87,.12)}
+.nav button{border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;padding:14px 18px;font-size:16px;font-weight:700}
+.nav button.on{color:var(--accent)}
+.scan button.reg{width:auto;padding:0 14px;font-size:16px;font-weight:800;background:var(--accent)}
+.list small.over,small.over{display:block;color:var(--bad);font-weight:700;font-size:13px}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn2 .btn{margin-top:8px;height:46px;font-size:15px}
