@@ -35,6 +35,13 @@
             ['보세창고에서 라벨 작업', '통관이 끝난 상품에 바코드와 필요한 라벨을 붙이고, 박스는 쿠팡 입고 기준을 따라 포장합니다.'],
             ['판매 창고로 바로 입고', '준비된 박스를 예약한 물류센터나 내 창고로 보냅니다. 진행은 신청 현황에서 확인합니다.']
           ]) +
+          '<h2 class="g-h">국내 배송 방식과 박스 기준</h2>' +
+          '<div class="table-wrap"><table class="table" id="boxLimit"><thead><tr><th style="text-align:left">국내 배송 방식</th><th style="text-align:left">박스 기준 (한 박스)</th><th style="text-align:left">쓰는 때</th></tr></thead><tbody>' +
+          [['MILKRUN', '쿠팡 밀크런·네이버 N배송 수거로 물류센터에 넣을 때'], ['PARCEL', '택배로 물류센터·창고에 직접 보낼 때'], ['TRUCK', '수량이 많아 트럭·용달로 한 번에 넣을 때']].map(function (r) {
+            var l = (PW.BOX_LIMIT || {})[r[0]];
+            return '<tr><td style="text-align:left"><b>' + esc(PW.domesticLabel ? PW.domesticLabel(r[0]) : r[0]) + '</b></td><td style="text-align:left">' + (l ? '세 변 합 ' + l.sum.toLocaleString('ko-KR') + 'mm 미만 · ' + l.weight + 'kg 미만' : '기준 없음') + '</td><td style="text-align:left">' + r[1] + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+          '<p style="font-size:13.5px;color:var(--mute);margin-top:8px">신청서의 받을 곳에서 국내 배송 방식을 고릅니다. 포장한 박스가 기준을 넘으면 주문 상세에 알려 드리며, 방식을 바꾸거나 박스를 나눠 포장합니다.</p>' +
           '<h2 class="g-h">받을 곳별 준비물</h2>' +
           cards([
             ['package', '쿠팡 로켓그로스', '쿠팡 바코드 파일, 입고 예약일, 물류센터 이름이 필요합니다. 박스 규격과 입고 조건은 쿠팡 입고 기준을 따릅니다.'],
@@ -162,9 +169,12 @@
   tabsEl.innerHTML = TABS.map(function (t) { return '<a href="#' + t.id + '" role="tab" id="tab-' + t.id + '" aria-controls="panel-' + t.id + '">' + esc(t.name) + '</a>'; }).join('');
   /* 탭 → 관리자 페이지관리 글(slug). 글이 있으면 그것을, 없으면 아래 고정 글을 보임 */
   var SLUG = { delivery: 'guide-delivery', buy: 'guide-buy', tax: 'guide-tax', banned: 'guide-banned', 'return': 'guide-return', disposal: 'disposal', stock: 'stock-system', nodata: 'nodata' };
+  /* 관리자 글이 짧은 기본 글(한두 줄)이면 그 아래에 단계·규칙 안내를 이어서 보인다. 관리자가 길게 써 둔 글은 그것만 보인다 */
   function body(t) {
     var h = SLUG[t.id] ? String(PW.pageHtml(SLUG[t.id]) || '').trim() : '';
-    return h ? '<div class="g-admin">' + h + '</div>' : t.html();
+    if (!h) return t.html();
+    var plain = h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    return '<div class="g-admin">' + h + '</div>' + (plain.length < 400 ? t.html() : '');
   }
   function renderBody() {
     bodyEl.innerHTML = TABS.map(function (t) {

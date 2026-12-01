@@ -214,14 +214,19 @@
       function file(k, label, help) { return '<div class="f f--4"><label for="d_' + k + '">' + label + '</label><input type="file" id="d_' + k + '" data-file="' + k + '" accept=".pdf,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.zip"><small data-file-name="' + k + '">' + (dest[k] ? '올린 파일: ' + v(k) : help) + '</small></div>'; }
       function chk(k, text) { return '<label class="check"><input type="checkbox" id="d_' + k + '" data-d="' + k + '"' + (dest[k] ? ' checked' : '') + '><span>' + text + '</span></label>'; }
       var memo = f('f--12', '받을 곳 메모', txt('memo', 'maxlength="100"'));
+      /* 국내 배송 방식(밀크런·N배송 수거 / 택배 / 트럭·용달)과 박스 기준 안내 — 쿠팡·네이버·3PL 직출고 공통 */
+      var DM = PW.DOMESTIC || {}, BL = PW.BOX_LIMIT || {};
+      function lim(k) { return BL[k] ? '세 변 합 ' + BL[k].sum.toLocaleString('ko-KR') + 'mm · ' + BL[k].weight + 'kg 미만' : ''; }
+      var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
+        '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
-        h = f('f--4', '네이버 물류센터', sel(S.naverCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약일', date) + memo;
+        h = f('f--4', '네이버 물류센터', sel(S.naverCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약일', date) + dom + memo;
       } else if (t === '3PL') {
-        h = f('f--4', '창고 이름', txt('centerName', 'maxlength="60" list="of3pl"') + '<datalist id="of3pl">' + cnames(S.threePlCenters).filter(function (n) { return n.indexOf('직접 입력') < 0; }).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>', 1) + f('f--4', '담당자 연락처', txt('contact', 'maxlength="30" placeholder="이름과 전화번호"'), 1) + f('f--4', '창고 주소', txt('addr', 'maxlength="200"'), 1) + memo;
+        h = f('f--4', '창고 이름', txt('centerName', 'maxlength="60" list="of3pl"') + '<datalist id="of3pl">' + cnames(S.threePlCenters).filter(function (n) { return n.indexOf('직접 입력') < 0; }).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>', 1) + f('f--4', '담당자 연락처', txt('contact', 'maxlength="30" placeholder="이름과 전화번호"'), 1) + f('f--4', '창고 주소', txt('addr', 'maxlength="200"'), 1) + dom + memo;
       }
       $('#destFields').innerHTML = h ? '<div class="form-grid">' + h + '</div>'
         : '<p class="of-star">통관이 끝나면 아래 받는 사람 주소로 택배를 보냅니다.</p>';
@@ -295,7 +300,7 @@
     /* ---------- 상품 줄 ---------- */
     function itemEl(it) {
       it = it || {}; var n = ++uidSeq, el = document.createElement('div'); el.className = 'it'; el._base = it;
-      var stock = !!it.stockOrderId, arrived = !isTemp && perm.waitItemsOnly && it.state === 'ARRIVED', ro = stock || arrived;
+      var stock = !!it.stockOrderId, arrived = !isTemp && perm.waitItemsOnly && !!it.state && it.state !== 'WAIT', ro = stock || arrived;   // 센터도착·입고완료·부분입고·오류입고 상품은 못 고침
       el._stock = stock; el._lock = arrived;
       function cell(cls, must, inner, note) { return '<div class="f ' + cls + (must ? ' must' : '') + '">' + inner + (note ? '<small class="of-star">' + note + '</small>' : '') + '</div>'; }
       function text(k, ph, max, extra) { return '<input type="text" data-k="' + k + '" maxlength="' + max + '" placeholder="' + ph + '" aria-label="' + ph + '" value="' + esc(it[k] == null ? '' : it[k]) + '"' + (ro ? ' readonly' : '') + (extra || '') + '>'; }
@@ -560,7 +565,7 @@
     function collect() {
       var no = $('#r_no').value.trim(); noByKind[kind] = no;
       var d = { type: dest.type };
-      if (dest.type !== 'HOME') { d.centerName = (dest.centerName || '').trim(); d.memo = (dest.memo || '').trim(); }
+      if (dest.type !== 'HOME') { d.centerName = (dest.centerName || '').trim(); d.memo = (dest.memo || '').trim(); d.domestic = dest.domestic || ''; }
       if (dest.type === 'ROCKET' || dest.type === 'NAVER') d.bookingDate = dest.bookingDate || '';
       if (dest.type === 'ROCKET') {
         d.bookingNo = (dest.bookingNo || '').trim(); d.docsInside = dest.docsInside || ''; d.docsAttach = dest.docsAttach || '';
@@ -596,7 +601,7 @@
       if (!$('input[name=kind]:checked')) return say($('input[name=kind]'), '통관구분을 선택하십시오.');
       if (!(biz ? r.bizNo : r.pccc)) return say($('#r_no'), (biz ? '사업자번호' : '개인통관고유부호') + '를 입력하십시오.');
       if (!biz && !ctmsChk) return say($('#btnCtms'), '통관부호 유효체크 버튼을 눌러 검증을 해주세요.');
-      if (r.phone.length < 11 || r.phone.length > 20) return say($('#r_phone'), '휴대폰번호를 입력하십시오.');
+      if (r.phone.replace(/\D/g, '').length < 9 || r.phone.length > 20) return say($('#r_phone'), '휴대폰번호를 입력하십시오.');   // 회원가입과 같은 기준(숫자 9자 이상)
       if (!r.zip || !r.addr1) return say($('#btnZip'), '우편번호 검색을 이용하여 주소를 선택하십시오.');
       if (!r.addrDet) return say($('#r_det'), '상세주소를 입력하십시오.');
       if (r.addrDet.length > 100) return say($('#r_det'), '상세주소가 너무 깁니다. 중복된 내용이 없는지 확인바랍니다. 지번 주소가 있다면 삭제해주십시오.');
@@ -652,7 +657,7 @@
         id = PW.createOrder(d, submit);
         PW.updateOrder(id, extra);
       }
-      if (submit || how === 'keep') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }
+      if (submit || how === 'keep' || how === '0') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }   // 아름: 접수대기도 저장 뒤 주문 상세로
       editId = id; src = PW.order(id); rows().forEach(function (el, i) { el._base = src.items[i] || {}; });
       history.replaceState(null, '', page + '?id=' + encodeURIComponent(id));
       UI.toast(id + ' 접수대기로 저장했습니다. 주문 신청 현황에서 이어서 쓸 수 있습니다');
@@ -665,6 +670,8 @@
     fillReceiver(r0); setMemo(r0.memo || ''); $('#r_no').value = noByKind[kind]; drawKind(); if (ctmsChk && kind === 'person') setCtms('ok');
     $('#centerMemo').value = (src || cp) ? (src || cp).centerMemo || '' : '';
     var first = src && src.items.length ? src.items : (cp && cp.items.length ? cp.items : null);
+    var trk0 = !buy && !first ? String(UI.qs('trk') || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 40) : '';   // 노데이터 화면의 「이 송장으로 배송대행 신청」
+    if (trk0) first = [{ tracking: trk0 }];
     if (!first && buy) {            // 미니몰·1688 장바구니에서 넘어온 상품
       try {
         var pre = JSON.parse(sessionStorage.getItem('pw_buy_prefill') || 'null'); sessionStorage.removeItem('pw_buy_prefill');
@@ -686,6 +693,7 @@
       if (t.name === 'center') { centerId = t.value; drawCenter(); drawKind(); }
       else if (t.name === 'method') { methodId = t.value; drawKind(); }
       else if (t.name === 'dest') { dest.type = t.value; drawDestFields(); }
+      else if (t.name === 'domestic') dest.domestic = t.value;
       else if (t.name === 'kind') { noByKind[kind] = $('#r_no').value.trim(); kind = t.value; $('#r_no').value = noByKind[kind]; UI.fieldError($('#r_no'), ''); setCtms(''); drawKind(); }
       else if (t.id === 'r_memoSel') { $('#r_memo').value = t.value; $('#r_memo').readOnly = !!t.value; if (!t.value) $('#r_memo').focus(); }
       else if (t.id === 'r_phone') t.value = t.value.replace(/\D/g, '');
