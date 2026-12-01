@@ -780,3 +780,7 @@ main > .cta:last-child{padding:112px 0}
 .geo img{-webkit-mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%);mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%)}
 /* 지도 상자를 지도 그림 비율(727:720)에 맞춰 점 자리가 어긋나지 않게 */
 .geo{inset:auto;left:50%;top:70px;bottom:24px;height:auto;aspect-ratio:727/720;transform:translateX(-50%);max-width:calc(100% - 16px)}
+/* 휴대폰 'PC 버전'(가로 901~1100, 세로로 긴 화면): 메뉴 단추가 사진 위에서 보이게, 첫 화면이 화면 높이만큼 늘어나지 않게 */
+.home .top.is-clear .menu{color:#fff;border-color:color-mix(in srgb,#fff 60%,transparent);background:transparent}
+.mnav{background:var(--white)}
+@media (min-width:901px) and (max-aspect-ratio:1/1){.home .hero{min-height:820px}}

@@ -5,6 +5,8 @@ function setMenu(open) {
   menuBtn.setAttribute('aria-expanded', String(open));
   mnav.hidden = !open;
   menuBtn.querySelector('i').className = open ? 'ph ph-x' : 'ph ph-list';
+  /* 홈의 투명한 머리 줄은 메뉴를 펼치면 흰 바탕으로(펼친 메뉴 글자가 사진에 묻히지 않게) */
+  const top = document.querySelector('.home .top'); if (top) top.classList.toggle('is-clear', !open && window.scrollY < 30);
 }
 menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
 mnav.addEventListener('click', e => { if (e.target.tagName === 'A') setMenu(false); });
