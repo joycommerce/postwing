@@ -733,3 +733,6 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 .home .hero .hero__lead{max-width:36em}
 .hero__stat{margin:18px 0 0;display:inline-block;align-self:flex-start;padding:8px 16px;border-radius:10px;background:color-mix(in srgb,#fff 12%,transparent);border:1px solid color-mix(in srgb,#fff 24%,transparent);color:#fff;font-weight:700;font-size:16px;backdrop-filter:blur(6px)}
 .hero__stat[hidden]{display:none}
+.hero__badges{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.hero__badges[hidden]{display:none}
+.hero__badges span{background:#fff;color:var(--ink);font-weight:800;font-size:15px;padding:8px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
