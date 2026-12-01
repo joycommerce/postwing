@@ -38,9 +38,13 @@
   }
   const cnt = key => PW.db.orders.filter(o => inState(o, key)).length;
   /* 상태변경 select 선택지: 아름 전이표(next) 그대로, 우리에게만 있는 길(nextExtra)은 구분선 뒤 맨 끝 */
-  function nextOpts(code) {
-    const t = PW.STATUS_TABLE[code] || {}, op = c => `<option value="${c}">${esc(stFull(c))}</option>`, ex = t.nextExtra || [];
-    return (t.next || []).map(op).join('') + (ex.length ? '<option disabled>──────────</option>' + ex.map(op).join('') : '');
+  function nextOpts(code, o, codes) {
+    const t = PW.STATUS_TABLE[code] || {}, all = c => { const x = PW.STATUS_TABLE[c] || {}; return (x.next || []).concat(x.nextExtra || []); };
+    const note = c => (code === 'PACK' && c === 'IN_DONE' ? ' (포장 취소)' : '');   // 포장중 → 입고완료: 이름이 같아 보여 덧글
+    const op = c => `<option value="${c}">${esc(stFull(c) + note(c))}</option>`;
+    const keep = c => (!codes || codes.every(k => all(k).indexOf(c) >= 0)) && (!o || o.type !== 'stock' || typeof PW.checkStockMove !== 'function' || PW.checkStockMove(o, c).ok);
+    const nx = (t.next || []).filter(keep), ex = (t.nextExtra || []).filter(keep);
+    return nx.map(op).join('') + (ex.length ? '<option disabled>──────────</option>' + ex.map(op).join('') : '');
   }
   /* 입력 중인 글(관리자 메모·상품 메모·오더번호·트래킹번호)은 저장 단추를 누르기 전까지 여기 두었다가 화면을 다시 그릴 때 되살린다 */
   const draft = {};
@@ -48,6 +52,19 @@
   const dk = el => { const d = el.dataset, id = d.oid || ''; return d.memo ? 'memo:' + d.memo : d.imemo != null ? 'imemo:' + id + ':' + d.imemo : d.ono != null ? 'ono:' + id + ':' + d.ono : d.trk != null ? 'trk:' + id + ':' + d.trk : d.chat != null ? 'chat:' + id : ''; };
   const keepDraft = root => (root.oninput = e => { const k = e.target.dataset && dk(e.target); if (k) draft[k] = e.target.value; });
   const dropDraft = k => { delete draft[k]; };
+  let draftAt = '';   // 지금 화면 자리(화면 + 상태 / 주문보기 주문번호). 자리가 바뀌면 저장 안 한 글은 버린다 — 남아 있으면 저장된 것처럼 보임
+  const draftScope = key => { if (draftAt !== key) { Object.keys(draft).forEach(k => delete draft[k]); draftAt = key; } };
+  /* 자료 글자(회원명·상품명·메모·주소 …)는 번역하지 않는다 */
+  const D = v => `<span data-noi18n>${esc(v == null ? '' : v)}</span>`;
+  /* 출고보류·신청취소·중국창고 임시보류 사유(임시보류 사유는 공용이 따로 두지 않아 주문 기록의 마지막 이동 줄에서 읽음) */
+  function reasonOf(o) {
+    if (o.status === 'HOLD') return o.holdReason || '';
+    if (o.status === 'CANCEL') return o.cancelReason || '';
+    if (o.status !== 'CN_HOLD') return '';
+    if (o.holdReason) return o.holdReason;
+    const key = '→ ' + PW.STATUS('CN_HOLD'), l = (o.log || []).filter(x => String(x.text || '').indexOf(key) >= 0).pop(), t = l ? String(l.text) : '', i = t.indexOf(' · ', t.indexOf(key));
+    return i < 0 ? '' : t.slice(i + 3);
+  }
 
   /* ---------- 자료 읽기 도구 ---------- */
   const mem = o => PW.member(o.memberId) || {};
@@ -92,9 +109,12 @@
     if (p.center && o.centerId !== p.center) return false;
     if (p.type && (o.type || 'delivery') !== p.type) return false;
     if (p.method && o.methodId !== p.method) return false;
-    const dt = dates(p);
-    if (dt.from && o.created.slice(0, 10) < dt.from) return false;
-    if (dt.to && o.created.slice(0, 10) > dt.to) return false;
+    /* 일자(등록일) 조건. 주문번호·운송장번호·트래킹번호로 찾을 때는 일자를 보지 않는다 — 6개월 넘은 주문을 번호로도 못 찾으면 업무가 막힘(아름이 그렇게 하는지는 미확인) */
+    if (!KEYWORDS.some(k => p[k])) {
+      const dt = dates(p);
+      if (dt.from && o.created.slice(0, 10) < dt.from) return false;
+      if (dt.to && o.created.slice(0, 10) > dt.to) return false;
+    }
     if (p.ware && PW.wareState(o) !== ({ WAIT: '입고예정', PART: '부분입고', DONE: '입고완료' })[p.ware]) return false;
     if (p.ctms && ctms(o) !== (p.ctms === 'biz' ? '사업자' : '개인')) return false;
     if (p.nodata && hasNodata(o) !== (p.nodata === 'Y')) return false;
@@ -119,7 +139,11 @@
     if (p.boxno && !(has(o.boxNo, p.boxno) || (o.boxes || []).some(b => has(b.no, p.boxno)))) return false;
     return true;
   }
+  /* 조건(주문상태·검색 칸) 없이 열면 목록을 내지 않는다(아름 실측 q9 표1-1: 0건 + 안내 글. 일자만 넓혀도 0건) */
+  const hasCond = p => !!p.state || COND.some(k => p[k]);
+  const EMPTY_GUIDE = '전체목록은 주문양이 많으면 부하가 걸리니 주문상태 클릭 또는 검색을 이용하십시오.';
   function listOf(p) {
+    if (!hasCond(p)) return [];
     const all = PW.db.orders, kw = KEYWORDS.some(k => p[k]);
     return all.map((o, i) => [o, i]).filter(([o]) => (!p.state || inState(o, p.state, kw)) && match(o, p))
       .sort((a, b) => b[0].created.localeCompare(a[0].created) || b[1] - a[1]).map(x => x[0]);
@@ -130,8 +154,8 @@
   /* 여러 건 저장을 한 번에: 중간에 화면을 다시 그리지 않음 */
   let keepCk = null;   // 일괄 처리 뒤 다시 그려도 골라 둔 주문을 그대로
   function batch(fn) { ADM._quiet = true; keepCk = $$('.ol-list .ck:checked').map(el => el.value); try { return fn(); } finally { ADM._quiet = false; ADM.refresh(); } }
-  function report(what, done, fails) {
-    toast(what + ' ' + done + '건 됨' + (fails.length ? ' · ' + fails.length + '건 안 됨: ' + fails[0] + (fails.length > 1 ? ' 외' : '') : ''), !!fails.length && !done);
+  function report(what, done, fails, note) {
+    toast(what + ' ' + done + '건 됨' + (note || '') + (fails.length ? ' · ' + fails.length + '건 안 됨: ' + fails[0] + (fails.length > 1 ? ' 외' : '') : ''), !!fails.length && !done);
   }
   /* 작은 양식 팝업. fields [{k, label, type:text|number|select|textarea|checks|note, options, value}] · onSave(값) → {ok} */
   function formModal(title, fields, onSave, opt) {
@@ -155,7 +179,7 @@
   }
   function showPhotos(o, idx) {
     const it = idx == null ? null : o.items[idx];
-    if (ADM.pop.photo) { if (it && !it.tracking) ADM.pop.photo(o.id, idx); else ADM.pop.photo(it ? it.tracking : o.id); return; }   // 트래킹 없는 상품은 그 상품 사진만
+    if (ADM.pop.photo && !(it && !it.tracking && it.srcTracking && !(it.photos || []).length)) { if (it && !it.tracking) ADM.pop.photo(o.id, idx); else ADM.pop.photo(it ? it.tracking : o.id); return; }   // 트래킹 없는 상품은 그 상품 사진만. 재고에서 불러온 줄(srcTracking)은 그 화물 사진을 아래 표로
     const list = it ? photosOf(o, it) : photosOfOrder(o);
     ADM.modal('실사 이미지 — ' + (it ? (it.tracking || it.name) : o.id), list.length
       ? `<table class="list"><tr><th>번호</th><th>이미지</th><th>트래킹번호</th><th>작업자</th><th>실사일자</th></tr>${list.map((p, i) => `<tr><td>${i + 1}</td><td><a href="${esc(safeSrc(p.src))}" target="_blank" rel="noopener"><img class="ph-big" src="${esc(safeSrc(p.src))}" alt="실사 사진 ${i + 1}"></a></td><td class="mono">${esc(p.trk || '')}${p.err ? ' <span class="tag bad">오류</span>' : ''}</td><td>${esc(p.by)}</td><td>${esc(p.at)}</td></tr>`).join('')}</table>`
@@ -167,7 +191,7 @@
   /* sms: 일괄 줄의 「SMS 발송」 선택(줄 select 는 아름처럼 항상 발송안함). 사이트 알림함에는 늘 남기도록 notify 는 켜고, 문자·알림톡만 opt.sms 로 가린다 */
   function moveState(o, to, sms, memo) {
     if (o.status === to) return { ok: false, why: '이미 ' + stName(to) + ' 입니다 (' + o.id + ')' };
-    const opt = { notify: true, sms: !!sms, memo: memo || '' };
+    const opt = { notify: true, sms: !!sms, memo: memo || '', quietBack: true };   // 되돌리는 변경에는 고객 알림(알림함·문자)을 내지 않는다 → 결과 r.back
     if (to === 'OUT_DONE') {
       if (!o.krTracking) return { ok: false, why: '국내 운송장 번호가 없습니다 (' + o.id + ')' };
       if (PW.due(o) > 0) return { ok: false, why: '결제 안 된 비용이 있습니다 (' + o.id + ')' };
@@ -197,6 +221,21 @@
       { k: 'carrier', label: '중국 택배사', type: 'select', options: PW.CN_CARRIERS, value: ri.carrier || PW.CN_CARRIERS[0] },
       { k: 'no', label: '반품 운송장번호', value: ri.tracking || '' }
     ], v => PW.setReturnTracking(o.id, v.carrier, v.no, me()), { done: () => toast('반품 운송장을 등록했습니다') });
+  }
+  /* 반품정보 수정(아름 OrderReturnPop_W). 반품신청은 팝업(order-pop.js), 팝업이 열리지 않는 상태(반품 결제대기·결제완료)는 같은 칸의 양식으로 — 저장 규칙은 공용 PW.canEdit(o, 'returnInfo') */
+  function returnInfoEdit(o) {
+    const c = can(o, 'returnInfo'); if (!c.ok) return toast(c.why, true);
+    const n = $$('.modal').length;
+    if (typeof ADM.pop.returnInfo === 'function') { ADM.pop.returnInfo(o.id); if ($$('.modal').length > n) return; const t = $('#toast'); if (t) t.hidden = true; }
+    const ri = o.returnInfo || {}, rc = ri.receiver || {};
+    formModal('반품정보 수정 - ' + o.id, [
+      { k: 'way', label: '반품방법', type: 'select', options: PW.RETURN_WAYS, value: ri.way || PW.RETURN_WAYS[3] },
+      { k: 'reason', label: '반품 사유', value: ri.reason || '' },
+      { k: 'rname', label: '반품처 이름', value: rc.name || '' }, { k: 'rphone', label: '연락처', value: rc.phone || '' }, { k: 'rzip', label: '우편번호', value: rc.zip || '', w: '120px' }, { k: 'raddr', label: '주소', value: rc.addr || '' },
+      { k: 'memo', label: '센터 요청사항', type: 'textarea', value: ri.memo || '' }
+    ], v => { if (!v.rname || !v.rphone || !v.raddr) return { ok: false, why: '반품처 이름·연락처·주소를 적어 주십시오' };
+      return PW.setReturnInfo(o.id, { way: v.way, reason: v.reason, receiver: Object.assign({}, rc, { name: v.rname, phone: v.rphone, zip: v.rzip, addr: v.raddr }), memo: v.memo }, me()); },
+    { done: () => toast('반품정보를 저장했습니다') });
   }
   function refundDone(o) {
     formModal('환불완료 - ' + o.id, [
@@ -240,43 +279,50 @@
     if (isArch(o)) {   // 출고완료 30일후: 주문복사·주문 문의·통관조회만(아름), 상태변경 선택지 없음
       if (o.type !== 'return' && o.type !== 'stock') b.push(B('주문복사', 'copy', o, 'green'));
       b.push(B('주문 문의', 'chat', o)); if (o.krTracking) b.push(B('통관조회', 'customs', o, 'gray'));
-      return `<div class="ol-btns">${b.join('')}</div><select class="rowstate" disabled aria-label="${o.id} 주문상태 변경"><option>${esc(stName(s, o))}</option></select><div class="ol-btns ol-btns--ours">${B('고객메모', 'custMemo', o, 'gray')}</div>`;
+      return `<div class="ol-btns">${b.join('')}</div><select class="rowstate" disabled aria-label="${o.id} 주문상태 변경"><option>${esc(stName(s, o))}</option></select><div class="ol-btns ol-btns--ours">${B('고객메모', 'custMemo', o, 'gray')}${camera(o)}</div>`;
     }
     if (o.type !== 'return' && o.type !== 'stock') b.push(B('주문복사', 'copy', o, 'green'));
     if (MERGE_ST().indexOf(s) >= 0 || s === 'IN_DONE') b.push(B('묶음', 'merge', o));   // 아름 2-5 표: 접수신청·입고처리중·입고완료 줄에 단추(입고완료 주문도 묶음 팝업에서 묶임 — 비용 청구 뒤 주문은 공용이 거부)
     if (on(['REQ', 'IN_PROG', 'IN_DONE'])) b.push(B('나눔', 'split', o));
     if (on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'ERR_IN', 'NOT_ARRIVED', 'CANCEL', 'BUY_QUOTE', 'RET_REQ', 'STOCK_REQ'])) b.push(B('삭제', 'del', o, 'red'));
     b.push(B('주문 문의', 'chat', o));
-    if (on(['BUY_PAID', 'PAID'])) b.push(B('결제취소', 'payList', o, 'red'));   // 아름 줄 순서: 주문 문의 → 결제취소 → 구매전체환불 → 비용 → 수취인수정
-    if (buy && on(['BUY_PAID', 'BUY_DONE', 'IN_PROG', 'IN_DONE', 'ERR_IN'])) b.push(B('구매전체환불', 'refundBuy', o, 'red fillred'));
+    if (on(['BUY_PAID', 'PAID']) && (o.charges || []).some(c => c.type === 'BUY' && c.state === 'PAID')) b.push(B('결제취소', 'payList', o, 'red'));   // 아름 실측(q9 표1-6): 「구매비용(결제완료)」가 있는 주문에만. 줄 순서: 주문 문의 → 결제취소 → 구매전체환불 → 비용 → 수취인수정
+    if (buy && on(['BUY_PAID', 'BUY_DONE', 'IN_PROG', 'IN_DONE', 'ERR_IN'])) b.push(B('구매전체환불', 'refundBuy', o, 'red'));
     if (on(['BUY_QUOTE', 'BUY_PAY_WAIT'])) b.push(B('구매비용', 'buyCharge', o, 'pink'));
-    if (on(['IN_PROG', 'IN_DONE', 'PACK', 'ERR_IGN'])) b.push(B('배송비용', 'shipCharge', o, 'pink'));
+    if (on(['IN_PROG', 'IN_DONE', 'PACK'])) b.push(B('배송비용', 'shipCharge', o, 'pink'));   // 오류무시 줄은 아름에 [배송비용] 없음(q9 표1-5) → 아래 우리 줄로
     if (on(['OUT_DONE'])) b.push(B('추가비용', 'extraCharge', o, 'pink'));
     if (on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAID', 'OUT_READY', 'BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'RET_REQ', 'CN_HOLD'])) b.push(B('수취인수정', 'consignee', o));
     if (o.type === 'return' && on(['RET_REQ', 'RET_PAY_WAIT'])) b.push(B('수취인수정', 'retInfo', o, '', 'title="반품정보 수정"'));   // 아름: 같은 글자 「수취인수정」 단추가 반품정보 팝업(OrderReturnPop_W)을 엶
     if (on(['RET_REQ', 'RET_PAY_WAIT'])) b.push(B('반품비용', 'returnCharge', o, 'pink'));
     if (open.length) {
       const nm = hasCh('SHIP') ? '국제 배송비용' : hasCh('BUY') ? '구매비용' : hasCh('RETURN') ? '반품비용' : hasCh('CUSTOMS') ? '통관비용' : '추가비용';
-      b.push(B(nm + ' 리셋', 'reset', o, 'red'), B(nm + ' 무통장 처리', 'bank', o, 'green'));
+      b.push(B(nm + ' 리셋', 'reset', o, 'red'), B(nm + ' 무통장 처리', 'bank', o, 'red'));   // 아름: 둘 다 빨강 테두리
     }
-    if (on(['IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'])) b.push(B('운송장등록', 'ivcNo', o));
+    if (on(['IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE']) && o.type !== 'stock' && o.type !== 'return') b.push(B('운송장등록', 'ivcNo', o));
     if (on(['PAY_WAIT', 'PAID', 'OUT_READY'])) b.push(B('운송장 박스수 변경', 'boxCount', o), B('서브운송장 수정', 'subIvc', o));
     if (on(['REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE', 'EXTRA_WAIT'])) b.push(B('화물운송장등록', 'cargoIvc', o));
     if (o.krTracking) b.push(B('통관조회', 'customs', o, 'gray'));
     /* 아름에 없는 것 */
+    const krOk = typeof PW.canKr === 'function' ? PW.canKr(o, 'no').ok : o.type !== 'stock' && o.type !== 'return';   // 재고·반품·신청취소 주문에는 국내 운송장 단추를 내지 않음
     if (s === 'NOT_ARRIVED') x.push(B('수취인수정', 'consignee', o));
+    if (s === 'ERR_IGN') x.push(B('배송비용', 'shipCharge', o, 'pink'));
     if (on(['EXTRA_WAIT', 'EXTRA_PAID'])) x.push(B('추가비용', 'extraCharge', o, 'pink'));
-    if (on(['EXTRA_WAIT', 'HOLD', 'STOCK_IN', 'STOCK_READY', 'STOCK_OUT'])) x.push(B('운송장등록', 'ivcNo', o));
-    if (on(['STOCK_IN', 'STOCK_READY', 'STOCK_OUT'])) x.push(B('화물운송장등록', 'cargoIvc', o));
-    if (o.type === 'return' && s === 'RET_PAID') x.push(B('반품정보', 'retInfo', o));
+    if (on(['EXTRA_WAIT', 'HOLD']) && krOk) x.push(B('운송장등록', 'ivcNo', o));
+    if (o.type === 'return' && s === 'RET_PAID' && can(o, 'returnInfo').ok) x.push(B('반품정보', 'retInfo', o));
+    if (o.stockOrderId && o.type !== 'stock' && on(['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'NOT_ARRIVED', 'PAY_WAIT']) && typeof PW.cancelStockShip === 'function') x.push(B('신청취소', 'stockShipCancel', o, 'red', 'title="재고 배송 신청을 취소하고 재고 수량을 되돌립니다"'));
+    if ((o.dest || {}).type === 'ROCKET' && typeof ADM.pop.coupangDocs === 'function') x.push(B('쿠팡 문서', 'coupangDocs', o));
     if (on(['RET_PAID', 'RET_DONE'])) x.push(B('반품 운송장등록', 'retTrk', o));
     if (s === 'RET_PAID') x.push(B('반품완료', 'retDone', o, 'fill'));
     if (s === 'RET_DONE') x.push(B('환불완료', 'refundDone', o, 'fill'));
     if (s === 'STOCK_READY') x.push(B('재고 배송신청', 'stockShip', o, 'fill'));
     if (on(['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'])) x.push(B('통관비용', 'customsCharge', o, 'pink'));
     if (on(['IN_DONE', 'PACK', 'PAID', 'OUT_READY', 'OUT_DONE'])) x.push(B('운송장출력', 'ivcPrint', o, 'gray'));
-    x.push(B('고객메모', 'custMemo', o, 'gray'), B('랙발행', 'rackIssue', o, 'gray'));
-    const sel = `<select class="rowstate" data-chg="rowstate" data-id="${o.id}" aria-label="${o.id} 주문상태 변경"><option value="">${esc(stName(s, o))}</option>${nextOpts(s)}</select>`;
+    x.push(B('고객메모', 'custMemo', o, 'gray'));
+    if (typeof PW.canRack !== 'function' || PW.canRack(o).ok) x.push(B('랙발행', 'rackIssue', o, 'gray'));   // 나간 화물·끝난 주문·미입고 주문에는 랙 단추 없음
+    const nb = PW.boxCount ? PW.boxCount(o) : 1;
+    x.push(`<label class="ol-boxsel" title="박스 수를 바로 바꿉니다(아름은 [운송장 박스수 변경] 팝업)">박스 수 <select data-chg="box" data-id="${o.id}" aria-label="${o.id} 박스 수">${opts(Array.from({ length: Math.max(20, nb) }, (_, i) => i + 1), nb)}</select></label>`);
+    const cam = camera(o); if (cam) x.push(cam);
+    const sel = `<select class="rowstate" data-chg="rowstate" data-id="${o.id}" aria-label="${o.id} 주문상태 변경"><option value="">${esc(stName(s, o) + (ST_SUB[s] ? '(' + ST_SUB[s] + ')' : ''))}</option>${nextOpts(s, o)}</select>`;
     return `<div class="ol-btns">${b.join('')}</div>${sel}<div class="ol-btns ol-btns--ours" title="아름에 없는 단추">${x.join('')}</div>`;
   }
 
@@ -300,10 +346,10 @@
     const a = [];
     if (it.stockShort) a.push('<span class="tag bad">재고 부족</span>');
     if (it.stockOrderId) a.push(`<span class="tag warn" title="재고에서 불러온 상품 줄">재고 ${esc(it.stockNo || it.stockOrderId)}${it.stockIdx != null && it.stockIdx !== '' ? '-' + (+it.stockIdx + 1) : ''}</span>`);
-    if (it.customsName || it.listOk != null) a.push(`<span class="${it.listOk === false ? 'red' : 'muted'}">[${it.listOk === false ? '일반통관' : '목록통관'}] ${esc(it.customsName || '')}</span>`);
+    if (it.customsName || it.listOk != null) a.push(`<span class="${it.listOk === false ? 'red' : 'muted'}">[${it.listOk === false ? '일반통관' : '목록통관'}] ${D(it.customsName || '')}</span>`);
     if (it.barcode) a.push(`<span class="muted">바코드 <span class="mono">${esc(it.barcode)}</span></span>`);
     if (+it.cnShip > 0) a.push(`<span class="muted">중국 내 배송비 ${y2(it.cnShip)}</span>`);
-    if (it.sellerMsg) a.push(`<span class="muted">판매자에게: ${esc(it.sellerMsg)}</span>`);
+    if (it.sellerMsg) a.push(`<span class="muted">판매자에게: ${D(it.sellerMsg)}</span>`);
     return a;
   }
   const BUY_CANCEL = ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'REQ', 'IN_PROG', 'IN_DONE', 'ERR_IN', 'NOT_ARRIVED'];   // 상품취소가 되는 상태(공용 PW.cancelBuyItem 과 같음)
@@ -321,12 +367,12 @@
       return `<tr>
         <td><label><input type="checkbox" class="ick" value="${i}"> ${hl(itemNo(o, i), p.prono)}</label>${nd ? `<div class="red bold">[노데이터${nd}]</div>` : ''}<div class="ol-btns"><button class="btn green" data-act="proLog" data-id="${o.id}" data-idx="${i}">상품로그</button>${edit ? `<button class="btn" data-act="proEdit" data-id="${o.id}" data-idx="${i}">수정</button>` : ''}</div>${edit ? `<div class="ol-btns"><button class="btn pink" data-act="subTrk" data-id="${o.id}" data-idx="${i}">Sub Tracking 등록</button></div>` : ''}</td>
         <td>${safeSrc(it.img) ? `<img class="ph" src="${esc(safeSrc(it.img))}" alt="">` : '<span class="ph ph--none">사진 없음</span>'}</td>
-        <td class="l">[${esc(it.category || '')}]<br>${safeUrl(it.url) ? `<a class="blue" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.name || it.nameEn)}</a>` : `<span class="blue">${esc(it.name || it.nameEn)}</span>`}${it.nameEn && it.name && it.nameEn !== it.name ? `<div class="muted">${esc(it.nameEn)}</div>` : ''}${it.errReason ? `<div class="red">오류: ${esc(it.errReason)}${it.errMemo ? ' · ' + esc(it.errMemo) : ''}</div>` : ''}${ex.length ? `<div class="ol-ix">${ex.join(' ')}</div>` : ''}</td>
-        <td>[${esc(it.shop || it.brand || '')}]<br>${esc(it.code || '')}</td>
+        <td class="l">[${esc(it.category || '')}]<br>${safeUrl(it.url) ? `<a class="blue" data-noi18n href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.name || it.nameEn)}</a>` : `<span class="blue" data-noi18n>${esc(it.name || it.nameEn)}</span>`}${it.nameEn && it.name && it.nameEn !== it.name ? `<div class="muted" data-noi18n>${esc(it.nameEn)}</div>` : ''}${it.errReason ? `<div class="red">오류: ${D(it.errReason + (it.errMemo ? ' · ' + it.errMemo : ''))}</div>` : ''}${ex.length ? `<div class="ol-ix">${ex.join(' ')}</div>` : ''}</td>
+        <td data-noi18n>[${esc(it.shop || it.brand || '')}]<br>${esc(it.code || '')}</td>
         <td>${trk}${subs.length ? `<div class="mono muted">[Sub Tracking] ${subs.map(s => (p.subtrk === 'Y' ? hl(s, p.trk) : esc(s)) + (arr.indexOf(PW.norm(s)) >= 0 ? '✓' : '')).join(', ')}</div>` : ''}
           <div><button class="btn green" data-act="photo" data-id="${o.id}" data-idx="${i}">실사보기${nph ? ' 📷' + nph : ''}</button></div>
           ${ono ? `<div><input data-ono="${i}" data-oid="${o.id}" value="${esc(dv('ono:' + o.id + ':' + i, it.shopOrderNo))}" placeholder="오더번호 입력" aria-label="오더번호" style="width:130px"></div><div><button class="btn" data-act="onoSave" data-id="${o.id}" data-idx="${i}">오더번호저장</button></div>` : `<div>${esc(it.shopOrderNo || '')}</div>`}</td>
-        <td>[${esc(it.color || '')}]<br><b>${esc(it.size || '')}</b></td>
+        <td data-noi18n>[${esc(it.color || '')}]<br><b>${esc(it.size || '')}</b></td>
         <td class="r">${y2(it.price)} * <b class="blue">${num(it.qty)}</b><br><b>${y2(sum)}</b> ( $ ${usdOf(sum)} )${o.type === 'stock' ? `<div class="red">남은 수량 ${num(it.remain)}</div>` : ''}${cancelBuy && !/SOLDOUT|DISCARD/.test(it.state) ? `<div class="ol-cq"><select data-cq="${i}" aria-label="취소할 수량">${opts(Array.from({ length: Math.max(1, +it.qty || 1) }, (_, k) => k + 1), +it.qty || 1)}</select> <button class="btn red" data-act="proCancel" data-id="${o.id}" data-idx="${i}">상품취소</button></div>` : ''}</td>
         <td>[${esc(it.rack || o.rack || '')}]<br><span class="muted">${esc(it.prevRack || '')}</span></td>
         <td><b class="${it.state === 'ERR' ? 'red' : arrived ? 'blue' : ''}">${esc(PW.ITEM_STATE[it.state] || it.state)}</b>${it.state === 'PART' && it.partQty ? ` <span class="muted">${num(it.partQty)}개</span>` : ''}<br><select data-chg="itemstate" data-id="${o.id}" data-idx="${i}" aria-label="상품 입고상태" ${stOk ? '' : `disabled title="${esc(cs.why || '출고완료 30일후 주문입니다')}"`}>${opts(ITEM_STATES.map(k => [k, PW.ITEM_STATE[k]]), it.state)}</select>${it.arrivedAt ? `<div class="bold">[ ${esc(it.arrivedAt.slice(0, 10))} ]</div>` : ''}</td>
@@ -350,50 +396,56 @@
     p = p || {};
     const m = mem(o), r = o.receiver || {}, sh = ship(o), dest = PW.destText(o), v = pcccOk(r), d = o.dest || {};
     const kind = PW.orderKind ? PW.orderKind(o) : '배송대행', cny = cnySum(o), nph = photosOfOrder(o).length;
-    const pays = (o.charges || []).map(c => `<button class="paybtn ${c.state === 'PAID' ? 'paid' : ''}" data-act="payDetail" data-id="${o.id}">${esc(chName(c.type))}(${c.state === 'PAID' ? '결제완료' : '미입금'})<br>${won(c.amount).replace('₩', '￦')}</button>`).join('');
+    /* 결제금액 칸(아름 3가지): 미입금 · 입금대기중(고객이 무통장 입금을 신청해 둠) · 결제완료. 결제완료 구매비용은 상품취소 환불을 뺀 금액 */
+    const payState = c => { if (c.state === 'PAID') return '결제완료'; const cv = PW.chargeView ? PW.chargeView(o, c) : null; return cv && cv.waitBank > 0 ? '입금대기중' : '미입금'; };
+    const payAmt = c => (c.state === 'PAID' && typeof PW.chargeNet === 'function' ? PW.chargeNet(c) : c.amount);
+    const pays = (o.charges || []).map(c => `<button class="paybtn ${c.state === 'PAID' ? 'paid' : ''}" data-act="payDetail" data-id="${o.id}">${esc(chName(c.type))}(${payState(c)})<br>${won(payAmt(c)).replace('₩', '￦')}</button>`).join('');
     const weight = sh ? `<div class="muted">${kg(sh.calc.applyW)}${esc(sh.calc.unit)} (실 ${kg(sh.calc.realW)} / 부피 ${kg(sh.calc.volW)})</div>` : '';
     const prev = (o.prevOrderIds || []).map(x => `<button type="button" class="link blue" data-act="preOrder" data-id="${o.id}" data-prev="${esc(x)}" title="사전 주문 보기">${esc(x)}</button>`).join('<br>');
     const mreq = o.mergeReq ? `<div class="ol-mreq"><span class="tag warn">묶음 신청</span><br><span class="muted">${(o.mergeReq.ids || []).map(esc).join(', ')}</span>${MERGE_ST().indexOf(o.status) < 0 && o.status !== 'IN_DONE' ? '<br>' + B('묶음', 'merge', o, 'fill') : ''}</div>` : '';
     const cargo = (o.cargoTrackings || []).map(x => esc(x.no || x)).join(', ');
     const ware = PW.wareState(o), stockLine = o.type !== 'stock' && (!!o.stockOrderId || o.items.some(i => i.stockOrderId));
-    const cls = (ware === '입고완료' && ['IN_DONE', 'PACK'].indexOf(o.status) >= 0 ? 'ol-in ' : '');
+    const cls = '';   // 아름: 입고완료 줄도 흰 바탕
     const src = o.type === 'return' ? ['원 주문번호', o.prevOrderIds || []] : o.stockOrderId ? ['재고번호', [o.stockOrderId]] : null;
-    const cons = r.nameKo || r.nameEn ? `${esc(r.nameKo || r.nameEn || '')} (${ctms(o)}/${pcccHtml(v, r)})` : '';
-    const book = d.type && d.type !== 'HOME' && (d.bookingNo || d.bookingDate) ? `<div class="muted" title="${esc([d.memo, d.labelReq ? '바코드 부착 요청' : ''].filter(Boolean).join(' · '))}">${d.bookingDate ? '입고예약 ' + esc(d.bookingDate) : ''}${d.bookingNo ? ' · 예약번호 ' + esc(d.bookingNo) : ''}</div>` : '';
+    const cons = r.nameKo || r.nameEn ? `${D(r.nameKo || r.nameEn || '')} (${ctms(o)}/${pcccHtml(v, r)})` : '';
+    const book = d.type && d.type !== 'HOME' && d.bookingNo ? `<div class="muted" title="${esc([d.memo, d.labelReq ? '바코드 부착 요청' : ''].filter(Boolean).join(' · '))}">예약번호 <span data-noi18n>${esc(d.bookingNo)}</span></div>` : '';   // 입고예약일은 위 태그(PW.destText)에 이미 있음
+    const why = reasonOf(o), over = typeof PW.boxOverText === 'function' ? PW.boxOverText(o) : '';
     const cargoName = PW.krCarrierName ? PW.krCarrierName(o.cargoCarrier) : o.cargoCarrier;
     const head = `<tr class="ol-row ${cls}" data-row="${o.id}">
       <td class="ol-no"><label><input type="checkbox" class="ck" value="${o.id}" aria-label="${o.id} 고르기"> <b class="ono">${hl(o.id, p.no)}</b></label>${src && src[1].length ? `<div class="muted">${src[0]} :<br><span class="red">${src[1].map(esc).join('<br>')}</span></div>` : ''}
         <div><button class="plus" data-act="toggle" data-id="${o.id}" aria-expanded="${open}" title="상품 ${open ? '접기' : '펼치기'}">${open ? '－' : '＋'}</button></div>
-        <div class="ol-btns"><a class="btn gray" href="#/order/view?id=${o.id}">주문보기</a>${B('주문로그', 'orderLog', o, 'green')}</div>${nph ? `<div>${camera(o)}</div>` : ''}</td>
+        <div class="ol-btns"><a class="btn gray" href="#/order/view?id=${o.id}">주문보기</a>${B('주문로그', 'orderLog', o, 'green')}</div></td>
       <td><span class="muted">${esc(kind)}</span><br><b>${esc(centerName(o))} / ${esc(methodName(o))}</b><br><b class="${o.autoPay ? 'blue' : 'red'}">${o.autoPay ? '자동결제' : '수동결제'}</b>${dest ? `<div><span class="tag">${esc(dest)}</span>${domText(o) ? ` <span class="tag gray ol-dom" title="국내 배송 방식">${esc(domText(o))}</span>` : ''}</div>` : ''}${book}${o.taxInvoice && o.taxInvoice.req ? '<div><span class="tag warn">세금계산서 요청</span></div>' : ''}</td>
-      <td><b class="blue">${esc(m.name || '')} (${esc(m.box || '')})</b><br>${cons}</td>
+      <td><b class="blue" data-noi18n>${esc(m.name || '')} (${esc(m.box || '')})</b><br>${cons}</td>
       <td>${prev}${mreq}</td>
       <td>${o.items.filter(i => i.tracking || i.srcTracking).length}<br>${PW.arrived(o)}</td>
       <td class="r"><b class="red">${num(qtySum(o))} / ${y2(cny)}</b><br>( $ ${usdOf(cny)} )</td>
       <td>${pays}${weight}</td>
       <td>${o.krTracking ? `<button class="link mono" data-act="customs" data-id="${o.id}" title="${esc(o.krCarrier || '')}">${hl(o.krTracking, p.ivc)}</button>` : ''}${(o.subTrackings || []).length ? `<div class="muted mono">${o.subTrackings.map(x => esc(x.no || x)).join('<br>')}</div>` : ''}${cargo ? `<div class="mono">${esc(cargoName || '화물')} ${cargo}</div>` : ''}${(o.returnInfo || {}).tracking ? `<div class="mono">반품 ${esc(o.returnInfo.tracking)}</div>` : ''}
         <div class="muted">${esc((o.shippedAt || '').slice(0, 10))}</div><div>${esc(o.rack || '')}</div>
-        <div class="ol-boxn">박스 수 : <select data-chg="box" data-id="${o.id}" aria-label="${o.id} 박스 수">${opts(Array.from({ length: Math.max(20, PW.boxCount ? PW.boxCount(o) : 1) }, (_, i) => i + 1), PW.boxCount ? PW.boxCount(o) : 1)}</select></div></td>
-      <td><span class="${ware === '입고완료' ? 'blue' : ware === '입고예정' ? 'muted' : ''}">${ware}</span><br><b>${esc(stName(o.status, o))}</b>${isArch(o) ? '' : stSub(o.status)}${o.type === 'stock' || stockLine ? '<br><b class="red">재고주문건</b>' : ''}${o.items.some(i => i.stockShort) ? '<br><span class="tag bad">재고 부족</span>' : ''}${o.holdReason && o.status === 'HOLD' ? `<div class="muted">${esc(o.holdReason)}</div>` : ''}${o.cancelReason && o.status === 'CANCEL' ? `<div class="muted">${esc(o.cancelReason)}</div>` : ''}</td>
+        <div class="ol-boxn">박스 수 : ${PW.boxCount ? PW.boxCount(o) : 1}</div>${over ? `<div class="red ol-over" title="${esc(over)}">박스 기준 초과</div>` : ''}</td>
+      <td><span class="${ware === '입고완료' ? 'blue' : ware === '입고예정' ? 'muted' : ''}">${ware}</span><br><b>${esc(stName(o.status, o))}</b>${isArch(o) ? '' : stSub(o.status)}${o.type === 'stock' || stockLine ? '<br><b class="red">재고주문건</b>' : ''}${o.items.some(i => i.stockShort) ? '<br><span class="tag bad">재고 부족</span>' : ''}${!isArch(o) && typeof PW.needRack === 'function' && PW.needRack(o) ? '<br><span class="tag warn" title="센터에 도착했고 랙 지정을 기다리는 상품이 있습니다">랙 지정 대기</span>' : ''}${why ? `<div class="muted" data-noi18n>${esc(why)}</div>` : ''}</td>
       <td class="ol-dt">${esc(o.created)}<br>${esc(o.updated || '')}</td>
       <td class="ol-act" rowspan="2">${rowBtns(o)}</td></tr>`;
     const sub = `<tr class="sub ${cls}"><td></td><td colspan="9">
       <div class="ol-sub"><span>부가서비스</span>: <b>${esc(addonText(o))}</b></div>
-      <div class="ol-sub"><span>물류센터 요청사항</span>: ${esc(o.centerMemo || '')}</div>
+      <div class="ol-sub"><span>물류센터 요청사항</span>: ${D(o.centerMemo || '')}</div>
       <div class="ol-sub"><span>관리자 메모</span>: <input data-memo="${o.id}" value="${esc(dv('memo:' + o.id, o.adminMemo))}" aria-label="${o.id} 관리자 메모"> <button class="btn" data-act="memoSave" data-id="${o.id}">등록</button></div>
       ${open ? itemsBlock(o, p) : ''}</td></tr>`;
     return head + sub;
   }
 
   /* ---------- 목록 아래 일괄 줄 (아름 2-6) ---------- */
-  function bulkBar(p) {
+  function bulkBar(p, rows) {
     const st = p.state, real = st && PW.STATUS_TABLE[st];
-    const b = [`<select data-bulk="to" aria-label="바꿀 상태" ${real ? '' : 'title="주문상태를 고른 목록에서 씁니다"'}><option value="">= 상태변경</option>${real ? nextOpts(st) : ''}</select>`,
+    /* 한 칸에 여러 상태가 함께 나오는 목록(오류입고 + 미도착 등)은 보이는 줄 모두에 통하는 선택지만 */
+    const codes = real ? (rows || []).filter(o => !isArch(o)).map(o => o.status).filter((c, i, a) => a.indexOf(c) === i) : [];
+    const b = [`<select data-bulk="to" aria-label="바꿀 상태" ${real ? '' : 'title="주문상태를 고른 목록에서 씁니다"'}><option value="">= 상태변경</option>${real ? nextOpts(codes.indexOf(st) >= 0 || !codes.length ? st : codes[0], null, codes.length > 1 ? codes : null) : ''}</select>`,
       `<select data-bulk="sms" aria-label="SMS 발송"><option value="N">SMS 발송안함</option><option value="Y">SMS 발송</option></select>`,
       `<button class="btn" data-act="bulkState">상태변경</button>`];
-    if (WAITPAY.indexOf(st) >= 0) b.push('<button class="btn pink" data-act="bulkReq">입금요청</button>', '<button class="btn green" data-act="bulkPay">예치금 결제</button>');
+    if (WAITPAY.indexOf(st) >= 0) b.push('<button class="btn green" data-act="bulkReq">입금요청</button>', '<button class="btn" data-act="bulkPay">예치금 결제</button>');   // 아름 색: 초록 테두리 / 파랑 테두리
     if (st === 'OUT_DONE') b.push('<button class="btn red" data-act="bulkOutCancel">출고취소</button>');
-    if (st === 'BUY_DONE') b.push('<button class="btn fill" data-act="bulkMove">배송전환</button>');
+    if (st === 'BUY_DONE') b.push('<button class="btn purple" data-act="bulkMove">배송전환</button>');   // 아름 색: 보라 테두리 흰 바탕
     b.push('<button class="btn red ol-ours-btn" data-act="bulkDel" title="아름에 없는 단추 · 입고완료된 건이 있는 주문은 지워지지 않습니다">삭제</button>');
     return `<div class="btnrow ol-bulk">${b.join('')}</div>`;
   }
@@ -423,7 +475,7 @@
       <span class="ol-date"><i>일자</i><span><input type="date" data-s="from" value="${esc(dt.from)}" aria-label="시작일"><button type="button" class="xbtn" data-act="clr" data-k="from" title="지우기">×</button> ~ <input type="date" data-s="to" value="${esc(dt.to)}" aria-label="종료일"><button type="button" class="xbtn" data-act="clr" data-k="to" title="지우기">×</button></span></span>
       <span class="ol-brk"></span>
       <details class="ol-more" ${extraOn ? 'open' : ''}><summary>추가 검색</summary><div class="ol-more__in">
-        ${t('login', '아이디', 'w-s')}${t('en', '영문상품')}${t('pname', '상품명(옵션포함)', 'w-l')}${t('code', '자체관리코드')}${t('barcode', '바코드번호')}${t('boxno', '箱号', 'w-s')}
+        ${t('login', '아이디', 'w-s')}${t('en', '영문상품')}${t('pname', '상품명(옵션포함)', 'w-l')}${t('code', '자체관리코드')}${t('barcode', '바코드번호')}${t('boxno', '박스번호', 'w-s')}
         ${s('vac', '진공포장팩', yn, SEL, 'w-s')}${s('nodata', '노데이터구분', yn, SEL, 'w-s')}${s('stock', '재고구분', yn, SEL, 'w-s')}${s('svc', '결제방식', [['A', '자동결제'], ['M', '수동결제']], SEL, 'w-s')}
       </div></details>
       <span class="ol-xls"><button type="button" class="btn green" data-act="excel">엑셀다운로드</button><button type="button" class="btn green" data-act="excelPro">상품정보다운로드</button></span></form>`;
@@ -431,23 +483,23 @@
   let lastList = '';
   function renderList(p) {
     const boardOn = p.bd !== '0'; lastList = location.hash && location.hash.indexOf('order/view') < 0 ? location.hash : lastList;
+    draftScope('list:' + (p.state || ''));
     const cell = ([k, n]) => `<a href="#/order/all?state=${k}" data-state="${k}" class="${p.state === k ? 'on' : ''}"><span>${n}</span><b>${num(cnt(k))}</b></a>`;
     const board = boardOn ? `<div class="board">${BOARD.map(([g, ic, list]) => `<div class="board__col"><h3><i class="bd-ic" aria-hidden="true">${ic}</i> ${g}</h3>${list.map(cell).join('')}</div>`).join('')}</div>` : '';
     const ours = `<div class="ol-oursline">${OURS.map(([k, n]) => `<a href="#/order/all?state=${k}" data-state="${k}" class="${p.state === k ? 'on' : ''}" title="아름에 없는 상태">${n} ${num(cnt(k))}</a>`).join('')}<button type="button" data-act="foldBoard">${boardOn ? '상태판 접기' : '상태판 열기'}</button></div>`;
     const size = +p.size || 20, list = listOf(p), pg = ADM.paginate(list, p.page, size);
-    const pager = pg.html.replace(/total count (\d+) \/ page (\d+) \/ total (\d+)/, 'total count $1 / $2 Page / $3');   // 아름 글자
+    const pager = pg.html.replace(/total count (\d+) \/ page (\d+) \/ total (\d+)/, 'total count $1 / $2 Page / $3').replace(/(total count 0 \/ 1 Page \/ )1</, '$10<');   // 아름 글자(0건이면 「total count 0 / 1 Page / 0」)
     const openAll = p.open === 'all' || !!(p.trk || p.prono), openIds = (p.open || '').split(',');
     const rows = pg.rows.map(o => row(o, openAll || openIds.indexOf(o.id) >= 0, p)).join('');
     const mani = ['PAID', 'OUT_READY'].indexOf(p.state) >= 0 ? '<button class="btn" data-act="mani">매니패스트</button>' : '';
-    const guide = !p.state && !COND.some(k => p[k]) ? '<p class="ol-guide">주문상태 클릭 또는 검색을 이용하십시오.</p>' : '';
-    return `${board}${ours}
+    return `${board}
       <div class="btnrow between"><span class="btnrow"><button class="btn" data-act="scanIn">입고스캔</button></span>
         <span class="btnrow"><button class="btn" data-act="labelPrint">접수라벨출력</button><button class="btn" data-act="cargoUpload">화물운송장 업로드</button><button class="btn" data-act="ivcUpload">운송장업로드</button>${mani}</span></div>
       ${searchBox(p)}
-      <div class="btnrow ol-open"><button class="btn" data-act="openAll">${p.open === 'all' ? '상품전체닫기' : '상품전체펼쳐보기'}</button><button class="btn pink" data-act="oldMove">출고완료1개월이동</button></div>${guide}
+      <div class="btnrow ol-open"><button class="btn" data-act="openAll">${p.open === 'all' ? '상품전체닫기' : '상품전체펼쳐보기'}</button><button class="btn pink" data-act="oldMove">출고완료1개월이동</button></div>
       <div class="tablewrap"><table class="list ol-list"><thead><tr><th><label><input type="checkbox" data-all aria-label="전체 고르기"> 주문번호</label></th><th>신청구분<br>운송방식<br>출고여부</th><th>회원명<br>수취인</th><th>이전 주문번호</th><th>트래킹수<br>입고수</th><th>수량<br>총액</th><th>결제금액(무게)</th><th>운송장번호<br>출고일자<br>랙번호</th><th>입고상태<br>진행상태</th><th>등록일<br>수정일</th><th>-</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="11" class="empty">조건에 맞는 주문이 없습니다.</td></tr>`}</tbody></table></div>
-      <div class="ol-foot">${bulkBar(p)}${pager}</div>`;
+      <tbody>${rows || `<tr><td colspan="11" class="empty">${EMPTY_GUIDE}</td></tr>`}</tbody></table></div>
+      <div class="ol-foot">${bulkBar(p, pg.rows)}${pager}</div>${ours}`;
   }
 
   function excelRows(list) {
@@ -474,8 +526,12 @@
       const v = prompt('입고된 수량을 적어 주십시오 (신청 수량 ' + (+it.qty || 0) + '개)', it.partQty || ''); if (v == null) return null;
       part = Math.floor(+v); if (!(part > 0) || part >= (+it.qty || 0)) return { ok: false, why: '부분입고 수량은 1 이상, 신청 수량(' + (+it.qty || 0) + ')보다 적어야 합니다' };
     }
-    const r = PW.setItemState(o.id, idx, to, me());
-    if (r.ok && to === 'PART') { const cur = PW.order(o.id).items[idx]; cur.partQty = part; PW.itemLog(o.id, idx, me(), '부분입고 수량 ' + part + ' / ' + (+it.qty || 0)); }
+    let r = PW.setItemState(o.id, idx, to, me(), to === 'PART' ? { qty: part } : {});
+    if (r && r.ok === false && r.needRack) {   // 랙 지정 저장 = 입고완료: 크기(소·중·대)면 빈 랙 자동 배정, 그 밖의 글은 랙번호
+      const v = prompt('랙이 지정되지 않은 상품입니다.\n랙 크기(소·중·대) 또는 랙번호를 적어 주십시오', '소'); if (v == null) return null;
+      const x = v.trim(); if (!x) return { ok: false, why: '랙 크기 또는 랙번호를 적어 주십시오' };
+      r = PW.setItemState(o.id, idx, to, me(), /^(소|중|대)$/.test(x) ? { size: x } : { rack: x });
+    }
     return r;
   }
   function cnTrack(no) {
@@ -524,7 +580,7 @@
         const to = el.value; if (!to) return;
         if (!confirm('선택 주문 건을 이동시키시겠습니까?\n' + o.id + ' → ' + stName(to))) { el.value = ''; return; }
         let memo = ''; if (to === 'HOLD' || to === 'CANCEL' || to === 'CN_HOLD') memo = prompt(stName(to) + ' 사유', '') || '';
-        const r = moveState(o, to, false, memo); if (ADM.say(r)) toast(o.id + ' ' + stName(to) + ' (으)로 옮겼습니다'); else el.value = '';
+        const r = moveState(o, to, false, memo); if (ADM.say(r)) toast(o.id + ' ' + stName(to) + ' (으)로 옮겼습니다' + (r.back ? ' · 되돌린 변경이라 고객 알림은 보내지 않았습니다' : '')); else el.value = '';
       }
     };
     root.onclick = e => {
@@ -536,8 +592,8 @@
         case 'foldBoard': return go({ bd: p.bd === '0' ? '' : '0' });
         case 'allStates': return go({ state: '', page: '' });
         case 'resetSearch': return ADM.go(screenId, { state: p.state, bd: p.bd });
-        case 'toggle': { if (p.open === 'all') return go({ open: '' }); const ids = (p.open || '').split(',').filter(Boolean), i = ids.indexOf(o.id); if (i >= 0) ids.splice(i, 1); else ids.push(o.id); ADM._keepScroll = true; return go({ open: ids.join(',') }); }
-        case 'openAll': ADM._keepScroll = true; return go({ open: p.open === 'all' ? '' : 'all' });
+        case 'toggle': { keepCk = $$('.ol-list .ck:checked', root).map(x => x.value); if (p.open === 'all') return go({ open: '' }); const ids = (p.open || '').split(',').filter(Boolean), i = ids.indexOf(o.id); if (i >= 0) ids.splice(i, 1); else ids.push(o.id); ADM._keepScroll = true; return go({ open: ids.join(',') }); }
+        case 'openAll': keepCk = $$('.ol-list .ck:checked', root).map(x => x.value); ADM._keepScroll = true; return go({ open: p.open === 'all' ? '' : 'all' });
         case 'scanIn': return pop('scanIn', '입고스캔');
         case 'labelPrint': { const l = need(); return l.length && pop('labelPrint', '접수라벨출력', l.map(x => x.id)); }
         case 'ivcFile': { const l = need(); return l.length && pop('ivcPrint', '운송장출력', l.map(x => x.id)); }
@@ -560,8 +616,8 @@
           if (!to) return toast(p.state ? '바꿀 상태를 골라 주십시오' : '주문상태를 먼저 고른 뒤(상태판 클릭) 바꿀 상태를 골라 주십시오', true);
           if (!confirm('선택 주문 건을 이동시키시겠습니까?\n' + l.length + '건 → ' + stName(to) + (sms === 'Y' ? ' (회원에게 SMS 발송)' : ''))) return;
           let memo = ''; if (to === 'HOLD' || to === 'CANCEL' || to === 'CN_HOLD') memo = prompt(stName(to) + ' 사유', '') || '';
-          let done = 0; const fails = []; batch(() => l.forEach(x => { const r = moveState(x, to, sms === 'Y', memo); r.ok ? done++ : fails.push(r.why); }));
-          return report('주문상태변경', done, fails);
+          let done = 0, back = 0; const fails = []; batch(() => l.forEach(x => { const r = moveState(x, to, sms === 'Y', memo); if (r.ok) { done++; if (r.back) back++; } else fails.push(r.why); }));
+          return report('주문상태변경', done, fails, back ? ' (되돌림 ' + back + '건은 고객 알림 없음)' : '');
         }
         case 'bulkPay': {
           const l = need(); if (!l.length) return; if (!confirm('선택 주문 ' + l.length + '건을 회원 예치금으로 결제하시겠습니까?')) return;
@@ -570,7 +626,8 @@
         }
         case 'bulkReq': {
           const l = need(); if (!l.length) return; if (!confirm('선택 주문 건의 회원에게 SMS를 발송하시겠습니까? (' + l.length + '건)')) return;
-          let done = 0; const fails = []; batch(() => l.forEach(x => { const r = PW.requestPayNotice(x.id, me()); r.ok ? done++ : fails.push(r.why); }));
+          /* 알림이 실제로 나간 건만 '됨'. 방금 보낸 알림을 바로 다시 누르면 공용이 {ok:false, sent:false, why} 를 준다 */
+          let done = 0; const fails = []; batch(() => l.forEach(x => { const r = PW.requestPayNotice(x.id, me()) || {}; r.ok && r.sent !== false ? done++ : fails.push(r.why || '입금요청 알림을 보내지 않았습니다 (' + x.id + ')'); }));
           return report('입금요청', done, fails);
         }
         case 'bulkOutCancel': {
@@ -584,7 +641,7 @@
           return report('삭제', done, fails);
         }
         case 'bulkMove': {
-          const l = need(); if (!l.length) return; if (!confirm('선택 구매대행 주문 ' + l.length + '건을 배송(입고처리중)으로 전환하시겠습니까?')) return;
+          const l = need(); if (!l.length) return; if (!confirm('선택 주문 건을 배송전환 시키시겠습니까?')) return;
           let done = 0, fails = [];
           if (typeof PW.buyToShip === 'function') {   // 공용 일괄 함수: {ok, done|count|ids, fails:[까닭…]}
             let r = null; batch(() => { r = PW.buyToShip(l.map(x => x.id), me()); }); r = r || {};
@@ -600,14 +657,14 @@
       if (itemSave(act, o, idx, wrap)) return;
       switch (act) {
         case 'copy': return copyOrder(o);
-        case 'del': { if (!confirm(o.id + ' 주문을 삭제하시겠습니까?')) return; if (ADM.say(PW.deleteOrder(o.id, me()))) toast(o.id + ' 삭제했습니다'); return; }
+        case 'del': { if (!confirm('선택 주문 건을 삭제시키시겠습니까?\n' + o.id)) return; if (ADM.say(PW.deleteOrder(o.id, me()))) toast(o.id + ' 삭제했습니다'); return; }
         case 'merge': return pop('merge', '묶음', [o.id]);
         case 'split': return pop('split', '나눔', o.id);
         case 'chat': return pop('chat', '주문 문의', o.id);
         case 'orderLog': return pop('orderLog', '주문로그', o.id);
         case 'consignee': return pop('consignee', '수취인수정', o.id);
         case 'custMemo': return pop('custMemo', '고객메모', o.id);
-        case 'rackIssue': return pop('rackIssue', '랙발행', o.id);
+        case 'rackIssue': { const c = typeof PW.canRack === 'function' ? PW.canRack(o) : { ok: true }; if (!c.ok) return toast(c.why, true); return pop('rackIssue', '랙발행', o.id); }
         case 'shipCharge': return pop('shipCharge', '배송비용', o.id);
         case 'buyCharge': return pop('buyCharge', '구매비용', o.id);
         case 'extraCharge': return pop('extraCharge', '추가(결제)비용', o.id);
@@ -625,7 +682,12 @@
         case 'reset': return chargeReset(o);
         case 'bank': return payBank(o);
         case 'refundBuy': { if (!confirm(o.id + ' 구매비용을 전부 예치금으로 돌려주고 신청취소로 옮기시겠습니까?')) return; const r = PW.refundBuy(o.id, me()); if (ADM.say(r)) toast('구매전체환불 ' + won(r.amount) + ' · 신청취소로 옮겼습니다'); return; }
-        case 'retInfo': return pop('returnInfo', '반품정보 변경', o.id);
+        case 'retInfo': return returnInfoEdit(o);
+        case 'coupangDocs': return pop('coupangDocs', '쿠팡 문서', o.id);
+        case 'stockShipCancel': {
+          const memo = prompt('재고 배송 신청을 취소하시겠습니까? 재고 수량이 되돌아갑니다.\n취소 사유', ''); if (memo == null) return;
+          const r = PW.cancelStockShip(o.id, me(), memo.trim()); if (ADM.say(r)) toast(o.id + ' 신청취소 · 재고 ' + (r.restored || []).reduce((a, x) => a + (+x.qty || 0), 0) + '개를 되돌렸습니다'); return;
+        }
         case 'retTrk': return returnTracking(o);
         case 'retDone': { if (ADM.say(PW.completeReturn(o.id, me()))) toast(o.id + ' 반품완료'); return; }
         case 'refundDone': return refundDone(o);
@@ -671,16 +733,16 @@
   const vb = (label, act, cls, lock, extra) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''} ${lock && !lock.ok ? `data-lock="${esc(lock.why || '수정할 수 없는 상태입니다')}"` : ''}>${esc(label)}</button>`;
   const LOCK_PRO = ['proEdit', 'proCopy', 'proAdd', 'proDel', 'subTrk'];
   function renderView(p) {
-    const o = PW.order(p.id);
+    const o = PW.order(p.id); draftScope('view:' + (p.id || ''));
     if (!o) return `<p class="empty">주문 ${esc(p.id || '')} 을(를) 찾을 수 없습니다.</p><div class="modal__foot"><a class="btn fill lg" href="#/order/all">닫기</a></div>`;
     const m = mem(o), r = o.receiver || {}, d = o.dest, ri = o.returnInfo, v = pcccOk(r), arch = isArch(o);
     const cItems = arch ? { ok: false, why: '출고완료 30일후 주문은 상품을 고칠 수 없습니다' } : can(o, 'items'), cRecv = can(o, 'receiver'), cAdd = arch ? { ok: true } : can(o, 'addons'), cCen = can(o, 'center');
     /* ① 배송센터 및 서비스 유형 */
-    const b1 = (vShow(o, 'a') ? vb('예치금 ' + (o.autoPay ? '수동결제' : '자동결제'), 'autoPay') : '') + (vShow(o, 'c') ? vb('센터 변경', 'centerChg', '', cCen) : '') + (ri && vShow(o, 'r') ? vb('반품정보 변경', 'retInfo') : '');
+    const b1 = (vShow(o, 'a') ? vb('예치금 ' + (o.autoPay ? '수동결제' : '자동결제'), 'autoPay') : '') + (vShow(o, 'c') ? vb('센터 변경', 'centerChg') : '') + (ri && vShow(o, 'r') ? vb('반품정보 변경', 'retInfo') : '');
     const s1 = sec('배송센터 및 서비스 유형', `<table class="form vform">
-      ${tr2('주문번호 / 회원이름 / 사서함번호', `<span class="vbig">${esc(o.id)} &nbsp;/&nbsp; ${esc(m.name || '')} &nbsp;/&nbsp; ${esc(m.box || '')}</span>`, '진행상태 (상품입고상태)', `<b class="vbig">${esc(stName(o.status, o))}</b>${arch ? '' : stSub(o.status)} (${PW.wareState(o)})${o.holdReason && o.status === 'HOLD' ? ` <span class="muted">${esc(o.holdReason)}</span>` : ''}${o.cancelReason && o.status === 'CANCEL' ? ` <span class="muted">${esc(o.cancelReason)}</span>` : ''}`)}
+      ${tr2('주문번호 / 회원이름 / 사서함번호', `<span class="vbig" data-noi18n>${esc(o.id)} &nbsp;/&nbsp; ${esc(m.name || '')} &nbsp;/&nbsp; ${esc(m.box || '')}</span>`, '진행상태 (상품입고상태)', `<b class="vbig">${esc(stName(o.status, o))}</b>${arch ? '' : stSub(o.status)} (${PW.wareState(o)})${reasonOf(o) ? ` <span class="muted" data-noi18n>${esc(reasonOf(o))}</span>` : ''}`)}
       ${tr2('신청구분 / 센터', `<span class="vbig">${esc(PW.orderKind(o))} &nbsp;/&nbsp; 중국 - ${esc(centerName(o))}</span>${o.type === 'stock' || o.stockOrderId || o.items.some(i => i.stockOrderId) ? ' <b class="red">재고주문건</b>' : ''}`, '운송장번호', `<span class="vbig">${esc(o.krTracking || '')}</span>${o.krTracking ? ` <span class="muted">${esc(o.krCarrier || '')}${o.shippedAt ? ' · 출고 ' + esc(o.shippedAt.slice(0, 10)) : ''}</span>` : ''}`)}
-      ${tr2('센터요청사항', esc(o.centerMemo || ''))}
+      ${tr2('센터요청사항', D(o.centerMemo || ''))}
       ${tr2('운송방식', `<span class="vbig">${esc(methodName(o))}</span>`, '예치금 자동결제', `<span class="vbig">${o.autoPay ? '자동결제' : '수동결제'}</span>`)}
       ${(o.prevOrderIds || []).length ? tr2('이전 주문번호', o.prevOrderIds.map(x => `<button type="button" class="link blue" data-act="preOrder" data-prev="${esc(x)}" title="사전 주문 보기">${esc(x)}</button>`).join(', ')) : ''}
       ${ri ? tr2('반품방법', `${esc(ri.way || '')}${ri.reason ? ` <span class="muted">(${esc(ri.reason)})</span>` : ''}`, '리턴레이블 파일', esc(typeof ri.labelFile === 'string' ? ri.labelFile : (ri.labelFile || {}).name || '')) + tr2('반품처', `${esc((ri.receiver || {}).name || '')} &nbsp; ${esc((ri.receiver || {}).phone || '')} &nbsp; (${esc((ri.receiver || {}).zip || '')}) ${esc((ri.receiver || {}).addr || '')}`, '반품 운송장번호', ri.tracking ? `${esc(ri.carrier || '')} <b class="mono">${esc(ri.tracking)}</b>` : '') : ''}
@@ -737,11 +799,11 @@
     const addr = r.addr1 != null && r.addr1 !== '' ? `${esc(r.addr1)} <span class="vaddr2">${esc(r.addrDet || '')}</span>` : esc(r.addr || '');
     const s5 = sec('수령인 정보 입력', `<table class="form vform">
       ${tr2('이름(상호)', `<b>${esc(r.nameKo || '')}</b> (${esc(r.nameEn || '')}) &nbsp;/&nbsp; ${r.kind === 'biz' ? `사업자 : <b>${esc(r.bizNo || '')}</b>` : `개인 : <b>${esc(r.pccc || '')}${v ? '(' + pcccHtml(v, r) + ')' : ''}</b>`}`)}
-      ${tr2('주소 및 연락처', `<b>${esc(r.phone || '')} &nbsp; (${esc(r.zip || '')}) ${addr}</b>`)}
-      ${tr2('배송 요청사항', esc(r.memo || ''))}${tr2('센터 요청사항', esc(o.centerMemo || ''))}</table>`, vShow(o, 'x') ? vb('수취인주소 변경', 'consignee', '', cRecv) : '');
+      ${tr2('주소 및 연락처', `<b data-noi18n>${esc(r.phone || '')} &nbsp; (${esc(r.zip || '')}) ${addr}</b>`)}
+      ${tr2('배송 요청사항', D(r.memo || ''))}${tr2('센터 요청사항', D(o.centerMemo || ''))}</table>`, vShow(o, 'x') ? vb('수취인주소 변경', 'consignee', '', cRecv) : '');
     /* ⑥ 주문 문의 */
     const chats = PW.chats(o.id);
-    const s6 = sec('주문 문의', `${chats.length ? `<div class="vchat">${chats.map(x => `<div class="vchat__msg ${x.from === 'member' ? '' : 'is-adm'}"><p>${esc(x.text).replace(/\n/g, '<br>')}</p><small>${x.from === 'member' ? esc(m.name || '회원') : '포스트윙'} · ${esc(x.at)}</small></div>`).join('')}</div>` : ''}`,
+    const s6 = sec('주문 문의', `${chats.length ? `<div class="vchat">${chats.map(x => `<div class="vchat__msg ${x.from === 'member' ? '' : 'is-adm'}"><p data-noi18n>${esc(x.text).replace(/\n/g, '<br>')}</p><small>${x.from === 'member' ? esc(m.name || '회원') : '포스트윙'} · ${esc(x.at)}</small></div>`).join('')}</div>` : ''}`,
       `<button class="btn" data-act="chat">주문 문의</button>`);
     const close = `<div class="modal__foot"><a class="btn fill lg" href="${esc(lastList || '#/order/all')}" title="목록으로">닫기</a></div>`;
     /* ---- 아래는 아름에 없는 구역 ---- */
@@ -753,10 +815,10 @@
     const cuRow = cu ? tr2('통관 판정(신청 때)', `<b class="${cu.list === false ? 'red' : 'blue'}">${cu.list === false ? '일반통관' : '목록통관'}</b> <span class="muted">· 총 ${num(cu.totalQty)}개 · ¥${num(cu.totalCny)} · $${num(cu.totalUsd)} (환율 ${esc(cu.usdCny == null ? '' : cu.usdCny)} · 목록통관 한도 $${esc(cu.limitUsd == null ? '' : cu.limitUsd)})</span>`) : '';
     const txRow = tx && (tx.req || tx.done) ? tr2('세금계산서', `${tx.req ? '<span class="tag warn">세금계산서 요청</span>' : ''} ${esc(tx.email || '이메일 없음')}${tx.done ? ` <span class="tag ok">발행 ${esc(tx.doneAt || '')}</span>` : ' <span class="muted">미발행</span>'}`) : '';
     const e0 = sec('관리자 처리', `<table class="form vform">
-      ${tr2('결제할 금액', `<b class="${PW.due(o) ? 'red' : ''}">${won(PW.due(o))}</b> <span class="muted">· 회원 예치금 ${won(m.balance)}</span>`, '랙번호 / 박스 수', `${esc(o.rack || '-')} / ${PW.boxCount(o)}`)}
+      ${tr2('결제할 금액', `<b class="${PW.due(o) ? 'red' : ''}">${won(PW.due(o))}</b> <span class="muted">· 회원 예치금 ${won(m.balance)}</span>`, '랙번호 / 박스 수', `${esc(o.rack || '-')} / ${PW.boxCount(o)}${typeof PW.boxOverText === 'function' && PW.boxOverText(o) ? `<div class="red">${esc(PW.boxOverText(o))}</div>` : ''}`)}
       ${chRows}${cuRow}${txRow}
       <tr><th>코멘트</th><td colspan="3"><div class="vchat__in"><textarea data-chat data-oid="${o.id}" rows="2" placeholder="회원에게 남길 안내·답변 (회원 화면의 주문 문의에 보입니다)" aria-label="코멘트">${esc(dv('chat:' + o.id, ''))}</textarea><button class="btn fill" data-act="chatSend">코멘트</button></div></td></tr></table>`,
-      `${chargeBtns}${!arch && ['IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="ivcNo">운송장등록</button><button class="btn" data-act="cargoIvc">화물운송장등록</button>' : ''}${!arch && ['PAY_WAIT', 'PAID', 'OUT_READY'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="boxCount">운송장 박스수 변경</button>' : ''}${ri && !vShow(o, 'r') && ['RET_PAY_WAIT', 'RET_PAID'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="retInfo">반품정보 변경</button>' : ''}${ri ? '<button class="btn" data-act="retTrk">반품 운송장등록</button>' : ''}${o.status === 'STOCK_READY' ? '<button class="btn fill" data-act="stockShip">재고 배송신청</button>' : ''}<button class="btn green" data-act="orderLog">주문로그</button><button class="btn green" data-act="copy">주문복사</button>`);
+      `${chargeBtns}${!arch && o.type !== 'stock' && o.type !== 'return' && ['IN_DONE', 'PACK', 'PAY_WAIT', 'PAID', 'OUT_READY', 'OUT_DONE'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="ivcNo">운송장등록</button><button class="btn" data-act="cargoIvc">화물운송장등록</button>' : ''}${!arch && ['PAY_WAIT', 'PAID', 'OUT_READY'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="boxCount">운송장 박스수 변경</button>' : ''}${ri && !vShow(o, 'r') && ['RET_PAY_WAIT', 'RET_PAID'].indexOf(o.status) >= 0 ? '<button class="btn" data-act="retInfo">반품정보 변경</button>' : ''}${ri ? '<button class="btn" data-act="retTrk">반품 운송장등록</button>' : ''}${o.status === 'STOCK_READY' ? '<button class="btn fill" data-act="stockShip">재고 배송신청</button>' : ''}<button class="btn green" data-act="orderLog">주문로그</button><button class="btn green" data-act="copy">주문복사</button>`);
     const w = (d && d.work) || {};
     const e1 = d && d.type && d.type !== 'HOME' ? sec('받을 곳 · 직출고 작업', `<table class="form vform">
       ${tr2('받을 곳', `<b class="blue">${esc(PW.DEST[d.type] || d.type)}</b>${domText(o) ? ` <span class="tag gray" title="국내 배송 방식">${esc(domText(o))}</span>` : ''}`, '요약', esc(PW.destText(o)))}
@@ -792,7 +854,7 @@
         case 'autoPay': { if (!confirm('출고방식을 바꾸시겠습니까?')) return; const to = !o.autoPay; if (ADM.say(PW.setAutoPay(o.id, to, me()))) toast('결제 방식을 ' + (to ? '자동결제' : '수동결제') + ' 로 바꿨습니다'); return; }
         case 'centerChg': return pop('centerEdit', '센터 변경', o.id);
         case 'addonChg': return pop('svcEdit', '부가서비스 변경', o.id);
-        case 'retInfo': return pop('returnInfo', '반품정보 변경', o.id);
+        case 'retInfo': return returnInfoEdit(o);
         case 'consignee': { if (lock('receiver')) return; return pop('consignee', '수취인수정', o.id); }
         case 'retTrk': return returnTracking(o);
         case 'stockShip': return ADM.pop.stockShip(o.id);

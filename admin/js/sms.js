@@ -50,14 +50,14 @@
   function compose(el, inModal) {
     const cost = PW.noticeCost;
     function plan() {
-      const list = D.mode === 'P' ? toList().map(t => { const m = db().members.find(x => digits(x.phone) === digits(t)); return { phone: t, off: !!(m && m.smsOk === false) }; })
-        : (D.grade ? groupTargets().map(m => ({ phone: m.phone, off: m.smsOk === false })) : []);
-      const okN = list.filter(t => !t.off && /^01\d{8,9}$/.test(digits(t.phone))).length, kind = PW.smsKind(D.text);
-      return { list, okN, kind, need: okN * cost(kind) };
+      /* 예상 인원은 실제 발송과 같은 기준(공용 PW.smsPlan): 탈퇴 회원·휴대폰 아닌 번호·수신 거부·겹친 번호를 뺌 */
+      const targets = D.mode === 'P' ? toList() : (D.grade ? groupTargets().map(m => m.id) : []);
+      const pl = PW.smsPlan ? PW.smsPlan(targets) : { total: targets.length, send: targets.length, skipped: [] }, kind = PW.smsKind(D.text);
+      return { list: { length: pl.total }, okN: pl.send, kind, need: pl.send * cost(kind), skipped: pl.skipped };
     }
     function info() {
-      const { list, okN, kind, need } = plan(), pt = +S().smsPoint || 0;
-      return `받는 사람 <b>${num(okN)}</b>명${list.length - okN ? ` <span class="red" title="수신 거부이거나 휴대폰 번호가 아님">(제외 ${num(list.length - okN)}명)</span>` : ''} · ${kind} · 예상 <b>${num(need)}</b>P` +
+      const { list, okN, kind, need, skipped } = plan(), pt = +S().smsPoint || 0;
+      return `받는 사람 <b>${num(okN)}</b>명${list.length - okN ? ` <span class="red" title="${esc(skipped.slice(0, 8).map(x => (x.name || x.to) + ': ' + x.why).join(' / '))}">(제외 ${num(list.length - okN)}명)</span>` : ''} · ${kind} · 예상 <b>${num(need)}</b>P` +
         (pt <= 0 ? ' <b class="red">· 잔여 포인트가 없어 보낼 수 없습니다</b>' : need > pt ? ' <b class="red">· 포인트가 모자랍니다</b>' : '');
     }
     function draw() {
@@ -106,6 +106,12 @@
         if (lowPoint(plan().need)) return;
         const raw = (D.text.match(/#\{[^}]+\}/g) || []);
         if (raw.length && D.mode === 'P' && toList().some(t => !db().members.some(x => digits(x.phone) === digits(t))) && !confirm(`회원이 아닌 번호에는 ${raw.slice(0, 3).join(' ')} 같은 변수가 값 없이 빈칸으로 나갑니다. 그래도 보내시겠습니까?`)) return;
+        /* 회원에게 보내도 값이 없는 변수(#{주문번호}·#{금액}·없는 변수 이름)는 빈칸으로 나감 → 보내기 전에 알림 */
+        if (raw.length && PW.notifyBlanks) {
+          const blank = [];
+          targets.slice(0, 200).forEach(t => { const m = PW.member(t) || db().members.find(x => digits(x.phone) && digits(x.phone) === digits(t)); if (!m) return; PW.notifyBlanks(D.text, m.id, '').forEach(k => { if (blank.indexOf(k) < 0) blank.push(k); }); });
+          if (blank.length && !confirm(`${blank.map(k => '#{' + k + '}').join(' ')} 은(는) 넣을 값이 없어 빈칸으로 나갑니다. 그래도 보내시겠습니까?`)) return;
+        }
         if (!confirm('문자를 발송하시겠습니까?')) return;
         const r = PW.sendSms(targets, D.text, { by: ADM.ME });
         if (!say(r)) return;
@@ -138,6 +144,15 @@
      2. 알림톡 발송내역 (아름 SmsSend_L) — 검색: page · 년도/월 · 핸드폰번호 / 열: No · 전송정보 · 전송내용 · 구분 · 결과
         덧붙임: 검색 둘째 줄(회원·주문번호·문구·구분·결과·엑셀), 마지막 칸(보기·재발송)
      ===================================================================== */
+  /* [재발송]: 다시 보낼 수 없는 줄(쪽지 · 「SMS 발송안함」 알림함 줄 · 탈퇴 회원 · 수신 거부 · 휴대폰 번호 없음)은 단추를 잠그고 까닭을 설명으로(공용 PW.canResend) */
+  const canRe = n => (PW.canResend ? PW.canResend(n.id) : { ok: true });
+  const resendBtn = (n, attr) => { const c = canRe(n); return c.ok ? `<button class="btn pink" ${attr || `data-resend="${esc(n.id)}"`}>재발송</button>` : `<button class="btn gray" disabled title="${esc(c.why || '')}">재발송</button>`; };
+  function resend(id) {
+    const c = PW.canResend ? PW.canResend(id) : { ok: true }; if (!c.ok) { toast(c.why, true); return false; }
+    if (lowPoint(0)) return false; if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return false;
+    const x = PW.resendNotice(id, ADM.ME); if (!say(x)) return false;
+    toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); return true;
+  }
   function logRows(p) {
     const ym = p.ym === 'all' ? '' : (p.ym || PW.today().slice(0, 7)), mem = (p.mem || '').toLowerCase(), ph = digits(p.phone);
     return db().notices.filter(n => {
@@ -145,7 +160,7 @@
       if (ph && !digits(n.to).includes(ph)) return false;
       if (p.order && !(n.orderId || '').toUpperCase().includes(p.order.toUpperCase())) return false;
       if (p.code && n.code !== p.code) return false;
-      if (p.kind && n.kind !== p.kind) return false;
+      if (p.kind && (n.kind || n.channel) !== p.kind && !(p.kind === '알림함' && (n.inboxOnly || n.channel === '알림함'))) return false;
       if (p.state && n.state !== p.state) return false;
       if (mem) { const m = PW.member(n.memberId) || {}; if (![m.name, m.loginId, m.box].some(v => String(v || '').toLowerCase().includes(mem))) return false; }
       return true;
@@ -161,7 +176,7 @@
   <label>핸드폰번호<input data-k="phone" value="${esc(p.phone || '')}"></label>
   <button class="btn fill" data-go>검색</button>
   <div class="search__more"><label>회원(이름·아이디·사서함)<input data-k="mem" value="${esc(p.mem || '')}"></label><label>주문번호<input data-k="order" value="${esc(p.order || '')}"></label>
-  <label>문구<select data-k="code" class="w-l">${opts(codes, p.code, '전체')}</select></label><label>구분<select data-k="kind" class="w-s">${opts(['알림톡', 'SMS', 'LMS'], p.kind, '전체')}</select></label>
+  <label>문구<select data-k="code" class="w-l">${opts(codes, p.code, '전체')}</select></label><label>구분<select data-k="kind" class="w-s">${opts(['알림톡', 'SMS', 'LMS', '알림함'], p.kind, '전체')}</select></label>
   <label>결과<select data-k="state" class="w-s">${opts(PW.NOTIFY_STATES, p.state, '전체')}</select></label><button class="btn green" data-act="xls">엑셀다운로드</button></div>
 </div>
 <div class="tablewrap"><table class="list smslog"><tr><th>No</th><th>전송정보</th><th>전송내용</th><th>구분</th><th>결과</th><th>-</th></tr>
@@ -171,14 +186,14 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
   <td class="l"><b>${esc(n.name || n.code || '')}</b>${n.orderId ? ` <span class="muted">${esc(n.orderId)}</span>` : ''}<div class="pre">${esc(n.text)}</div></td>
   <td>${esc(n.kind || n.channel || '')}</td>
   <td>${stateTag(n)}${n.result && !(n.state === '발송' && n.result === '보냄') ? `<br><span class="${n.state === '실패' ? 'red' : 'muted'}">${esc(n.result)}</span>` : ''}</td>
-  <td><button class="btn" data-view="${esc(n.id)}">보기</button> <button class="btn pink" data-resend="${esc(n.id)}">재발송</button></td></tr>`; }).join('') || EMPTY(6)}
+  <td><button class="btn" data-view="${esc(n.id)}">보기</button> ${resendBtn(n)}</td></tr>`; }).join('') || EMPTY(6)}
 </table></div>${pg.html}`;
     },
     after(p, root) {
       bindSearch(root);
       root.onclick = e => {
         const v = e.target.closest('[data-view]'); if (v) return ADM.pop.noticeView(v.dataset.view);
-        const r = e.target.closest('[data-resend]'); if (r) { if (lowPoint(0)) return; if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(r.dataset.resend, ADM.ME); if (say(x)) toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); return; }
+        const r = e.target.closest('[data-resend]'); if (r) { resend(r.dataset.resend); return; }
         if (e.target.closest('[data-act=xls]')) {
           const rows = [['No', '전송일시', '회원명', '아이디', '수신번호', '주문번호', '문구', '전송내용', '구분', '결과', '비고', '포인트', '보낸 사람']];
           logRows(p).forEach((n, i, l) => { const m = PW.member(n.memberId) || {}; rows.push([l.length - i, n.at, m.name || '', m.loginId || '', n.to, n.orderId || '', n.name || n.code, n.text, n.kind, n.state, n.result || '', n.state === '발송' ? n.cost : 0, n.by || '']); });
@@ -199,8 +214,8 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
   <tr><th>보낸 사람</th><td>${esc(n.by || '시스템')}${n.manual ? ' (직접)' : ' (자동)'}</td></tr>
   ${n.sms ? `<tr><th>대체 문자</th><td class="pre">${esc(n.sms)}</td></tr>` : ''}
 </table></div><div>${bubble(n.text, n.buttons, n.channel)}</div></div>
-<div class="modal__foot"><button class="btn pink" data-re>재발송</button><button class="btn" data-close>닫 기</button></div>`, { width: 860 });
-    $('[data-re]', body).onclick = () => { if (lowPoint(0)) return; if (!confirm('같은 내용을 다시 발송하시겠습니까?')) return; const x = PW.resendNotice(id, ADM.ME); if (say(x)) { toast('다시 보냈습니다' + (x.state === '모의' ? ' (모의 · 연동 전)' : '')); ADM.closeModal(body); } };
+<div class="modal__foot">${resendBtn(n, 'data-re')}<button class="btn" data-close>닫 기</button></div>${canRe(n).ok ? '' : `<p class="note smsview__why">재발송할 수 없습니다 — ${esc(canRe(n).why || '')}</p>`}`, { width: 860 });
+    const re = $('[data-re]', body); if (re) re.onclick = () => { if (resend(id)) ADM.closeModal(body); };
   };
 
   /* =====================================================================
@@ -209,11 +224,11 @@ ${pg.rows.map((n, i) => { const m = PW.member(n.memberId); return `<tr>
      ===================================================================== */
   /* 이 틀이 실제로 걸리는 곳이 있는지: 공용 틀 목록(PW.notifyTpl)의 when 칸이 주문 상태 코드면 그 상태로 바뀔 때 나가고,
      그 밖의 틀은 공용 코드에서 부르는 곳이 있는 것만 '걸림'. 공용이 PW.NOTIFY_HOOKS 를 내면 그것을 우선한다. */
-  const HOOKED = ['JOIN', 'REQ', 'BUY_QUOTE', 'IN_PROG', 'DEPOSIT_REQ', 'DEPOSIT_OK', 'INQUIRY', 'CHAT', 'NODATA', 'ERR_FIXED', 'MERGE', 'PAY_ASK'];
+  /* 걸림 표시는 공용 표(PW.NOTIFY_HOOKS) 하나만 읽는다 — 화면에 목록을 따로 두지 않음(4차 q6 표1-3: 실제로 나가는 틀 10개가 「걸리는 곳 없음」으로 보였음) */
   const hookOf = t => {
     if (PW.NOTIFY_HOOKS && PW.NOTIFY_HOOKS[t.code] !== undefined) return PW.NOTIFY_HOOKS[t.code] ? 'ok' : 'none';
-    if (PW.STATUS_TABLE[t.when] || HOOKED.indexOf(t.code) >= 0) return 'ok';
     if (t.custom) return 'hand';
+    if (PW.STATUS_TABLE[t.when]) return 'ok';
     return db().notices.some(n => n.code === t.code && !n.manual) ? 'ok' : 'none';
   };
   const hookTag = t => { const h = hookOf(t), cnt = db().notices.filter(n => n.code === t.code).length;
@@ -348,8 +363,8 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
   ${used.length ? `<p class="note">이번 달 사용 ${num(usedP)} P — 알림톡 ${num(cnt('알림톡'))}건 · SMS ${num(cnt('SMS'))}건 · LMS ${num(cnt('LMS'))}건</p>` : ''}
   <div class="btnrow"><button class="btn fill" data-act="charge">포인트 충전 등록</button></div></div>
 <div class="box"><h2>건당 포인트</h2><table class="form">
-  <tr><th>알림톡</th><td><input type="number" id="cK" value="${c['알림톡']}" style="width:80px"> P</td><th>SMS</th><td><input type="number" id="cS" value="${c.SMS}" style="width:80px"> P</td></tr>
-  <tr><th>LMS</th><td><input type="number" id="cL" value="${c.LMS}" style="width:80px"> P</td><th>LMS 기준</th><td><input type="number" id="cB" value="${S().lmsFrom}" style="width:80px"> Byte</td></tr>
+  <tr><th>알림톡</th><td><input type="number" id="cK" min="0" value="${c['알림톡']}" style="width:80px"> P</td><th>SMS</th><td><input type="number" id="cS" min="0" value="${c.SMS}" style="width:80px"> P</td></tr>
+  <tr><th>LMS</th><td><input type="number" id="cL" min="0" value="${c.LMS}" style="width:80px"> P</td><th>LMS 기준</th><td><input type="number" id="cB" value="${S().lmsFrom}" style="width:80px"> Byte</td></tr>
 </table><div class="btnrow right" style="margin-top:8px"><button class="btn fill" data-act="cost">저 장</button></div></div></div>`;
     },
     after(p, root) {
@@ -358,8 +373,8 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
         const a = e.target.closest('[data-act]'); if (!a) return;
         if (a.dataset.act === 'cost') { if (say(PW.saveNotifyApi({ cost: { '알림톡': $('#cK', root).value, SMS: $('#cS', root).value, LMS: $('#cL', root).value }, lmsFrom: $('#cB', root).value }))) toast('저장되었습니다'); }
         else if (a.dataset.act === 'charge') {
-          const body = ADM.modal('포인트 충전 등록', `<p class="note">대행사에서 충전한 포인트를 여기에 맞춰 적습니다. 빼려면 음수로 적습니다.</p><table class="form">
-  <tr><th>충전point</th><td><input type="number" id="spP" style="width:140px"> P</td></tr>
+          const body = ADM.modal('포인트 충전 등록', `<p class="note">대행사에서 충전한 포인트를 여기에 맞춰 적습니다(1 이상).</p><table class="form">
+  <tr><th>충전point</th><td><input type="number" id="spP" min="1" style="width:140px"> P</td></tr>
   <tr><th>위치</th><td><input type="text" id="spW" value="대행사 충전" style="width:240px"></td></tr>
   <tr><th>메모</th><td><input type="text" id="spM" style="width:100%"></td></tr>
 </table><div class="modal__foot"><button class="btn fill" data-ok>저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 520 });
@@ -414,7 +429,7 @@ ${pg.rows.map((r, i) => `<tr><td>${pg.total - (pg.page - 1) * size - i}</td><td>
           if (digits(to).length < 10) return toast('받는 사람 번호를 입력해 주십시오', true);
           if (lowPoint(0)) return;
           let r;
-          if (what === 'SMS') r = PW.sendSms([to], $('#tMsg', root).value, { by: ADM.ME, title: '시험 발송', force: true });
+          if (what === 'SMS') r = PW.sendSms([to], $('#tMsg', root).value, { by: ADM.ME, title: '직접 입력', force: true, test: true });   // test: 회원 번호여도 고객 알림함에 남기지 않음
           else { // 알림톡 문구 시험: 회원 번호면 그 회원 값으로, 아니면 보기 값으로 채워 그 번호로
             const t = PW.notifyTpl(what), m = db().members.find(x => digits(x.phone) === digits(to));
             r = m ? PW.sendNotice(m.id, what, {}, { force: true, test: true, by: ADM.ME }) : PW.sendSms([to], PW.notifyPreview(t.text), { by: ADM.ME, title: '시험 발송 · ' + t.name, force: true });

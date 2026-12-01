@@ -5,3 +5,7 @@
 .tax-list tr.tax-sum td{background:#f3f6fb;font-weight:700;border-top:2px solid #9fb3d1}
 .tax-dt{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .tax-dt input{width:130px}
+/* 4차: 손볼 증빙(발행 뒤 결제취소·금액 바뀜) */
+.tax-warn{margin:0 0 8px;padding:8px 12px;border:1px solid #E8B4B4;border-left:3px solid var(--bad);background:#FFF5F5;color:#8A1F1F;font-size:13px}
+.tax-list tr.tax-alert td{background:#FFF7F7}
+.tax-sub{font-size:11.5px;color:var(--bad);font-weight:400}

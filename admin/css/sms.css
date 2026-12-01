@@ -77,3 +77,6 @@ table.smstextw #stText{width:392px;height:100px}
 /* 알림톡(SMS) 관리: 제목 아래 '걸리는 때 · 걸림 여부' */
 .smstpl__when{margin-top:4px;font-size:11.5px;color:var(--mute);line-height:1.5}
 .smstpl__when .tag{margin-left:2px}
+/* 4차: 문자보관함 긴 문구는 칸 안에서 스크롤, 전송내용 팝업의 재발송 불가 까닭 */
+.smsbox__it span{overflow-y:auto;overflow-x:hidden;word-break:break-all}
+.smsview__why{text-align:center;color:var(--bad);margin-top:6px}

@@ -187,3 +187,52 @@
 
 /* 3차: 랙지정 [재검색] = 아름 검정 채움 */
 .op .btn.op-dark{background:#2B2B2B;border-color:#2B2B2B;color:#fff}
+
+/* 4차: 구역 띠 = 아름(연두 테두리·흰 바탕) */
+.op .op-sec{background:#fff;border-color:#8ED6A6}
+/* 4차: 센터 앞 국기 */
+.op .op-flag{width:21px;height:14px;vertical-align:-2px;display:inline-block}
+/* 4차: 날짜 칸(읽기 전용 글 칸 + 빨간 × + 아래로 펼치는 달력) */
+.op .op-date{position:relative;display:inline-flex;align-items:center;gap:5px}
+.op .op-date input[data-cal]{width:110px;cursor:pointer;background:#fff;border-color:#B5B5B5;font-weight:400}
+.op .op-date input[data-cal].op-must{background:#FFF0F0;border-color:#F0B4B4;font-weight:700}
+.op .op-cal{position:absolute;top:100%;left:0;z-index:30;margin-top:3px;background:#fff;border:1px solid #C9CED8;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px;width:214px}
+.op .op-cal__h{display:flex;align-items:center;gap:4px;margin-bottom:5px}
+.op .op-cal__h button{border:0;background:#333;color:#fff;border-radius:50%;width:18px;height:18px;font-size:9px;line-height:18px;padding:0;cursor:pointer;flex:none}
+.op .op-cal__h select{flex:1;height:24px;min-width:0}
+.op .op-cal table{width:100%;border-collapse:collapse}
+.op .op-cal th{font-size:11.5px;font-weight:700;padding:3px 0;text-align:center;background:none;border:0;color:#222;width:auto}
+.op .op-cal td{padding:1px;border:0;text-align:center}
+.op .op-cal td button{width:100%;height:24px;border:1px solid #D5D8DE;background:#F6F6F6;cursor:pointer;font-size:12px;padding:0;text-align:right;padding-right:5px}
+.op .op-cal td button:hover{background:#E3EEF9}
+.op .op-cal td button.is-today{background:#FFF27A;border-color:#E0C800}
+.op .op-cal td button.is-on{outline:2px solid var(--accent)}
+/* 4차: 주문문의 글 편집기 */
+.op .op-ed{border:1px solid #B5B5B5;margin-top:10px}
+.op .op-ed__bar{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:4px 6px;background:#F4F4F4;border-bottom:1px solid #D5D5D5}
+.op .op-ed__bar button,.op .op-ed__bar label{border:1px solid #C5C5C5;background:#fff;min-width:24px;height:22px;padding:0 5px;font-size:12px;line-height:20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px}
+.op .op-ed__bar button:hover,.op .op-ed__bar label:hover{background:#E9F1FB}
+.op .op-ed__bar select{height:22px}
+.op .op-ed__color input{width:16px;height:14px;padding:0;border:0;background:none}
+.op .op-ed__bg{background:#FFF9B0 !important}
+.op .op-ed__photo{margin-left:auto}
+.op .op-ed__area{min-height:300px;max-height:460px;overflow:auto;padding:10px;background:#fff;outline:0;line-height:1.6;word-break:break-word}
+.op .op-ed__area:empty::before{content:attr(data-ph);color:#9AA1AE}
+.op .op-ed__area img,.op .op-msg__t img{max-width:100%;height:auto}
+.op .op-msg__t{padding:4px 10px;line-height:1.6;word-break:break-word}
+/* 4차: 입고스캔 = 아름 작업자 모바일 화면 구성 */
+.op .op-mbar{display:flex;justify-content:space-between;align-items:center;background:#1A8AE5;color:#fff;padding:8px 12px;margin:-4px 0 0;font-size:16px}
+.op .op-mbar select{height:30px;min-width:90px}
+.op .op-mtitle{text-align:center;font-weight:700;font-size:14px;background:#F3F3F3;padding:8px;margin-bottom:12px}
+.op .op-scanfind{grid-template-columns:1fr 1fr}
+.op .op-scanfind .op-date input[data-cal]{width:100%;height:36px}
+.op .op-scanfind .op-date{display:flex}
+.op .op-scanfind input[data-key]{grid-column:1 / 3;margin-top:0}
+.op .op-scanfind .btn{grid-column:1 / 3;margin-top:8px}
+.op .op-card__st{margin:8px 0 0;text-align:center;font-size:12px}
+.op .op-scantail{margin-top:16px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* 4차: 부가서비스 수정 — 아름에 없는 우리 항목 머리 줄 */
+.op tr.op-ourhead td{background:#F3F5F8;font-weight:700;text-align:center;color:#555}
+.op textarea.op-lock,.op input.op-lock{background:#F1F1F1;color:#8A92A3}
+.op .op-mbar select{color:#222;background:#fff}
+.op .op-ed__bar select{height:24px;padding:0 4px;font-size:12px}

@@ -19,12 +19,14 @@
   /* PW 함수 결과({ok:false, why})를 받아 실패면 알리고 false */
   ADM.say = r => { if (r && r.ok === false) { ADM.toast(r.why, true); return false; } return true; };
   ADM.opts = (list, sel, first) => (first != null ? `<option value="">${esc(first)}</option>` : '') + list.map(x => { const v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return `<option value="${esc(v)}" ${String(v) === String(sel ?? '') ? 'selected' : ''}>${esc(n)}</option>`; }).join('');
+  /* 쪽 글자(아름 실측 두 가지): 주문·환율·스케쥴 등은 「total count 3 / 1 Page / 1」, 게시판·홈페이지 목록은 「total count 49 / page 1 / total 5」 */
+  ADM.pageText = (total, page, pages) => (/^(board|home)\//.test(ADM.cur || '') && ADM.cur !== 'home/schedule' ? `total count ${total} / page ${page} / total ${pages}` : `total count ${total} / ${page} Page / ${pages}`);
   /* 쪽 나누기: rows 를 size 씩. 돌려줌 {rows, html} — html 안의 [data-page] 는 틀이 묶어 준다(params.page) */
   ADM.paginate = function (rows, page, size) {
     size = size || 20; const total = rows.length, pages = Math.max(1, Math.ceil(total / size)); page = Math.min(Math.max(1, +page || 1), pages);
     let nums = ''; for (let i = Math.max(1, page - 4); i <= Math.min(pages, page + 4); i++) nums += `<button data-page="${i}" class="${i === page ? 'on' : ''}">${i}</button>`;
     return { rows: rows.slice((page - 1) * size, page * size), page, pages, total,
-      html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">total count ${total} / page ${page} / total ${pages}</span></div>` };
+      html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">${ADM.pageText(total, page, pages)}</span></div>` };
   };
   /* 엑셀(xlsx) 파일 만들기 — 외부 부품 없이 zip(무압축) 안에 시트 xml 을 넣는다. rows = [[칸,…],…] 첫 줄이 머리글. 숫자는 숫자 칸으로 */
   ADM.xlsx = function (rows) {
@@ -72,7 +74,7 @@
     const el = document.createElement('div'); el.className = 'modal';
     el.innerHTML = `<div class="modal__bg"></div><div class="modal__box" style="width:${opt.width || 900}px" role="dialog" aria-modal="true"><div class="modal__head"><h3>${esc(title)}</h3><button class="modal__x" aria-label="닫기">×</button></div><div class="modal__body">${html}</div></div>`;
     if (opt.live) el.dataset.live = '1';
-    document.body.appendChild(el); stack.push({ el, opt });
+    document.body.appendChild(el); stack.push({ el, opt, at: Date.now() });
     const close = () => ADM.closeModal(el);
     $('.modal__x', el).onclick = close; $('.modal__bg', el).onclick = close;
     $$('[data-close]', el).forEach(b => (b.onclick = close));
@@ -81,7 +83,10 @@
   ADM.closeModal = function (el) {
     const i = el ? stack.findIndex(s => s.el === el || s.el.contains(el)) : stack.length - 1; if (i < 0) return;
     const s = stack.splice(i, 1)[0]; s.el.remove(); if (s.opt.onClose) s.opt.onClose();
+    /* 팝업이 열린 동안 다른 화면이 자료를 바꿔 미뤄 둔 다시 그리기: 마지막 팝업이 닫히면 바로 한다(글을 치는 중이면 띠만 남김) */
+    const fr = $('#fresh'); if (!stack.length && fr && !fr.hidden && !ADM._typing()) ADM.refresh();
   };
+  ADM._typing = () => { const a = document.activeElement, v = $('#view'); return !!(a && v && v.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type || '') && a.value !== (a.defaultValue || '')); };
   ADM.modalOpen = () => stack.length > 0;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) ADM.closeModal(); });
 
@@ -115,14 +120,17 @@
   ADM.render = function () {
     let { id, params } = parse();
     if (!ADM.screens[id]) { const first = ADM.subs(ADM.MENUS[0])[0]; if (!first) return; id = first.id; }
+    /* 다른 화면으로 옮기면 열려 있던 팝업은 닫는다(뒤 화면 단추를 가리지 않게). 옮기면서 바로 연 팝업(0.15초 안)은 둔다 */
+    if (ADM.cur && ADM.cur !== id) stack.slice().forEach(s => { if (Date.now() - (s.at || 0) > 150) ADM.closeModal(s.el); });
     ADM.cur = id;
-    const scr = ADM.screens[id], subs = ADM.subs(scr.menu);
-    $('#gnb').innerHTML = ADM.MENUS.filter(m => ADM.subs(m).length).map(m => `<a href="#/${ADM.subs(m)[0].id}" class="${m === scr.menu ? 'on' : ''}"><i>${ICON[m] || ''}</i>${esc(m)}</a>`).join('');
+    const scr = ADM.screens[id], subs = ADM.subs(scr.menu), okMenu = ADM.canMenu(scr.menu);
+    $('#gnb').innerHTML = ADM.MENUS.filter(m => ADM.subs(m).length && ADM.canMenu(m)).map(m => `<a href="#/${ADM.subs(m)[0].id}" class="${m === scr.menu ? 'on' : ''}"><i>${ICON[m] || ''}</i>${esc(m)}</a>`).join('');
     $('#snb').innerHTML = subs.map(s => `<a href="#/${s.id}" class="${s.id === id || (scr.hidden && s.sub === scr.sub) ? 'on' : ''}">${esc(s.sub)}</a>`).join('');
     $('#crumb').textContent = scr.menu + ' > ' + scr.sub;
     $('#title').textContent = scr.title || scr.sub;
     const view = $('#view'), y = ADM._keepScroll ? window.scrollY : 0; ADM._keepScroll = false;
     const fr = $('#fresh'); if (fr) fr.hidden = true;
+    if (!okMenu) { view.innerHTML = `<p class="empty">이 메뉴를 볼 권한이 없습니다. (${esc(scr.menu)} · 관리자 등급 ${esc((ADM.admin() || {}).role || '')})</p>`; window.scrollTo(0, 0); ADM.topbar(); return; }
     try { view.innerHTML = scr.render(params) || ''; if (scr.after) scr.after(params, view); }
     catch (e) { console.error(e); view.innerHTML = `<p class="empty">화면을 그리다 오류가 났습니다: ${esc(e.message)}</p>`; }
     $$('[data-page]', view).forEach(b => (b.onclick = () => { if (!b.disabled) ADM.setParams({ page: b.dataset.page }); }));
@@ -135,7 +143,7 @@
   /* ---------- 맨 위 띠 ---------- */
   ADM.topCounts = [];  // [{label, count:()=>n, href, unit}] — 화면 파일이 넣음(1:1문의, 주문문의, 무통장결제, SMS 잔여 포인트)
   ADM.topbar = function () {
-    $('#who').innerHTML = `<b>${esc(ADM.ME)}</b> 관리자님 접속중`;
+    $('#who').innerHTML = `<b data-noi18n>${esc(ADM.ME)}</b> 관리자님 접속중`;
     const AR = ['1:1문의 문의중', '주문문의 문의중', '무통장결제', 'SMS 잔여 포인트'], rank = c => { const i = AR.indexOf(c.label); return i < 0 ? AR.length : i; };
     $('#topcounts').innerHTML = ADM.topCounts.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]).map(c => { let n = 0; try { n = c.count(); } catch (e) { n = 0; } if (rank(c) >= AR.length && !(+n > 0)) return '';   // 우리가 더한 칸은 0 이면 싣지 않음(아름 4칸은 늘 보임)
       return `<a href="${c.href}" class="${rank(c) < AR.length ? '' : 'top__ours'}">${esc(c.label)} : <b>${ADM.num(+n || 0)}</b> ${esc(c.unit || '개')}</a>`; }).join('');
@@ -196,30 +204,734 @@
     /* 세무정산 */
     '결제일': '付款日', '회원': '会员', '회원구분': '会员类型', '증빙': '凭证', '발행상태': '开票状态', '발행일': '开票日', '사업자등록번호': '营业执照号', '상호': '公司名', '공급가액': '不含税金额', '부가세': '增值税', '세금계산서': '税务发票', '현금영수증': '现金收据', '미발행': '未开票', '요청': '已申请', '발행완료': '已开票', '미요청': '未申请', '발행완료 처리': '标记已开票', '발행취소': '取消开票', '홈택스 일괄발행 양식 다운로드': '下载Hometax批量开票表', '배송비': '运费', '구매비': '代购费', '관세': '关税', '반품': '退货', '예치금': '预付款', '무통장': '汇款', '카드': '银行卡', '카드전표': '刷卡凭证'
   };
+  /* 4차: 남은 화면 글 사전(한 줄에 여러 낱말). 긴 글은 낱말 이어 붙이기(tSeg)로 풀린다 */
+  Object.entries({
+    "닫 기": "关 闭",
+    "저 장": "保 存",
+    "취 소": "取 消",
+    "목 록": "列 表",
+    "미리보기": "预览",
+    "노출": "显示",
+    "지우기": "清除",
+    "지움": "已清除",
+    "SMS문구 저장": "保存短信文案",
+    "걸림": "命中",
+    "개당": "每个",
+    "건당": "每件",
+    "일반": "普通",
+    "목록통관": "清单通关",
+    "일반통관": "一般通关",
+    "피드백": "反馈",
+    "본문(HTML)": "正文(HTML)",
+    "본문": "正文",
+    "관리자": "管理员",
+    "앞 칸으로": "移到前一列",
+    "다음 칸으로": "移到下一列",
+    "조회": "查询",
+    "사이즈": "尺码",
+    "색상": "颜色",
+    "페이지이름": "页面名称",
+    "랙 이동": "移动货架",
+    "완료": "完成",
+    "소": "小",
+    "중": "中",
+    "대": "大",
+    "국가": "国家",
+    "중지": "停用",
+    "카테고리": "分类",
+    "예치금 충전": "预付款充值",
+    "상태": "状态",
+    "고객 화면": "客户页面",
+    "연동": "对接",
+    "운영": "运营",
+    "박스번호": "箱号",
+    "아름에 없는 단추": "原系统没有的按钮",
+    "아름에 없는 상태": "原系统没有的状态",
+    "쿠폰할인": "优惠券折扣",
+    "상시판매": "长期销售",
+    "상품 펼치기": "展开商品",
+    "상품 접기": "收起商品",
+    "접기": "收起",
+    "사용중": "使用中",
+    "오픈중": "开放中",
+    "결제": "付款",
+    "발송센터": "发货仓库",
+    "우편번호": "邮编",
+    "작업자": "操作员",
+    "기간": "期间",
+    "포장옵션": "包装选项",
+    "통관옵션": "清关选项",
+    "기타옵션": "其他选项",
+    "검수옵션": "验货选项",
+    "가구옵션": "家具选项",
+    "제거옵션": "拆除选项",
+    "원산지작업 옵션": "原产地作业选项",
+    "기본금액": "基本金额",
+    "계좌번호": "账号",
+    "보류": "暂缓",
+    "분류": "类别",
+    "기타": "其他",
+    "종합몰": "综合商城",
+    "쇼핑몰비용": "商城费用",
+    "대표 결정": "负责人决定",
+    "총금액": "总金额",
+    "탈퇴": "注销",
+    "수동처리": "手动处理",
+    "미완료": "未完成",
+    "회원만가능": "仅会员",
+    "글쓰기": "写帖",
+    "조회수": "浏览量",
+    "자신": "本人",
+    "상품이름": "商品名称",
+    "중앙여부": "是否居中",
+    "쿠폰 발급": "发放优惠券",
+    "통관 완료": "清关完成",
+    "구분": "区分",
+    "코드": "编码",
+    "걸리는 곳 없음": "无命中",
+    "무게": "重量",
+    "숨김": "隐藏",
+    "로켓그로스작업": "Rocket Growth作业",
+    "사용 구분": "使用类型",
+    "사용구분": "使用类型",
+    "랙코드": "货架编码",
+    "엑셀 내려받기": "下载Excel",
+    "개발 중": "开发中",
+    "주문정보": "订单信息",
+    "상품정보": "商品信息",
+    "오더번호저장": "保存订单号",
+    "오더번호 저장": "保存订单号",
+    "오더번호": "订单号",
+    "브랜드": "品牌",
+    "셀러": "卖家",
+    "회원등급": "会员等级",
+    "휴대폰번호": "手机号",
+    "휴대폰": "手机",
+    "신청": "申请",
+    "완료여부": "是否完成",
+    "자료가 없습니다.": "没有数据。",
+    "예금주": "户名",
+    "발행 전": "开票前",
+    "모두": "全部",
+    "회원가입": "会员注册",
+    "순번": "序号",
+    "이벤트": "活动",
+    "일": "日",
+    "문구": "文案",
+    "배송 완료": "配送完成",
+    "알림톡": "通知消息",
+    "연동 전": "对接前",
+    "화면에만 남김": "仅保留在页面",
+    "환율": "汇率",
+    "사용 여부": "是否使用",
+    "대표": "负责人",
+    "1월": "1月",
+    "2월": "2月",
+    "3월": "3月",
+    "4월": "4月",
+    "5월": "5月",
+    "6월": "6月",
+    "7월": "7月",
+    "8월": "8月",
+    "9월": "9月",
+    "10월": "10月",
+    "11월": "11月",
+    "12월": "12月",
+    "월": "月",
+    "화": "火",
+    "수": "水",
+    "목": "木",
+    "금": "金",
+    "토": "土",
+    "년": "年",
+    "년도": "年度",
+    "쉼표로 나눔": "用逗号分隔",
+    "다중 첨부파일": "多个附件",
+    "첨부파일": "附件",
+    "고객 화면에 보임": "在客户页面显示",
+    "팝업": "弹窗",
+    "좌표설정": "坐标设置",
+    "좌표": "坐标",
+    "오늘 하루 안 보기": "今天不再显示",
+    "대한민국": "韩国",
+    "인천": "仁川",
+    "쿠팡 문서": "Coupang文件",
+    "배송센터": "配送仓库",
+    "배송 요청사항": "配送要求",
+    "상품코드": "商品编码",
+    "주문사이트": "下单网站",
+    "단가": "单价",
+    "코멘트": "留言",
+    "종료": "结束",
+    "판매기간": "销售期间",
+    "카테고리 이름": "分类名称",
+    "회원코드": "会员编码",
+    "예치금 환불": "预付款退款",
+    "환불 완료": "退款完成",
+    "발행 처리": "开票处理",
+    "게시판이름": "公告板名称",
+    "타입": "类型",
+    "비밀글여부": "是否私密",
+    "후기": "评价",
+    "공지": "公告",
+    "타겟": "打开方式",
+    "가격": "价格",
+    "사이트 이름": "网站名称",
+    "사이트": "网站",
+    "노출기간": "显示期间",
+    "발급구분": "发放类型",
+    "쿠폰종류": "优惠券类型",
+    "받는 사람": "收件人",
+    "보내는 사람": "发件人",
+    "등급이름": "等级名称",
+    "배송건수": "配送件数",
+    "등업쿠폰": "升级优惠券",
+    "센터코드": "仓库编码",
+    "측정무게단위": "计重单位",
+    "전화번호": "电话",
+    "은행이름": "银行名称",
+    "품목이름": "品类名称",
+    "영문": "英文",
+    "중문": "中文",
+    "목록통관 여부": "是否清单通关",
+    "항공반입금지": "禁止空运",
+    "항공 반입 금지": "禁止空运",
+    "택배사": "快递公司",
+    "신청서 노출": "申请单显示",
+    "자동 조건": "自动条件",
+    "고객 설명": "客户说明",
+    "지역명": "地区名",
+    "담당센터": "负责仓库",
+    "관리자등급": "管理员等级",
+    "센터장": "仓库主管",
+    "등록구분": "登记类型",
+    "작업자이름": "操作员姓名",
+    "상위 카테고리": "上级分类",
+    "순서": "顺序",
+    "공지글 여부": "是否公告",
+    "칸": "格",
+    "총 수량": "总数量",
+    "수취인주소 변경": "修改收件地址",
+    "주소 및 연락처": "地址及联系方式",
+    "국내택배사": "韩国快递公司",
+    "센터 요청사항": "仓库要求",
+    "센터요청사항": "仓库要求",
+    "사전 주문 보기": "查看原订单",
+    "판매여부": "销售状态",
+    "상품등록": "登记商品",
+    "마감": "截止",
+    "카테고리 정렬": "分类排序",
+    "마지막 접속일": "最后登录日",
+    "가입일": "注册日",
+    "입금자": "汇款人",
+    "입금인": "汇款人",
+    "처리일": "处理日",
+    "읽음": "已读",
+    "유효일": "有效期",
+    "머릿말": "分类标签",
+    "머릿글": "分类标签",
+    "통관": "清关",
+    "보상": "赔偿",
+    "배너템플릿": "横幅模板",
+    "상시": "长期",
+    "만료": "过期",
+    "이벤트여부": "是否活动",
+    "이벤트중": "活动中",
+    "오픈여부": "是否开放",
+    "미사용": "未使用",
+    "대상": "对象",
+    "일괄 발급": "批量发放",
+    "문자보관함": "短信存档",
+    "문자 내용": "短信内容",
+    "결제 요청": "付款请求",
+    "재발송": "重发",
+    "시험 발송": "测试发送",
+    "환율등록": "登记汇率",
+    "시작": "开始",
+    "사용한 랙 수": "已用货架数",
+    "이동": "移动",
+    "실사건수": "实拍件数",
+    "포장건수": "打包件数",
+    "상품 원가": "商品成本",
+    "판매 가격": "销售价格",
+    "품목": "品类",
+    "썸네일 이미지": "缩略图",
+    "썸네일": "缩略图",
+    "대표이미지": "主图",
+    "간단설명": "简介",
+    "쇼핑 사이트": "购物网站",
+    "원산지": "原产地",
+    "상세설명": "详细说明",
+    "영문 상품명": "英文品名",
+    "상품 주소": "商品链接",
+    "등록/수정": "登记/修改",
+    "페이지수": "页数",
+    "공지수": "公告数",
+    "설정": "设置",
+    "파일사이즈": "文件大小",
+    "보기 여부": "是否可看",
+    "쓰기": "写",
+    "덧글": "评论",
+    "덧글쓰기": "写评论",
+    "여부": "与否",
+    "기본내용사용여부": "是否使用默认内容",
+    "기본 내용": "默认内容",
+    "배너": "横幅",
+    "사용유무": "是否使用",
+    "새창": "新窗口",
+    "비우면 상시": "留空为长期",
+    "추천상품": "推荐商品",
+    "추천구분": "推荐类型",
+    "추천": "推荐",
+    "상품URL": "商品URL",
+    "상품이미지": "商品图片",
+    "요일 선택": "选择星期",
+    "요일": "星期",
+    "도착 예정": "预计到达",
+    "출항 후": "开船后",
+    "쇼핑정보": "购物信息",
+    "이벤트 기간": "活动期间",
+    "노출 기간": "显示期间",
+    "구매수수료": "代购手续费",
+    "포인트적립": "积分累积",
+    "입금계좌": "收款账户",
+    "가능": "可以",
+    "국내운송사": "韩国承运商",
+    "요금": "费用",
+    "수량마다 요금": "按数量计费",
+    "같이 못 켜는 코드": "不可同时启用的编码",
+    "영문 대문자": "英文大写",
+    "도선료": "渡船费",
+    "비우면 전체 센터": "留空为全部仓库",
+    "시작번호": "起始号",
+    "종료번호": "结束号",
+    "총 랙 수": "货架总数",
+    "트래킹 수": "快递单数",
+    "중량": "重量",
+    "받을 곳": "收货地",
+    "서브운송장번호 등록": "登记子运单号",
+    "대표 운송장번호": "主运单号",
+    "서브 운송장번호": "子运单号",
+    "구매비용 견적": "代购费用报价",
+    "실사": "实拍",
+    "바코드": "条码",
+    "재고에서 불러온 상품 줄": "从库存调入的商品行",
+    "배송센터 및 서비스 유형": "配送仓库及服务类型",
+    "상품입고상태": "商品入库状态",
+    "총수량": "总数量",
+    "반품하기": "申请退货",
+    "등록쿠폰": "已登记优惠券",
+    "수령인 정보 입력": "收件人信息",
+    "관리자 처리": "管理员处理",
+    "결제할 금액": "应付金额",
+    "실사 사진 모아 보기": "查看全部实拍照片",
+    "주문 기록": "订单记录",
+    "실사 사진 크게 보기": "放大实拍照片",
+    "실사 사진": "实拍照片",
+    "목록으로": "返回列表",
+    "부피": "体积",
+    "미분류": "未分类",
+    "판매중": "销售中",
+    "미오픈": "未开放",
+    "표시가격": "标价",
+    "판매가격": "售价",
+    "품절": "缺货",
+    "위안": "元",
+    "원": "韩元",
+    "카테고리 등록": "登记分类",
+    "등록일시": "登记时间",
+    "등급선택": "选择等级",
+    "등급변경": "更改等级",
+    "선택 회원에게 알림메시지": "向所选会员发通知",
+    "탈퇴취소": "取消注销",
+    "최종탈퇴": "最终注销",
+    "환불": "退款",
+    "신청번호": "申请编号",
+    "입금": "汇款",
+    "계좌정보": "账户信息",
+    "구매상품 환불": "代购商品退款",
+    "잔여 예치금": "剩余预付款",
+    "시작일": "开始日",
+    "종료일": "结束日",
+    "입금일": "汇款日",
+    "읽음여부": "是否已读",
+    "읽지않음": "未读",
+    "알림메시지발송": "发送通知消息",
+    "보낸사람": "发送人",
+    "보낸일자": "发送日期",
+    "일수": "天数",
+    "6개월": "6个月",
+    "1년": "1年",
+    "누적": "累计",
+    "발급여부": "是否发放",
+    "발급": "发放",
+    "미발급": "未发放",
+    "30일": "30天",
+    "60일": "60天",
+    "90일": "90天",
+    "120일": "120天",
+    "회원등업처리": "会员升级处理",
+    "현재등급": "当前等级",
+    "완료건수": "完成件数",
+    "다음등급": "下一等级",
+    "다음등급정보": "下一等级信息",
+    "환불 대기": "待退款",
+    "거절": "拒绝",
+    "환불 금액": "退款金额",
+    "환불 계좌": "退款账户",
+    "답변일": "回复日",
+    "발행여부": "是否开票",
+    "발행 여부": "是否开票",
+    "발행": "开票",
+    "받을 이메일": "接收邮箱",
+    "선택 발행 처리": "所选开票处理",
+    "게시판 등록": "登记公告板",
+    "게시판": "公告板",
+    "사용여부": "是否使用",
+    "쓰기권한 여부": "写权限",
+    "보기권한 여부": "查看权限",
+    "덧글권한 여부": "评论权限",
+    "페이지글수": "每页条数",
+    "공지글수": "公告条数",
+    "확인중": "确认中",
+    "배너등록": "登记横幅",
+    "배너정렬": "横幅排序",
+    "스케쥴 등록": "登记日程",
+    "달력 보기": "查看日历",
+    "카테고리관리": "分类管理",
+    "사이트 등록": "登记网站",
+    "노출여부": "是否显示",
+    "노출중": "显示中",
+    "이벤트등록": "登记活动",
+    "팝업등록": "登记弹窗",
+    "중앙": "居中",
+    "페이지 등록": "登记页面",
+    "페이지": "页面",
+    "사용가능여부": "是否可用",
+    "사용불가": "不可用",
+    "관리자 발급": "管理员发放",
+    "회원등업 쿠폰발급": "会员升级优惠券",
+    "회원별 쿠폰발급": "按会员发放优惠券",
+    "등급별 쿠폰발급": "按等级发放优惠券",
+    "소유회원": "持有会员",
+    "발급일자": "发放日期",
+    "이벤트기간": "活动期间",
+    "발급일로 부터": "自发放日起",
+    "발급일로부터": "自发放日起",
+    "쿠폰 이름": "优惠券名称",
+    "쿠폰": "优惠券",
+    "발급 누계": "累计发放",
+    "신규 가입자": "新注册会员",
+    "단체발송": "群发",
+    "발신번호 미등록": "未登记发件号码",
+    "레벨": "级",
+    "수정할 수 없는 상태입니다.": "当前状态无法修改。",
+    "주문을 먼저 골라 주십시오": "请先选择订单",
+    "선택 주문 건을 이동시키시겠습니까?": "确定要移动所选订单吗?",
+    "선택 주문 건을 삭제시키시겠습니까?": "确定要删除所选订单吗?",
+    "선택 주문 건을 배송전환 시키시겠습니까?": "确定要将所选订单转为配送吗?",
+    "선택 비용을 리셋하시겠습니까?": "确定要重置所选费用吗?",
+    "바꿀 상태를 골라 주십시오": "请选择要更改的状态",
+    "사유": "原因",
+    "됨": "成功",
+    "안 됨": "失败",
+    "외": "等",
+    "되돌림": "回退",
+    "은 고객 알림 없음": "不通知客户",
+    "되돌린 변경이라 고객 알림은 보내지 않았습니다": "属于回退操作,未通知客户",
+    "로 옮겼습니다": "已移动",
+    "(으)로 옮겼습니다": "已移动",
+    "전체목록은 주문양이 많으면 부하가 걸리니 주문상태 클릭 또는 검색을 이용하십시오.": "订单量大时全部列表会造成负担,请点击订单状态或使用查询。",
+    "관세청 조회 전입니다 (형식만 확인)": "尚未向海关查询(仅核对格式)",
+    "번호를 복사하고 중국 택배 조회를 엽니다": "复制单号并打开中国快递查询",
+    "주문상태를 고른 목록에서 씁니다": "在已选订单状态的列表中使用",
+    "아름에 없는 단추 · 입고완료된 건이 있는 주문은 지워지지 않습니다": "原系统没有的按钮 · 含已入库商品的订单无法删除",
+    "아름 주문보기에는 없는 단추": "原系统订单详情中没有的按钮",
+    "재고 배송 신청을 취소하고 재고 수량을 되돌립니다": "取消库存发货申请并恢复库存数量",
+    "누르면 목록통관 ↔ 일반통관을 바꿉니다": "点击切换清单通关 ↔ 一般通关",
+    "박스 기준 초과": "超出箱规",
+    "랙 지정 대기": "待分配货架",
+    "센터에 도착했고 랙 지정을 기다리는 상품이 있습니다": "有已到仓待分配货架的商品",
+    "재고 부족": "库存不足",
+    "세금계산서 요청": "税务发票申请",
+    "국내 배송 방식": "韩国境内配送方式",
+    "예약번호": "预约号",
+    "입고예약": "入库预约",
+    "묶음 신청": "合箱申请",
+    "사진 없음": "无照片",
+    "상품전체닫기": "收起全部商品",
+    "배송전환": "转为配送",
+    "반품비용 리셋": "重置退货费用",
+    "반품비용 무통장 처리": "退货费用汇款处理",
+    "추가비용 리셋": "重置附加费",
+    "추가비용 무통장 처리": "附加费汇款处理",
+    "통관비용 리셋": "重置清关费",
+    "통관비용 무통장 처리": "清关费汇款处理",
+    "Sub Tracking 등록": "登记Sub Tracking",
+    "트래킹저장": "保存快递单号",
+    "트래킹번호 저장": "保存快递单号",
+    "트래킹번호 입력": "输入快递单号",
+    "상품취소": "取消商品",
+    "남은 수량": "剩余数量",
+    "노데이터번호": "无主包裹编号",
+    "오류": "异常",
+    "판매자에게": "致卖家",
+    "중국 내 배송비": "中国境内运费",
+    "실": "实重",
+    "반품": "退货",
+    "화물": "货运",
+    "쿠팡 로켓그로스": "Coupang Rocket Growth",
+    "네이버 N배송": "Naver N配送",
+    "박스 수를 바로 바꿉니다(아름은 [운송장 박스수 변경] 팝업)": "直接修改箱数(原系统为[修改运单箱数]弹窗)",
+    "상태판 열기": "展开状态栏",
+    "반품정보 수정": "修改退货信息",
+    "반품정보 변경": "修改退货信息",
+    "센터 변경": "更改仓库",
+    "부가서비스 변경": "更改增值服务",
+    "예치금 자동결제": "预付款自动付款",
+    "예치금 수동결제": "预付款手动付款",
+    "결제 상세": "付款详情",
+    "예치금 결제": "预付款支付",
+    "화물운송장등록": "登记货运单",
+    "반품완료": "退货完成",
+    "주문번호 / 회원이름 / 사서함번호": "订单号 / 会员姓名 / 会员箱号",
+    "회원이름": "会员姓名",
+    "신청구분 / 센터": "申请类型 / 仓库",
+    "트래킹수": "快递单数",
+    "이름(상호)": "姓名(公司名)",
+    "랙번호 / 박스 수": "货架号 / 箱数",
+    "고객 입력·재고": "客户填写·库存",
+    "입고일": "入库日",
+    "직출고 작업": "直发作业",
+    "작업 메모": "作业备注",
+    "작업 저장": "保存作业",
+    "기타파일": "其他文件",
+    "처리": "处理",
+    "주문 건": "订单",
+    "아이디 기억하기": "记住账号",
+    "회원정보 수정": "修改会员信息",
+    "등급": "等级",
+    "비밀번호": "密码",
+    "한글이름(필수)": "韩文姓名(必填)",
+    "마스터관리자": "超级管理员",
+    "저장했습니다": "已保存",
+    "이름을 입력하십시오.": "请输入姓名。",
+    "아이디를 입력하십시오.": "请输入账号。",
+    "아이디 또는 비밀번호가 맞지 않습니다": "账号或密码不正确",
+    "사용이 중지된 관리자 계정입니다": "该管理员账号已停用",
+    "이 메뉴를 볼 권한이 없습니다.": "无权查看此菜单。",
+    "다른 화면에서 자료가 바뀌었습니다. 이 창을 닫고 다시 열어 주십시오.": "其他页面已更新数据,请关闭此窗口后重新打开。",
+    "언어": "语言",
+    "메뉴 접기": "收起菜单",
+    "건은 고객 알림 없음": "件不通知客户",
+    "주문상태변경": "更改订单状态",
+    "건 됨": "件成功",
+    "건 안 됨": "件失败",
+    "건": "件",
+    "개": "个",
+    "장": "张",
+    "줄": "行",
+    "번": "号",
+    "포장 취소": "取消打包",
+    "검수전": "待验货",
+    "검수완료": "已验货",
+    "상품수정": "修改商品",
+    "새상품등록": "登记新商品",
+    "상품삭제": "删除商品",
+    "변경로그": "变更日志",
+    "신청내역": "申请记录",
+    "상품상태": "商品状态",
+    "상품 등록": "登记商品",
+    "상품 수정": "修改商品",
+    "전송하기": "发送",
+    "핸드폰번호": "手机号",
+    "직접 발송": "直接发送",
+    "대기": "等待",
+    "발송": "发送",
+    "실패": "失败",
+    "모의": "模拟",
+    "보내지 않음": "未发送",
+    "전송정보": "发送信息",
+    "전송내용": "发送内容",
+    "전송여부": "发送状态",
+    "치환 변수 보기": "查看替换变量",
+    "문자내용": "短信内容",
+    "바이트": "字节",
+    "위치": "位置",
+    "날짜": "日期",
+    "포인트 충전 등록": "登记积分充值",
+    "건당 포인트": "每条点数",
+    "기준": "标准",
+    "발송 연동": "发送对接",
+    "대행사": "代理商",
+    "발송 서버 주소": "发送服务器地址",
+    "접속 토큰": "访问令牌",
+    "발신번호": "发件号码",
+    "대체 발송": "替代发送",
+    "서버 확인": "检查服务器",
+    "보낼 것": "发送内容",
+    "준비 순서": "准备步骤",
+    "센터 정렬": "仓库排序",
+    "도착센터": "到达仓库",
+    "공통": "通用",
+    "목록통관 기준": "清单通关标准",
+    "금지": "禁止",
+    "운송장대역폭 등록": "登记运单号段",
+    "엑셀 운송장대역폭 등록": "Excel登记运单号段",
+    "대역폭순번": "号段序号",
+    "운송장 대역폭": "运单号段",
+    "총 대역폭 수": "号段总数",
+    "사용한 운송장 수": "已用运单数",
+    "사용가능한 운송장 수": "可用运单数",
+    "다음 번호": "下一个号码",
+    "수량마다": "按数量",
+    "등록된 구간이 없습니다.": "没有已登记的区间。",
+    "조건 시험": "条件测试",
+    "가로": "长",
+    "세로": "宽",
+    "높이": "高",
+    "계산": "计算",
+    "도서산간 등록": "登记偏远地区",
+    "등급별 메뉴 권한": "各等级菜单权限",
+    "메뉴": "菜单",
+    "대표자": "法人代表",
+    "통신판매업 신고번호": "通信销售业申报号",
+    "사업장 주소": "营业地址",
+    "대표 전화": "总机电话",
+    "고객센터 전화": "客服电话",
+    "상담 시간": "咨询时间",
+    "카카오톡 채널": "KakaoTalk频道",
+    "랙 지도": "货架地图",
+    "총 랙수": "货架总数",
+    "랙 자동 배정": "自动分配货架",
+    "로그번호": "日志编号",
+    "년별 주문통계": "年度订单统计",
+    "월별 주문통계": "月度订单统计",
+    "비용구분": "费用类型",
+    "일별": "按日",
+    "월별": "按月",
+    "년별": "按年",
+    "접수": "受理",
+    "출고": "出库",
+    "매출": "销售额",
+    "접수 건수": "受理件数",
+    "출고 건수": "出库件数",
+    "실무게": "实重",
+    "년별 회원통계": "年度会员统计",
+    "월별 회원통계": "月度会员统计",
+    "정렬방식": "排序方式",
+    "실사평균": "实拍平均",
+    "포장평균": "打包平均",
+    "출고건수": "出库件数",
+    "포장일자": "打包日期",
+    "포장일시": "打包时间",
+    "찾기": "查找",
+    "내보내기": "导出",
+    "가져오기": "导入",
+    "항목": "项目",
+    "연결됨": "已连接",
+    "동작": "运行",
+    "자료 저장": "数据存储",
+    "목업": "样机",
+    "저장된 자료": "已存数据",
+    "자료": "数据",
+    "건수": "件数",
+    "주문": "订单",
+    "게시글": "帖子",
+    "알림 발송": "通知发送",
+    "자료 전체 내려받기": "下载全部数据",
+    "화면 수": "页面数",
+    "화면": "页面",
+    "고객 사이트": "客户网站",
+    "고객 사이트 열기": "打开客户网站",
+    "작업자 모바일 열기": "打开操作员手机版",
+    "연결 주문번호": "关联订单号",
+    "그림 주소": "图片地址",
+    "배너 정렬": "横幅排序",
+    "배너관리": "横幅管理",
+    "권장 크기": "建议尺寸",
+    "파일": "文件",
+    "글자 위치": "文字位置",
+    "출항 스케쥴": "开船日程",
+    "완료에 추가": "添加到完成",
+    "개발 중에 추가": "添加到开发中",
+    "관리자 예치금 적립/차감": "管理员预付款增/减",
+    "관리자 예치금 결제": "管理员预付款支付",
+    "무통장 입금대기": "等待银行汇款",
+    "고객 신청서에서 고를 수 있음": "客户申请单可选",
+    "수량(개수)만큼 곱함": "按数量相乘",
+    "회원등급 관리": "会员等级管理",
+    "입고대기": "待入库",
+    "해외 입/출고": "海外入库/出库",
+    "국내도착": "抵达韩国",
+    "국내배송": "韩国境内配送",
+    "통관진행": "清关中",
+    "통관완료": "清关完成",
+    "미결제": "未付款",
+    "직출고": "直发",
+    "창고": "仓库",
+    "사전 가입 안내": "预注册说明",
+    "오픈 안내": "开业通知",
+    "명": "人",
+    "예상": "预计",
+    "끝": "结束",
+    "구입 가격": "采购价",
+    "표시 가격": "标价",
+    "맨 위 단계": "最上级"
+  }).forEach(([k, v]) => { if (!Object.prototype.hasOwnProperty.call(ADM.T, k)) ADM.T[k] = v; });
+  /* 4차 사전 끝 */
   const LANG_KEY = 'pw_admin_lang', HAN = /[가-힣]/;
   ADM.lang = (() => { try { return localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'ko'; } catch (e) { return 'ko'; } })();
-  /* 글 하나를 中文 으로. 통째로 사전에 있으면 그대로, 아니면 꾸밈 글자([ ] ( ) | > : · / , × = 와 끝의 숫자)로 쪼개 조각마다 찾는다.
-     한글이 든 조각 가운데 하나라도 사전에 없으면 손대지 않고 원문을 돌려준다 */
-  const SEP = /(\s*[\[\]()|>:·\/,×=]\s*|\s+[\d.,]+(?=\s|$))/;
+  /* 글 하나를 中文 으로.
+     ① 줄마다 따로 본다(확인창·알림글의 여러 줄). ② 통째로 사전에 있으면 그대로.
+     ③ 아니면 앞에서부터 사전 낱말로 이어 붙여 본다(가장 긴 낱말부터, 막히면 짧은 낱말로 되돌아가 다시).
+        한글이 아닌 글자(주문번호·숫자·기호)는 그대로 지나가고, 사전에 없는 한글이 한 글자라도 남으면 손대지 않고 원문을 돌려준다
+        — 고객 이름·상품명·메모는 사전 낱말로 다 덮이지 않으니 그대로 남는다.
+     한 글자 낱말(개·건·원·랙 …)은 앞뒤가 한글이 아닐 때만(「3 건」「2개」) 낱말로 친다. */
+  let tMax = 0; const tCache = new Map();
+  ADM.tReset = () => { tMax = 0; tCache.clear(); };
+  function tSeg(str) {
+    const T = ADM.T, n = str.length, memo = new Array(n + 1);
+    if (!tMax) Object.keys(T).forEach(k => { if (k.length > tMax) tMax = k.length; });
+    const isH = c => c >= '가' && c <= '힣';
+    const go = i => {
+      if (i >= n) return '';
+      if (memo[i] !== undefined) return memo[i];
+      let r = null;
+      for (let l = Math.min(tMax, n - i); l >= 1 && r == null; l--) {
+        const k = str.substr(i, l); if (!Object.prototype.hasOwnProperty.call(T, k)) continue;
+        if (l === 1 && isH(k) && ((i > 0 && isH(str[i - 1])) || (i + 1 < n && isH(str[i + 1])))) continue;
+        const rest = go(i + l); if (rest != null) r = T[k] + rest;
+      }
+      if (r == null && !isH(str[i])) { const rest = go(i + 1); if (rest != null) r = str[i] + rest; }
+      return (memo[i] = r);
+    };
+    return go(0);
+  }
+  function tLine(s) {
+    if (!HAN.test(s)) return s;
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2], T = ADM.T;
+    if (Object.prototype.hasOwnProperty.call(T, core)) return m[1] + T[core] + m[3];
+    let z = tCache.get(core);
+    if (z === undefined) { z = core.length > 400 ? null : tSeg(core); if (tCache.size > 6000) tCache.clear(); tCache.set(core, z); }
+    return z == null ? s : m[1] + z + m[3];
+  }
   ADM.t = function (text) {
     const s = String(text == null ? '' : text); if (!HAN.test(s)) return s;
-    const T = ADM.T, m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2];
-    if (T[core]) return m[1] + T[core] + m[3];
-    const parts = core.split(SEP);
-    for (let i = 0; i < parts.length; i += 2) {
-      const piece = parts[i]; if (!HAN.test(piece)) continue;
-      const k = piece.trim(); if (!T[k]) return s;
-      parts[i] = piece.replace(k, T[k]);
-    }
-    return m[1] + parts.join('') + m[3];
+    return s.indexOf('\n') < 0 ? tLine(s) : s.split('\n').map(tLine).join('\n');
   };
+  /* 확인창·입력창·알림창의 글도 中文 일 때 바꿔 보여 준다(돌려주는 값은 그대로) */
+  ['confirm', 'prompt', 'alert'].forEach(k => { const f = window[k]; if (typeof f !== 'function') return; window[k] = function (msg) { const a = [].slice.call(arguments); if (ADM.lang === 'zh' && a.length) a[0] = ADM.t(a[0]); return f.apply(window, a); }; });
   const tMemo = new WeakMap(), aMemo = new WeakMap();   // 글자 노드 → {ko, zh} / 요소 → {속성: {ko, zh}}
   const ATTRS = ['placeholder', 'title'], SKIP = 'script,style,textarea,[contenteditable],[data-noi18n],#lang';
   const skip = el => !el || !!el.closest(SKIP);
   function trText(n) {
     const v = n.nodeValue, r = tMemo.get(n); if (r && r.zh === v) return;   // 이미 바꾼 글
-    if (skip(n.parentElement)) return;
-    const z = ADM.t(v); if (z !== v) { tMemo.set(n, { ko: v, zh: z }); n.nodeValue = z; } else if (r) tMemo.delete(n);
+    const pe = n.parentElement; if (skip(pe)) return;
+    const z = ADM.t(v); if (z !== v) {
+      /* value 속성이 없는 선택지는 글자가 곧 값이다 → 바꾸기 전 원문을 value 로 붙들어 둔다(中文 에서 골라도 저장 값은 한국어 원문) */
+      if (pe.tagName === 'OPTION' && !pe.hasAttribute('value')) pe.setAttribute('value', pe.text);
+      tMemo.set(n, { ko: v, zh: z }); n.nodeValue = z; } else if (r) tMemo.delete(n);
   }
   function trAttrs(el) {
     if (skip(el)) return;
@@ -257,9 +969,80 @@
     try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* 저장 못 해도 화면은 바꾼다 */ }
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'ko';
     const sel = $('#lang'); if (sel) sel.value = lang;
+    $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
     langWatch.disconnect();
     if (lang === 'zh') { trTree(document.body); langWatch.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS.concat('value') }); }
     else restoreTree(document.body);
+  };
+
+  /* ---------- 국기(그림 파일 없이 글자·CSS): ADM.flag('CN'|'KR') ---------- */
+  const FLAG = { KR: ['kr', '대한민국'], KO: ['kr', '대한민국'], CN: ['cn', '중국'], ZH: ['cn', '중국'] };
+  ADM.flag = code => { const f = FLAG[String(code || '').toUpperCase()]; return f ? `<i class="flag flag--${f[0]}" role="img" aria-label="${f[1]}" title="${f[1]}"></i>` : ''; };
+
+  /* ---------- 관리자 로그인 · 로그아웃 · 정보수정 (아름: Login / 정보수정 팝업 MyAdm_W / Logout)
+     지금 관리자는 이 브라우저에 기억한다(pw_admin_id). 기억된 관리자가 없으면 예전처럼 「관리자」(대표)로 바로 들어간다 — [Logout] 을 눌렀을 때만 로그인 화면이 뜬다.
+     비밀번호는 코드에 없다. 관리자 자료(db.admins[].pwh — 정보수정에서 정한 값의 요약)와만 견준다. 아직 정하지 않은 계정은 아이디만 맞으면 들어간다(목업). ---------- */
+  const OUT_KEY = 'pw_admin_out', ID_KEY = 'pw_admin_id', SAVE_KEY = 'pw_admin_saveid';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* 저장 못 해도 화면은 계속 */ } };
+  const admins = () => (PW.db && PW.db.admins) || [];
+  const pwHash = v => { let h1 = 0x811c9dc5, h2 = 0x1b873593; const t = 'pw:' + String(v); for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 + c, 0x85ebca6b) ^ (h2 >>> 13); } return (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16); };
+  /* 지금 들어와 있는 관리자 줄(로그인한 적이 없으면 이름으로 찾고, 그래도 없으면 null) */
+  ADM.admin = function () { const id = lsGet(ID_KEY), l = admins(); return (id && l.filter(a => a.id === id)[0]) || l.filter(a => a.name === ADM.ME)[0] || null; };
+  /* 큰 메뉴 권한(환경설정 > 관리자권한관리 > 등급별 메뉴 권한). 로그인해서 들어온 관리자에게만 건다 — 대표와 로그인 없이 들어온 경우는 전부 보임 */
+  ADM.canMenu = function (menu) {
+    const id = lsGet(ID_KEY), a = id && admins().filter(x => x.id === id)[0]; if (!a || a.role === '대표') return true;
+    const rp = ((PW.db.settings || {}).rolePerms || {})[a.role]; return !rp || rp.indexOf(menu) >= 0;
+  };
+  ADM.login = function (loginId, pw) {
+    const a = admins().filter(x => x.loginId === String(loginId || '').trim())[0];
+    if (!a) return { ok: false, why: '아이디 또는 비밀번호가 맞지 않습니다' };
+    if (a.use === false) return { ok: false, why: '사용이 중지된 관리자 계정입니다' };
+    if (a.pwh && a.pwh !== pwHash(pw || '')) return { ok: false, why: '아이디 또는 비밀번호가 맞지 않습니다' };
+    ADM.ME = a.name; lsSet('pw_admin_name', a.name); lsSet(ID_KEY, a.id); lsSet(OUT_KEY, null);
+    return { ok: true, admin: a };
+  };
+  ADM.logout = function () {
+    stack.slice().forEach(s => ADM.closeModal(s.el));
+    lsSet(OUT_KEY, '1'); lsSet(ID_KEY, null); ADM.loginScreen();
+  };
+  ADM.loginScreen = function () {
+    if ($('#login')) return;
+    const el = document.createElement('div'); el.id = 'login'; el.className = 'login';
+    const saved = lsGet(SAVE_KEY) || '';
+    el.innerHTML = `<form class="login__box" autocomplete="off"><div class="login__ic" aria-hidden="true">⇥</div><h1>Login</h1><p class="login__sub">ADMINISTRATOR</p>
+      <label for="loginId">ID:</label><input id="loginId" name="loginId" type="text" value="${esc(saved)}" autocomplete="username">
+      <label for="loginPw">Password:</label><input id="loginPw" name="loginPw" type="password" autocomplete="current-password">
+      <label class="login__save"><input type="checkbox" id="loginSave" ${saved ? 'checked' : ''}> 아이디 기억하기</label>
+      <p class="login__err" id="loginErr" role="alert" hidden></p>
+      <button type="submit" class="login__go">Login</button></form>`;
+    document.body.appendChild(el); document.body.classList.add('is-login');
+    const f = $('form', el), err = $('#loginErr', el);
+    f.onsubmit = e => {
+      e.preventDefault(); const id = $('#loginId', el).value.trim(), pw = $('#loginPw', el).value;
+      if (!id) { err.textContent = '아이디를 입력하십시오.'; err.hidden = false; return $('#loginId', el).focus(); }
+      const r = ADM.login(id, pw); if (!r.ok) { err.textContent = r.why; err.hidden = false; return; }
+      lsSet(SAVE_KEY, $('#loginSave', el).checked ? id : null);
+      el.remove(); document.body.classList.remove('is-login'); ADM.render();
+    };
+    setTimeout(() => { const x = $(saved ? '#loginPw' : '#loginId', el); if (x) x.focus(); }, 0);
+  };
+  /* 정보수정 팝업(아름 MyAdm_W 700×300): 아이디(읽기) · 등급 / 이름 · 비밀번호 / [저 장] [닫 기] */
+  ADM.myInfo = function () {
+    const a = ADM.admin();
+    const body = ADM.modal('회원정보 수정', `<table class="form myadm"><tr><th>아이디</th><td data-noi18n>${esc(a ? a.loginId : '')}</td><th>등급</th><td>${esc(a ? (a.role === '대표' ? '마스터관리자' : a.role) : '관리자')}</td></tr>
+      <tr><th><label for="myNm">이름</label></th><td><input id="myNm" type="text" value="${esc(ADM.ME)}" placeholder="한글이름(필수)"></td><th><label for="myPw">비밀번호</label></th><td><input id="myPw" type="password" autocomplete="new-password"></td></tr></table>
+      <div class="modal__foot"><button class="btn fill lg" data-save>저 장</button><button class="btn gray lg" data-close>닫 기</button></div>`, { width: 700 });
+    $('[data-save]', body).onclick = () => {
+      const nm = $('#myNm', body).value.trim(), pw = $('#myPw', body).value;
+      if (!nm) { ADM.toast('이름을 입력하십시오.', true); return $('#myNm', body).focus(); }
+      if (a) {   // 관리자 자료(환경설정 > 관리자권한관리)에 함께 반영. 비밀번호 칸을 비우면 예전 값 그대로
+        const row = { id: a.id, loginId: a.loginId, name: nm, role: a.role, centerIds: a.centerIds || [], use: a.use !== false }; if (pw) row.pwh = pwHash(pw);
+        const r = PW.rowSave ? PW.rowSave('admins', row) : { ok: true }; if (!ADM.say(r)) return;
+        lsSet(ID_KEY, a.id);
+      }
+      ADM.ME = nm; lsSet('pw_admin_name', nm); ADM.closeModal(body); ADM.topbar(); ADM.toast('저장했습니다');
+    };
   };
 
   ADM.start = function () {
@@ -280,16 +1063,18 @@
         s.el.querySelectorAll('.modal__body button:not([data-close]), .modal__body input[type=submit]').forEach(x => (x.disabled = true));
         s.el.querySelectorAll('.modal__body form').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
       });
-      const a = document.activeElement, typing = a && $('#view').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type || '') && a.value !== (a.defaultValue || '');
-      if (typing || stack.length) { $('#fresh').hidden = false; return; }
+      ADM.topbar();   // 위 띠 건수는 팝업이 열려 있어도 바로 맞춘다
+      if (ADM._typing() || stack.length) { $('#fresh').hidden = false; return; }
       ADM.refresh();
     });
     $('#freshGo').onclick = () => { $('#fresh').hidden = true; ADM.refresh(); };
     $('#navToggle').onclick = () => document.body.classList.toggle('nav-hide');
     const lang = $('#lang'); if (lang) { lang.onchange = () => ADM.setLang(lang.value); lang.value = ADM.lang; }
-    $('#logout').onclick = e => { e.preventDefault(); ADM.toast('목업에서는 로그아웃이 없습니다'); };
-    $('#myinfo').onclick = e => { e.preventDefault(); const n = prompt('관리자 이름(기록에 남는 이름)', ADM.ME); if (n) { ADM.ME = n.trim(); localStorage.setItem('pw_admin_name', ADM.ME); ADM.topbar(); } };
+    $$('[data-lang]').forEach(b => (b.onclick = () => ADM.setLang(b.dataset.lang)));
+    $('#logout').onclick = e => { e.preventDefault(); ADM.logout(); };
+    $('#myinfo').onclick = e => { e.preventDefault(); ADM.myInfo(); };
+    if (lsGet(OUT_KEY) === '1') ADM.loginScreen();
     ADM.render();
-    if (ADM.lang === 'zh') ADM.setLang('zh');
+    ADM.setLang(ADM.lang);
   };
 })();

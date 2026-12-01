@@ -14,8 +14,9 @@
   const r2 = n => Math.round((+n || 0) * 100) / 100;
   const f2 = n => r2(n).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const yuan = n => '¥' + f2(n);
-  /* 위안 옆 괄호: 달러 환율이 있으면 아름처럼 달러, 없으면 원 */
-  const sub$ = cny => (+FX().USD > 0 ? '( $ ' + f2(cny * fx() / FX().USD) + ' )' : '( ' + won(cny * fx()) + ' )');
+  /* 위안 옆 괄호: 아름처럼 달러 `( $ 1.46 )`. 주문 목록(order-all.js usdOf)과 같은 식(달러 환율이 설정에 없으면 1380)이라 목록·팝업 금액이 같음 */
+  const usdRate = () => +FX().USD || 1380;
+  const sub$ = cny => '( $ ' + f2(cny * fx() / usdRate()) + ' )';
   const qtySum = o => o.items.reduce((s, i) => s + (+i.qty || 0), 0);
   const amtSum = o => o.items.reduce((s, i) => s + (+i.qty || 0) * (+i.price || 0), 0);
   const mname = k => String((PW.METHODS[k] || {}).name || '').replace(/\s/g, '');
@@ -24,7 +25,11 @@
   const cname = id => short((PW.center(id) || {}).name);
   const country = c => (PW.COUNTRY && PW.COUNTRY[(c || {}).country]) || ((c || {}).country === 'KR' ? '대한민국' : '중국');
   const arrive = () => PW.db.settings.arrive || { name: '인천 센터' };
-  const centerLine = o => `<b>${esc(country(PW.center(o.centerId)))} - ${esc(cname(o.centerId))}</b> &nbsp;→&nbsp; <b>대한민국 - ${esc(short(arrive().name))}</b>`;
+  /* 센터 글자 앞 국기(아름 팝업 자리). 그림 파일 없이 우리 코드로 그림 */
+  const FLAG = { CN: '<svg class="op-flag" viewBox="0 0 30 20" aria-label="중국"><rect width="30" height="20" fill="#DE2910"/><path fill="#FFDE00" d="M7.5 3.2l1.06 3.26h3.43L9.21 8.48l1.06 3.26L7.5 9.72l-2.77 2.02 1.06-3.26L3.01 6.46h3.43z"/><circle cx="14" cy="3" r=".9" fill="#FFDE00"/><circle cx="16.2" cy="5.4" r=".9" fill="#FFDE00"/><circle cx="16.2" cy="8.6" r=".9" fill="#FFDE00"/><circle cx="14" cy="11" r=".9" fill="#FFDE00"/></svg>',
+    KR: '<svg class="op-flag" viewBox="0 0 30 20" aria-label="대한민국"><rect width="30" height="20" fill="#fff" stroke="#C9CED8" stroke-width=".6"/><path d="M10 10a5 5 0 0 1 10 0z" fill="#CD2E3A"/><path d="M10 10a5 5 0 0 0 10 0z" fill="#0047A0"/><circle cx="12.5" cy="10" r="2.5" fill="#CD2E3A"/><circle cx="17.5" cy="10" r="2.5" fill="#0047A0"/><g stroke="#000" stroke-width=".8"><path d="M4 5.2l3-2.6M4.9 6.2l3-2.6M22 3.6l3 2.6M22.9 2.6l3 2.6M4 14.8l3 2.6M4.9 13.8l3 2.6M22 16.4l3-2.6M22.9 17.4l3-2.6"/></g></svg>' };
+  const flag = c => FLAG[(c || {}).country === 'KR' ? 'KR' : 'CN'];
+  const centerLine = o => `${flag(PW.center(o.centerId))} <b>${esc(country(PW.center(o.centerId)))} - ${esc(cname(o.centerId))}</b> &nbsp;→&nbsp; ${FLAG.KR} <b>대한민국 - ${esc(short(arrive().name))}</b>`;
   const TYPE = o => (PW.orderKind ? PW.orderKind(o) : { delivery: '배송대행', buy: '구매대행' }[o.type] || '배송대행');
   const pno = (it, i) => (it && it.proNo) || i + 1;   // 상품번호
   const itemState = it => PW.ITEM_STATE[it.state] || it.state || '';
@@ -79,6 +84,64 @@
       if (hit) return '다른 주문(' + x.id + ')의 ' + hit + '번호와 같습니다 (' + no + ')';
     }
     return '';
+  }
+  /* ---- 날짜 칸(아름 팝업의 달력): 읽기 전용 글 칸 + 빨간 × 지우기, 누르면 아래로 달력(◀ 월 선택 · 연 선택 ▶ · Su~Sa · 오늘 노란 칸). 값 꼴은 2026-12-03 ---- */
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p2 = n => (n < 10 ? '0' + n : '' + n), ymd = (y, m, d) => y + '-' + p2(m + 1) + '-' + p2(d);
+  const dateHtml = (attr, val, ph, cls) => `<span class="op-date"><input type="text" ${attr} data-cal readonly class="${cls || ''}" placeholder="${esc(ph)}" value="${esc(val || '')}" aria-label="${esc(ph)}" autocomplete="off"><button type="button" class="op-x" data-calx title="${esc(ph)} 지우기" aria-label="${esc(ph)} 지우기">×</button></span>`;
+  function bindDates(root) {
+    $$('.op-date', root).forEach(box => {
+      const inp = $('[data-cal]', box); if (!inp || box.dataset.on) return; box.dataset.on = '1';
+      let view = null;
+      const close = () => { const c = $('.op-cal', box); if (c) c.remove(); document.removeEventListener('mousedown', out, true); };
+      const out = ev => { if (!box.contains(ev.target)) close(); };
+      const set = v => { inp.value = v; inp.dispatchEvent(new Event('change', { bubbles: true })); };
+      function draw() {
+        const y = view.getFullYear(), m = view.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), today = PW.today(), ys = [];
+        for (let k = y - 10; k <= y + 10; k++) ys.push(k);
+        let cells = ''; for (let i = 0; i < first; i++) cells += '<td></td>';
+        for (let d = 1; d <= days; d++) { const v = ymd(y, m, d); cells += `<td><button type="button" data-day="${v}" class="${v === today ? 'is-today' : ''}${v === inp.value ? ' is-on' : ''}">${d}</button></td>`; if ((first + d) % 7 === 0 && d < days) cells += '</tr><tr>'; }
+        let c = $('.op-cal', box); if (!c) { c = document.createElement('div'); c.className = 'op-cal'; box.appendChild(c); }
+        c.innerHTML = `<div class="op-cal__h"><button type="button" data-mv="-1" aria-label="이전 달">◀</button><select data-cm aria-label="월 선택">${MON.map((n, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${n}</option>`).join('')}</select><select data-cy aria-label="연 선택">${ys.map(k => `<option ${k === y ? 'selected' : ''}>${k}</option>`).join('')}</select><button type="button" data-mv="1" aria-label="다음 달">▶</button></div>
+          <table><tr>${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(w => `<th>${w}</th>`).join('')}</tr><tr>${cells}</tr></table>`;
+        $$('[data-mv]', c).forEach(b => (b.onclick = () => { view = new Date(y, m + +b.dataset.mv, 1); draw(); }));
+        $('[data-cm]', c).onchange = ev => { view = new Date(y, +ev.target.value, 1); draw(); };
+        $('[data-cy]', c).onchange = ev => { view = new Date(+ev.target.value, m, 1); draw(); };
+        $$('[data-day]', c).forEach(b => (b.onclick = () => { set(b.dataset.day); close(); }));
+      }
+      const open = () => { if ($('.op-cal', box)) return; const v = realDate(inp.value) ? inp.value : PW.today(); view = new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, 1); draw(); document.addEventListener('mousedown', out, true); };
+      inp.addEventListener('click', open);
+      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === 'ArrowDown') { ev.preventDefault(); open(); } else if (ev.key === 'Escape') close(); });
+      $('[data-calx]', box).onclick = () => { set(''); close(); };
+    });
+  }
+  /* ---- 글 편집기(아름 주문문의의 편집기 자리): 바깥 프로그램 없이 굵게·밑줄·기울임·취소선·글자색·배경색·정렬·링크 + [사진]. 저장할 글은 PW.safeHtml 로 걸러 씀 ---- */
+  const cleanHtml = h => { const s = PW.safeHtml ? PW.safeHtml(h) : esc(String(h || '').replace(/<[^>]*>/g, '')); return s.replace(/<\/?(?:form|input|button|select|textarea|meta|link|base|svg|math)\b[^>]*>/gi, ''); };
+  const editorHtml = () => `<div class="op-ed" data-ed>
+      <div class="op-ed__bar op-noprint" role="toolbar" aria-label="글 편집 도구">
+        <select data-edsize title="글자 크기" aria-label="글자 크기"><option value="2">9pt</option><option value="3">10pt</option><option value="4">12pt</option><option value="5">14pt</option><option value="6">18pt</option></select>
+        <button type="button" data-edcmd="bold" title="굵게"><b>가</b></button><button type="button" data-edcmd="underline" title="밑줄"><u>가</u></button><button type="button" data-edcmd="italic" title="기울임"><i>가</i></button><button type="button" data-edcmd="strikeThrough" title="취소선"><s>가</s></button>
+        <label class="op-ed__color" title="글자색">가<input type="color" data-edcolor="foreColor" value="#e60012" aria-label="글자색"></label><label class="op-ed__color op-ed__bg" title="배경색">가<input type="color" data-edcolor="hiliteColor" value="#fff200" aria-label="배경색"></label>
+        <button type="button" data-edcmd="justifyLeft" title="왼쪽 정렬">좌</button><button type="button" data-edcmd="justifyCenter" title="가운데 정렬">중</button><button type="button" data-edcmd="justifyRight" title="오른쪽 정렬">우</button>
+        <button type="button" data-edlink title="링크 넣기">링크</button><button type="button" data-edcmd="removeFormat" title="꾸밈 지우기">지움</button>
+        <label class="op-ed__photo" title="사진 넣기">사진<input type="file" accept="image/*" data-edphoto hidden></label>
+      </div>
+      <div class="op-ed__area" data-edarea contenteditable="true" role="textbox" aria-multiline="true" aria-label="문의 답변 내용" data-ph="문의 답변을 입력해 주십시오"></div>
+    </div>`;
+  /* 편집기 묶기 → { el, text(): 꾸밈 뺀 글, html(): 걸러 낸 글, rich(): 꾸밈·사진이 있는지, clear(), set(html) } */
+  function bindEditor(root, onInput) {
+    const box = $('[data-ed]', root), area = $('[data-edarea]', box);
+    const cmd = (c, v) => { area.focus(); try { document.execCommand(c, false, v); } catch (err) { console.error(err); } if (onInput) onInput(); };
+    $$('[data-edcmd]', box).forEach(b => { b.onmousedown = ev => ev.preventDefault(); b.onclick = () => cmd(b.dataset.edcmd); });
+    $$('[data-edcolor]', box).forEach(c => (c.oninput = () => cmd(c.dataset.edcolor, c.value)));
+    $('[data-edsize]', box).onchange = ev => cmd('fontSize', ev.target.value);
+    $('[data-edlink]', box).onmousedown = ev => ev.preventDefault();
+    $('[data-edlink]', box).onclick = () => { const u = (prompt('링크 주소를 입력하십시오', 'https://') || '').trim(); if (!u || u === 'https://') return; if (!/^(https?:\/\/|mailto:|tel:)/i.test(u)) return ADM.toast('링크 주소는 http:// 또는 https:// 로 시작해야 합니다', true); const sel = window.getSelection(); if (sel && !sel.isCollapsed && area.contains(sel.anchorNode)) cmd('createLink', u); else cmd('insertHTML', `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`); };
+    $('[data-edphoto]', box).onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f || !/^image\//.test(f.type)) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cmd('insertHTML', `<img src="${c.toDataURL('image/jpeg', 0.8)}" alt="첨부 사진">`); }; im.onerror = () => ADM.toast('사진을 읽지 못했습니다', true); im.src = rd.result; }; rd.readAsDataURL(f); };
+    area.addEventListener('paste', ev => { const t = ev.clipboardData; if (!t) return; ev.preventDefault(); cmd('insertText', t.getData('text/plain')); });   // 붙여 넣는 글은 꾸밈 없이
+    area.addEventListener('input', () => { if (onInput) onInput(); });
+    const text = () => String(area.innerText || '').replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    return { el: area, text: text, html: () => cleanHtml(area.innerHTML), rich: () => /<(b|i|u|s|strong|em|strike|font|a|img)\b|style=/i.test(area.innerHTML), hasImg: () => /<img\b/i.test(area.innerHTML), clear: () => { area.innerHTML = ''; }, set: h => { area.innerHTML = cleanHtml(h || ''); } };
   }
   const realDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v + 'T00:00:00'); return !isNaN(d) && d.getFullYear() === +v.slice(0, 4) && d.getMonth() + 1 === +v.slice(5, 7) && d.getDate() === +v.slice(8, 10); };
 
@@ -144,7 +207,7 @@
   function bindCommon(body, o) {
     $$('[data-photo]', body).forEach(b => (b.onclick = () => P.photo(b.dataset.photo)));
     const ms = $('[data-memo-save]', body);
-    if (ms) ms.onclick = () => { const v = $('[data-memo]', body).value.trim(); if (PW.setAdminMemo) PW.setAdminMemo(o.id, v, ADM.ME); else { o.adminMemo = v; PW._.log(o, ADM.ME, '관리자메모 : ' + (v || '(지움)')); PW.save(); } ADM.toast('관리자 메모를 저장했습니다'); };
+    if (ms) ms.onclick = () => { const v = $('[data-memo]', body).value.trim(); if (!v) return ADM.toast('메모를 입력하십시오.', true); if (PW.setAdminMemo) PW.setAdminMemo(o.id, v, ADM.ME); else { o.adminMemo = v; PW._.log(o, ADM.ME, '관리자메모 : ' + (v || '(지움)')); PW.save(); } ADM.toast('관리자 메모를 저장했습니다'); };
   }
   const memoRow = (o, span) => `<tr><th>관리자 메모</th><td colspan="${span}" class="l"><div class="op-row"><input type="text" data-memo value="${esc(o.adminMemo || '')}" style="flex:1"><button class="btn fill" data-memo-save>저장</button></div></td></tr>`;
   const photoBtn = it => { if (!it.tracking) return ''; const n = PW.db.packages.filter(p => PW.norm(p.tracking) === PW.norm(it.tracking)).reduce((s, p) => s + (p.photos || []).length, 0) + (it.photos || []).length; return `<button class="btn" data-photo="${esc(it.tracking)}">실사보기${n ? ' ' + n : ''}</button>`; };
@@ -192,11 +255,12 @@
     const cells = shown.map(a => { const p = pick[a.code], mb = a.code === 'MULTIBOX'; return feeCell(a.code, a.name + (a.perQty && !mb && p && p.qty > 1 ? ' × ' + p.qty : ''), 'W', p ? p.amount : a.price, a.price, !!p); });
     cells.splice(shown.filter(a => svcRank(a) < 99).length, 0, feeCell('_COD', '착불비', 'Y', cod0, 0, cod0 > 0));
     const rt = PW.rateTable ? PW.rateTable(o.centerId, o.methodId, m.grade) : null, unit = (PW.METHODS[o.methodId] || {}).unit || 'kg';
-    const tiers = rt && rt.rows && rt.rows.length ? rt.rows.map(r => [r.w, r.amount]) : (() => { const r = PW.rate(o.centerId, o.methodId) || { base: 0, per: 0, min: 0.5, step: 0.5 }, out = []; for (let x = r.min, n = 0; n < 600 && x <= (r.max || (o.methodId === 'LCL' ? 3 : 300)) + 1e-9; x += r.step, n++) { const w = r2(x); out.push([w, Math.round(r.base + r.per * w)]); } return out; })();
+    const tiers = rt && rt.rows && rt.rows.length ? rt.rows.map(r => [r.w, r.amount]) : (() => { const r = PW.rate(o.centerId, o.methodId) || { base: 0, per: 0, min: 0.5, step: 0.5 }, out = []; for (let x = r.min, n = 0; n < 600 && x <= (r.max || (o.methodId === 'LCL' ? 3 : 300)) + 1e-9; x += r.step, n++) { const w = r2(x); out.push([w, PW.rateAmount ? PW.rateAmount(r, w) : Math.round(r.base + r.per * w)]); } return out; })();   // 구간 요율(r.tiers)은 공용 PW.rateAmount 가 셈
     const tierAmt = w => { const t = tiers.filter(x => +x[0] === +w)[0]; return t ? t[1] : null; };
     const boxMax = Math.max(20, boxes.length);
     body.innerHTML = `
       ${okState ? '' : `<p class="op-warn">${esc(PW.STATUS(o.status))} 주문입니다. 배송비용은 입고처리중·입고완료 주문에만 넣을 수 있습니다.</p>`}
+      ${PW.boxOverText && PW.boxOverText(o) ? `<p class="op-warn" data-boxover>${esc(PW.boxOverText(o))}</p>` : ''}
       ${paid ? `<p class="op-warn">${esc(MSG_PAID)}<br>${esc(paid)} — 아래 [비용 리셋]에서 결제를 취소한 뒤 다시 측정합니다.</p>` : old ? `<p class="op-warn">${esc(MSG_OLD)} (지금 책정 금액 ${won(old.amount)} · 미입금)</p>` : ''}
       ${sec('주문정보')}
       <table class="form op-info">
@@ -268,7 +332,7 @@
       $('[data-o="total"]', body).value = c.total + shipAdj;
       const ov = $('[data-over]', body); if (ov) ov.textContent = c.over && !shipAdj ? '요율표 범위(' + c.max + ' ' + c.unit + ')를 넘는 무게입니다. 금액을 확인해 주십시오.' : '';
       const bl = $('[data-boxlimit]', body);   // 박스 기준(국내 배송 방식별): 직접 보내기 택배 2500mm·30kg 미만 / 밀크런 택배 1600mm·20kg 미만
-      if (bl && PW.checkBoxLimit) { const lim = PW.checkBoxLimit({ dest: Object.assign({}, o.dest, { domestic: $('[data-dom]', body).value }) }, q.boxes); bl.textContent = lim.ok ? '' : '박스 기준 초과 (' + lim.name + ' : 세 변 합 ' + num(lim.limit.sum) + 'mm 미만 · ' + lim.limit.weight + 'kg 미만) — ' + lim.over.map(x => '#' + x.no + ' ' + x.why).join(' / '); bl.dataset.over = lim.ok ? '' : '1'; }
+      if (bl && PW.checkBoxLimit) { const lim = PW.checkBoxLimit({ dest: Object.assign({}, o.dest, { domestic: $('[data-dom]', body).value }) }, q.boxes); bl.textContent = lim.ok ? (lim.undecided && lim.why ? lim.why : '') : '박스 기준 초과 (' + lim.name + ' : 세 변 합 ' + num(lim.limit.sum) + 'mm 미만 · ' + lim.limit.weight + 'kg 미만) — ' + lim.over.map(x => '#' + x.no + ' ' + x.why).join(' / ') + (lim.undecided && lim.why ? ' · ' + lim.why : ''); bl.dataset.over = lim.ok ? '' : '1'; }
       return { q: q, c: c, total: c.total + shipAdj, shipAdj: shipAdj, applyW: applyW };
     }
     $$('[data-f]', body).forEach(c => (c.onchange = () => {
@@ -320,7 +384,8 @@
         tidyShip(cur, ch, r.shipAdj ? r.applyW : null);
         if (send) { const now = PW.order(id), code = now.status === 'PAID' ? 'PAID' : 'PAY_WAIT'; if (PW.sendNotice) PW.sendNotice(now.memberId, code, { amount: ch.amount }, { orderId: now.id, tpl: code, by: ADM.ME }); }
       }
-      ADM.closeModal(body); ADM.toast('배송비용 ' + won(ch.amount) + ' 저장 · ' + PW.STATUS(PW.order(id).status) + (ch.amount !== r.total ? ' (화면 합계 ' + won(r.total) + ' 와 다릅니다 — 확인해 주십시오)' : ''), ch.amount !== r.total);
+      const overTxt = PW.boxOverText ? PW.boxOverText(PW.order(id)) : '';   // 기준을 넘긴 채 저장하면 공용이 주문에 남김(o.boxOver + 주문로그)
+      ADM.closeModal(body); ADM.toast('배송비용 ' + won(ch.amount) + ' 저장 · ' + PW.STATUS(PW.order(id).status) + (ch.amount !== r.total ? ' (화면 합계 ' + won(r.total) + ' 와 다릅니다 — 확인해 주십시오)' : '') + (overTxt ? ' · ' + overTxt : ''), ch.amount !== r.total);
     };
     drawBoxes();
     return body;
@@ -395,6 +460,7 @@
     const o = need(id); if (!o) return;
     const F = FEES[type], body = pop(F.title, 1100), m = mem(o), r = o.receiver || {}, old = o.charges.filter(c => c.type === type && c.state === 'WAIT')[0], ok = F.ok(o);
     const oldLine = code => (old && (old.lines || []).filter(l => l.code === code)[0]) || null;
+    const paidSum = x => x.charges.filter(c => c.type === type && c.state === 'PAID').reduce((s, c) => s + (+c.amount || 0), 0);
     const grade = (PW.db.settings.grades || []).filter(g => g.no === m.grade)[0] || { buyFee: 8 };
     const cells = F.rows.map(x => { const l = oldLine(x.code); return feeCell(x.code, x.name, x.cur, l ? (x.cur === 'Y' ? l.cny : l.amount) : x.def, x.def, !!l); });
     const lp = oldLine('BUY_PRO'), lf = oldLine('BUY_FEE'), rate0 = old && old.fx ? old.fx : fx();
@@ -421,6 +487,7 @@
     body.innerHTML = `
       ${ok ? '' : `<p class="op-warn">${esc(PW.STATUS(o.status))} 주문입니다. ${esc(F.why || '이 주문에는 비용을 넣을 수 없습니다')}.</p>`}
       ${old ? `<p class="note">이미 등록한 ${esc(ctName(type))} ${won(old.amount)}(미입금)을 불러왔습니다. 저장하면 이 비용을 바꿉니다.</p>` : ''}
+      ${type !== 'BUY' && paidSum(o) > 0 ? `<p class="op-warn" data-paidwarn>이미 결제된 ${esc(ctName(type))} ${won(paidSum(o))} 이(가) 있습니다. 저장하면 그와 별도로 한 번 더 청구됩니다.</p>` : ''}
       ${sec('주문정보')}<table class="form op-info">${info}</table>
       ${type === 'RETURN' ? '' : sec('상품정보') + items}
       ${form}
@@ -452,13 +519,17 @@
       const q = calc(true);
       if (!ok) return ADM.toast(F.why || '이 주문에는 비용을 넣을 수 없습니다', true);
       if (!(q.rate > 0)) return ADM.toast('적용환율을 입력해 주십시오', true);
+      // 아름 js_OrderCharge_W: 추가·통관·반품비용은 항목을 한 개 이상 골라야 함(금액 조정 줄만으로는 저장 안 됨). 검사는 공용 PW.checkChargeLines
+      const lc = PW.checkChargeLines ? PW.checkChargeLines(type, q.lines) : { ok: true }; if (!lc.ok) return ADM.toast(lc.why || '부가서비스를 한개 이상 선택하십시오.', true);
       if (!(q.total > 0)) return ADM.toast('총금액을 입력해 주십시오', true);
+      const pd = type !== 'BUY' ? paidSum(o) : 0;
+      if (pd > 0 && !confirm('이미 결제된 ' + ctName(type) + ' ' + won(pd) + ' 이(가) 있습니다.\n' + won(q.total) + ' 을(를) 한 번 더 청구하시겠습니까?')) return;
       if (!confirm(F.title.replace(' 견적', '') + '을 저장하시겠습니까?')) return;
       const ch = withSms(smsOn(body), () => {
         const cur = PW.order(id).charges.filter(c => c.type === type && c.state === 'WAIT')[0];
         if (cur) PW.cancelCharge(id, cur.id, ADM.ME, '다시 계산');
         if (type === 'RETURN') { o.retWeight = +$('[data-rw]', body).value || 0; const t = $('[data-rt]', body).value.trim(); o.retTracking = t; if (t && PW.setReturnTracking && o.type === 'return' && t !== (o.returnInfo || {}).tracking) PW.setReturnTracking(o.id, '', t, ADM.ME); }
-        return PW.addCharge(id, { type: type, amount: q.total, lines: q.lines, actor: ADM.ME });
+        return PW.addCharge(id, { type: type, amount: q.total, lines: q.lines, actor: ADM.ME, strict: true });
       });
       if (!ch || ch.ok === false) return ADM.toast((ch && ch.why) || '저장하지 못했습니다', true);
       if (ch.fx !== q.rate) { ch.fx = q.rate; PW.save(); }
@@ -514,6 +585,7 @@
       body.innerHTML = `
         ${o.charges.length ? `<table class="list op-charge">${o.charges.map(block).join('')}</table>` : '<p class="empty">등록된 비용이 없습니다</p>'}
         ${FOOT()}
+        ${PW.boxOverText && PW.boxOverText(o) ? `<p class="op-warn" data-boxover>${esc(PW.boxOverText(o))}</p>` : ''}
         ${sec('결제 처리')}
         <table class="list" data-tbl="pay"><tr><th>비용</th><th>금액</th><th>결제여부</th><th>결제수단 · 결제일자</th><th>처리</th></tr>
           ${o.charges.map(c => { const v = chargeView(o, c); return `<tr><td class="l">${esc(ctName(c.type))}</td><td class="r">${won(v.amount)}${v.discount > 0 ? `<br><span class="muted">쿠폰 할인 ${won(v.discount)}</span>` : ''}</td><td>${v.state === 'PAID' ? '<b class="blue">결제완료</b>' : `<b class="red">${payState(v)}</b>`}</td><td class="l">${payParts(v)}${v.state === 'PAID' && v.paidAt ? ' · ' + esc(v.paidAt) : ''}</td>
@@ -525,9 +597,9 @@
         ${led.length ? `<table class="list"><tr><th>No</th><th>일자</th><th>구분</th><th>내용</th><th>금액</th><th>잔액</th></tr>${led.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.at)}</td><td>${esc(LK[l.kind] || l.kind)}</td><td class="l">${esc(String(l.memo || '').replace(/국제 배송비(?!용)/g, '국제 배송비용'))}</td><td class="r ${l.amount < 0 ? 'red' : 'blue'}">${l.amount < 0 ? '-' : '+'}${won(Math.abs(l.amount))}</td><td class="r">${won(l.balance)}</td></tr>`).join('')}</table>` : '<p class="empty">이 주문의 예치금 장부 줄이 없습니다</p>'}`;
       if (keep) { $('[data-sms]', body).value = keep[0]; $('[data-depositor]', body).value = keep[1]; }
       const run = (msg, fn, done) => { if (!confirm(msg)) return; const k = [$('[data-sms]', body).value, $('[data-depositor]', body).value]; const r = withSms(smsOn(body), fn); if (ADM.say(r)) ADM.toast(done(r)); draw(k); };
-      $$('[data-bank]', body).forEach(b => (b.onclick = () => { const dep = $('[data-depositor]', body).value.trim(); run('무통장 처리 하시겠습니까?', () => PW.pay(id, { method: 'bank', actor: ADM.ME, chargeId: b.dataset.bank, depositor: dep }), r => '무통장 ' + won(r.amount) + ' 결제 처리 · ' + PW.STATUS(PW.order(id).status)); }));
+      $$('[data-bank]', body).forEach(b => (b.onclick = () => { const dep = $('[data-depositor]', body).value.trim(); if (!dep) { ADM.toast('입금자명을 입력하십시오', true); $('[data-depositor]', body).focus(); return; } run('무통장 처리 하시겠습니까?', () => PW.pay(id, { method: 'bank', actor: ADM.ME, chargeId: b.dataset.bank, depositor: dep }), r => '무통장 ' + won(r.amount) + ' 결제 처리 · ' + PW.STATUS(PW.order(id).status)); }));
       $$('[data-dep]', body).forEach(b => (b.onclick = () => run('회원 예치금으로 결제하시겠습니까?', () => PW.pay(id, { method: 'deposit', actor: ADM.ME, chargeId: b.dataset.dep }), r => '예치금 ' + won(r.amount) + ' 결제 · ' + PW.STATUS(PW.order(id).status))));
-      $$('[data-cancel]', body).forEach(b => (b.onclick = () => run('결제를 취소하시겠습니까?\n받은 돈은 회원 예치금으로 돌려줍니다.', () => PW.cancelPay(id, b.dataset.cancel, ADM.ME), () => '결제를 취소했습니다 · ' + PW.STATUS(PW.order(id).status))));
+      $$('[data-cancel]', body).forEach(b => (b.onclick = () => run('결제를 취소하시겠습니까?\n받은 돈은 회원 예치금으로 돌려줍니다.', () => PW.cancelPay(id, b.dataset.cancel, ADM.ME), r => (r && r.removed ? '결제를 취소하고 청구도 함께 없앴습니다(신청취소 주문) · ' : '결제를 취소했습니다 · ') + PW.STATUS(PW.order(id).status) + (r && r.taxWarn ? ' · ' + r.taxWarn : ''))));
     }
     draw();
     return body;
@@ -536,17 +608,26 @@
   const PARCEL = ['CJ대한통운', '한진택배'], CARGO = [['경동화물', '경동택배'], ['대신화물', '대신택배']];
   const cargoLab = v => (CARGO.filter(c => c[0] === v)[0] || [v, v || ''])[1];
   const SEQ = { TEMP: 1, REQ: 2, IN_PROG: 3, IN_DONE: 4, PACK: 4, PAY_WAIT: 5, PAID: 6, OUT_READY: 7, OUT_DONE: 8, ERR_IN: 9, ERR_IGN: 10, HOLD: 11, CANCEL: 13, BUY_QUOTE: 14, BUY_PAY_WAIT: 15, BUY_PAID: 16, BUY_DONE: 17, RET_REQ: 18, RET_PAY_WAIT: 19, RET_PAID: 20, RET_DONE: 21, EXTRA_WAIT: 28, EXTRA_PAID: 29, BUY_FINAL: 34 };
-  function setRelease(o, date) { o.releaseDate = date || ''; if (date && o.shippedAt) o.shippedAt = date + o.shippedAt.slice(10); }
+  const krOk = (o, what) => (PW.canKr ? PW.canKr(o, what) : { ok: true });
+  /* 출고일자 저장(공용 PW.setReleaseDate: 결제완료 뒤 주문에만, 기록 한 줄) → {ok, why, same} */
+  function setRelease(o, date) {
+    if (PW.setReleaseDate) return PW.setReleaseDate(o.id, date || '', ADM.ME);
+    const b = o.releaseDate || ''; if (b === (date || '')) return { ok: true, same: true };
+    o.releaseDate = date || ''; if (date && o.shippedAt) o.shippedAt = date + o.shippedAt.slice(10); PW._.log(o, ADM.ME, '출고일자 ' + (b || '없음') + ' → ' + (date || '없음')); PW.save(); return { ok: true };
+  }
   P.ivcNo = function (id) {
     const o = need(id); if (!o) return;
+    const can = krOk(o, 'no'); if (!can.ok) return ADM.toast(can.why || '운송장번호를 넣을 수 없는 주문입니다', true);   // 신청취소·재고·반품 주문(공용 기준)
+    const dOk = krOk(o, 'date');
     const body = pop('운송장번호 등록 - ' + (SEQ[o.status] || ''), 760);
     body.innerHTML = `<table class="form op-c">
         <tr><th>운송장번호</th><td class="l"><input type="text" data-no class="op-must" placeholder="운송장번호" value="${esc(o.krTracking || '')}" style="width:160px"></td></tr>
         <tr><th>국내택배사</th><td class="l"><select data-car>${ADM.opts(PARCEL.indexOf(o.krCarrier) < 0 && o.krCarrier ? PARCEL.concat([o.krCarrier]) : PARCEL, o.krCarrier || PARCEL[0])}</select></td></tr>
-        <tr><th>출고일자</th><td class="l"><input type="date" data-date class="op-must" value="${esc(o.releaseDate || (o.shippedAt || '').slice(0, 10))}"> <button class="op-x" data-clear title="출고일자 지우기" aria-label="출고일자 지우기">×</button></td></tr>
+        <tr><th>출고일자</th><td class="l">${dateHtml('data-date', o.releaseDate || (o.shippedAt || '').slice(0, 10), '출고일자', 'op-must')}</td></tr>
       </table>${FOOT('저 장')}
+      ${dOk.ok ? '' : `<p class="note" data-datewhy>${esc(dOk.why)}</p>`}
       ${PW.nextKrTracking ? '<p class="note"><button class="btn" data-next>운송장 대역에서 다음 번호 받기</button></p>' : ''}`;
-    $('[data-clear]', body).onclick = () => ($('[data-date]', body).value = '');
+    bindDates(body);
     const nx = $('[data-next]', body);
     if (nx) nx.onclick = () => { try { const car = $('[data-car]', body).value, r = PW.nextKrTracking(o.centerId, o.methodId, car, o.id); if (r && r.ok) { $('[data-no]', body).value = r.no; if (r.carrier && PARCEL.indexOf(r.carrier) >= 0) $('[data-car]', body).value = r.carrier; } else ADM.toast((r && r.why) || '사용할 수 있는 운송장 대역이 없습니다', true); } catch (e) { console.error(e); ADM.toast('번호를 받지 못했습니다', true); } };
     $('[data-save]', body).onclick = () => {
@@ -558,11 +639,16 @@
       const b = [o.krTracking || '', o.krCarrier || '', o.releaseDate || (o.shippedAt || '').slice(0, 10)];
       const noChg = PW.norm(b[0]) !== PW.norm(no) || b[0] !== no || (b[1] || PARCEL[0]) !== car, dateChg = b[2] !== date;
       if (!noChg && !dateChg) { ADM.closeModal(body); return ADM.toast('바뀐 내용이 없습니다'); }
+      const ck = krOk(o, 'no'); if (!ck.ok) return ADM.toast(ck.why, true);
+      // 출고일자는 결제완료 뒤 주문에만(공용 PW.canKr 'date'). 그 전 주문은 번호만 저장하고 까닭을 알림. 번호가 그대로인데 날짜만 넣으려 했으면 저장할 것이 없음
+      const dk = dateChg && date ? krOk(o, 'date') : { ok: true };
+      if (!dk.ok && !noChg) return ADM.toast(dk.why, true);
       if (!confirm('운송장번호를 등록 하시겠습니까?')) return;
-      // 주문로그는 바뀐 것만 한 줄씩: 번호·택배사는 공용 함수가, 출고일자는 여기서
+      // 주문로그는 바뀐 것만 한 줄씩: 번호·택배사도 출고일자도 공용 함수가 남김
       if (noChg) { const r = PW.setKrTracking(o.id, car, no, ADM.ME); if (r === false || (r && r.ok === false)) return ADM.toast((r && r.why) || PW.setKrTracking.why || '운송장번호를 저장하지 못했습니다', true); }
-      if (dateChg) { setRelease(o, date); PW._.log(o, ADM.ME, '출고일자 변경 / 출고일자 : ' + (b[2] || '없음') + ' → ' + (date || '없음')); PW.save(); }
-      ADM.closeModal(body); ADM.toast('운송장번호를 등록했습니다');
+      let dateWhy = '';
+      if (dateChg) { if (!dk.ok) dateWhy = dk.why; else { const r = setRelease(o, date); if (!r || r.ok === false) dateWhy = (r && r.why) || '출고일자를 저장하지 못했습니다'; } }
+      ADM.closeModal(body); ADM.toast('운송장번호를 등록했습니다' + (dateWhy ? ' · 출고일자는 저장하지 않았습니다 — ' + dateWhy : ''), !!dateWhy);
     };
     return body;
   };
@@ -639,18 +725,22 @@
       </table>${FOOT('저 장')}`;
     $('[data-save]', body).onclick = () => {
       const o = live(id); if (!o) return;   // 저장 순간에 주문을 다시 찾음(팝업을 연 사이 다른 탭이 저장하면 열 때 잡은 객체는 옛것이 됨)
-      const v = +$('[data-n]', body).value;
+      const v = +$('[data-n]', body).value, lack = o.krTracking && PW.nextKrTracking ? v - 1 - (o.subTrackings || []).length : 0;
+      if (v === boxN(o) && !(lack > 0)) { ADM.closeModal(body); return ADM.toast('바뀐 내용이 없습니다'); }
       if (!confirm('박스 수를 변경하여 서브 운송장번호를 발급 받으시겠습니까?')) return;
       if (PW.setBoxCount) { if (!ADM.say(PW.setBoxCount(id, v, ADM.ME))) return; }
       else { o.boxCount = v; if ((o.subTrackings || []).length > v - 1) o.subTrackings = o.subTrackings.slice(0, v - 1); PW._.log(o, ADM.ME, '박스 수 ' + n + ' → ' + v); PW.save(); }
       // 늘어난 박스만큼 서브 운송장번호를 운송장 대역에서 발급(대표 운송장번호가 있을 때). 대역이 없으면 [서브운송장 수정]에서 직접 넣음
       const cur = PW.order(id), got = []; let miss = '';
       if (cur.krTracking && PW.nextKrTracking) {
-        cur.subTrackings = cur.subTrackings || [];
-        while (cur.subTrackings.length < v - 1) { let r = null; try { r = PW.nextKrTracking(cur.centerId, cur.methodId, cur.krCarrier || '', cur.id); } catch (e) { console.error(e); } if (!r || !r.ok || !r.no || krDup(cur.id, r.no, [cur.krTracking].concat(cur.subTrackings), 'sub')) { miss = (r && r.why) || '사용할 수 있는 운송장 대역이 없습니다'; break; } cur.subTrackings.push(r.no); got.push(r.no); }
-        if (got.length) { PW._.log(cur, ADM.ME, '서브운송장 발급 / ' + got.join(', ')); PW.save(); }
+        const subs = (cur.subTrackings || []).slice();
+        while (subs.length < v - 1) { let r = null; try { r = PW.nextKrTracking(cur.centerId, cur.methodId, cur.krCarrier || '', cur.id); } catch (e) { console.error(e); } if (!r || !r.ok || !r.no || krDup(cur.id, r.no, [cur.krTracking].concat(subs), 'sub')) { miss = (r && r.why) || '사용할 수 있는 운송장 대역이 없습니다'; break; } subs.push(r.no); got.push(r.no); }
+        if (got.length) {   // 저장은 공용(같은 번호 두 번·대표와 같은 번호·다른 주문 번호 검사 + 기록 한 줄)
+          if (PW.setKrSubTrackings) { const sr = PW.setKrSubTrackings(cur.id, subs, ADM.ME); if (!sr || sr.ok === false) { miss = (sr && sr.why) || '서브 운송장번호를 저장하지 못했습니다'; got.length = 0; } }
+          else { cur.subTrackings = subs; PW._.log(cur, ADM.ME, '서브운송장 발급 / ' + got.join(', ')); PW.save(); }
+        }
       }
-      const need2 = v - 1 - (cur.subTrackings || []).length;
+      const need2 = v - 1 - (PW.order(id).subTrackings || []).length;
       ADM.closeModal(body); ADM.toast('박스 수를 ' + v + ' Box 로 바꿨습니다' + (got.length ? ' · 서브 운송장번호 ' + got.length + '건 발급' : '') + (need2 > 0 ? ' · 서브 운송장번호 ' + need2 + '건은 [서브운송장 수정]에서 넣어 주십시오' + (miss ? ' (' + miss + ')' : '') : ''));
     };
     return body;
@@ -701,17 +791,16 @@
     const m = v.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/); if (!m) return null;
     const d = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2); return realDate(d) ? d : null;
   }
-  /* 운송장번호를 넣을 수 있는 주문: 결제가 끝난 뒤(결제완료·출고대기·출고완료·추가비용) */
-  const IVC_OK = ['PAID', 'OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'];
+  /* 운송장번호·출고일자를 넣을 수 있는 주문인지는 운송장등록 팝업과 같은 공용 기준(PW.canKr): 번호는 결제 전·출고보류 주문도 됨, 신청취소·재고·반품 주문은 거부 / 출고일자는 결제완료 뒤 주문에만 */
   P.ivcUpload = () => uploadPop({ title: '운송장 업로드', sampleBtn: '운송장 업로드 샘플 다운로드', head: ['주문번호', '운송장번호', '출고일자'], sample: ['PW2600002', '684021937722', PW.today()], file: '운송장_업로드_샘플.xlsx',
     apply(r) {
       const o = PW.order((r[0] || '').toUpperCase()), no = r[1] || '', date = dateCell(r[2]);
       if (!r[0]) return '주문번호 없음'; if (!o) return '없는 주문번호'; if (!no) return '운송장번호 없음'; if (date == null) return '출고일자 꼴이 다르거나 없는 날짜 (예: 2026-01-31)';
-      if (IVC_OK.indexOf(o.status) < 0) return (['CANCEL', 'RET_DONE', 'REFUND_DONE'].indexOf(o.status) >= 0 ? '' : '결제 전 주문 — ') + PW.STATUS(o.status) + ' 주문에는 운송장번호를 넣을 수 없음';
+      const ck = krOk(o, 'no'); if (!ck.ok) return ck.why || PW.STATUS(o.status) + ' 주문에는 운송장번호를 넣을 수 없음';
       const why = krDup(o.id, no, (o.subTrackings || []).concat(o.cargoTrackings || []), 'main'); if (why) return why;
       const b = o.krTracking || '', car = PARCEL.indexOf(o.krCarrier) >= 0 ? o.krCarrier : PARCEL[0];
       if (b !== no || o.krCarrier !== car) { const x = PW.setKrTracking(o.id, car, no, ADM.ME); if (x === false || (x && x.ok === false)) return (x && x.why) || PW.setKrTracking.why || '저장하지 못함'; }
-      if (date && (o.releaseDate || '') !== date) { PW._.log(o, ADM.ME, '출고일자 변경(업로드) / 출고일자 : ' + (o.releaseDate || '없음') + ' → ' + date); setRelease(o, date); }
+      if (date && (o.releaseDate || '') !== date) { const d = setRelease(o, date); if (!d || d.ok === false) return '운송장번호는 넣음 · 출고일자는 못 넣음 — ' + ((d && d.why) || '저장하지 못함'); }
       return '';
     } });
   P.cargoUpload = () => uploadPop({ title: '화물운송장 업로드', sampleBtn: '화물 운송장 업로드 샘플', head: ['접수일', '원송장번호', '화물운송장번호', '운임(부가세포함)'], sample: [PW.today(), '684021937710', '3209111430158', '24200'], file: '화물_운송장_업로드_샘플.xlsx', sms: true,
@@ -721,10 +810,16 @@
       if (fareTxt && !/^\d+(\.\d+)?$/.test(fareTxt)) return '운임이 숫자가 아님 (' + r[3] + ')';
       const fare = Math.round(+fareTxt || 0);
       const o = PW.db.orders.filter(x => x.krTracking && PW.norm(x.krTracking) === PW.norm(src))[0]; if (!o) return '원송장번호와 같은 주문이 없음';
-      o.cargoTrackings = o.cargoTrackings || []; if (o.cargoTrackings.some(x => PW.norm(x) === PW.norm(no))) return '이미 등록된 화물운송장번호';
+      if ((o.cargoTrackings || []).some(x => PW.norm(x) === PW.norm(no))) return '이미 등록된 화물운송장번호';
       const why = krDup(o.id, no, [o.krTracking].concat(o.subTrackings || []), 'cargo'); if (why) return why;
-      o.cargoTrackings.push(no); o.cargoCarrier = car; o.cargoFare = (o.cargoFare || 0) + fare; o.cargoDate = date;
-      PW._.log(o, ADM.ME, '화물운송장번호 등록(업로드) / ' + cargoLab(car) + ' : ' + no + (fare ? ' / 운임 ' + won(fare) : ''));
+      if (PW.setCargoTrackings) {   // 저장·겹침 검사·기록은 공용(등록 팝업과 같은 길). 운임·접수일은 opt 로
+        const sr = PW.setCargoTrackings(o.id, car, (o.cargoTrackings || []).concat([no]), ADM.ME, { fare: (o.cargoFare || 0) + fare, date: date });
+        if (!sr || sr.ok === false) return (sr && sr.why) || '저장하지 못함';
+        if (fare) PW._.log(PW.order(o.id), ADM.ME, '화물 운임(업로드) / ' + no + ' : ' + won(fare));
+      } else {
+        o.cargoTrackings = (o.cargoTrackings || []).concat([no]); o.cargoCarrier = car; o.cargoFare = (o.cargoFare || 0) + fare; o.cargoDate = date;
+        PW._.log(o, ADM.ME, '화물운송장번호 등록(업로드) / ' + cargoLab(car) + ' : ' + no + (fare ? ' / 운임 ' + won(fare) : ''));
+      }
       // 알림 한 건: 공용 화물 운송장 알림(FREIGHT). 틀이 없을 때만 문자로
       if (send) { const r = PW.orderNotice ? PW.orderNotice(o.id, 'FREIGHT', { '택배사': cargoLab(car), '운송장': no }, { by: ADM.ME, force: true }) : null; if (!r || !r.id) sendSms(o, 'FREIGHT', '[포스트윙] 주문 ' + o.id + ' 화물 운송장 ' + cargoLab(car) + ' ' + no, { '택배사': cargoLab(car), '운송장': no }); }
       return '';
@@ -767,7 +862,7 @@
   P.labelPrint = function (ids) {
     const list = arr(ids).map(PW.order).filter(Boolean); if (!list.length) return ADM.toast('주문을 선택해 주십시오', true);
     let html = '', n = 0;
-    list.forEach(o => { const its = o.items.filter(i => i.tracking); if (!its.length) { html += inLabel(o, null, 1, 1); n++; } else its.forEach((it, i) => { html += inLabel(o, it, i + 1, its.length); n++; }); });
+    list.forEach(o => { html += inLabel(o, o.items.filter(i => i.tracking)[0] || null, 1, 1); n++; });   // 아름 실측(q9 표1-26): 트래킹이 여러 개여도 주문마다 1장, 트래킹번호는 첫 번째 하나
     return printPop('접수라벨출력', html, n, 520);
   };
 
@@ -880,19 +975,25 @@
         <tr><th>이름(상호)</th><td class="l"><div class="op-line"><span>한글</span><input type="text" data-k="nameKo" value="${esc(r.nameKo || '')}" class="op-must" style="width:160px"></div>
           <div class="op-line"><span>영문</span><input type="text" data-k="nameEn" value="${esc(r.nameEn || '')}" class="op-must" style="width:160px"> &nbsp; *사업자 영문명은 반드시 고쳐주세요 (한글발음나는대로 입력시 통관지연)</div></td></tr>
         <tr><th>통관구분</th><td class="l"><label class="op-chk op-plainlab"><input type="radio" name="opKind" value="person" ${biz ? '' : 'checked'}> 개인</label> &nbsp;&nbsp; <label class="op-chk op-plainlab"><input type="radio" name="opKind" value="biz" ${biz ? 'checked' : ''}> 사업자</label> &nbsp;&nbsp;
-          <input type="text" data-ctms class="op-must mono" style="width:160px" placeholder="${biz ? '사업자번호' : '개인통관고유부호'}" value="${esc(biz ? r.bizNo || '' : r.pccc || '')}"> ${pcccTag()}</td></tr>
+          <input type="text" data-ctms class="op-must mono" style="width:160px" placeholder="${biz ? '사업자번호' : '개인통관고유부호'}" value="${esc(biz ? r.bizNo || '' : r.pccc || '')}"></td></tr>
         <tr><th>주소 및 연락처</th><td class="l">
           <div class="op-line"><span class="w">연락처</span><input type="text" data-k="phone" value="${esc(r.phone || '')}" class="op-must" style="width:160px"></div>
           <div class="op-line"><span class="w">주소 검색</span><input type="text" data-q style="width:140px"> <button class="btn op-green" data-find>우편번호 검색</button></div>
           <div data-found></div>
-          <div class="op-line"><span class="w">우편번호</span><input type="text" data-k="zip" value="${esc(r.zip || '')}" maxlength="5" class="op-must" style="width:60px"></div>
-          <div class="op-line"><span class="w">주소</span><input type="text" data-k="addr" value="${esc(a1)}" class="op-must" style="width:660px"></div>
+          <div class="op-line"><span class="w">우편번호</span><input type="text" data-k="zip" value="${esc(r.zip || '')}" maxlength="5" class="op-must" style="width:60px" readonly></div>
+          <div class="op-line"><span class="w">주소</span><input type="text" data-k="addr" value="${esc(a1)}" class="op-must" style="width:660px" readonly></div>
           <div class="op-line"><span class="w">상세주소</span><input type="text" data-k="addr2" value="${esc(a2)}" class="op-must" style="width:660px"></div>
           <div class="op-line"><span class="w"></span>* 도로명 주소를 써주세요. 지번 주소 기재 시 통관/세관에서 오류로 분류시켜 통관지연이 될 수 있습니다.</div></td></tr>
         <tr><th>배송 요청사항</th><td class="l"><select data-req>${ADM.opts(REQS, REQS.indexOf(r.memo) >= 0 ? r.memo : '', '= 직접기재')}</select>
           <input type="text" data-k="memo" value="${esc(r.memo || '')}" class="op-wide" style="margin:5px 0">
           <div>* 국내 배송기사 분께 전달하고자 하는 요청사항을 남겨주세요(예: 부재 시 휴대폰으로 연락주세요.)</div></td></tr>
-      </table>${FOOT('저 장')}`;
+      </table>${FOOT('저 장')}
+      <table class="form op-c op-tail">
+        <tr><th>주소 직접 입력</th><td class="l"><label class="op-chk op-plainlab"><input type="checkbox" data-manual> 우편번호·주소를 직접 입력</label><div class="muted">주소 검색에 나오지 않는 주소일 때만 씁니다. 주소 검색은 이 회원의 주소·주소록·다른 주문의 수취인 주소에서 찾습니다.</div></td></tr>
+        ${pcccTag() ? `<tr><th>통관부호 확인</th><td class="l">${pcccTag()}</td></tr>` : ''}
+      </table>`;
+    $('[data-manual]', body).onchange = ev => { ['zip', 'addr'].forEach(k => { $(`[data-k=${k}]`, body).readOnly = !ev.target.checked; }); if (ev.target.checked) $('[data-k=zip]', body).focus(); };
+    $('[data-q]', body).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('[data-find]', body).click(); } };
     const kind = () => $('[name=opKind]:checked', body).value;
     $$('[name=opKind]', body).forEach(x => (x.onchange = () => { $('[data-ctms]', body).value = kind() === 'biz' ? r.bizNo || '' : r.pccc || ''; $('[data-ctms]', body).placeholder = kind() === 'biz' ? '사업자번호' : '개인통관고유부호'; }));
     $('[data-req]', body).onchange = e => { if (e.target.value) $('[data-k=memo]', body).value = e.target.value; };
@@ -901,7 +1002,7 @@
       const q = $('[data-q]', body).value.trim(), pool = [{ zip: m.zip, addr: m.addr }].concat((m.addrBook || []).map(a => ({ zip: a.zip, addr: a.addr }))).concat(PW.db.orders.filter(x => x.memberId === o.memberId).map(x => ({ zip: (x.receiver || {}).zip, addr: (x.receiver || {}).addr })));
       const seen = {}, hit = pool.filter(a => a.addr && !seen[a.addr] && (seen[a.addr] = 1) && (!q || (a.addr + ' ' + a.zip).indexOf(q) >= 0));
       $('[data-found]', body).innerHTML = hit.length ? `<ul class="op-found">${hit.slice(0, 8).map((a, i) => `<li><button class="btn" data-pick="${i}">선택</button> (${esc(a.zip || '')}) ${esc(a.addr)}</li>`).join('')}</ul>` : '<p class="op-line muted">검색된 주소가 없습니다. 우편번호와 주소를 직접 입력해 주십시오.</p>';
-      $$('[data-pick]', body).forEach(b => (b.onclick = () => { const a = hit[+b.dataset.pick]; $('[data-k=zip]', body).value = a.zip || ''; $('[data-k=addr]', body).value = a.addr; $('[data-k=addr2]', body).value = ''; $('[data-found]', body).innerHTML = ''; }));
+      $$('[data-pick]', body).forEach(b => (b.onclick = () => { const a = hit[+b.dataset.pick]; $('[data-k=zip]', body).value = a.zip || ''; $('[data-k=addr]', body).value = a.addr; $('[data-k=addr2]', body).value = ''; $('[data-found]', body).innerHTML = ''; $('[data-k=addr2]', body).focus(); }));
     };
     $('[data-save]', body).onclick = () => {
       const o = live(id); if (!o) return; const r = o.receiver || {};   // 저장 순간에 주문을 다시 찾음(팝업을 연 사이 다른 탭이 저장하면 열 때 잡은 객체는 옛것이 됨)
@@ -911,9 +1012,11 @@
       if (!n.nameKo) return ADM.toast('이름(한글)을 입력하십시오', true);
       if (!n.nameEn) return ADM.toast('이름(영문)을 입력하십시오', true);
       if (!n.phone) return ADM.toast('휴대폰번호를 입력하십시오', true);
-      if (!n.zip || !n.addr) return ADM.toast('우편번호 검색을 이용하여 주소를 선택하십시오', true);
-      if (n.kind === 'person' && n.pccc && !/^P\d{12}$/.test(n.pccc)) return ADM.toast('개인통관고유부호는 P 와 숫자 12자리입니다', true);
-      if (n.kind === 'biz' && !n.bizNo) return ADM.toast('사업자번호를 입력해 주십시오', true);
+      if (!n.zip || !n.addr) return ADM.toast('우편번호 검색을 이용하여 주소를 선택하십시오.', true);
+      if (!n.addr2) { $('[data-k=addr2]', body).focus(); return ADM.toast('상세주소를 입력하십시오.', true); }   // 아름 js_OrderAdrsPop_W
+      if (n.kind === 'person' && !n.pccc) { $('[data-ctms]', body).focus(); return ADM.toast('개인통관고유부호를 입력하십시오.', true); }   // 아름: 통관번호 필수
+      if (n.kind === 'person' && !/^P\d{12}$/.test(n.pccc)) return ADM.toast('개인통관고유부호는 P 와 숫자 12자리입니다', true);
+      if (n.kind === 'biz' && !n.bizNo) return ADM.toast('사업자번호를 입력하십시오.', true);
       n.addr1 = n.addr; n.addrDet = n.addr2 || '';   // 고객 화면이 쓰는 칸(주소·상세주소)도 같이 맞춤
       if (n.addr2) n.addr = n.addr + ' ' + n.addr2;   // 한 칸으로 보는 화면(목록·운송장)을 위해 합친 주소
       delete n.addr2;
@@ -936,7 +1039,8 @@
   };
   P.returnInfo = function (id) {
     const o = need(id); if (!o) return;
-    if (o.type === 'return' && o.status !== 'RET_REQ') return ADM.toast('반품정보를 수정할 수 없는 상태입니다 (' + PW.STATUS(o.status) + ')', true);
+    if (o.type !== 'return') return ADM.toast('반품 주문이 아닙니다 (' + o.id + ' ' + TYPE(o) + ')', true);
+    if (!editable(o, 'returnInfo')) return;
     const ri = o.returnInfo || {}, rc = ri.receiver || {}, ways = PW.RETURN_WAYS || ['리턴레이블(첨부파일)', '리턴레이블(박스동봉)', '반품접수번호', '센터택배이용'], body = pop('반품정보 수정', 1000);
     body.innerHTML = `<table class="form op-c op-adrs">
         <tr><th>반품방법</th><td class="l">${ways.map(w => `<label class="op-chk op-plainlab"><input type="radio" name="opWay" value="${esc(w)}" ${(ri.way || ways[0]) === w ? 'checked' : ''}> ${esc(w)}</label>`).join(' &nbsp;&nbsp; ')}</td></tr>
@@ -951,6 +1055,7 @@
     let label = null; $('[data-file]', body).onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => (label = { data: rd.result, name: f.name }); rd.readAsDataURL(f); };
     $('[data-save]', body).onclick = () => {
       const o = live(id); if (!o) return; const ri = o.returnInfo || {};   // 저장 순간에 주문을 다시 찾음(팝업을 연 사이 다른 탭이 저장하면 열 때 잡은 객체는 옛것이 됨)
+      if (o.type !== 'return') return ADM.toast('반품 주문이 아닙니다', true);
       const rcv = {}; $$('[data-k]', body).forEach(x => (rcv[x.dataset.k] = x.value.trim()));
       const way = $('[name=opWay]:checked', body);
       if (!way) return ADM.toast('반품방법을 선택하십시오', true);
@@ -1091,19 +1196,27 @@
     const G = [['검수옵션', /검수|촬영|실사/], ['포장옵션', /포장|성형|에어캡/], ['제거옵션', /제거/], ['통관옵션', /통관/]], used = {};
     const list = PW.db.settings.addons.filter(a => a.code !== 'MULTIBOX' && a.code !== 'ISLAND');
     const byArum = l => l.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
-    const groups = G.map(g => [g[0], byArum(list.filter(a => !used[a.code] && g[1].test(a.name) && (used[a.code] = 1)))]); const etc = list.filter(a => !used[a.code]); if (etc.length) groups.push(['기타옵션', etc]);
+    // 아름 팝업의 고객 선택 10개(일반검수·정밀검수 / 박스성형·포장보완 / 신발박스·의류박스·영수증 및 라벨 제거 / 간이통관·간이통관(본인선택)·사업자통관)만 아름 4묶음에, 나머지 우리 항목은 표 맨 끝에 같은 묶음 이름으로
+    const inArum = a => svcRank(a) < 99 && a.name !== '통관수수료';
+    const groups = G.map(g => [g[0], byArum(list.filter(a => inArum(a) && !used[a.code] && g[1].test(a.name) && (used[a.code] = 1)))]);
+    const ours = G.map(g => [g[0] + ' 추가', list.filter(a => !used[a.code] && g[1].test(a.name) && (used[a.code] = 1))]).filter(g => g[1].length); const etc = list.filter(a => !used[a.code]); if (etc.length) ours.push(['기타옵션', etc]);
+    const optRow = g => `<tr><th>${g[0]}</th><td class="l"><div class="op-opts">${g[1].map(a => { const h = has(a.code); return `<label class="op-chk"><input type="checkbox" data-a="${esc(a.code)}" ${h ? 'checked' : ''}> ${esc(a.name)} <b class="op-price">(${won(a.price)})</b>${a.perQty ? ` <input type="number" min="1" class="op-n" data-aq="${esc(a.code)}" value="${h ? Math.max(1, +h.qty || 1) : 1}" title="수량">` : ''}</label>`; }).join('')}</div></td></tr>`;
     const coupons = PW.myCoupons ? PW.myCoupons(o.memberId, true) : [];
     body.innerHTML = `${sec('부가서비스')}<table class="form op-c">
         <tr><th>출고요청 방식</th><td class="l"><label class="op-chk"><input type="radio" name="opAuto" value="1" ${o.autoPay ? 'checked' : ''}> 자동결제</label> &nbsp;&nbsp; <label class="op-chk"><input type="radio" name="opAuto" value="0" ${o.autoPay ? '' : 'checked'}> 수동결제</label></td></tr>
-        ${groups.map(g => `<tr><th>${g[0]}</th><td class="l"><div class="op-opts">${g[1].map(a => { const h = has(a.code); return `<label class="op-chk"><input type="checkbox" data-a="${esc(a.code)}" ${h ? 'checked' : ''}> ${esc(a.name)} <b class="op-price">(${won(a.price)})</b>${a.perQty ? ` <input type="number" min="1" class="op-n" data-aq="${esc(a.code)}" value="${h ? Math.max(1, +h.qty || 1) : 1}" title="수량">` : ''}</label>`; }).join('')}</div></td></tr>`).join('')}
+        ${groups.map(optRow).join('')}
         <tr><th>쿠폰사용</th><td class="l"><select data-coupon><option value="">= 선택</option>${coupons.map(c => `<option value="${esc(c.id)}" ${o.coupon === c.id ? 'selected' : ''}>${esc(c.name || c.title || c.id)}${PW.couponText ? ' (' + esc(PW.couponText(c)) + ')' : ''}</option>`).join('')}</select></td></tr>
         <tr><th>물류센터 요청사항</th><td class="l"><input type="text" data-memo class="op-wide" value="${esc(o.centerMemo || '')}"></td></tr>
+        ${ours.length ? `<tr class="op-ourhead"><td colspan="2">포스트윙 추가 부가서비스 (아름 팝업에 없는 항목)</td></tr>` + ours.map(optRow).join('') : ''}
       </table>${FOOT('저 장')}`;
     $('[data-save]', body).onclick = () => {
       const o = live(id); if (!o) return;   // 저장 순간에 주문을 다시 찾음(팝업을 연 사이 다른 탭이 저장하면 열 때 잡은 객체는 옛것이 됨)
-      const ad = $$('[data-a]:checked', body).map(c => { const q = $(`[data-aq="${c.dataset.a}"]`, body); return q ? { code: c.dataset.a, qty: Math.max(1, +q.value || 1) } : { code: c.dataset.a }; });
+      // 수량 칸이 없는 항목은 주문에 있던 값(수량 포함)을 그대로 둠 — 「기본검수×4」가 그대로 [저 장]만 눌러도 지워지던 것(4차 q2 표1-2). 팝업에 안 보이는 항목(멀티박스·도서산간)도 그대로
+      const was = c => (o.addons || []).filter(a => a.code === c)[0], shown = {}; $$('[data-a]', body).forEach(c => (shown[c.dataset.a] = 1));
+      const ad = $$('[data-a]:checked', body).map(c => { const q = $(`[data-aq="${c.dataset.a}"]`, body), w = was(c.dataset.a); return q ? Object.assign({}, w || {}, { code: c.dataset.a, qty: Math.max(1, +q.value || 1) }) : w ? Object.assign({}, w) : { code: c.dataset.a }; })
+        .concat((o.addons || []).filter(a => !shown[a.code]).map(a => Object.assign({}, a)));
       const auto = $('[name=opAuto]:checked', body).value === '1', memo = $('[data-memo]', body).value.trim(), cp = $('[data-coupon]', body).value;
-      const nm = l => l.map(a => ((PW.addon(a.code) || {}).name || a.code) + (a.qty > 1 ? '×' + a.qty : '')).join(', ') || '없음', diff = [];
+      const nm = l => l.map(a => ((PW.addon(a.code) || {}).name || a.code) + (a.qty > 1 ? '×' + a.qty : '')).sort().join(', ') || '없음', diff = [];
       if (nm(o.addons || []) !== nm(ad)) diff.push('부가서비스 : ' + nm(o.addons || []) + ' → ' + nm(ad));
       if (!!o.autoPay !== auto) diff.push('출고요청 방식 : ' + (o.autoPay ? '자동결제' : '수동결제') + ' → ' + (auto ? '자동결제' : '수동결제'));
       if ((o.centerMemo || '') !== memo) diff.push('물류센터 요청사항 : ' + (o.centerMemo || '') + ' → ' + memo);
@@ -1123,7 +1236,7 @@
     const o = need(id); if (!o) return;
     const body = pop('배송센터 수정', 1000), cs = PW.db.settings.centers, ms = Object.keys(PW.METHODS);
     body.innerHTML = `<table class="form op-c">
-        <tr><th>배송센터</th><td class="l">${cs.map(c => `<label class="op-chk"><input type="radio" name="opCenter" value="${esc(c.id)}" ${c.id === o.centerId ? 'checked' : ''}> ${esc(cname(c.id))}</label>`).join(' &nbsp;&nbsp; ')}</td><th>도착센터</th><td class="l bold">대한민국 - ${esc(short(arrive().name))}</td></tr>
+        <tr><th>배송센터</th><td class="l">${cs.map(c => `<label class="op-chk"><input type="radio" name="opCenter" value="${esc(c.id)}" ${c.id === o.centerId ? 'checked' : ''}> ${flag(c)} ${esc(cname(c.id))}</label>`).join(' &nbsp;&nbsp; ')}</td><th>도착센터</th><td class="l bold">${FLAG.KR} 대한민국 - ${esc(short(arrive().name))}</td></tr>
         <tr><th>운송방식</th><td colspan="3" class="l">${ms.map(k => `<label class="op-chk op-plainlab"><input type="radio" name="opMethod" value="${k}" ${k === o.methodId ? 'checked' : ''}> ${esc(mname(k))}</label>`).join(' &nbsp;&nbsp; ')}</td></tr>
       </table>${FOOT('저 장')}`;
     // 고른 센터가 하지 않는 운송방식은 흐리게(고를 수는 있으나 저장 때 공용 검사가 거부하고 까닭을 알림)
@@ -1149,17 +1262,21 @@
   /* ================= 고객메모 (목록 줄의 [고객메모]: 배송 요청·물류센터 요청사항 보기·수정) ================= */
   P.custMemo = function (id) {
     const o = need(id); if (!o) return;
+    const lock0 = PW.canEdit ? PW.canEdit(o, 'receiver', 'admin') : { ok: true };
     const body = pop('고객메모 - ' + o.id, 760), svc = (o.addons || []).map(a => { const d = PW.addon(a.code); return d ? d.name + (a.qty > 1 ? ' × ' + a.qty : '') : ''; }).filter(Boolean).join(', ');
     body.innerHTML = `<table class="form op-c">
         <tr><th>부가서비스</th><td class="l">${esc(svc)}</td></tr>
         ${PW.destText(o) ? `<tr><th>받을 곳</th><td class="l">${esc(PW.destText(o))}${o.dest && o.dest.memo ? ' · ' + esc(o.dest.memo) : ''}</td></tr>` : ''}
-        <tr><th>물류센터 요청사항</th><td class="l"><textarea data-k="centerMemo" rows="4">${esc(o.centerMemo || '')}</textarea></td></tr>
-        <tr><th>배송 요청사항</th><td class="l"><input type="text" data-k="rmemo" class="op-wide" value="${esc((o.receiver || {}).memo || '')}"></td></tr>
+        <tr><th>물류센터 요청사항</th><td class="l"><textarea data-k="centerMemo" rows="4" ${lock0.ok ? '' : 'readonly class="op-lock" title="' + esc(lock0.why || '') + '"'}>${esc(o.centerMemo || '')}</textarea></td></tr>
+        <tr><th>배송 요청사항</th><td class="l"><input type="text" data-k="rmemo" class="op-wide${lock0.ok ? '' : ' op-lock'}" value="${esc((o.receiver || {}).memo || '')}" ${lock0.ok ? '' : 'readonly title="' + esc(lock0.why || '') + '"'}></td></tr>
         <tr><th>관리자메모</th><td class="l"><textarea data-k="adminMemo" rows="3">${esc(o.adminMemo || '')}</textarea></td></tr>
-      </table>${FOOT('저 장')}`;
+      </table>${FOOT('저 장')}
+      ${lock0.ok ? '' : `<p class="note" data-lockwhy>${esc(lock0.why || '')} — 배송 요청사항·물류센터 요청사항은 고칠 수 없고 관리자메모만 저장됩니다.</p>`}`;
     $('[data-save]', body).onclick = () => {
       const o = live(id); if (!o) return;   // 저장 순간에 주문을 다시 찾음(팝업을 연 사이 다른 탭이 저장하면 열 때 잡은 객체는 옛것이 됨)
       const v = {}; $$('[data-k]', body).forEach(x => (v[x.dataset.k] = x.value.trim())); const diff = [];
+      const lk = PW.canEdit ? PW.canEdit(o, 'receiver', 'admin') : { ok: true };   // 저장 순간에 다시 검사(연 뒤에 출고됐을 수 있음)
+      if (!lk.ok && (v.centerMemo !== (o.centerMemo || '') || v.rmemo !== ((o.receiver || {}).memo || ''))) return ADM.toast((lk.why || '수정할 수 없는 상태입니다') + ' — 배송 요청사항·물류센터 요청사항은 고칠 수 없습니다', true);
       if (v.centerMemo !== (o.centerMemo || '')) { diff.push('물류센터 요청사항 : ' + (o.centerMemo || '') + ' → ' + v.centerMemo); o.centerMemo = v.centerMemo; }
       if (v.rmemo !== ((o.receiver || {}).memo || '')) { diff.push('배송 요청사항 : ' + ((o.receiver || {}).memo || '') + ' → ' + v.rmemo); o.receiver = Object.assign({}, o.receiver, { memo: v.rmemo }); }
       if (v.adminMemo !== (o.adminMemo || '')) { diff.push('관리자메모 : ' + (o.adminMemo || '') + ' → ' + v.adminMemo); o.adminMemo = v.adminMemo; }
@@ -1186,33 +1303,42 @@
   };
   P.chat = function (id) {
     if (!need(id)) return;
-    const body = pop('주문문의', 1100); let draft = '';
+    const body = pop('주문문의', 1100); let draft = '', ed = null;
+    const msgHtml = c => (c.html ? cleanHtml(c.html) : esc(c.text).replace(/\n/g, '<br>'));   // 편집기로 쓴 글(c.html)은 걸러서, 그 밖의 글은 글자 그대로
     function draw(keepSms) {
-      const o = PW.order(id), m = mem(o), chats = PW.chats(id);
+      const o = PW.order(id), m = mem(o), chats = PW.chats(id), noTrk = o.items.filter(i => !i.tracking && !i.srcTracking && i.state !== 'ARRIVED').length;
       if (chats.some(c => c.from === 'member' && !c.read)) setTimeout(() => { if (PW.markChatsRead) PW.markChatsRead(id); else { PW.chats(id).forEach(c => { if (c.from === 'member') c.read = true; }); PW.save(); } }, 0);
       body.innerHTML = `${baseHead(o)}
         <table class="list" style="margin-top:14px"><tr><th>번호</th><th>이미지</th><th>[통관품목]<br>상품명</th><th>[브랜드/셀러]<br>상품코드</th><th>[Tracking No]<br>Order No</th><th>[색상]<br>사이즈</th><th>단가 * 수량<br>합계</th><th>[랙번호]<br>이전 랙번호</th><th>입고상태</th></tr>
           ${o.items.map((it, i) => `<tr><td>${pno(it, i)}</td><td>${thumb(it)}</td><td class="l">[${esc(it.category || '')}]<br><span class="blue">${esc(it.nameEn || it.name || '')}</span></td><td>[${esc(it.brand || '')}]<br>${esc(it.code || '')}</td><td><b>[${esc(it.tracking || '')}]</b><br>${esc(it.shopOrderNo || '')}</td><td><b>[${esc(it.color || '')}]</b><br><b>${esc(it.size || '')}</b></td>
             <td class="r">${yuan(it.price)} * ${num(it.qty)}<br><b>${yuan((+it.qty || 0) * (+it.price || 0))}</b> ${sub$((+it.qty || 0) * (+it.price || 0))}</td><td>[${esc(it.rack || '')}]<br>${esc(it.prevRack || '')}</td><td class="bold">${esc(itemState(it))}</td></tr>`).join('')}</table>
-        <div class="op-chat">${chats.map(c => `<div class="op-msg"><div class="op-msg__d">${esc(c.at)}</div><div class="op-msg__n">${c.from === 'member' ? esc(m.name) : '<span class="blue">' + esc(c.by || '관리자') + '</span>'}</div><p>${esc(c.text).replace(/\n/g, '<br>')}</p><button class="btn red" data-del="${esc(c.id)}">삭제</button></div>`).join('')}</div>
-        <textarea data-text rows="9" class="op-editor" placeholder="문의 답변을 입력해 주십시오">${esc(draft)}</textarea>
-        ${FOOT('전송', sms('N'))}`;
+        <div class="op-chat">${chats.map(c => `<div class="op-msg"><div class="op-msg__d">${esc(c.at)}</div><div class="op-msg__n">${c.from === 'member' ? esc(m.name) : '<span class="blue">' + esc(c.by || '관리자') + '</span>'}</div><div class="op-msg__t">${msgHtml(c)}</div><button class="btn red" data-del="${esc(c.id)}">삭제</button></div>`).join('')}</div>
+        ${editorHtml()}
+        ${FOOT('전송', sms('N'))}
+        ${noTrk && ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'].indexOf(o.status) >= 0 ? `<p class="note op-noprint" data-trkrow>트래킹번호가 없는 상품 ${noTrk}개 <button class="btn" data-trkask>트래킹 입력 요청 알림 보내기</button></p>` : ''}`;
       if (keepSms) $('[data-sms]', body).value = keepSms;
-      $('[data-text]', body).oninput = e => (draft = e.target.value);
+      ed = bindEditor(body, () => { draft = ed.el.innerHTML; }); if (draft) ed.set(draft);
       $$('[data-del]', body).forEach(b => (b.onclick = () => { if (!confirm('해당 내용을 삭제 하시겠습니까?')) return; if (PW.deleteChat) PW.deleteChat(b.dataset.del); else { PW.db.chats = PW.db.chats.filter(c => c.id !== b.dataset.del); PW.save(); } draw($('[data-sms]', body).value); }));
+      const ta = $('[data-trkask]', body);
+      if (ta) ta.onclick = () => { if (!confirm('트래킹번호 입력 요청 알림을 보내시겠습니까?')) return; const r = PW.orderNotice ? PW.orderNotice(id, 'TRK_ASK', {}, { by: ADM.ME }) : null; ADM.toast(r && r.ok !== false && r.id ? '트래킹 입력 요청 알림을 보냈습니다' : '알림을 보내지 않았습니다 — ' + ((r && r.why) || '알림 틀(TRK_ASK)이 꺼져 있거나 없습니다'), !(r && r.ok !== false && r.id)); };
       $('[data-save]', body).onclick = () => {
-        const t = $('[data-text]', body).value.trim(), sv = $('[data-sms]', body).value; if (!t) return ADM.toast('내용을 입력하십시오', true);
+        const sv = $('[data-sms]', body).value, rich = ed.rich(), t = ed.text() || (ed.hasImg() ? '(사진)' : ''), html = rich ? ed.html() : '';
+        if (!t) return ADM.toast('내용을 입력하십시오', true);
         if (!live(id)) return;
+        // 같은 답변이 연달아 등록되는 것을 막음: 바로 앞 글이 같은 관리자 답변이면 한 번 더 물음
+        const prev = PW.chats(id).slice(-1)[0];
+        if (prev && prev.from !== 'member' && prev.text === t && (prev.html || '') === html && !confirm('바로 앞 답변과 같은 내용입니다.\n한 번 더 등록하시겠습니까?')) return;
         if (!confirm('해당 내용을 등록 하시겠습니까?')) return;
-        draft = ''; const n0 = PW.db.notices.length;
+        draft = ''; ed.clear();   // 입력 칸을 먼저 비움 — 저장 알림(PW.on)으로 다시 그려질 때 보낸 글이 되살아나지 않게
+        const n0 = PW.db.notices.length;
         // 「SMS 발송」이면 알림 한 건(공용 계층의 문의 답변 알림), 「SMS 발송안함」이면 0건
-        withSms(sv === 'Y', () => PW.addChat(id, 'admin', t)); const last = PW.chats(id).slice(-1)[0]; if (last && last.from === 'admin') { last.by = ADM.ME; PW.save(); }
+        withSms(sv === 'Y', () => PW.addChat(id, 'admin', t)); const last = PW.chats(id).slice(-1)[0]; if (last && last.from === 'admin' && last.text === t) { last.by = ADM.ME; if (html) last.html = html; PW.save(); }
         if (sv === 'Y' && PW.db.notices.length === n0) sendSms(PW.order(id), 'CHAT', '[포스트윙] 주문 ' + id + ' 문의에 답변이 등록되었습니다.');   // 같은 알림 10분 제한 등으로 안 나갔을 때만 한 건
-        ADM.toast('전송했습니다'); draw(sv);
+        draft = ''; ADM.toast('전송했습니다'); draw(sv);
       };
     }
     draw();
-    PW.on(() => { if (body.isConnected && PW.chats(id).length !== $$('.op-msg', body).length) draw($('[data-sms]', body).value); });   // 고객이 새 글을 남기면 대화를 다시 그림
+    PW.on(() => { if (body.isConnected && PW.chats(id).length !== $$('.op-msg', body).length) draw($('[data-sms]', body).value); });   // 고객이 새 글을 남기면 대화를 다시 그림(쓰던 글은 draft 로 지킴)
     return body;
   };
   /* 사전 주문(「이전 주문번호」): 묶음·나눔 전 원래 주문의 상품정보(읽기) */
@@ -1237,11 +1363,20 @@
         <div class="op-ctms__h">» 주문정보</div>
         <div class="op-ctms__b op-ctms__order">${thumb(o.items[0])}<span class="op-ctms__no"><span class="muted">${esc(TYPE(o))}</span> ${esc(o.id)}</span><span class="op-ctms__chip">${esc(method(o))} / ${o.autoPay ? '자동결제' : '수동결제'} / ${esc(r.nameKo || '')}</span><span class="op-ctms__sum">${num(qtySum(o))} 개 / ${yuan(amtSum(o))}${+FX().USD > 0 ? ' / $' + f2(amtSum(o) * fx() / FX().USD) : ''}</span></div>
         <div class="op-ctms__h">» 통관정보</div>
-        <div class="op-ctms__b">${steps.length ? `<table class="list"><tr><th>No</th><th>처리단계</th><th>처리일시</th><th>내용</th><th>상태</th></tr>${steps.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s[0])}</td><td>${s[1] <= now ? esc(s[1]) : ''}</td><td class="l">${esc(s[2])}</td><td>${s[1] <= now ? '<b class="blue">완료</b>' : '<span class="muted">예정</span>'}</td></tr>`).join('')}</table><p class="note">시험용 가짜 진행 자료입니다.</p>` : ''}</div>
+        <div class="op-ctms__b">${steps.length ? `<table class="list"><tr><th>No</th><th>처리단계</th><th>처리일시</th><th>내용</th><th>상태</th></tr>${steps.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s[0])}</td><td>${s[1] <= now ? esc(s[1]) : ''}</td><td class="l">${esc(s[2])}</td><td>${s[1] <= now ? '<b class="blue">완료</b>' : '<span class="muted">예정</span>'}</td></tr>`).join('')}</table><p class="note" data-ctmsnote>관세청 화물 진행 조회가 연결되기 전이라, 출고일에서 셈한 예상 일정입니다(실제 통관 결과가 아닙니다).</p>` : ''}</div>
         <div class="op-ctms__h">» 국내택배 정보</div>
         <div class="op-ctms__b">${o.krTracking ? `<table class="form op-c"><tr><th>택배사</th><td class="l">${esc(o.krCarrier || '')}</td><th>운송장번호</th><td class="l mono">${esc([o.krTracking].concat(o.subTrackings || []).join(', '))}</td><th>출고일자</th><td class="l">${esc(o.releaseDate || (o.shippedAt || '').slice(0, 10))}</td></tr>
           ${(o.cargoTrackings || []).length ? `<tr><th>화물 운송장</th><td colspan="5" class="l">${esc(cargoLab(o.cargoCarrier))} <span class="mono">${esc(o.cargoTrackings.join(', '))}</span></td></tr>` : ''}</table>` : ''}</div>
-      </div>${FOOT()}`;
+      </div>${FOOT()}
+      ${o.shippedAt || ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0 ? `<table class="form op-c op-tail op-noprint"><tr><th>통관·배송 알림</th><td class="l"><div class="op-row">${[['CUSTOMS_ING', '통관 진행'], ['CUSTOMS_DONE', '통관 완료'], ['KR_SHIP', '국내 배송 시작'], ['DELIVERED', '배송 완료']].map(x => `<button class="btn" data-notice="${x[0]}">${x[1]} 알림</button>`).join('')}</div><div class="muted">누르면 회원에게 그 단계 알림 한 건을 보냅니다(같은 알림은 10분 안에 다시 나가지 않습니다).</div></td></tr></table>` : ''}`;
+    $$('[data-notice]', body).forEach(b => (b.onclick = () => {
+      const cur = PW.order(id); if (!cur) return; const code = b.dataset.notice, name = b.textContent.trim();
+      if ((code === 'KR_SHIP' || code === 'DELIVERED') && !cur.krTracking) return ADM.toast('국내 운송장번호가 없는 주문입니다. 운송장번호를 먼저 등록해 주십시오', true);
+      if (!confirm(name + '을 보내시겠습니까?')) return;
+      const r = PW.orderNotice ? PW.orderNotice(id, code, { '택배사': cur.krCarrier || '', '운송장': cur.krTracking || '' }, { by: ADM.ME }) : null, okr = !!(r && r.ok !== false && r.id);
+      if (okr) PW.log(id, ADM.ME, name + ' 발송');
+      ADM.toast(okr ? name + '을 보냈습니다' : name + '을 보내지 않았습니다 — ' + ((r && r.why) || '알림 틀이 꺼져 있거나 없습니다'), !okr);
+    }));
     return body;
   };
   /* 실사보기. key = 트래킹번호 또는 주문번호. (다른 화면이 쓰는 꼴: photo(주문번호, 상품 순번) · photo('', -1, 노데이터 id) 도 받음) */
@@ -1254,8 +1389,11 @@
       return rows; };
     const nd = ndId && db.nodata.filter(n => n.id === ndId)[0], o = PW.order(key);
     if (nd) groups.push([nd.tracking, pkg(nd.tracking)]);
-    else if (o && idx != null && idx >= 0 && o.items[idx]) groups.push([o.items[idx].tracking || o.id, o.items[idx].tracking ? pkg(o.items[idx].tracking) : raw(o.items[idx].photos)]);
-    else if (o) { o.items.forEach(it => { if (it.tracking) groups.push([it.tracking, pkg(it.tracking)]); else if ((it.photos || []).length) groups.push([it.name || it.nameEn || o.id, raw(it.photos)]); }); if ((o.photos || []).length) groups.push([o.id, raw(o.photos)]); }
+    const tk = it => it.tracking || it.srcTracking || '';   // 재고에서 불러온 상품은 원래 화물 송장(srcTracking)의 사진(목록의 📷 숫자와 같은 기준)
+    const itRows = it => { const rows = tk(it) ? pkg(tk(it)) : [], have = {}; rows.forEach(r => (have[r.src] = 1)); return rows.concat(raw(it.photos).filter(r => !have[r.src])); };
+    if (nd) { /* 위에서 넣음 */ }
+    else if (o && idx != null && idx >= 0 && o.items[idx]) groups.push([tk(o.items[idx]) || o.id, itRows(o.items[idx])]);
+    else if (o) { o.items.forEach(it => { if (tk(it)) groups.push([tk(it), itRows(it)]); else if ((it.photos || []).length) groups.push([it.name || it.nameEn || o.id, raw(it.photos)]); }); if ((o.photos || []).length) groups.push([o.id, raw(o.photos)]); }
     else groups.push([key, pkg(key)]);
     const show = groups.filter(g => g[1].length), all = []; show.forEach(g => g[1].forEach(r => all.push(r)));
     const body = pop('실사 이미지', 1100); let no = 0;
@@ -1264,7 +1402,7 @@
     const upItem = !upKey && o && idx != null && idx >= 0 && o.items[idx] ? [o.id, idx] : null;
     const upHtml = upKey || upItem ? `<div class="op-row op-up op-noprint"><label class="btn op-green">실사 이미지 등록<input type="file" accept="image/*" multiple data-up hidden></label><span class="muted">사진을 고르면 바로 올라갑니다 (여러 장 가능)</span></div>` : '';
     body.innerHTML = (show.length ? show : groups.slice(0, 1).concat(groups.length ? [] : [[key, []]])).map(g => `<table class="list op-plain op-photos"><tr><td colspan="4" class="op-big red">${esc(show.length || groups.length < 2 ? g[0] : key)}</td></tr><tr><th style="width:10%">번호</th><th>이미지</th><th style="width:12%">작업자</th><th style="width:12%">실사일자<br>확정일자</th></tr>
-        ${g[1].map(r => { const i = no++; return `<tr><td>${i + 1}</td><td><img class="op-photo" src="${esc(r.src)}" alt="실사 이미지 ${i + 1}" data-big="${i}">${r.kind ? `<div class="red bold">${esc(r.kind)}</div>` : ''}</td><td>${esc(r.worker)}</td><td>${esc(r.at)}<br><b>${esc(r.fix)}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">등록된 실사 사진이 없습니다</td></tr>'}</table>`).join('') + upHtml + FOOT();
+        ${g[1].map(r => { const i = no++; return `<tr><td>${i + 1}</td><td><img class="op-photo" src="${esc(r.src)}" alt="실사 이미지 ${i + 1}" data-big="${i}">${r.kind ? `<div class="red bold">${esc(r.kind)}</div>` : ''}</td><td>${esc(r.worker)}</td><td>${esc(r.at)}<br><b>${esc(r.fix)}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">등록된 실사 사진이 없습니다</td></tr>'}</table>`).join('') + FOOT() + upHtml;
     const up = $('[data-up]', body);
     if (up) up.onchange = async e => {
       const files = Array.from(e.target.files || []).filter(f => /^image\//.test(f.type)); if (!files.length) return;
@@ -1374,7 +1512,8 @@
       const its = ord ? ord.items.filter(i => isOrder || PW.norm(i.tracking) === n || (i.subTrackings || []).some(s => PW.norm(s) === n) || PW.norm(i.ndTracking) === n) : [];
       const wait = its.filter(i => i.state === 'CENTER').length, stTxt = its.length ? its.map(i => itemState(i)).filter((v, k, a) => a.indexOf(v) === k).join(' · ') : '';
       const direct = ord ? (PW.rackChoices ? PW.rackChoices({ orderId: ord.id }) : []) : (PW.emptyRacks ? PW.emptyRacks(cid, '노데이터') : []);
-      body.innerHTML = `<p class="op-rackh op-noprint">${isOrder ? '주문번호' : '트래킹번호'} : <b class="red">${esc(key)}</b></p>
+      const blk = ord && PW.canRack ? PW.canRack(ord) : { ok: true };
+      body.innerHTML = `${blk.ok ? '' : `<p class="op-warn op-noprint" data-rackwhy>${esc(blk.why || '랙을 지정할 수 없는 주문입니다')}</p>`}<p class="op-rackh op-noprint">${isOrder ? '주문번호' : '트래킹번호'} : <b class="red">${esc(key)}</b></p>
         <table class="form op-c op-noprint">
           <tr><th>주문번호</th><td class="l">${ord ? esc(ord.id) : '<span class="muted">노데이터</span>'}</td></tr>
           <tr><th>랙번호</th><td class="l bold" data-cur>${esc(cur)}</td></tr>
@@ -1390,6 +1529,7 @@
         <div class="modal__foot op-noprint"><button class="btn" data-print>라벨 인쇄</button></div>` : ''}`;
       $('[data-re]', body).onclick = () => { const s = $('[data-size]', body).value, r = PW.freeRack(cid, s, kind); draw(r ? '빈 랙 : ' + r.code : kind + '용 빈 랙이 없습니다'); };
       $('[data-save]', body).onclick = () => {
+        const now0 = ord && PW.order(ord.id), ck = now0 && PW.canRack ? PW.canRack(now0) : { ok: true }; if (!ck.ok) return ADM.toast(ck.why || '랙을 지정할 수 없는 주문입니다', true);   // 출고완료·신청취소·반품완료·미입고 주문 거부
         const dc = $('[data-direct]', body).value;   // 랙을 직접 고르면 그 랙으로, 아니면 크기에 맞는 빈 랙 자동 배정. 어느 쪽이든 센터도착 상품이 입고완료가 됨(공용)
         const r = dc ? PW.setRack(ord ? (isOrder ? { orderId: ord.id } : { orderId: ord.id, tracking: key }) : { tracking: key }, dc, ADM.ME) : PW.rackBySize(key, $('[data-size]', body).value, ADM.ME);
         if (!ADM.say(r)) return;
@@ -1410,7 +1550,11 @@
     draw();
     return body;
   }
-  P.rackIssue = function (id) { if (!need(id)) return; return rackPop(id, true); };
+  P.rackIssue = function (id) {
+    const o = need(id); if (!o) return;
+    if (PW.canRack) { const ck = PW.canRack(o); if (!ck.ok && (o.rack || !o.items.some(i => i.rack)) && /출고|수 없습니다/.test(ck.why || '') && !/입고되지 않은/.test(ck.why || '')) return ADM.toast(ck.why, true); }   // 아름: 출고완료 줄에는 랙발행이 없음 → 끝난 주문은 팝업을 열지 않고 까닭을 알림
+    return rackPop(id, true);
+  };
   P.rackReg = function (tracking) { return rackPop(tracking, false); };
 
   /* ================= 5. 입고스캔 (주문전체의 [입고스캔] — 아름 WareScan_L) ================= */
@@ -1425,17 +1569,20 @@
     function draw(focus) {
       const db = PW.db, key = PW.norm(S.key);
       const list = db.packages.filter(p => p.centerId === S.center && (key ? PW.norm(p.tracking).indexOf(key) >= 0 : p.at.slice(0, 10) >= (S.from || PW.today()) && p.at.slice(0, 10) <= (S.to || S.from || PW.today()))).slice().reverse();
-      body.innerHTML = `<div class="op-scantop"><div class="tabs"><button data-tab="scan" class="${S.tab === 'scan' ? 'on' : ''}">입고스캔</button><button data-tab="nodata" class="${S.tab === 'nodata' ? 'on' : ''}">노데이터</button></div>
-          <select data-center aria-label="센터">${ADM.opts(db.settings.centers.map(c => [c.id, cname(c.id)]), S.center)}</select></div>
+      body.innerHTML = `<div class="op-mbar"><b>Admin</b><select data-center aria-label="센터">${ADM.opts(db.settings.centers.map(c => [c.id, cname(c.id)]), S.center)}</select></div>
+        <div class="op-mtitle">${S.tab === 'scan' ? '입고스캔' : '노데이터 등록'}</div>
         ${S.tab === 'scan' ? '<table class="list op-scanform"><tr><th style="width:40%">착불금 (元)</th><th>트래킹번호</th></tr><tr><td><input type="number" min="0" step="0.01" data-cod></td><td><input type="text" data-trk class="mono" autocomplete="off"></td></tr></table>'
           : '<table class="list op-scanform"><tr><th>트래킹번호</th><th style="width:25%">사서함</th><th style="width:20%">수량</th></tr><tr><td><input type="text" data-trk class="mono" autocomplete="off"></td><td><input type="text" data-box class="mono"></td><td><input type="number" min="1" data-qty value="1"></td></tr></table>'}
         <button class="btn fill op-reg" data-reg>${S.tab === 'scan' ? '등록' : '저장'}</button>
         ${lastHtml()}
-        <div class="op-scanfind"><input type="date" data-from value="${esc(S.from)}" aria-label="시작일" title="시작일"><input type="date" data-to value="${esc(S.to)}" aria-label="종료일" title="종료일"><button class="btn gray" data-find>검색</button><input type="text" data-key class="mono" placeholder="트래킹번호" value="${esc(S.key)}"></div>
+        <div class="op-scanfind">${dateHtml('data-from', S.from, '시작일')}${dateHtml('data-to', S.to, '종료일')}<input type="text" data-key class="mono" placeholder="트래킹번호" value="${esc(S.key)}"><button class="btn gray" data-find>검색 <span aria-hidden="true">🔍</span></button></div>
         <div class="op-cards">${list.slice(0, 100).map(p => { const o = p.orderId && PW.order(p.orderId), m = !o && p.memberId && PW.member(p.memberId);
           return `<div class="op-card"><div class="op-card__h"><span>주문번호 : <b class="red">${o ? esc(o.id) + '(' + esc(method(o)) + '-' + ((o.prevOrderIds || []).length > 1 ? '묶음' : '단독') + ')' : '노데이터' + (m ? ' (' + esc(m.box) + ')' : p.box ? ' (' + esc(p.box) + ')' : '')}</b></span><button class="btn fill red" data-delscan="${esc(p.tracking)}" title="입고스캔 삭제" aria-label="입고스캔 삭제">🗑</button></div>
-            <table class="form op-c"><tr><th>트래킹번호</th><td class="l"><a href="#" class="mono" data-photo="${esc(p.tracking)}">${esc(p.tracking)}</a>${(p.photos || []).length ? ' <span class="muted">실사 ' + p.photos.length + '</span>' : ''}</td></tr><tr><th>수취시간</th><td class="l">${esc(p.at)}</td></tr><tr><th>착불금</th><td class="l red bold">¥${r2(p.cod).toFixed(2)}</td></tr><tr><th>랙번호</th><td class="l bold">${esc(p.rack || '')}</td></tr><tr><th>작업자</th><td class="l">${esc(p.worker || '')}</td></tr>${o ? (() => { const k = PW.norm(p.tracking), it = o.items.filter(i => PW.norm(i.tracking) === k || (i.subTrackings || []).some(s => PW.norm(s) === k) || PW.norm(i.ndTracking) === k)[0]; return it ? `<tr><th>입고상태</th><td class="l" data-ware="${esc(p.tracking)}"><b class="${it.state === 'CENTER' ? 'red' : 'blue'}">${esc(itemState(it))}</b> <span class="muted">· 주문 ${esc(PW.STATUS(o.status))}</span></td></tr>` : ''; })() : ''}</table>
-            <div class="modal__foot"><button class="btn fill" data-rack="${esc(p.tracking)}">랙지정</button>${o ? `<button class="btn gray" data-label="${esc(o.id)}">접수라벨</button>` : ''}</div></div>`; }).join('')}</div>`;
+            <table class="form op-c"><tr><th>트래킹번호</th><td class="l"><a href="#" class="mono" data-photo="${esc(p.tracking)}">${esc(p.tracking)}</a>${(p.photos || []).length ? ' <span class="muted">실사 ' + p.photos.length + '</span>' : ''}</td></tr><tr><th>수취시간</th><td class="l">${esc(p.at)}</td></tr><tr><th>착불금</th><td class="l red bold">¥${r2(p.cod).toFixed(2)}</td></tr><tr><th>랙번호</th><td class="l bold">${esc(p.rack || '')}</td></tr><tr><th>작업자</th><td class="l">${esc(p.worker || '')}</td></tr></table>
+            <div class="modal__foot"><button class="btn fill" data-rack="${esc(p.tracking)}">랙지정</button>${o ? `<button class="btn gray" data-label="${esc(o.id)}">접수라벨</button>` : ''}</div>
+            ${o ? (() => { const k = PW.norm(p.tracking), it = o.items.filter(i => PW.norm(i.tracking) === k || (i.subTrackings || []).some(s => PW.norm(s) === k) || PW.norm(i.ndTracking) === k)[0]; return it ? `<p class="op-card__st" data-ware="${esc(p.tracking)}">입고상태 : <b class="${it.state === 'CENTER' ? 'red' : 'blue'}">${esc(itemState(it))}</b> <span class="muted">· 주문 ${esc(PW.STATUS(o.status))}</span></p>` : ''; })() : ''}</div>`; }).join('')}</div>
+        <div class="op-scantail op-noprint"><span class="muted">${S.tab === 'scan' ? '주문에 없는 화물(노데이터)을 사서함·수량과 함께 넣으려면' : '입고스캔으로 돌아가려면'}</span> <span class="tabs"><button data-tab="scan" class="${S.tab === 'scan' ? 'on' : ''}">입고스캔</button><button data-tab="nodata" class="${S.tab === 'nodata' ? 'on' : ''}">노데이터</button></span></div>`;
+      bindDates(body);
       $$('[data-tab]', body).forEach(b => (b.onclick = () => { S.tab = b.dataset.tab; S.last = null; draw(true); }));
       $('[data-center]', body).onchange = e => { S.center = e.target.value; localStorage.setItem('pw_scan_center', S.center); draw(true); };
       const trk = $('[data-trk]', body);
@@ -1445,10 +1592,11 @@
         // 다른 센터로 신청한 주문의 송장이면 받지 않음(센터를 잘못 고른 채 스캔하는 일을 막음)
         const hit = PW.findByTracking(t), oc = hit && hit.order && ['CANCEL'].indexOf(hit.order.status) < 0 ? hit.order.centerId : '';
         if (oc && oc !== S.center) { S.last = { bad: t + ' 은(는) ' + cname(oc) + ' 센터 주문(' + hit.order.id + ')의 트래킹번호입니다. 위쪽 센터를 ' + cname(oc) + '(으)로 바꾼 뒤 스캔해 주십시오' }; return draw(true); }
-        const q = { tracking: t, centerId: S.center, worker: ADM.ME };
-        if (S.tab === 'scan') q.cod = +$('[data-cod]', body).value || 0;
-        else { q.box = $('[data-box]', body).value.trim(); q.memo = '수량 ' + Math.max(1, +$('[data-qty]', body).value || 1); }
+        const q = { tracking: t, centerId: S.center, worker: ADM.ME }; let ndQty = 0;
+        if (S.tab === 'scan') { const cv = $('[data-cod]', body).value; if (cv !== '' && !(+cv >= 0)) { S.last = { bad: '착불금은 0 이상으로 입력해 주십시오' }; return draw(true); } q.cod = r2(+cv || 0); }
+        else { q.box = $('[data-box]', body).value.trim(); ndQty = Math.floor(+$('[data-qty]', body).value || 0); if (ndQty < 1) { S.last = { bad: '수량은 1부터 기재가능합니다' }; return draw(true); } }
         let r = PW.scanInbound(q); if (!r || r.kind === 'error' || (r.ok === false && !r.kind)) r = { bad: t + ' — ' + ((r && r.why) || '입고스캔을 저장하지 못했습니다') };   // 공용 거부(다른 센터·랙 문제)는 까닭 그대로
+        if (ndQty && r.kind === 'nodata' && r.nodata) { r.nodata.qty = ndQty; PW.save(); }   // 수량은 모바일 입고스캔과 같은 칸(nodata.qty)에
         r.tracking = t; S.last = r; S.from = S.to = ''; S.key = ''; draw(true);
       };
       $('[data-reg]', body).onclick = reg;
@@ -1458,7 +1606,8 @@
       $$('[data-rack]', body).forEach(b => (b.onclick = () => P.rackReg(b.dataset.rack)));
       $$('[data-label]', body).forEach(b => (b.onclick = () => P.labelPrint([b.dataset.label])));
       $$('[data-photo]', body).forEach(b => (b.onclick = e => { e.preventDefault(); P.photo(b.dataset.photo); }));
-      $$('[data-delscan]', body).forEach(b => (b.onclick = () => { if (!confirm('삭제하시겠습니까?')) return; if (ADM.say(PW.deleteScan(b.dataset.delscan, ADM.ME))) { S.last = null; draw(); } }));
+      // 삭제는 공용 PW.deleteScan: 주문에 입고된 상품이 안 남으면 랙도 풀고 {rackFreed} 를 돌려줌(4차 q2 표1-1)
+      $$('[data-delscan]', body).forEach(b => (b.onclick = () => { if (!confirm('삭제하시겠습니까?')) return; const r = PW.deleteScan(b.dataset.delscan, ADM.ME); if (ADM.say(r)) { S.last = null; ADM.toast('입고스캔을 삭제했습니다' + (r && r.rackFreed ? ' · 랙 ' + r.rackFreed + ' 비움' : '')); draw(); } }));
       if (focus) trk.focus();
     }
     draw(true);

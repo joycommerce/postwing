@@ -1,7 +1,7 @@
 /* 주문전체 · 주문보기 전용 꾸밈 (admin/js/order-all.js) — 배치는 아름, 색은 포스트윙 */
 .bd-ic{font-style:normal;color:var(--accent-dk);margin-right:2px}
 /* 아름에 없는 우리 것(상태·단추)은 판 밖 맨 끝에 흐린 글자로 */
-.ol-oursline{display:flex;justify-content:flex-end;gap:14px;margin:-6px 0 8px;font-size:11px}
+.ol-oursline{display:flex;justify-content:flex-end;gap:14px;margin:10px 0 0;font-size:11px}
 .ol-oursline a,.ol-oursline button{color:#A3A9B5;border:0;background:none;padding:0;cursor:pointer;font-size:11px;text-decoration:none}
 .ol-oursline a:hover,.ol-oursline button:hover{color:var(--mute);text-decoration:underline}
 .ol-oursline a.on{color:var(--accent-dk);font-weight:700}
@@ -50,7 +50,7 @@ table.ol-list .ono{font-size:13px}
 .ol-act .ol-btns{justify-content:flex-start}
 .ol-act select.rowstate{width:120px;margin-top:6px;height:24px;display:block}
 .ol-mreq{margin-top:4px}
-.paybtn{display:block;width:100%;border:0;background:none;color:var(--ink);cursor:pointer;font-size:12px;font-weight:700;line-height:1.4;padding:1px 0}
+.paybtn{display:block;width:100%;border:0;background:none;color:var(--accent-dk);cursor:pointer;font-size:12px;font-weight:700;line-height:1.4;padding:1px 0}
 .paybtn:hover{text-decoration:underline}
 button.link{border:0;background:none;color:var(--ink);cursor:pointer;font-weight:700;padding:0}
 button.link:hover{text-decoration:underline}
@@ -113,3 +113,8 @@ button.link.blue{color:var(--accent-dk)}
 #olSearch > label > input{width:96px}
 #olSearch > label > select{width:auto;max-width:112px}
 #olSearch > label > .w-s{width:72px}
+/* 4차: 박스 수는 글자(아름), 바로 바꾸는 선택 칸은 우리 줄 끝으로 */
+.ol-boxsel{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;color:#A3A9B5;white-space:nowrap}
+.ol-boxsel select{height:20px;padding:0 2px;margin:0;font-size:11.5px}
+.ol-over{font-size:11.5px;font-weight:700}
+.ol-btns--ours .cam{opacity:.85}
