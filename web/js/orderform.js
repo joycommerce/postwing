@@ -216,6 +216,7 @@
       var memo = f('f--12', '받을 곳 메모', txt('memo', 'maxlength="100"'));
       /* 국내 배송 방식(밀크런·N배송 수거 / 택배 / 트럭·용달)과 박스 기준 안내 — 쿠팡·네이버·3PL 직출고 공통 */
       var DM = PW.DOMESTIC || {}, BL = PW.BOX_LIMIT || {};
+      if (t !== 'HOME' && !DM[dest.domestic]) dest.domestic = t === '3PL' ? 'PARCEL' : 'MILKRUN';   // 기본값: 쿠팡·네이버는 밀크런·N배송 수거, 3PL 은 택배
       function lim(k) { return BL[k] ? '세 변 합 ' + BL[k].sum.toLocaleString('ko-KR') + 'mm · ' + BL[k].weight + 'kg 미만' : ''; }
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';

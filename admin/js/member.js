@@ -118,7 +118,7 @@
   function loginAs(id) {
     const m = PW.member(id); if (m.left) return ADM.toast('탈퇴한 회원입니다', true);
     try { sessionStorage.setItem('pw_v2_me', m.id); } catch (e) { return ADM.toast('이 브라우저에서는 로그인 대행을 열 수 없습니다. 고객 사이트 로그인 화면에 아이디 ' + m.loginId + ' 를 넣어 주십시오', true); }
-    const w = window.open('../web/mypage.html', '_blank');
+    const w = window.open('../mypage.html', '_blank');
     sessionStorage.removeItem('pw_v2_me');
     if (!w) ADM.toast('팝업이 막혔습니다. 허용한 뒤 다시 눌러 주십시오', true); else ADM.toast(m.name + ' 님으로 고객 사이트를 열었습니다');
   }

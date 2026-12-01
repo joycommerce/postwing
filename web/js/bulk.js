@@ -45,6 +45,11 @@
     else if (t === 'NAVER') h = name('네이버 물류센터 이름') + date;
     else if (t === '3PL') h = name('창고 이름') + '<div class="f f--4"><label for="d_contact">담당자 연락처 <span class="req">*</span></label><input type="tel" id="d_contact" data-d="contact" maxlength="30" placeholder="이름과 전화번호" value="' + v('contact') + '"></div>' +
       '<div class="f f--4"><label for="d_addr">창고 주소 <span class="req">*</span></label><input type="text" id="d_addr" data-d="addr" maxlength="200" value="' + v('addr') + '"></div>';
+    /* 국내 배송 방식과 박스 기준(쿠팡·네이버·3PL 직출고) */
+    var DM = PW.DOMESTIC || {}, BL = PW.BOX_LIMIT || {};
+    if (t !== 'HOME' && !DM[dest.domestic]) dest.domestic = t === '3PL' ? 'PARCEL' : 'MILKRUN';
+    if (h) h += '<div class="f f--12"><label for="d_domestic">국내 배송 방식 <span class="req">*</span></label><select id="d_domestic" data-d="domestic">' + Object.keys(DM).map(function (k) { return '<option value="' + k + '"' + (dest.domestic === k ? ' selected' : '') + '>' + esc(DM[k]) + '</option>'; }).join('') + '</select>' +
+      '<small>박스 기준 · 밀크런·N배송 수거 : 세 변 합 ' + ((BL.MILKRUN || {}).sum || 1600).toLocaleString('ko-KR') + 'mm · ' + ((BL.MILKRUN || {}).weight || 20) + 'kg 미만 / 택배(직접 보내기) : ' + ((BL.PARCEL || {}).sum || 2500).toLocaleString('ko-KR') + 'mm · ' + ((BL.PARCEL || {}).weight || 30) + 'kg 미만</small></div>';
     $('#destFields').innerHTML = h; $('#destFields').hidden = !h;
     var ok = !!customsNo();
     
@@ -129,6 +134,7 @@
       if (!(p >= 0.1)) errs.push('단가는 0.1위안 이상의 숫자로 적어 주십시오');
       var key = PW.norm(it.tracking);
       if (key) { if (seen[key]) errs.push(seen[key] + '째 줄과 송장번호가 같습니다'); else seen[key] = i + 1; }
+      if (key && PW.findByTracking) { var dup = PW.findByTracking(it.tracking); if (dup) errs.push(dup.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기로 신청해 주십시오' : '이미 등록된 송장번호입니다 (' + dup.order.id + ')'); }
       if (i >= MAX_ITEMS) errs.push('한 신청서는 ' + MAX_ITEMS + '줄까지입니다. 파일을 나눠 올려 주십시오');
       it.rawQty = it.qty; it.rawPrice = it.price; it.qty = q; it.price = p; it.errs = errs;
       return it;
@@ -177,7 +183,7 @@
     if (!window.confirm('저장 후 임시저장으로 이동되오니 상품정보 확인 후 접수신청 하시기 바랍니다. 신청서로 저장하시겠습니까?')) return;
     busy = true;
     var d = { type: dest.type };
-    if (dest.type !== 'HOME') d.centerName = dest.centerName.trim();
+    if (dest.type !== 'HOME') { d.centerName = dest.centerName.trim(); d.domestic = dest.domestic || ''; }
     if (dest.type === 'ROCKET') d.bookingNo = (dest.bookingNo || '').trim();
     if (dest.type === 'ROCKET' || dest.type === 'NAVER') d.bookingDate = dest.bookingDate || '';
     if (dest.type === '3PL') { d.addr = dest.addr.trim(); d.contact = dest.contact.trim(); }
@@ -206,6 +212,7 @@
   $('#btnCtms').addEventListener('click', downloadCtms);
   $('#btnFile').addEventListener('click', function () { $('#file').click(); });
   $('#destSeg').addEventListener('change', function (e) { dest.type = e.target.value; drawDest(); if (parsed.length) reparse(); });
+  $('#destFields').addEventListener('change', function (e) { var t = e.target; if (t.dataset.d === 'domestic') dest.domestic = t.value; });
   $('#destFields').addEventListener('input', function (e) { var t = e.target; if (t.dataset.d) { dest[t.dataset.d] = t.value; if (t.getAttribute('aria-invalid') === 'true') UI.fieldError(t, ''); } });
   $('#file').addEventListener('change', function (e) {
     var f = e.target.files[0]; if (!f) return;
