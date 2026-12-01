@@ -396,3 +396,40 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .routecard .rc-node{padding:6px 9px}
   .routecard .ph{font-size:15px}
 }
+
+/* 홈 첫 화면: 사진을 화면 가로 끝까지 깔고 그 위에 글 · 회원 칸을 올린다 */
+.hero{position:relative;overflow:hidden;padding:72px 0 84px;color:#fff;background:var(--ink)}
+.hero__bg,.hero__bg i{position:absolute;inset:0}
+.hero__bg i{background:center/cover no-repeat;opacity:0;transition:opacity .9s var(--ease)}
+.hero__bg i.is-on{opacity:1}
+.hero__bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 88%,transparent) 0%,color-mix(in srgb,var(--ink) 55%,transparent) 48%,color-mix(in srgb,var(--ink) 18%,transparent) 100%)}
+.hero .hero__in{position:relative;z-index:1}
+.hero .hero__copy{min-height:300px;display:flex;flex-direction:column;justify-content:center}
+.hero__nav{position:absolute;left:0;right:0;bottom:22px;z-index:2;display:flex;justify-content:center;align-items:center;gap:10px}
+.hero__nav button{border:0;padding:0;cursor:pointer;background:none;color:#fff}
+.hero__dot{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff}
+.hero__dot[aria-current]{background:#fff}
+.hero__arw{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#fff 60%,transparent)}
+.hero__arw:hover{background:#fff;color:var(--ink)}
+.hero__nav button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.hero .hero__in{grid-template-columns:minmax(0,1fr) 320px;gap:24px 48px;align-items:center}
+.hero .hero__copy{grid-column:1;grid-row:1;align-self:end}
+.hero .hero__title{font-size:clamp(40px,5.2vw,72px);color:#fff}
+.hero .hero__lead{color:color-mix(in srgb,#fff 86%,transparent)}
+.hero .hero__cta .btn--ghost{color:#fff;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#fff 60%,transparent)}
+.hero .hero__cta .btn--ghost:hover{background:#fff;color:var(--ink)}
+.hero .hero__media{grid-column:1;grid-row:2;align-self:start;min-height:0}
+.hero .hero__media img{display:none}
+.hero .routecard{position:static;display:inline-block;max-width:100%;padding:12px 14px;color:var(--ink)}
+.hero .routecard__row{gap:8px;font-size:14px;justify-content:flex-start}
+.hero .mybox{grid-column:2;grid-row:1/3;display:flex;align-self:center;align-items:stretch;color:var(--ink)}
+.hero .mybox__card{grid-row:auto}
+@media (max-width:900px){
+  .hero{padding:44px 0 76px}
+  .hero__bg::after{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 82%,transparent),color-mix(in srgb,var(--ink) 58%,transparent))}
+  .hero .hero__copy{min-height:0}
+  .hero .hero__media{display:none}
+  .hero .hero__in{grid-template-columns:1fr}
+  .hero .hero__copy,.hero .hero__media,.hero .mybox{grid-column:1;grid-row:auto;order:0}
+  .hero .routecard__row{flex-wrap:wrap}
+}

@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <link rel="preload" as="image" href="img/port-ship.jpg">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12012240">
+<link rel="stylesheet" href="styles.css?v=12012246">
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -55,11 +55,12 @@
 
 <main id="main">
   <!-- 첫 화면 -->
-  <section class="hero">
+  <section class="hero" id="hero">
+    <div class="hero__bg" id="heroBg" aria-hidden="true"></div>
     <div class="wrap hero__in">
       <div class="hero__copy">
-        <h1 class="hero__title"><span>물류에</span> <span>날개를 달다</span></h1>
-        <p class="hero__lead">중국 창고에서 보세창고를 거쳐 쿠팡·네이버 물류센터까지, 한 회사가 끝까지 책임집니다.</p>
+        <h1 class="hero__title" id="heroTitle"><span>물류에</span> <span>날개를 달다</span></h1>
+        <p class="hero__lead" id="heroLead">중국 창고에서 보세창고를 거쳐 쿠팡·네이버 물류센터까지, 한 회사가 끝까지 책임집니다.</p>
         <div class="hero__cta">
           <a class="btn" href="#quote">견적 받기</a>
           <a class="btn btn--ghost" href="#flow">이용 절차</a>
@@ -79,6 +80,7 @@
       </figure>
       <aside id="mybox" class="mybox" aria-label="회원"></aside>
     </div>
+    <div class="hero__nav" id="heroNav"></div>
   </section>
 
   <!-- 핵심 세 가지 -->
@@ -267,7 +269,7 @@
   <button data-t="airmail" title="에어메일 (남색·파랑·빨강)" style="--a:#2348E0;--b:#E4402C"></button>
 </div>
 
-<script src="../shared/store.js?v=12012240"></script>
-<script src="main.js?v=12012240"></script>
+<script src="../shared/store.js?v=12012246"></script>
+<script src="main.js?v=12012246"></script>
 </body>
 </html>
