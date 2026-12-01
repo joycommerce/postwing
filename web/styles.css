@@ -709,14 +709,12 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .hero__bg::before{content:"";position:absolute;inset:-20% -60%;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.10) 50%,transparent 58%);animation:heroSweep 6.5s linear infinite}
   .hero__bg{isolation:isolate;z-index:0}
   .hero__bg::after{z-index:2}
-  .hero__copy.is-swap .hero__tag,.hero__copy.is-swap .hero__lead,.hero__copy.is-swap .hero__cta{animation:heroUp .9s var(--ease) both}
-  .hero__copy.is-swap .hero__lead{animation-delay:.42s!important}
-  .hero__copy.is-swap .hero__cta{animation-delay:.54s!important}
-  .hero__copy.is-swap .hero__title{animation:none}
-  .hero__copy.is-swap .hero__title span{display:block;animation:heroUp .95s var(--ease) both;animation-delay:var(--d,.12s)}
+  /* 글은 줄마다 따로가 아니라 한 덩어리로 아래에서 위로 한 번에 */
+  .hero .hero__copy>*,.hero .hero__copy .hero__title span{animation:none!important}
+  .hero__copy.is-swap{animation:heroUp .8s var(--ease) both}
   .hero__dot[aria-current]{position:relative;overflow:hidden;background:color-mix(in srgb,#fff 35%,transparent)!important}
   .hero__dot[aria-current]::after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:heroFill var(--gap,5000ms) linear both}
 }
 @keyframes heroSweep{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
-@keyframes heroUp{from{opacity:0;transform:translateY(34px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes heroUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
 @keyframes heroFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
