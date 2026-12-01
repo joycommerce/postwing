@@ -12,7 +12,7 @@
   .sg{animation:up 1s cubic-bezier(.2,.7,.2,1) both}
   .s2{animation-delay:.25s}
   @keyframes f{to{stroke-dashoffset:-44}}
-  @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes up{from{opacity:0}to{opacity:1}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 
