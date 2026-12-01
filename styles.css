@@ -778,3 +778,5 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 /* 맨 아래로 옮긴 함께하세요 구역 */
 main > .cta:last-child{padding:112px 0}
 .geo img{-webkit-mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%);mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%)}
+/* 지도 상자를 지도 그림 비율(727:720)에 맞춰 점 자리가 어긋나지 않게 */
+.geo{inset:auto;left:50%;top:70px;bottom:24px;height:auto;aspect-ratio:727/720;transform:translateX(-50%);max-width:calc(100% - 16px)}
