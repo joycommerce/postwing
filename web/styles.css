@@ -82,8 +82,8 @@ ul,ol{padding:0;list-style:none}
 
 /* 첫 화면 */
 .hero{padding:64px 0 56px}
-.hero__in{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center}
-.hero__title{font-size:clamp(44px,5.6vw,76px);line-height:1.08;font-weight:800;letter-spacing:-.045em}
+.hero__in{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,11fr) 300px;gap:28px;align-items:center}
+.hero__title{font-size:clamp(40px,4.6vw,62px);line-height:1.08;font-weight:800;letter-spacing:-.045em}
 .hero__title span{display:inline-block}
 .hero__lead{margin-top:24px;font-size:19px;color:var(--mute);max-width:26em}
 .hero__cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:36px}
@@ -354,3 +354,45 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 .top__in{gap:24px}
 .nav{gap:0}
 @media (max-width:1320px){.nav__top{padding:10px 8px;font-size:15px}}
+
+/* 홈 회원 칸: 로그인 전 = 로그인 칸, 로그인 뒤 = 내 정보 */
+.mybox{align-self:stretch;display:flex;flex-direction:column;gap:12px;min-width:0}
+.mybox__card{background:#fff;border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);padding:20px;display:grid;gap:10px}
+.mybox__h{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0}
+.mybox__hi{background:var(--tint);border-radius:var(--r-sm);padding:12px;text-align:center;font-size:14.5px;font-weight:700;overflow-wrap:anywhere}
+.mybox__hi small{display:block;font-weight:500;color:var(--mute);font-size:12.5px}
+.mybox input{width:100%;height:44px;border:1px solid var(--line);border-radius:var(--r-sm);padding:0 12px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.mybox input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mybox__msg{font-size:13px;color:#C62828;margin:0}
+.mybox .btn{justify-content:center;width:100%}
+.mybox__links{display:flex;justify-content:center;gap:14px;font-size:13px}
+.mybox__links a{color:var(--mute)}
+.mybox__grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mybox__st{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px;color:var(--mute);text-decoration:none;min-width:0}
+.mybox__st b{color:var(--ink);font-size:14.5px;white-space:nowrap}
+.mybox__st.is-wide{grid-column:1/-1}
+.mybox__st.is-due b{color:#C62828}
+.mybox__st:hover{border-color:var(--accent)}
+.mybox__two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mybox__go{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r-md);padding:14px 18px;font-weight:800;font-size:16px;color:var(--ink);text-decoration:none}
+.mybox__go .ph:first-child{font-size:24px;color:var(--accent)}
+.mybox__go .ph:last-child{margin-left:auto;color:var(--mute)}
+.mybox__go:hover{border-color:var(--accent)}
+@media (max-width:1180px){
+  .hero__in{grid-template-columns:5fr 7fr}
+  .mybox{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+  .mybox__card{grid-row:span 2}
+}
+@media (max-width:900px){
+  .hero__in{grid-template-columns:1fr}
+  .mybox{display:flex;align-items:stretch;order:2}
+  .hero__media{order:3}
+}
+@media (min-width:1181px){
+  .hero__media{align-self:stretch}
+  .hero__media img{height:100%;aspect-ratio:auto;min-height:360px}
+  .routecard{left:14px;right:14px;bottom:14px;padding:12px}
+  .routecard__row{gap:4px;font-size:12.5px}
+  .routecard .rc-node{padding:6px 9px}
+  .routecard .ph{font-size:15px}
+}

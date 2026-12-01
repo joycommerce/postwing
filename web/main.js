@@ -164,8 +164,53 @@ document.querySelectorAll('.nav__item').forEach(it => {
     });
   }
 
+  /* 회원 칸: 로그인 전에는 로그인 칸, 로그인하면 내 정보(예치금 · 사서함 · 문의 · 노데이터 · 미결제) */
+  let myKey = null;
+  function mybox() {
+    const el = $('mybox'); if (!el) return;
+    const me = PW.me(), top = $('topLogin');
+    if (top) { top.textContent = me ? '마이페이지' : '로그인'; top.href = me ? 'mypage.html' : 'login.html'; }
+    const go = '<a class="mybox__go" href="buy.html"><i class="ph ph-shopping-cart" aria-hidden="true"></i>구매대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>' +
+      '<a class="mybox__go" href="apply.html"><i class="ph ph-airplane-tilt" aria-hidden="true"></i>배송대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>';
+    if (!me) {
+      if (myKey === 'out') return; myKey = 'out';
+      el.innerHTML = '<form class="mybox__card" id="mbForm" novalidate><h2 class="mybox__h">로그인</h2>' +
+        '<input id="mbId" autocomplete="username" placeholder="아이디" aria-label="아이디">' +
+        '<input id="mbPw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">' +
+        '<p class="mybox__msg" id="mbMsg" role="alert" hidden></p>' +
+        '<button class="btn" type="submit">로그인</button>' +
+        '<div class="mybox__links"><a href="join.html">회원가입</a><a href="find.html">아이디 · 비밀번호 찾기</a></div></form>' + go;
+      $('mbForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = $('mbId').value.trim(), msg = $('mbMsg');
+        const fail = t => { msg.textContent = t; msg.hidden = false; };
+        if (!id) return fail('아이디를 입력해 주십시오.');
+        if (!$('mbPw').value) return fail('비밀번호를 입력해 주십시오.');
+        const f = PW.db.members.filter(x => x.loginId === id || x.id === id)[0];
+        if (f && f.approved === false) return fail('승인되지 않은 계정입니다. 승인 뒤 다시 로그인해 주십시오.');
+        if (f && f.left) return fail('탈퇴를 신청한 계정입니다. 고객센터로 문의해 주십시오.');
+        if (!PW.login(id)) return fail('아이디 또는 비밀번호가 틀립니다.');
+        all();
+      });
+      return;
+    }
+    let due = 0; PW.myOrders(me.id).forEach(o => { due += PW.openCharges(o).length; });
+    const ask = (me.inquiries || []).filter(q => !q.answer).length;
+    const nd = (PW.db.nodata || []).filter(n => n.memberId === me.id && n.state === 'OPEN').length;
+    const bal = Math.round(me.balance || 0).toLocaleString('ko-KR');
+    const key = [me.id, bal, ask, nd, due].join('|');
+    if (myKey === key) return; myKey = key;
+    const st = (href, name, val, cls) => '<a class="mybox__st' + (cls ? ' ' + cls : '') + '" href="' + href + '"><span>' + name + '</span><b>' + val + '</b></a>';
+    el.innerHTML = '<div class="mybox__card"><h2 class="mybox__h">내 정보</h2>' +
+      '<p class="mybox__hi">' + esc(me.name) + '님 환영합니다<small>' + esc(me.loginId || '') + '</small></p>' +
+      '<div class="mybox__grid">' + st('deposit.html', '예치금', '₩' + bal, 'is-wide') + st('address.html', '사서함', esc(me.box || '-')) + st('help.html#inquiry', '주문문의', ask + '건') +
+      st('nodata.html', '노데이터', nd + '건') + st('pay.html', '미결제', due + '건', due ? 'is-due' : '') + '</div>' +
+      '<div class="mybox__two"><a class="btn btn--sm" href="mypage.html">마이페이지</a><button class="btn btn--ghost btn--sm" type="button" id="mbOut">로그아웃</button></div></div>' + go;
+    $('mbOut').onclick = () => { PW.logout(); all(); };
+  }
+
   function all() {
-    const fns = [banners, notice, sail, recoms, reviews, fx, cs, foot];
+    const fns = [mybox, banners, notice, sail, recoms, reviews, fx, cs, foot];
     fns.forEach(f => { try { f(); } catch (e) { console.warn(f.name, e); } });
     $('live').hidden = !['lvBanner', 'lvNotice', 'lvSail', 'lvMd', 'lvHot', 'lvReview', 'lvFx', 'lvCs'].some(id => !$(id).hidden);
   }
@@ -176,7 +221,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
 /* 관리자가 꺼 둔 메뉴는 홈에서도 감춘다(settings.menuOff: ['mall'] 등) */
 (function () {
   try {
-    var off = (window.PW && PW.db && PW.db.settings && PW.db.settings.menuOff) || [];
+    var off = (window.PW && PW.db && PW.db.settings && PW.db.settings.menuOff) || ['mall'];   // 홈은 store.js 만 읽으므로 기본값을 여기에도 둔다
     var PAGE = { mall: 'mall.html', s1688: 's1688.html' }, NAME = { mall: '미니몰', s1688: '1688 상품검색' };
     var hide = function (el) { if (el) el.hidden = true; };
     off.forEach(function (k) {
