@@ -67,10 +67,10 @@
 
 <!-- AI 화물 인식 상자 -->
 <g>
-  <path class="br" d="M955 470v-22h24M1115 448h24v22M1139 600v22h-24M979 622h-24v-22" filter="url(#gl)"/>
-  <rect x="958" y="452" width="178" height="40" fill="url(#scan)" opacity=".8"><animate attributeName="y" values="452;580;452" dur="3.6s" repeatCount="indefinite"/></rect>
-  <rect x="955" y="420" width="112" height="24" rx="4" fill="#3FD4FF" opacity=".92"/>
-  <text class="tx" x="966" y="437" font-size="14" style="fill:#04213B">AI 화물 인식</text>
+  <path class="br" d="M935 470v-22h24M1061 448h24v22M1085 600v22h-24M959 622h-24v-22" filter="url(#gl)"/>
+  <rect x="938" y="452" width="144" height="40" fill="url(#scan)" opacity=".8"><animate attributeName="y" values="452;580;452" dur="3.6s" repeatCount="indefinite"/></rect>
+  <rect x="935" y="420" width="112" height="24" rx="4" fill="#3FD4FF" opacity=".92"/>
+  <text class="tx" x="946" y="437" font-size="14" style="fill:#04213B">AI 화물 인식</text>
 </g>
 
 <!-- 센터로 가는 길 -->
@@ -81,7 +81,7 @@
 </g>
 
 <!-- AI 통관 준비 판 -->
-<g transform="translate(1170 238)">
+<g transform="translate(745 215)">
   <rect width="320" height="150" rx="10" fill="url(#panel)" stroke="#3FD4FF" stroke-opacity=".7"/>
   <rect width="320" height="150" rx="10" fill="none" stroke="#3FD4FF" stroke-width="6" opacity=".18" filter="url(#gl2)"/>
   <circle class="bl" cx="20" cy="24" r="5" fill="#7CFFC8"/>
