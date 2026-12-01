@@ -221,9 +221,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
     if (!bg || !nav || !ti || !le) return;
     /* [사진, 머리 꼬리표, 제목 줄들(앞에 * 가 붙은 줄은 강조색), 설명] */
     const SL = [
-      ['img/port-ship.jpg', 'AI 스마트물류', ["'물류에 날개를 달다'", '주문이 들어오기 전에,', '*AI는 이미 통관 준비를 끝냈습니다'], '상품이 도착하기 전에 통관 준비는 이미 끝났습니다.\n중국 창고 입고부터 B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%'],
+      ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냈습니다'], '중국 창고 입고부터 B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%'],
       ['img/buy-card.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
-      ['img/port-aerial.jpg', '보세창고 직출고', ['통관이 끝나는 순간,', '화물은 *물류센터로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.']
+      ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', ['쿠팡 로켓그로스', '네이버 N배송']]
     ];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
@@ -242,6 +242,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
       /* 설명 아래 한 줄 수치(있는 장에서만) */
       let stEl = $('heroStat'); if (!stEl) { stEl = document.createElement('p'); stEl.id = 'heroStat'; stEl.className = 'hero__stat'; le.after(stEl); }
       stEl.textContent = SL[cur][5] || ''; stEl.hidden = !SL[cur][5];
+      /* 받을 곳 이름표(있는 장에서만): 꼬리표 옆에 나란히 */
+      let bd = $('heroBadges'); if (!bd) { bd = document.createElement('p'); bd.id = 'heroBadges'; bd.className = 'hero__badges'; stEl.after(bd); }
+      bd.innerHTML = (SL[cur][6] || []).map(x => '<span>' + esc(x) + '</span>').join(''); bd.hidden = !(SL[cur][6] || []).length;
       /* 글이 줄마다 차례로 올라오게 다시 틀고, 켜진 점은 넘어갈 때까지 차오른다 */
       const cp = ti.parentNode; cp.classList.remove('is-swap'); void cp.offsetWidth; cp.classList.add('is-swap');
       ti.querySelectorAll('span').forEach((sp, i) => sp.style.setProperty('--d', (0.12 + i * 0.12) + 's'));
