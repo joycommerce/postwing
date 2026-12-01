@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <link rel="preload" as="image" href="img/port-ship.jpg">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12012358">
+<link rel="stylesheet" href="styles.css?v=12020008">
 </head>
 <body class="home">
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -161,6 +161,46 @@
     </div>
   </section>
 
+  <!-- 연결: 가운데 허브 그림 + 흐르는 이름표 -->
+  <section id="hub" class="sec hubs">
+    <div class="wrap">
+      <div class="sec-head"><span class="pill">포스트윙</span>
+        <h2 class="h2">중국에서 산 물건이<br><em>판매 창고까지 한 번에</em></h2>
+        <p class="body">사는 곳과 받는 곳을 포스트윙이 가운데서 잇습니다.</p></div>
+      <div class="hubs__in">
+        <article class="hubs__card">
+          <p class="hubs__k">쿠팡·네이버 물류센터 입고 기준에 맞춘</p><p class="hubs__t">보세창고 직출고</p>
+          <div class="hubdia" aria-hidden="true">
+            <svg viewBox="0 0 520 440"><circle cx="260" cy="230" r="150" class="hd-ring"/><circle cx="260" cy="230" r="205" class="hd-ring hd-ring--2"/>
+              <path d="M260 96V150M150 330l52-38M370 330l-52-38" class="hd-line"/><circle cx="260" cy="150" r="5" class="hd-dot"/><circle cx="202" cy="292" r="5" class="hd-dot"/><circle cx="318" cy="292" r="5" class="hd-dot"/></svg>
+            <div class="hd-core"><small>HUB</small><b>POSTWING</b><span>국내 보세창고</span></div>
+            <div class="hd-node hd-node--t"><b>쿠팡</b><span>로켓그로스</span></div>
+            <div class="hd-node hd-node--l"><b>네이버</b><span>N배송</span></div>
+            <div class="hd-node hd-node--r"><b>직접 배송</b><span>B2C · 자사 창고</span></div>
+          </div>
+        </article>
+        <article class="hubs__card">
+          <p class="hubs__k">구매부터 입고까지,</p><p class="hubs__t">자주 쓰는 쇼핑몰과 판매 채널</p>
+          <div class="marq" id="marq" aria-label="쇼핑몰과 판매 채널"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 숫자: 카드 3장 + 연도별 막대 -->
+  <section id="proof" class="sec proof">
+    <div class="wrap">
+      <div class="sec-head"><h2 class="h2">숫자가<br>포스트윙의 경험을 말합니다</h2>
+        <p class="body">2018년부터 쌓아 온 처리 실적입니다.</p></div>
+      <div class="proof__cards" id="proofCards" role="tablist" aria-label="실적"></div>
+      <div class="proof__chart">
+        <p class="proof__say"><i class="ph ph-package" aria-hidden="true"></i><span id="proofSay"></span></p>
+        <div class="bars" id="proofBars" aria-live="polite"></div>
+      </div>
+      <p class="demo-note">시안용 예시 수치입니다.</p>
+    </div>
+  </section>
+
   <!-- 하는 일: 어두운 바탕 + 탭 -->
   <section id="works" class="osx">
     <div class="wrap osx__in">
@@ -177,6 +217,11 @@
         </div>
       </div>
     </div>
+    <div class="wrap wpi">
+      <div class="sec-head"><h2 class="h2">포스트윙 성과 지표</h2><p class="body">입고부터 배송까지 숫자로 확인합니다.</p></div>
+      <div class="wpi__grid" id="wpiGrid"></div>
+      <p class="demo-note">시안용 예시 수치입니다.</p>
+    </div>
   </section>
 
   <!-- 센터 안내 -->
@@ -191,6 +236,13 @@
   <section id="voices" class="voices" hidden>
     <div class="wrap"><div class="sec-head"><h2 class="h2">이용하신 분들의 이야기</h2></div></div>
     <div class="voices__row" id="voiceRow"></div>
+  </section>
+
+  <!-- 마무리 권유 -->
+  <section class="cta">
+    <div class="wrap"><div class="cta__box"><h2>지금 바로 포스트윙과 함께하세요</h2>
+      <p>상품과 수량을 알려 주시면 견적을 보내 드립니다.</p>
+      <div class="cta__btns"><a class="btn" href="#quote">무료 견적 신청 <i class="ph ph-arrow-up-right" aria-hidden="true"></i></a><a class="btn cta__tel" id="ctaTel" href="help.html#inquiry">1:1 문의</a></div></div></div>
   </section>
 
   <!-- 직출고 -->
@@ -291,8 +343,8 @@
   <button data-t="airmail" title="에어메일 (남색·파랑·빨강)" style="--a:#2348E0;--b:#E4402C"></button>
 </div>
 
-<script src="../shared/store.js?v=12012355"></script>
-<script src="addrpop.js?v=12012355"></script>
-<script src="main.js?v=12012358"></script>
+<script src="../shared/store.js?v=12020008"></script>
+<script src="addrpop.js?v=12020008"></script>
+<script src="main.js?v=12020008"></script>
 </body>
 </html>

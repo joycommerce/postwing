@@ -222,7 +222,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const SL = [
       ['img/port-ship.jpg', '물류에 날개를 달다 · AI 스마트물류 시스템', ['상품이 도착하기 전에,', '*통관 준비는 이미', '*끝났습니다'], '중국 창고 입고부터 통관, 쿠팡·네이버 물류센터 입고까지 한 회사가 한 시스템으로 처리합니다.'],
       ['img/port-aerial.jpg', '보세창고 직출고', ['통관이 끝나는 순간,', '화물은 *물류센터로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.'],
-      ['img/vessel.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '오픈을 기념해 구매대행 결제 수수료를 받지 않습니다.']
+      ['img/buy-card.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.']
     ];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
@@ -308,7 +308,42 @@ document.querySelectorAll('.nav__item').forEach(it => {
       document.querySelectorAll('.osx__panel').forEach(function (p) { p.hidden = p.id !== 'osx-' + b.dataset.osx; });
     });
   });
+  /* --- 흐르는 이름표 · 실적 막대 · 성과 원 (숫자는 시안용 예시 값. 실제 값이 나오면 아래 표만 고친다) --- */
+  var MARQ = [['타오바오', '1688', '티몰', '핀둬둬', '징둥', '알리바바', '더우인'], ['쿠팡 로켓그로스', '네이버 N배송', '스마트스토어', '11번가', 'G마켓', '옥션', '카페24'], ['자사몰', '3PL 창고', '위해 센터', '광저우 센터', '이우 센터', '인천 보세창고', '직접 배송']];
+  var STATS = [
+    { k: '누적 회원', icon: 'buildings', unit: '', say: '많은 경험이 실력을 증명합니다', y: [120, 310, 520, 760, 940, 1100, 1200] },
+    { k: '누적 처리 상품', icon: 'package', unit: '', say: '상품 하나하나 검수해 보냈습니다', y: [8200, 19500, 33000, 48000, 62000, 76000, 85000] },
+    { k: '누적 출고', icon: 'truck', unit: '', say: '오늘도 한국으로 출발합니다', y: [21000, 64000, 118000, 176000, 232000, 286000, 320000] }
+  ];
+  var YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  var RINGS = [['입고율', 99.9, '정확하고 신속한 입고', 0], ['출고율', 99.8, '빠르고 정확한 출고', 0], ['배송율', 99.9, '안정적인 배송 운영', 0], ['문의 처리율', 96, '신속한 고객 응대', 0], ['반품 처리율', 99.8, '빠른 반품·교환 처리', 1], ['오배송율', 0.01, '정확한 배송 품질', 1]];
+  var num = function (n) { return Number(n).toLocaleString('ko-KR'); };
+  var mq = document.getElementById('marq');
+  if (mq) mq.innerHTML = MARQ.map(function (col) { var one = col.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join(''); return '<div class="marq__col">' + one + one + '</div>'; }).join('');
+  var pc = document.getElementById('proofCards'), pb = document.getElementById('proofBars'), cur = 0;
+  function bars() {
+    var st = STATS[cur], max = Math.max.apply(null, st.y);
+    document.getElementById('proofSay').textContent = st.say;
+    pb.innerHTML = st.y.map(function (v, i) {
+      var last = i === st.y.length - 1, h = Math.max(4, Math.round(v / max * (last ? 82 : 70)));
+      return '<div class="bar' + (last ? ' bar--now' : '') + '" style="--h:' + h + '%"><b>' + num(v) + (last ? '+' : '') + '</b><i></i><small>' + YEARS[i] + '년</small></div>';
+    }).join('');
+    pc.querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-selected', String(i === cur)); });
+  }
+  if (pc && pb) {
+    pc.innerHTML = STATS.map(function (st, i) { return '<button type="button" class="proof__card" role="tab" data-i="' + i + '"><i class="ph ph-' + st.icon + '" aria-hidden="true"></i><span>' + esc(st.k) + '</span><b>' + num(st.y[st.y.length - 1]) + ' +</b></button>'; }).join('');
+    pc.querySelectorAll('button').forEach(function (b) { var go = function () { cur = +b.dataset.i; bars(); }; b.addEventListener('click', go); b.addEventListener('mouseenter', go); });
+    bars();
+  }
+  var wg = document.getElementById('wpiGrid');
+  if (wg) wg.innerHTML = RINGS.map(function (r) {
+    var C = 2 * Math.PI * 46, len = (r[0] === '오배송율' ? 96 : Math.min(100, r[1])) / 100 * C * 0.94;
+    return '<div class="ring" style="--rc:' + (r[3] ? '#12E06B' : '#1677E8') + ';--len:' + len.toFixed(1) + '"><div class="ring__c"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__bg" cx="50" cy="50" r="46"/><circle class="ring__fg" cx="50" cy="50" r="46"/></svg>' +
+      '<div class="ring__in"><span>' + esc(r[0]) + '</span><b>' + r[1] + '<small>%</small></b></div></div><p>' + esc(r[2]) + '</p></div>';
+  }).join('');
+
   if (typeof PW === 'undefined') return;
+  (function () { var t = ((PW.db.settings || {}).company || {}), tel = t.csTel || t.tel, a = document.getElementById('ctaTel'); if (a && tel) { a.textContent = '전화 상담 ' + tel; a.href = 'tel:' + String(tel).replace(/[^0-9+]/g, ''); } })();
   function net() {
     var map = document.getElementById('netMap'), side = document.getElementById('netSide'); if (!map || !side) return;
     var st = PW.db.settings || {}, cs = (st.centers || []).filter(function (c) { return c.use !== false; }), arr = (st.arrive || {}).name || '국내 보세창고';
