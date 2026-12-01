@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1279" preserveAspectRatio="xMidYMid slice">
+<!-- 세 번째 배너 사진(center-trucks.jpg, 1920x1279) 위 겹그림: 센터 간판 + 화물차에서 센터로 가는 길. 좌표는 사진 기준 -->
+<defs>
+  <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="dot"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#7FE6FF"/><stop offset="1" stop-color="#3FD4FF" stop-opacity="0"/></radialGradient>
+  <linearGradient id="cp" x1="0" x2="1"><stop offset=".0" stop-color="#8B4A2B"/><stop offset=".3" stop-color="#8B4A2B"/><stop offset=".3" stop-color="#E8352E"/><stop offset=".55" stop-color="#E8352E"/><stop offset=".55" stop-color="#F2A900"/><stop offset=".75" stop-color="#F2A900"/><stop offset=".75" stop-color="#45B649"/><stop offset=".88" stop-color="#45B649"/><stop offset=".88" stop-color="#1E9BD7"/><stop offset="1" stop-color="#1E9BD7"/></linearGradient>
+</defs>
+<style>
+  .tx{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:900;letter-spacing:-.5px}
+  .rt{fill:none;stroke:#8FEAFF;stroke-width:3;stroke-dasharray:6 16;animation:f 3s linear infinite;opacity:.9}
+  .bd{fill:none;stroke:#3FD4FF;stroke-width:2;opacity:.45}
+  .sg{animation:up 1s cubic-bezier(.2,.7,.2,1) both}
+  .s2{animation-delay:.25s}
+  @keyframes f{to{stroke-dashoffset:-44}}
+  @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+
+<!-- 화물차에서 두 센터로 -->
+<path class="bd" d="M1180 700C1100 560 820 520 560 410"/>
+<path class="rt" d="M1180 700C1100 560 820 520 560 410"/>
+<path class="bd" d="M1300 690C1360 560 1400 480 1460 400"/>
+<path class="rt" d="M1300 690C1360 560 1400 480 1460 400"/>
+<circle r="11" fill="url(#dot)"><animateMotion dur="3.6s" repeatCount="indefinite" path="M1180 700C1100 560 820 520 560 410"/></circle>
+<circle r="11" fill="url(#dot)"><animateMotion dur="2.8s" begin=".8s" repeatCount="indefinite" path="M1300 690C1360 560 1400 480 1460 400"/></circle>
+
+<!-- 네이버 센터 간판(왼쪽 건물) -->
+<g class="sg" transform="translate(410 300)">
+  <rect x="-8" y="-8" width="316" height="96" rx="20" fill="#03C75A" opacity=".35" filter="url(#gl)"/>
+  <rect width="300" height="80" rx="16" fill="#fff"/>
+  <rect x="20" y="18" width="44" height="44" rx="10" fill="#03C75A"/>
+  <text class="tx" x="42" y="52" font-size="30" fill="#fff" text-anchor="middle">N</text>
+  <text class="tx" x="78" y="50" font-size="28" fill="#03C75A">N배송 센터</text>
+  <path d="M150 80v30" stroke="#fff" stroke-width="3" opacity=".8"/><circle cx="150" cy="114" r="7" fill="#03C75A" stroke="#fff" stroke-width="3"/>
+</g>
+
+<!-- 쿠팡 센터 간판(오른쪽 큰 건물) -->
+<g class="sg s2" transform="translate(1300 290)">
+  <rect x="-8" y="-8" width="356" height="96" rx="20" fill="#E8352E" opacity=".3" filter="url(#gl)"/>
+  <rect width="340" height="80" rx="16" fill="#fff"/>
+  <text class="tx" x="24" y="52" font-size="32" fill="url(#cp)">쿠팡</text>
+  <text class="tx" x="104" y="51" font-size="25" fill="#1B2B4B">로켓그로스 센터</text>
+  <path d="M160 80v30" stroke="#fff" stroke-width="3" opacity=".8"/><circle cx="160" cy="114" r="7" fill="#E8352E" stroke="#fff" stroke-width="3"/>
+</g>
+</svg>

@@ -741,3 +741,39 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 .hero__bg .hero__fx.is-on{opacity:1;transform:scale(1)}
 .hero__bg .hero__fx img{position:absolute;inset:0;width:100%;height:100%}
 @media (max-width:900px){.hero__bg .hero__fx{display:none}}
+
+/* 로고 벽: 채널마다 고유 색 */
+.marq__col span{color:var(--bc,#0F2A4A);font-size:17px;font-weight:900;background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--bc,#0F2A4A) 5%,#fff))}
+/* 허브 받을 곳 표시 */
+.bm{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:21px!important;font-weight:900;letter-spacing:-.03em}
+.bm--naver{color:#03C75A}.bm--naver i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#03C75A;color:#fff;font-size:17px}
+.bm--cp{background:linear-gradient(90deg,#8B4A2B 0 34%,#E8352E 34% 60%,#F2A900 60% 78%,#45B649 78% 90%,#1E9BD7 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bm--own{color:var(--accent)}
+/* 성과 원: 빛나는 테 */
+.ring__fg{filter:drop-shadow(0 0 6px var(--rc))}
+/* 센터 지도: 중국 동부 + 한국 */
+.net__map--geo{display:block;padding:0;min-height:560px}
+.geo{position:absolute;inset:70px 24px 24px}
+.geo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 30px color-mix(in srgb,var(--accent) 22%,transparent))}
+.geo__fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.geo__rt{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-dasharray:6 8;animation:geoDash 1.6s linear infinite;opacity:.8}
+.geo__run{fill:#19D3FF;filter:drop-shadow(0 0 6px #19D3FF)}
+@keyframes geoDash{to{stroke-dashoffset:-28}}
+.geo__pin{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;z-index:1}
+.geo__pin i{width:16px;height:16px;border-radius:50%;background:#19D3FF;border:3px solid #fff;animation:geoPing 2s infinite}
+.geo__pin b{position:absolute;top:22px;white-space:nowrap;background:var(--ink);color:#fff;font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px}
+.geo__pin--hub i{width:22px;height:22px;background:var(--accent)}
+.geo__pin--hub b{background:var(--accent)}
+@keyframes geoPing{0%{box-shadow:0 0 0 0 rgba(25,211,255,.6)}70%{box-shadow:0 0 0 14px rgba(25,211,255,0)}100%{box-shadow:0 0 0 0 rgba(25,211,255,0)}}
+.geo__head{position:absolute;left:28px;top:24px;display:grid;gap:4px}
+.geo__head small{color:var(--accent);font-weight:800;font-size:12.5px}
+.geo__head b{font-size:21px;font-weight:900;letter-spacing:-.03em}
+.geo__key{position:absolute;right:20px;bottom:20px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:grid;gap:6px;font-size:13.5px;box-shadow:0 10px 30px rgba(15,42,74,.08)}
+.geo__key p{margin:0;color:var(--mute);font-size:12.5px}
+.geo__key span{display:flex;align-items:center;gap:8px;font-weight:700}
+.geo__key i{width:10px;height:10px;border-radius:50%;background:#19D3FF}.geo__key i.is-hub{background:var(--accent)}
+@media (prefers-reduced-motion:reduce){.geo__rt,.geo__pin i{animation:none}.geo__run{display:none}}
+@media (max-width:900px){.net__map--geo{min-height:420px}.geo{inset:70px 8px 8px}.geo__key{display:none}}
+
+/* 맨 아래로 옮긴 함께하세요 구역 */
+main > .cta:last-child{padding:112px 0}
