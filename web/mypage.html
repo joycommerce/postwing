@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12020037">
-<link rel="stylesheet" href="app.css?v=12020037">
+<link rel="stylesheet" href="styles.css?v=12020045">
+<link rel="stylesheet" href="app.css?v=12020045">
 <style>
 [hidden]{display:none!important}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:20px}
@@ -116,7 +116,18 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .olist__h span:nth-child(4){display:block}
   .oc-m{display:block}
 }
+.oc-name{display:flex;gap:10px;align-items:center}.oc-name>span:last-child{min-width:0}
+.orow__thumb{flex:none;width:52px;height:52px;border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,#fff);display:grid;place-items:center;color:var(--mute);font-size:22px;overflow:hidden}.orow__thumb img{width:100%;height:100%;object-fit:cover}
+.trk-f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.trk-f input,.trk-f select{font:inherit;font-size:13px;min-height:30px;padding:4px 8px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;background:#fff;min-width:0;width:100%}.trk-pg{display:flex;gap:4px;justify-content:center;margin-top:10px;flex-wrap:wrap}
 @media (max-width:760px){
+  .trk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* 좁은 화면: 펼친 상품 표·트래킹 관리 표를 카드로(가로 밀림 없음) */
+  .orow__more{overflow-x:visible}.orow__more thead,.trk-tbl thead{display:none}
+  .orow__more table,.orow__more tbody,.orow__more tr,.orow__more td,.trk-tbl,.trk-tbl tbody,.trk-tbl tr,.trk-tbl td{display:block;width:auto}
+  .orow__more tr,.trk-tbl tr{border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-radius:4px;margin-bottom:8px;padding:4px 0;background:#fff}
+  .orow__more td,.trk-tbl td{border:0;padding:5px 10px 5px 112px;position:relative;min-height:28px;overflow-wrap:anywhere;text-align:left!important}
+  .orow__more td::before,.trk-tbl td::before{content:attr(data-th);position:absolute;left:10px;top:5px;width:96px;font-weight:700;color:var(--mute);font-size:12.5px}
+  .orow__pic{width:auto}.orow__pic img{margin:0}.inl{min-width:0}
   .orow{grid-template-columns:1fr;gap:8px}
   .oc-state .orow__btns{flex-direction:row;flex-wrap:wrap}
   .oc-state .orow__btns .btn{flex:1 1 auto}
@@ -146,14 +157,15 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   <div class="bar">
     <button type="button" class="btn btn--xs btn--line" id="openAll">상품 전체 펼치기</button>
     <span id="total"></span>
+    <label class="check" id="pickAllBox" hidden style="font-size:13px"><input type="checkbox" id="pickAll"><span>전체선택</span></label>
     <button type="button" class="btn btn--xs" id="bulkReq" hidden>접수신청</button>
     <span class="sp"><button type="button" class="btn btn--xs btn--green" id="csv">다운로드</button><button type="button" class="btn btn--xs" id="trkAll">트래킹 관리</button></span>
   </div>
   <div id="list"></div>
 </div></main>
-<script src="../shared/store.js?v=12020037"></script>
-<script src="shell.js?v=12020037"></script>
-<script src="js/mytop.js?v=12020037"></script>
-<script src="js/mypage.js?v=12020037"></script>
+<script src="../shared/store.js?v=12020045"></script>
+<script src="shell.js?v=12020045"></script>
+<script src="js/mytop.js?v=12020045"></script>
+<script src="js/mypage.js?v=12020045"></script>
 </body>
 </html>

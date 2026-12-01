@@ -31,8 +31,12 @@
   $('#sState').value = state;
 
   function days(o) { var at = o.shippedAt || o.updated || o.created; return (Date.now() - new Date(at.replace(' ', 'T')).getTime()) / 864e5; }
-  function isOld30(o) { return o.status === 'OUT_DONE' && days(o) > 30; }
+  function isOld30(o) { return (PW.isArchived && PW.isArchived(o)) || (o.status === 'OUT_DONE' && days(o) > (PW.HIDE_DAYS || 30)); }
+  /* 오류입고는 상품 단위: 주문 상태가 오류입고가 아니어도 오류입고 상품이 있으면 건수판·할 일·[오류확인]에 잡는다(아름: 오류입고 탭·[오류확인]) */
+  var ERR_OPEN = ['REQ', 'IN_PROG', 'NOT_ARRIVED', 'IN_DONE', 'ERR_IN', 'CN_HOLD', 'BUY_DONE'];
+  function hasErr(o) { return o.type !== 'return' && o.type !== 'stock' && ERR_OPEN.indexOf(o.status) >= 0 && (o.status === 'ERR_IN' || o.items.some(function (i) { return i.state === 'ERR'; })); }
   function inState(key, o) {
+    if (key === 'ERR_IN') return hasErr(o);
     if (key === 'OLD30') return isOld30(o);
     if (key === 'OUT_DONE') return o.status === 'OUT_DONE' && !isOld30(o);
     if (key === 'STOCK_ALL') return o.type === 'stock';
@@ -42,7 +46,7 @@
   function typeOf(o) { return o.type || 'delivery'; }
   function kind(o) { return PW.orderKind ? PW.orderKind(o) : (o.type === 'buy' ? '구매대행' : '배송대행'); }
   function orderUrl(o) { return 'order.html?id=' + encodeURIComponent(o.id); }
-  function ctmsText(o) { var r = o.receiver || {}; return r.kind === 'biz' ? '사업자' : '개인'; }
+  function ctmsText(o) { var r = o.receiver || {}; return r.kind === 'biz' ? '사업자' : r.kind === 'foreign' ? '외국인' : '개인' + (r.pcccChecked === true ? '(유효)' : r.pcccBad ? '(불일치)' : ''); }
   function noTracking(o) { return o.type !== 'buy' && TRK_OPEN.indexOf(o.status) >= 0 && o.items.some(function (i) { return !i.tracking && i.state === 'WAIT'; }); }
 
   function readCrit() {
@@ -84,7 +88,7 @@
   /* ---------- 지금 할 일 (건수판 아래 작은 줄) ---------- */
   function reasonOf(o) {
     var r = '';
-    if (o.status === 'ERR_IN') r = o.items.filter(function (it) { return it.state === 'ERR' && it.errReason; }).map(function (it) { return MY.itemName(it) + ': ' + it.errReason; }).join(' / ');
+    if (hasErr(o)) r = o.items.filter(function (it) { return it.state === 'ERR' && it.errReason; }).map(function (it) { return MY.itemName(it) + ': ' + it.errReason; }).join(' / ');
     else if (o.status === 'HOLD') r = o.holdReason || '';
     else if (o.status === 'CANCEL') r = o.cancelReason || '';
     return r ? ' · 사유: ' + E(r) : '';
@@ -94,7 +98,8 @@
     all.forEach(function (o) {
       var due = PW.due(o), id = E(o.id);
       if (due > 0) rows.push('<span><b>' + UI.won(due) + '</b> 미결제 · ' + id + '</span><a class="btn btn--xs" href="pay.html?id=' + encodeURIComponent(o.id) + '">결제하기</a>');
-      else if (['ERR_IN', 'NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push('<span><b>' + E(MY.stLabel(o.status, o)) + '</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">' + (o.status === 'ERR_IN' ? '오류확인' : '주문보기') + '</a>');
+      else if (hasErr(o)) rows.push('<span><b>오류입고</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '#err">오류확인</a>');
+      else if (['NOT_ARRIVED', 'HOLD'].indexOf(o.status) >= 0) rows.push('<span><b>' + E(MY.stLabel(o.status, o)) + '</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">주문보기</a>');
       else if (o.status === 'CANCEL' && o.cancelReason && !PW.isOld(o)) rows.push('<span><b>신청취소</b> · ' + id + reasonOf(o) + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">주문보기</a>');
       else if (noTracking(o)) rows.push('<span>트래킹번호 미입력 · ' + id + '</span><a class="btn btn--xs btn--line" href="' + orderUrl(o) + '">주문보기</a>');
     });
@@ -119,9 +124,9 @@
     }
     if (PW.chats(o.id).length) b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '#chat">주문문의확인</a>');
     if (PW.due(o) > 0) b.push('<a class="btn btn--xs is-pay" href="pay.html?id=' + enc + '"><i class="ph ph-credit-card" aria-hidden="true"></i> 결제하기</a>');
-    if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html?q=' + encodeURIComponent(o.krTracking || '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
+    if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html' + (o.krTracking ? '?q=' + encodeURIComponent(o.krTracking) : '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
-    if (o.status === 'ERR_IN' || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
+    if (hasErr(o) || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
     if (o.status !== 'TEMP') b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>');
     if (o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs is-copy" href="' + (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?copy=' + enc + '"><i class="ph ph-copy" aria-hidden="true"></i> 복사</a>');
     if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
@@ -134,20 +139,23 @@
       var subs = (it.subTrackings || []).length ? '<br><small>Sub : ' + E(it.subTrackings.join(', ')) + '</small>' : '';
       var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
       var sum = (+it.qty || 0) * (+it.price || 0);
-      return '<tr><td>' + (i + 1) + '<br><small>' + E(MY.itemNo(o, i)) + '</small></td>' +
-        '<td class="orow__pic">' + (im ? '<a class="pw-zoom" href="' + E(im) + '"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
-        '<td>' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
-        '<td>' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs + '<br>' +
+      return '<tr><td data-th="번호">' + (i + 1) + '<br><small>' + E(MY.itemNo(o, i)) + '</small></td>' +
+        '<td class="orow__pic" data-th="상품 이미지">' + (im ? '<a class="pw-zoom" href="' + E(im) + '"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
+        '<td data-th="상품명">' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
+        '<td data-th="트래킹번호 / 오더번호">' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs +
+        (can ? ' <a class="btn btn--xs btn--line" style="margin-top:4px" href="' + orderUrl(o) + '&sub=' + i + '#items">트래킹추가</a>' : '') + '<br>' +
         (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
-        '<td>' + E(it.color || '-') + '<br>' + E(it.size || '-') + '</td>' +
-        '<td>' + MY.fix2(it.price) + ' × ' + E(it.qty) + ' (' + MY.fix2(sum) + ')</td><td><b class="orow__ist">' + E(PW.ITEM_STATE[it.state] || it.state) + '</b></td></tr>';
+        '<td data-th="색상 / 사이즈">' + E(it.color || '-') + '<br>' + E(it.size || '-') + '</td>' +
+        '<td data-th="단가(¥) × 수량 (합계)">' + MY.fix2(it.price) + ' × ' + E(it.qty) + ' (' + MY.fix2(sum) + ')</td><td data-th="입고상태"><b class="orow__ist">' + E(PW.ITEM_STATE[it.state] || it.state) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
+  function thumb(it) { var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img; return '<span class="orow__thumb">' + (im ? '<img src="' + E(im) + '" alt="" loading="lazy">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</span>'; }
   var lastRows = [];
   function renderList(all, rows, nOld) {
     lastRows = rows;
     $('#total').textContent = 'Total : ' + rows.length;
-    $('#bulkReq').hidden = !rows.some(function (o) { return o.status === 'TEMP'; });
+    var anyTemp = rows.some(function (o) { return o.status === 'TEMP'; });
+    $('#bulkReq').hidden = !anyTemp; if ($('#pickAllBox')) { $('#pickAllBox').hidden = !anyTemp; if (!anyTemp) $('#pickAll').checked = false; }
     var tail = nOld && !state ? '<div style="text-align:center;margin-top:14px"><button type="button" class="btn btn--sm btn--line" data-old>' + (showOld ? '지난 주문 접기' : '지난 주문 ' + nOld + '건 보기') + '</button></div>' : '';
     if (!all.length) { $('#list').innerHTML = '<div class="panel empty"><b>아직 신청한 건이 없습니다</b>배송대행을 신청하면 입고부터 출고까지 여기에 표시됩니다.<br><a class="btn btn--sm" href="apply.html">배송대행 신청</a></div>'; return; }
     if (!rows.length) { $('#list').innerHTML = '<div class="olist"><div class="empty"><b>검색된 주문이 없습니다</b>상태나 검색 조건을 바꿔 보십시오.<br><button type="button" class="btn btn--sm btn--line" data-reset>조건 지우기</button></div></div>' + tail; return; }
@@ -167,9 +175,11 @@
         '<button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button></div>' +
         '<div class="oc oc-date">' + day(o.created) + '<br>' + day(o.updated || o.created) + '</div>' +
         '<div class="oc oc-price">' + price + '<small>' + MY.sumQty(o) + ' 개</small></div>' +
-        '<div class="oc oc-name">' + E(MY.itemName(first)) + (o.items.length > 1 ? '<small>외 ' + (o.items.length - 1) + '건</small>' : '') + '</div>' +
+        '<div class="oc oc-name">' + thumb(first) + '<span>' + E(MY.itemName(first)) + (o.items.length > 1 ? '<small>외 ' + (o.items.length - 1) + '건</small>' : '') + '</span></div>' +
         '<div class="oc oc-pay">' + (pays || '<span class="oc-mute">청구 전</span>') +
-        (o.krTracking ? '<a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '">' + E(o.krTracking) + '</a>' : '') + '</div>' +
+        (o.krTracking ? '<a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '" title="배송 조회">' + E(o.krTracking) + '</a>' : '') +
+        ((o.subTrackings || []).length ? '<small>서브운송장 ' + o.subTrackings.map(function (t) { return '<a class="orow__trk" style="font-size:12.5px" href="track.html?q=' + encodeURIComponent(t) + '">' + E(t) + '</a>'; }).join(', ') + '</small>' : '') +
+        (o.type === 'return' && o.returnInfo && o.returnInfo.tracking ? '<small>반품 운송장 <b>' + E([o.returnInfo.carrier, o.returnInfo.tracking].filter(Boolean).join(' ')) + '</b></small>' : '') + '</div>' +
         '<div class="oc oc-state"><b class="oc-st">' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</b><small>' + E(MY.wareState(o)) + '</small>' +
         '<div class="orow__btns">' + rowButtons(o) + '</div></div>' +
         (openRows[o.id] ? moreRows(o) : '') + '</div>';
@@ -178,8 +188,8 @@
 
   function current() {
     var me = PW.me(), all = PW.myOrders(me.id);
-    var base = state ? all.filter(function (o) { return inState(state, o); }) : (showOld ? all : all.filter(function (o) { return !PW.isOld(o); }));
-    var nOld = state ? 0 : searched(all).length - searched(all.filter(function (o) { return !PW.isOld(o); })).length;
+    var base = state ? all.filter(function (o) { return inState(state, o); }) : (showOld ? all : all.filter(function (o) { return !isOld30(o); }));   // 30일후 칸으로 간 주문만 기본 목록에서 뺌(관리자와 같은 자리)
+    var nOld = state ? 0 : searched(all).length - searched(all.filter(function (o) { return !isOld30(o); })).length;
     return { all: all, rows: searched(base), nOld: nOld };
   }
   function render() {
@@ -206,21 +216,57 @@
   }
 
   /* ---------- 트래킹 관리 팝업: 입고예정 상품에 트래킹번호를 한꺼번에 ---------- */
+  /* 아름 「트래킹관리」: 상품 단위 목록(상품번호·주문번호·상품명·통관품목·수량·단가합·상품상태·트래킹) + 검색(페이지 건수·기간·상품입고상태·주문번호·쇼핑몰오더No·트래킹유무). 입고예정 상품만 칸이 열린다 */
   function trkModal() {
-    var me = PW.me(), rows = [];
+    var me = PW.me(), all = [], f = { n: 10, page: 1, st: '', id: '', ord: '', has: '', from: '', to: '' };
     PW.myOrders(me.id).forEach(function (o) {
-      if (o.type === 'buy' || TRK_OPEN.indexOf(o.status) < 0) return;
-      o.items.forEach(function (it, i) { if (it.state === 'WAIT') rows.push({ o: o, it: it, i: i }); });
+      if (o.type === 'buy' || o.type === 'return' || o.status === 'CANCEL' || isOld30(o)) return;
+      o.items.forEach(function (it, i) { all.push({ o: o, it: it, i: i }); });
     });
-    UI.modal('트래킹 관리', !rows.length ? '<div class="empty"><b>트래킹번호를 넣을 상품이 없습니다</b>입고예정 상품이 있으면 여기에 나옵니다.</div>'
-      : '<div class="trk-wrap"><table class="trk-tbl"><thead><tr><th>상품번호</th><th>상품명</th><th>수량</th><th>상품상태</th><th>트래킹번호</th></tr></thead><tbody>' + rows.map(function (r) {
-        return '<tr><td>' + E(MY.itemNo(r.o, r.i)) + '</td><td>' + E(MY.itemName(r.it)) + '</td><td>' + E(r.it.qty) + '</td><td>' + E(PW.ITEM_STATE[r.it.state]) + '</td>' +
-          '<td><span class="inl"><input type="text" value="' + E(r.it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호"><button type="button" class="btn btn--xs" data-save="trk|' + E(r.o.id) + '|' + r.i + '">트래킹저장</button></span></td></tr>';
-      }).join('') + '</tbody></table></div>').addEventListener('click', onSave);
+    var IS = PW.ITEM_STATE || {}, stKeys = ['WAIT', 'CENTER', 'ARRIVED', 'PART', 'ERR'].filter(function (k) { return IS[k]; });
+    var m = UI.modal('트래킹 관리', '<form class="trk-f" id="trkF" onsubmit="return false">' +
+      '<select id="tfN" aria-label="페이지 건수"><option value="10">10건</option><option value="20">20건</option><option value="50">50건</option></select>' +
+      '<input type="date" id="tfFrom" aria-label="시작일" title="신청일 시작"><input type="date" id="tfTo" aria-label="종료일" title="신청일 끝">' +
+      '<select id="tfSt" aria-label="상품입고상태"><option value="">= 상품입고상태</option>' + stKeys.map(function (k) { return '<option value="' + k + '">' + E(IS[k]) + '</option>'; }).join('') + '</select>' +
+      '<input type="text" id="tfId" placeholder="주문번호" aria-label="주문번호"><input type="text" id="tfOrd" placeholder="쇼핑몰오더No" aria-label="쇼핑몰오더No">' +
+      '<select id="tfHas" aria-label="트래킹유무"><option value="">= 트래킹유무</option><option value="Y">트래킹 있음</option><option value="N">트래킹 없음</option></select>' +
+      '<button type="submit" class="btn btn--xs">검색</button></form><div id="trkBody"></div>');
+    function list() {
+      return all.filter(function (r) {
+        var d = r.o.created.slice(0, 10);
+        if (f.st && r.it.state !== f.st) return false;
+        if (f.id && !has(r.o.id, f.id)) return false;
+        if (f.ord && !has(r.it.shopOrderNo, f.ord)) return false;
+        if (f.has === 'Y' && !r.it.tracking) return false;
+        if (f.has === 'N' && r.it.tracking) return false;
+        if (f.from && d < f.from) return false;
+        if (f.to && d > f.to) return false;
+        return true;
+      });
+    }
+    function draw() {
+      var l = list(), pages = Math.max(1, Math.ceil(l.length / f.n)); if (f.page > pages) f.page = pages;
+      var part = l.slice((f.page - 1) * f.n, f.page * f.n);
+      $('#trkBody', m).innerHTML = !l.length ? '<div class="empty"><b>검색된 상품이 없습니다</b>검색 조건을 바꿔 보십시오.</div>'
+        : '<p style="font-size:13px;margin:8px 0">Total : ' + l.length + '</p><div class="trk-wrap"><table class="trk-tbl"><thead><tr><th>상품번호</th><th>주문번호 / 쇼핑몰</th><th>상품명</th><th>통관품목</th><th>수량</th><th>단가합(¥)</th><th>상품상태</th><th>트래킹번호</th></tr></thead><tbody>' + part.map(function (r) {
+          var it = r.it, open = it.state === 'WAIT' && TRK_OPEN.indexOf(r.o.status) >= 0;
+          return '<tr><td data-th="상품번호">' + E(MY.itemNo(r.o, r.i)) + '</td><td data-th="주문번호"><a href="' + orderUrl(r.o) + '">' + E(r.o.id) + '</a>' + (it.shop || it.url ? '<br><small>' + E(String(it.shop || it.url).replace(/^https?:\/\//i, '').split('/')[0]) + '</small>' : '') + '</td>' +
+            '<td data-th="상품명">' + E(MY.itemName(it)) + '</td><td data-th="통관품목">' + E(it.customsName || it.customsItem || it.category || '') + '</td><td data-th="수량">' + E(it.qty) + '</td><td data-th="단가합(¥)">' + MY.fix2((+it.qty || 0) * (+it.price || 0)) + '</td><td data-th="상품상태">' + E(IS[it.state] || it.state) + '</td>' +
+            '<td data-th="트래킹번호">' + (open ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호"><button type="button" class="btn btn--xs" data-save="trk|' + E(r.o.id) + '|' + r.i + '">트래킹저장</button></span>' : E(it.tracking || '')) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (pages > 1 ? '<div class="trk-pg">' + Array.apply(null, { length: pages }).map(function (_, k) { return '<button type="button" class="btn btn--xs' + (k + 1 === f.page ? '' : ' btn--line') + '" data-pg="' + (k + 1) + '">' + (k + 1) + '</button>'; }).join('') + '</div>' : '');
+    }
+    $('#trkF', m).addEventListener('submit', function () {
+      f.n = +$('#tfN', m).value || 10; f.st = $('#tfSt', m).value; f.id = $('#tfId', m).value.trim(); f.ord = $('#tfOrd', m).value.trim(); f.has = $('#tfHas', m).value; f.from = $('#tfFrom', m).value; f.to = $('#tfTo', m).value; f.page = 1; draw();
+    });
+    $('#tfN', m).addEventListener('change', function () { f.n = +$('#tfN', m).value || 10; f.page = 1; draw(); });
+    m.addEventListener('click', function (e) { var p = e.target.closest('[data-pg]'); if (p) { f.page = +p.dataset.pg; draw(); return; } onSave(e); });
+    draw();
   }
   function onSave(e) {
     var b = e.target.closest('[data-save]'); if (!b) return;
     var p = b.dataset.save.split('|'), input = b.previousElementSibling, v = input.value.trim(), r;
+    if (p[0] === 'trk' && !v) { UI.toast('트래킹번호를 입력하십시오.'); input.focus(); return; }
     if (p[0] === 'trk') r = PW.setItemTracking(p[1], +p[2], v, '회원');
     else r = PW.setItemField(p[1], +p[2], 'shopOrderNo', v, '회원');
     UI.toast(r.ok ? (p[0] === 'trk' ? '트래킹번호를 저장했습니다' : '오더번호를 저장했습니다') + (r.linked ? ' · 먼저 도착한 화물과 연결했습니다' : '') : '저장하지 못했습니다. ' + (r.why || ''));
@@ -242,6 +288,7 @@
   });
   $('#csv').addEventListener('click', csv);
   $('#trkAll').addEventListener('click', trkModal);
+  if ($('#pickAll')) $('#pickAll').addEventListener('change', function () { var on = $('#pickAll').checked; $$('[data-pick]', $('#list')).forEach(function (c) { c.checked = on; }); });
   $('#bulkReq').addEventListener('click', function () {
     var ids = $$('[data-pick]:checked', $('#list')).map(function (c) { return c.dataset.pick; });
     if (!ids.length) { UI.toast('접수신청할 주문 건을 선택하십시오'); return; }

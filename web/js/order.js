@@ -610,4 +610,7 @@
   PW.on(render);
   render();
   if (location.hash) { var h = document.getElementById(location.hash.slice(1)); if (h) h.scrollIntoView(); }
+  /* 목록의 [트래킹추가] 는 order.html?id=…&sub=줄 로 온다: 그 상품의 Sub Tracking 팝업을 바로 연다 */
+  var sub0 = UI.qs('sub'), o0 = PW.order(id);
+  if (sub0 != null && sub0 !== '' && o0 && o0.memberId === PW.me().id && o0.items[+sub0] && canItem(o0, o0.items[+sub0]) && o0.type !== 'buy') popSub(o0, +sub0);
 })();
