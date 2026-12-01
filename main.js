@@ -221,14 +221,14 @@ document.querySelectorAll('.nav__item').forEach(it => {
     if (!bg || !nav || !ti || !le) return;
     /* [사진, 머리 꼬리표, 제목 줄들(앞에 * 가 붙은 줄은 강조색), 설명] */
     const SL = [
-      ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냈습니다'], '중국 창고 입고부터 B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%'],
+      ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냈습니다'], '중국 창고 입고부터 통관, B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%', null, 'img/hero-ai.svg'],
       ['img/buy-card.jpg', '사업자 지원', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
       ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', ['쿠팡 로켓그로스', '네이버 N배송']]
     ];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
     let cur = 0, t = null;
-    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '"></i>').join('');
+    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '">' + (x[7] ? '<img class="hero__fx" src="' + x[7] + '" alt="">' : '') + '</i>').join('');
     nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
       SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
       '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
@@ -250,7 +250,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
       ti.querySelectorAll('span').forEach((sp, i) => sp.style.setProperty('--d', (0.12 + i * 0.12) + 's'));
     };
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const GAP = 6000;   // 넘어가는 간격
+    const GAP = 7000;   // 넘어가는 간격
     box.style.setProperty('--gap', GAP + 'ms');
     /* 마우스를 올려도 멈추지 않는다. 로그인 칸에 글을 쓰는 중이거나 다른 탭을 보고 있을 때만 쉰다 */
     const busy = () => document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');

@@ -75,7 +75,8 @@
   });
   $('#reqs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-cancel]'); if (!b) return;
-    if (PW.cancelDeposit(b.dataset.cancel)) UI.toast('예치금 신청을 취소했습니다.'); else UI.toast('취소할 수 없는 신청입니다.');
+    if (!window.confirm('선택 예치금 신청을 취소하시겠습니까?')) return;
+    if (PW.cancelDeposit(b.dataset.cancel, '회원')) UI.toast('예치금 신청을 취소했습니다.'); else UI.toast('취소할 수 없는 신청입니다.');
   });
   $('#rGo').addEventListener('click', function () {
     var a = $('#rAmt'), h = $('#rHolder'), b = $('#rBank'), c = $('#rAcct'), v = Math.round(+a.value || 0), me = PW.me();

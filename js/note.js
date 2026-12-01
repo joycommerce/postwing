@@ -33,7 +33,7 @@
     UI.modal('쪽지', '<dl class="dl"><dt>제목</dt><dd>' + esc(s.title) + '</dd><dt>글쓴이</dt><dd>' + esc(n.from || '관리자') + '</dd><dt>작성일</dt><dd>' + esc(n.at) + '</dd></dl><p style="white-space:pre-wrap;margin:14px 0">' + esc(s.body) + '</p>' + (n.orderId ? '<a class="btn btn--line btn--sm" href="order.html?id=' + encodeURIComponent(n.orderId) + '">주문 ' + esc(n.orderId) + ' 보기</a>' : ''));
   });
   $('#go').addEventListener('click', render);
-  $('#rd').addEventListener('click', function () { var ids = checked(); if (!ids.length) { UI.toast('읽음으로 바꿀 쪽지를 골라 주십시오.'); return; } PW.db.notices.forEach(function (n) { if (ids.indexOf(n.id) >= 0) setRead(n); }); PW.save(); });
+  $('#rd').addEventListener('click', function () { var ids = checked(); if (!ids.length) { UI.toast('읽음으로 바꿀 쪽지를 골라 주십시오.'); return; } if (!window.confirm('선택 쪽지 건을 읽음처리하시겠습니까?')) return; PW.db.notices.forEach(function (n) { if (ids.indexOf(n.id) >= 0) setRead(n); }); PW.save(); });
   $('#del').addEventListener('click', function () {
     var ids = checked(); if (!ids.length) { UI.toast('삭제할 쪽지를 골라 주십시오.'); return; }
     var m = UI.modal('쪽지 삭제', '<p>선택한 쪽지 ' + ids.length + '통을 삭제합니다.</p><div class="actions"><button class="btn btn--danger" id="yes" type="button">삭제</button><button class="btn btn--line" data-close type="button">취소</button></div>');
