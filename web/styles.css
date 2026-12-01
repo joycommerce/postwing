@@ -433,3 +433,6 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
   .hero .hero__copy,.hero .hero__media,.hero .mybox{grid-column:1;grid-row:auto;order:0}
   .hero .routecard__row{flex-wrap:wrap}
 }
+
+/* 메뉴를 펼친 동안에는 머리가 안내 팝업보다 위에 온다(팝업이 펼친 메뉴를 가려 눌리지 않던 것) */
+.top:has(.nav__item:hover),.top:has(.nav__item:focus-within){z-index:90}
