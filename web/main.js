@@ -288,3 +288,28 @@ document.querySelectorAll('.nav__item').forEach(it => {
     });
   } catch (e) { console.error(e); }
 })();
+
+/* 홈 다듬기: 맨 위에서는 머리 줄을 사진 위에 투명하게, 내려가면 구역이 아래에서 스르륵 나타난다 */
+(function () {
+  var top = document.querySelector('.home .top');
+  if (top) {
+    var clear = function () { top.classList.toggle('is-clear', window.scrollY < 30 && !top.querySelector('.menu[aria-expanded="true"]')); };
+    clear(); window.addEventListener('scroll', clear, { passive: true });
+  }
+  if (!('IntersectionObserver' in window) || !document.body.classList.contains('home')) return;
+  var list = [];
+  document.querySelectorAll('main > section:not(.hero)').forEach(function (sec) {
+    var kids = sec.querySelectorAll(':scope > .wrap > *, :scope > :not(.wrap)');
+    (kids.length ? Array.prototype.slice.call(kids) : [sec]).forEach(function (el, i) {
+      if (el.querySelector && el.matches('.wrap')) return;
+      el.classList.add('rv'); el.style.setProperty('--rv-d', Math.min(i, 4) * 90 + 'ms'); list.push(el);
+    });
+  });
+  document.documentElement.classList.add('js-rv');
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  list.forEach(function (el) { io.observe(el); });
+  /* 화면에 이미 보이는 것, 닻 링크로 건너뛴 곳은 바로 보이게 */
+  setTimeout(function () { list.forEach(function (el) { if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('is-in'); }); }, 60);
+})();
