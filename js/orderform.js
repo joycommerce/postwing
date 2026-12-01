@@ -215,7 +215,7 @@
       function chk(k, text) { return '<label class="check"><input type="checkbox" id="d_' + k + '" data-d="' + k + '"' + (dest[k] ? ' checked' : '') + '><span>' + text + '</span></label>'; }
       var memo = f('f--12', '받을 곳 메모', txt('memo', 'maxlength="100"'));
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
