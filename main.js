@@ -222,12 +222,12 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const SL = [
       ['img/port-ship.jpg', '물류에 날개를 달다 · AI 스마트물류 시스템', ['상품이 도착하기 전에,', '*통관 준비는 이미', '*끝났습니다'], '중국 창고 입고부터 통관, 쿠팡·네이버 물류센터 입고까지 한 회사가 한 시스템으로 처리합니다.'],
       ['img/port-aerial.jpg', '보세창고 직출고', ['통관이 끝나는 순간,', '화물은 *물류센터로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.'],
-      ['img/buy-card.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.']
+      ['img/buy-card.jpg', '오픈 특가', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top']
     ];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
     let cur = 0, t = null;
-    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')"></i>').join('');
+    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '"></i>').join('');
     nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
       SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
       '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
