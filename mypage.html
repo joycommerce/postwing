@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12012314">
-<link rel="stylesheet" href="app.css?v=12012314">
+<link rel="stylesheet" href="styles.css?v=12012317">
+<link rel="stylesheet" href="app.css?v=12012317">
 <style>
 [hidden]{display:none!important}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:20px}
@@ -86,6 +86,40 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .orow__st dd{grid-row:auto;text-align:right}
   .orow__btns{justify-content:flex-start}
 }
+/* 주문 줄 배치: 주문정보 · 등록일/처리일 · 상품가격 · 상품명 · 결제금액/운송장번호 · 상태 */
+.olist__h,.orow{grid-template-columns:minmax(230px,1.5fr) 96px 104px minmax(110px,1.1fr) minmax(170px,1.2fr) 150px;gap:14px;align-items:center;padding:14px 12px}
+.olist__h span:last-child{text-align:left}
+.oc{font-size:13.5px;min-width:0;line-height:1.55}
+.oc-info{display:grid;gap:2px}
+.oc-info .orow__id{font-size:15px;color:var(--accent)}
+.oc-mute{color:var(--mute)}
+.oc-m{display:none}
+.oc small{display:block;color:var(--mute);font-size:12.5px}
+.oc-price{font-variant-numeric:tabular-nums}
+.oc-name{overflow-wrap:anywhere}
+.oc-pay{display:grid;gap:4px;justify-items:start}
+.oc-pay .badge{margin:0;text-align:left;background:none;padding:0;font-weight:600}
+.oc-pay button.badge:hover{background:none;text-decoration:underline}
+.oc-pay .orow__trk{color:#E8590C;font-size:14px}
+.oc-state{display:grid;gap:3px;justify-items:start}
+.oc-st{color:#C62828;font-size:14px}
+.oc-state .orow__btns{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;margin-top:6px;width:100%}
+.oc-state .orow__btns .btn{justify-content:center;background:color-mix(in srgb,var(--ink) 78%,#fff);color:#fff}
+.oc-state .orow__btns .btn.is-pay{background:var(--accent)}
+.oc-state .orow__btns .btn.is-err{background:#C62828}
+.oc-state .orow__btns .btn.is-copy{background:#2B9C8F}
+.orow__show{margin:6px 0 0;justify-self:start;background:color-mix(in srgb,var(--ink) 78%,#fff);color:#fff;box-shadow:none}
+@media (max-width:1100px){
+  .olist__h,.orow{grid-template-columns:minmax(200px,1.4fr) minmax(100px,1fr) minmax(150px,1.1fr) 140px}
+  .olist__h span:nth-child(2),.olist__h span:nth-child(3),.oc-date,.oc-price{display:none}
+  .olist__h span:nth-child(4){display:block}
+  .oc-m{display:block}
+}
+@media (max-width:760px){
+  .orow{grid-template-columns:1fr;gap:8px}
+  .oc-state .orow__btns{flex-direction:row;flex-wrap:wrap}
+  .oc-state .orow__btns .btn{flex:1 1 auto}
+}
 </style>
 </head>
 <body data-page="mypage" data-auth="required">
@@ -116,9 +150,9 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   </div>
   <div id="list"></div>
 </div></main>
-<script src="../shared/store.js?v=12012314"></script>
-<script src="shell.js?v=12012314"></script>
-<script src="js/mytop.js?v=12012314"></script>
-<script src="js/mypage.js?v=12012314"></script>
+<script src="../shared/store.js?v=12012317"></script>
+<script src="shell.js?v=12012317"></script>
+<script src="js/mytop.js?v=12012317"></script>
+<script src="js/mypage.js?v=12012317"></script>
 </body>
 </html>
