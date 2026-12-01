@@ -214,6 +214,33 @@ document.querySelectorAll('.nav__item').forEach(it => {
     fns.forEach(f => { try { f(); } catch (e) { console.warn(f.name, e); } });
     $('live').hidden = !['lvBanner', 'lvNotice', 'lvSail', 'lvMd', 'lvHot', 'lvReview', 'lvFx', 'lvCs'].some(id => !$(id).hidden);
   }
+  /* 첫 화면 큰 사진: 가로 끝까지 깔고 몇 초마다 넘긴다(점 · 화살표로도 넘김) */
+  (function hero() {
+    const bg = $('heroBg'), nav = $('heroNav'), ti = $('heroTitle'), le = $('heroLead'), box = $('hero');
+    if (!bg || !nav || !ti || !le) return;
+    const SL = [
+      ['img/port-ship.jpg', ['물류에', '날개를 달다'], '중국 창고에서 보세창고를 거쳐 쿠팡·네이버 물류센터까지, 한 회사가 끝까지 책임집니다.'],
+      ['img/port-aerial.jpg', ['보세창고에서', '물류센터로 바로'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.'],
+      ['img/vessel.jpg', ['결제대행', '수수료 0%'], '오픈을 기념해 구매대행 결제 수수료를 받지 않습니다.']
+    ];
+    let cur = 0, t = null;
+    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')"></i>').join('');
+    nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
+      SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
+      '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
+    const go = n => {
+      cur = (n + SL.length) % SL.length;
+      bg.querySelectorAll('i').forEach((el, i) => el.classList.toggle('is-on', i === cur));
+      nav.querySelectorAll('.hero__dot').forEach((d, i) => d.toggleAttribute('aria-current', i === cur));
+      ti.innerHTML = SL[cur][1].map(w => '<span>' + esc(w) + '</span>').join(' ');
+      le.textContent = SL[cur][2];
+    };
+    const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const play = () => { clearInterval(t); if (!still) t = setInterval(() => { if (!box.matches(':hover') && !box.contains(document.activeElement)) go(cur + 1); }, 6000); };
+    nav.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.go ? cur + (+b.dataset.go) : +b.dataset.i); play(); });
+    play();
+  })();
+
   all(); popups();
   PW.on(() => { all(); });
 })();
