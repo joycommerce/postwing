@@ -169,7 +169,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
   function mybox() {
     const el = $('mybox'); if (!el) return;
     const me = PW.me(), top = $('topLogin');
-    if (top) { top.textContent = me ? '로그아웃' : '로그인'; top.href = me ? '#' : 'login.html'; top.onclick = me ? (e => { e.preventDefault(); PW.logout(); all(); }) : null; }
+    if (top) { top.textContent = me ? '로그아웃' : '로그인'; top.href = me ? '#' : 'login.html'; top.onclick = me ? (e => { e.preventDefault(); PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); }) : null; }
     const go = '<a class="mybox__go" href="buy.html"><i class="ph ph-shopping-cart" aria-hidden="true"></i>구매대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>' +
       '<a class="mybox__go" href="apply.html"><i class="ph ph-airplane-tilt" aria-hidden="true"></i>배송대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>';
     if (!me) {
@@ -190,7 +190,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
         if (f && f.approved === false) return fail('승인되지 않은 계정입니다. 승인 뒤 다시 로그인해 주십시오.');
         if (f && f.left) return fail('탈퇴를 신청한 계정입니다. 고객센터로 문의해 주십시오.');
         if (!PW.login(id)) return fail('아이디 또는 비밀번호가 틀립니다.');
-        all();
+        all(); ndPop();
       });
       return;
     }
@@ -206,7 +206,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
       '<div class="mybox__grid">' + st('deposit.html', '예치금', '₩' + bal, 'is-wide') + st('address.html', '사서함', esc(me.box || '-')) + st('help.html#inquiry', '주문문의', ask + '건') +
       st('nodata.html', '노데이터', nd + '건') + st('pay.html', '미결제', due + '건', due ? 'is-due' : '') + '</div>' +
       '<div class="mybox__two"><a class="btn btn--sm" href="mypage.html">마이페이지</a><button class="btn btn--ghost btn--sm" type="button" id="mbOut">로그아웃</button></div></div>' + go;
-    $('mbOut').onclick = () => { PW.logout(); all(); };
+    $('mbOut').onclick = () => { PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); };
   }
 
   function all() {
@@ -241,7 +241,31 @@ document.querySelectorAll('.nav__item').forEach(it => {
     play();
   })();
 
-  all(); popups();
+  /* 노데이터 알림 팝업: 로그인한 회원 앞으로 주문서 없이 들어온 물품이 있으면 띄운다.
+     주소 끝에 #ndtest 를 붙이면 자료가 없어도 보기용 예시로 띄운다(시안 확인용) */
+  function ndPop(force) {
+    const old = document.getElementById('ndPop'); if (old) old.remove();
+    const me = PW.me(); if (!me) return;
+    const test = /ndtest/.test(location.hash + location.search);
+    let rows = (PW.db.nodata || []).filter(n => n.memberId === me.id && n.state === 'OPEN').sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    if (!rows.length && test) rows = [{ at: '2026-12-01 10:20', tracking: '962851437' }, { at: '2026-11-28 15:02', tracking: '78879738589306' }, { at: '2026-11-25 09:41', tracking: '73546023446578' }];
+    if (!rows.length) return;
+    const key = 'pw_ndpop_' + me.id, t = new Date().toISOString().slice(0, 10);
+    let hid = ''; try { hid = localStorage.getItem(key) || ''; } catch (e) { hid = ''; }
+    if (hid === t && !test && !force) return;
+    const el = document.createElement('div');
+    el.id = 'ndPop'; el.className = 'nd-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '노데이터 입고 안내');
+    el.innerHTML = '<div class="nd-pop__body"><p class="nd-pop__h">주문서에 등록되지 않은 <b>' + esc(me.name) + '</b>님의 물품이 입고되었습니다.</p>' +
+      '<table><thead><tr><th>입고일자</th><th>트래킹번호</th></tr></thead><tbody>' + rows.slice(0, 10).map(n => '<tr><td>' + esc(String(n.at || '').slice(0, 10)) + '</td><td>' + esc(n.tracking || '') + '</td></tr>').join('') + '</tbody></table>' +
+      (rows.length > 10 ? '<p class="nd-pop__more">외 ' + (rows.length - 10) + '건</p>' : '') +
+      '<a class="btn nd-pop__go" href="nodata.html">자세히 보기</a></div>' +
+      '<div class="nd-pop__foot"><button type="button" data-today>오늘 하루 열지 않음</button><button type="button" data-x>닫기</button></div>';
+    el.querySelector('[data-x]').onclick = () => el.remove();
+    el.querySelector('[data-today]').onclick = () => { try { localStorage.setItem(key, t); } catch (e) { /* 저장소 막힘 */ } el.remove(); };
+    document.body.appendChild(el);
+  }
+
+  all(); popups(); ndPop();
   PW.on(() => { all(); });
 })();
 
