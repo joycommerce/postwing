@@ -55,6 +55,7 @@
       '<div class="util"><div class="wrap util__in"><span class="util__note"><i class="ph ph-flask" aria-hidden="true"></i>시안: 가짜 자료로 움직입니다</span><div class="util__list">' + util + '</div></div></div>' +
       '<header class="top"><div class="wrap top__in">' + LOGO +
       '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav>' +
+      '<button type="button" class="addrbtn" data-addrpop>배송대행 주소보기 <i class="ph ph-caret-right" aria-hidden="true"></i></button>' +
       '<button class="menu" aria-expanded="false" aria-controls="mnav"><i class="ph ph-list" aria-hidden="true"></i><span class="sr">메뉴</span></button></div>' +
       '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>' +
       '<div class="band"><div class="wrap band__in"><a href="index.html" aria-label="처음으로"><i class="ph ph-house" aria-hidden="true"></i></a>' +
@@ -136,6 +137,8 @@
   var t = localStorage.getItem('pw_theme'); if (t) document.documentElement.dataset.theme = t;
   document.body.insertAdjacentHTML('afterbegin', header());
   document.body.insertAdjacentHTML('beforeend', footer());
+  /* [배송대행 주소보기] 팝업(홈과 같은 파일) */
+  (function () { var sc = document.createElement('script'); sc.src = 'addrpop.js?v=1'; document.head.appendChild(sc); })();
   bindHeader();
   PW.on(function () { UI.refreshHeader(); });               // 다른 탭(관리자)이 저장하면 머리 숫자 갱신
 })();
