@@ -228,13 +228,15 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
     let cur = 0, t = null;
-    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '">' + (x[7] ? '<img class="hero__fx" src="' + x[7] + '" alt="">' : '') + '</i>').join('');
+    bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '"></i>').join('') +
+      SL.map((x, i) => x[7] ? '<b class="hero__fx" data-i="' + i + '"><img src="' + x[7] + '" alt=""></b>' : '').join('');
     nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
       SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
       '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
     const go = n => {
       cur = (n + SL.length) % SL.length;
       bg.querySelectorAll('i').forEach((el, i) => el.classList.toggle('is-on', i === cur));
+      bg.querySelectorAll('.hero__fx').forEach(el => el.classList.toggle('is-on', +el.dataset.i === cur));
       nav.querySelectorAll('.hero__dot').forEach((d, i) => d.toggleAttribute('aria-current', i === cur));
       if (tag) tag.textContent = SL[cur][1];
       ti.innerHTML = SL[cur][2].map(line).join(' ');
@@ -256,7 +258,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const busy = () => document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
     const play = () => { clearInterval(t); if (!still) t = setInterval(() => { if (!busy()) go(cur + 1); }, GAP); };
     nav.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.go ? cur + (+b.dataset.go) : +b.dataset.i); play(); });
-    bg.firstChild.classList.remove('is-on'); void bg.offsetWidth;   // 첫 장도 처음부터 다가오게
+    bg.firstChild.classList.remove('is-on'); bg.querySelectorAll('.hero__fx').forEach(el => el.classList.remove('is-on')); void bg.offsetWidth;   // 첫 장도 처음부터 다가오게
     go(0); play();
   })();
 
