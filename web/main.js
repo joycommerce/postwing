@@ -221,7 +221,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     if (!bg || !nav || !ti || !le) return;
     /* [사진, 머리 꼬리표, 제목 줄들(앞에 * 가 붙은 줄은 강조색), 설명] */
     const SL = [
-      ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냈습니다'], '중국 창고 입고부터 통관, B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%', null, 'img/hero-ai.svg'],
+      ['img/port-ship.jpg', 'AI 스마트물류 : 물류에 날개를 달다', ['주문이 들어오기 전에', '*AI는 이미 통관 준비를 끝냅니다'], '중국 창고 입고부터 통관, B2B(쿠팡·네이버) 직출고까지 한 회사가 시스템으로 처리합니다.', '', '당일출고율 99.9% · 오배송률 0.01%', null, 'img/hero-ai.svg'],
       ['img/buy-card.jpg', '사업자 전폭 지원', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
       ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', null, 'img/hero-b2b.svg']
     ];
@@ -385,6 +385,10 @@ document.querySelectorAll('.nav__item').forEach(it => {
     var GEO = [['위해', 64.8, 18.7], ['상해', 62.4, 44.9], ['상하이', 62.4, 44.9], ['이우', 57.4, 52.9], ['광주', 33.1, 78.6], ['광저우', 33.1, 78.6]], HUB = [81.1, 18.9];
     var at = function (name) { var g = GEO.filter(function (x) { return String(name).indexOf(x[0]) >= 0; })[0]; return g ? [g[1], g[2]] : null; };
     var pins = cs.map(function (c) { return { c: c, p: at(c.name) }; }).filter(function (x) { return x.p; });
+    /* 지도에는 위해·상해·이우·광주를 늘 찍는다(등록된 센터가 없으면 도시 이름만) */
+    [['위해', 64.8, 18.7], ['상해', 62.4, 44.9], ['이우', 57.4, 52.9], ['광주', 33.1, 78.6]].forEach(function (g) {
+      if (!pins.some(function (x) { return x.p[0] === g[1] && x.p[1] === g[2]; })) pins.push({ c: { name: g[0] }, p: [g[1], g[2]] });
+    });
     var X = function (v) { return (v * 7.27).toFixed(1); }, Y = function (v) { return (v * 7.2).toFixed(1); };
     var route = function (p) { var mx = (p[0] + HUB[0]) / 2 + 6, my = Math.min(p[1], HUB[1]) + (p[1] - HUB[1]) * 0.25 - 6; return 'M' + X(p[0]) + ' ' + Y(p[1]) + 'Q' + X(mx) + ' ' + Y(my) + ' ' + X(HUB[0]) + ' ' + Y(HUB[1]); };
     map.classList.add('net__map--geo');

@@ -777,3 +777,4 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 
 /* 맨 아래로 옮긴 함께하세요 구역 */
 main > .cta:last-child{padding:112px 0}
+.geo img{-webkit-mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%);mask-image:radial-gradient(70% 75% at 68% 48%,#000 60%,transparent 100%)}
