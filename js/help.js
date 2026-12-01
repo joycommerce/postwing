@@ -104,7 +104,7 @@
       '<div class="f"><label for="iCat">분류 <span class="req">*</span></label><select id="iCat">' + INQ_CATS.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
       '<div class="f"><label for="iOrder">관련 주문</label><select id="iOrder"><option value="">고르지 않음</option>' + orders.map(function (o) {
         var first = o.items[0] ? (o.items[0].name || '') : '';
-        return '<option value="' + esc(o.id) + '">' + esc(o.id + ' · ' + PW.STATUS(o.status) + (first ? ' · ' + first : '')) + '</option>';
+        return '<option value="' + esc(o.id) + '">' + esc(o.id + ' · ' + UI.stName(o.status, o) + (first ? ' · ' + first : '')) + '</option>';
       }).join('') + '</select><small>주문을 고르면 그 주문의 대화로 이어집니다.</small></div>' +
       '<div class="f f--12"><div class="note"><i class="ph ph-info" aria-hidden="true"></i><span>주문을 고르면 그 주문의 대화로 이어져 주문 담당자가 답합니다. 고르지 않으면 일반 1:1 문의로 접수됩니다. 서비스 개선 의견은 <a href="suggest.html">제안하기</a>를 이용해 주십시오.</span></div></div>' +
       '<div class="f f--12"><label for="iTitle">제목 <span class="req">*</span></label><input type="text" id="iTitle" maxlength="60"></div>' +

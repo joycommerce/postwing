@@ -7,7 +7,8 @@
   function mask(t) { t = String(t || ''); return t.length <= 4 ? t : '*'.repeat(t.length - 4) + t.slice(-4); }
   function cname(id) { var c = PW.center(id); return c ? c.name : ''; }
   function card(n, extra) {
-    return '<tr><td data-th="송장번호" class="mono">' + UI.esc(mask(n.tracking)) + '</td><td data-th="택배사">' + UI.esc(n.carrier || '-') + '</td>' +
+    var ph = (n.photos || []).filter(Boolean);
+    return '<tr><td data-th="송장번호" class="mono">' + (ph.length ? '<button type="button" class="nd-ph" data-photo="' + UI.esc(n.id) + '" aria-label="실사 사진 ' + ph.length + '장 보기"><img src="' + UI.esc(ph[0]) + '" alt="" loading="lazy"></button> ' : '') + UI.esc(mask(n.tracking)) + '</td><td data-th="택배사">' + UI.esc(n.carrier || '-') + '</td>' +
       '<td data-th="도착 센터">' + UI.esc(cname(n.centerId)) + '</td><td data-th="도착일">' + UI.esc((n.at || '').slice(0, 10)) + '</td><td data-th="상태">' + extra + '</td></tr>';
   }
   function table(rows) {
@@ -16,7 +17,8 @@
   function mineChip(n) {
     var link = n.orderId ? ' <a href="order.html?id=' + encodeURIComponent(n.orderId) + '">' + UI.esc(n.orderId) + '</a>' : '';
     if (n.state === 'MATCHED') return n.finalAt ? '<span class="chip chip--done">최종 완료</span>' + link : '<span class="chip chip--done">신청서에 연결됨 (매칭 완료)</span>' + link;
-    if (n.memberId) return '<span class="chip chip--wait">연결이 풀렸습니다. 신청서의 송장번호를 확인해 주십시오</span>';
+    if (n.memberId && (n.unmatchedAt || n.unmatched)) return '<span class="chip chip--wait">연결이 풀렸습니다. 신청서의 송장번호를 확인해 주십시오</span>';
+    if (n.memberId) return '<span class="chip chip--go">내 화물로 지정됨</span> <a href="apply.html?trk=' + encodeURIComponent(n.tracking || '') + '">이 송장으로 배송대행 신청</a>';
     return '<span class="chip chip--go">관리자 확인 중</span>';
   }
   function render() {
@@ -49,9 +51,9 @@
     if (c && c.memberId === me0.id) { box.innerHTML = '<div class="found"><b>이미 신청하셨습니다.</b> 관리자가 확인 뒤 신청서에 연결합니다.</div>'; return; }
     if (c) { box.innerHTML = '<div class="note note--warn" style="margin-top:16px"><span>이 화물은 다른 신청이 먼저 접수되어 관리자가 확인 중입니다. 고객센터로 문의해 주십시오.</span></div>'; return; }
     box.innerHTML = '<div class="found"><div class="dl"><dt>송장번호</dt><dd class="mono">' + UI.esc(hit.tracking) + '</dd><dt>택배사</dt><dd>' + UI.esc(hit.carrier || '-') + '</dd><dt>도착</dt><dd>' + UI.esc(cname(hit.centerId)) + ' · ' + UI.esc(hit.at) + '</dd></div>' +
-      '<div class="f" style="margin-top:12px;max-width:360px"><label for="claimOrder">연결할 주문 (선택)</label><select id="claimOrder"><option value="">모르겠음 (관리자가 확인)</option>' + myOrders().map(function (o) { return '<option value="' + UI.esc(o.id) + '">' + UI.esc(o.id + ' ' + PW.STATUS(o.status) + ' · 상품 ' + o.items.length + '개') + '</option>'; }).join('') + '</select></div>' +
+      '<div class="f" style="margin-top:12px;max-width:360px"><label for="claimOrder">연결할 주문 (선택)</label><select id="claimOrder"><option value="">모르겠음 (관리자가 확인)</option>' + myOrders().map(function (o) { return '<option value="' + UI.esc(o.id) + '">' + UI.esc(o.id + ' ' + UI.stName(o.status, o) + ' · 상품 ' + o.items.length + '개') + '</option>'; }).join('') + '</select></div>' +
       '<div class="actions"><button type="button" class="btn" id="claim" data-id="' + UI.esc(hit.id) + '">내 화물입니다</button></div>' +
-      '<p style="margin-top:10px;font-size:14px;color:var(--mute)">신청하면 관리자가 확인 뒤 신청서에 연결합니다.</p></div>';
+      '<p style="margin-top:10px;font-size:14px;color:var(--mute)">신청하면 관리자가 확인 뒤 신청서에 연결합니다. 아직 신청서가 없으면 <a href="apply.html?trk=' + encodeURIComponent(hit.tracking) + '"><b>이 송장으로 배송대행 신청</b></a>을 먼저 해 주십시오.</p></div>';
   }
   UI.$('#find').addEventListener('click', find);
   UI.$('#trk').addEventListener('keydown', function (e) { if (e.key === 'Enter') find(); });
@@ -63,6 +65,13 @@
     PW.save();
     UI.$('#result').innerHTML = '<div class="found"><b>내 화물로 신청했습니다.</b> 관리자가 확인 뒤 신청서에 연결합니다.</div>';
     UI.$('#trk').value = '';
+  });
+  /* 실사 팝업: 사진 썸네일을 누르면 그 화물 사진을 크게(아름: 카드를 누르면 실사 팝업) */
+  var st = document.createElement('style'); st.textContent = '.nd-ph{padding:0;border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);border-radius:4px;background:#fff;vertical-align:middle;cursor:zoom-in;line-height:0}.nd-ph img{width:44px;height:44px;object-fit:cover;border-radius:3px;display:block}.nd-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.nd-photos img{width:100%;display:block;border-radius:4px}'; document.head.appendChild(st);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-photo]'); if (!b) return;
+    var n = PW.db.nodata.filter(function (x) { return x.id === b.dataset.photo; })[0]; if (!n) return;
+    UI.modal('실사 사진 · ' + mask(n.tracking), '<div class="nd-photos">' + (n.photos || []).map(function (s) { return '<img src="' + UI.esc(s) + '" alt="실사 사진">'; }).join('') + '</div><div class="actions" style="justify-content:center;margin-top:14px"><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
   });
   PW.on(render); render();
 })();

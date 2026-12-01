@@ -28,8 +28,8 @@
     if (!/^[A-Za-z0-9-]{4,30}$/.test(v)) { box.innerHTML = '<div class="note note--err"><span>쿠폰 번호는 영문, 숫자, 하이픈 4자 이상으로 적어 주십시오.</span></div>'; return; }
     if (!PW.registerCoupon) { box.innerHTML = '<div class="note"><span>번호 형식은 맞습니다. 시안에서는 번호 등록이 반영되지 않습니다.</span></div>'; return; }
     var r = PW.registerCoupon(me.id, v);
-    if (!r.ok) { box.innerHTML = '<div class="note note--err"><span>' + esc(r.why) + '</span></div>'; return; }
-    inp.value = ''; tab = 'ok'; UI.toast(esc(r.name) + ' 쿠폰 ' + r.count + '장을 등록했습니다.'); render();
+    if (!r.ok) { var t0 = $('#toast'); if (t0) t0.hidden = true; box.innerHTML = '<div class="note note--err"><span>' + esc(r.why) + '</span></div>'; return; }
+    inp.value = ''; tab = 'ok'; UI.toast(String(r.name || '').replace(/\s*쿠폰\s*$/, '') + ' 쿠폰 ' + r.count + '장을 등록했습니다.'); render();
   });
   PW.on(render); render();
 })();

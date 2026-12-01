@@ -304,19 +304,22 @@
     var el = UI.modal('재고에서 배송 신청',
       '<div class="table-wrap" style="margin-bottom:12px"><table class="table"><thead><tr><th style="text-align:left">상품</th><th class="num">보낼 수량</th></tr></thead><tbody>' +
       lines.map(function (l) { return '<tr><td style="text-align:left">' + esc(l.it.nameEn || l.it.name) + ' <small>(' + esc(l.o.id) + ')</small></td><td class="num">' + l.qty + '개</td></tr>'; }).join('') + '<tr><td style="text-align:left"><b>합계</b></td><td class="num"><b>' + total + '개</b></td></tr></tbody></table></div>' +
-      '<div class="form-grid"><div class="f f--12"><span class="label">받을 곳</span><div class="seg" id="sd_dest">' + ['HOME', 'ROCKET', 'NAVER'].map(function (k, i) { return '<label><input type="radio" name="sd" value="' + k + '"' + (i === (me0.kind === 'biz' ? 0 : 3) ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('') + '</div></div>' +
+      '<div class="form-grid"><div class="f f--12"><span class="label">받을 곳</span><div class="seg" id="sd_dest">' + ['HOME', 'ROCKET', 'NAVER'].map(function (k, i) { return '<label><input type="radio" name="sd" value="' + k + '"' + (i === (me0.kind === 'biz' ? 1 : 0) ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('') + '</div></div>' +
       '<div class="f" id="sd_cn"><label for="sd_center">물류센터 이름</label><input type="text" id="sd_center" maxlength="40" placeholder="예: 동탄1센터"></div>' +
       '<div class="f" id="sd_bk"><label for="sd_book">입고 예약일</label><input type="date" id="sd_book"></div>' +
+      '<div class="f f--12" id="sd_dm"><label for="sd_dom">국내 배송 방식</label><select id="sd_dom"><option value="">= 국내 배송 방식 선택</option>' + Object.keys(PW.DOMESTIC || {}).map(function (k) { return '<option value="' + k + '">' + esc(PW.DOMESTIC[k]) + '</option>'; }).join('') + '</select><small>밀크런은 박스 세 변 합 1,600mm · 20kg 미만, 직접 보내기(택배)는 2,500mm · 30kg 미만입니다.</small></div>' +
       '<div class="f f--12"><label for="sd_memo">요청사항</label><input type="text" id="sd_memo" maxlength="100"></div></div>' +
       '<p class="note" style="margin-top:12px"><i class="ph ph-info" aria-hidden="true"></i><span>배송 신청서가 새로 만들어지며 운송방식과 받는 사람은 신청서에서 확인하고 고칠 수 있습니다. 재고 ' + Object.keys(groups).length + '건이 각각 한 건의 배송 신청서가 됩니다.</span></p>' +
       '<div class="actions"><button type="button" class="btn" id="sd_go">배송 신청</button><button type="button" class="btn btn--ink" data-close>닫기</button></div>');
-    function dt() { var t = el.querySelector('[name=sd]:checked').value; el.querySelector('#sd_cn').hidden = t === 'HOME'; el.querySelector('#sd_bk').hidden = t !== 'ROCKET' && t !== 'NAVER'; }
+    function picked() { var c = el.querySelector('[name=sd]:checked'); return c ? c.value : 'HOME'; }
+    function dt() { var t = picked(); el.querySelector('#sd_cn').hidden = t === 'HOME'; el.querySelector('#sd_bk').hidden = t !== 'ROCKET' && t !== 'NAVER'; el.querySelector('#sd_dm').hidden = t === 'HOME'; }
     el.querySelector('#sd_dest').addEventListener('change', dt); dt();
     el.querySelector('#sd_go').addEventListener('click', function () {
-      var t = el.querySelector('[name=sd]:checked').value, ids = [], err = '';
+      var t = picked(), ids = [], err = '', dom = t === 'HOME' ? '' : el.querySelector('#sd_dom').value;
+      if (t !== 'HOME' && !el.querySelector('#sd_center').value.trim()) { UI.fieldError(el.querySelector('#sd_center'), '물류센터 이름을 적어 주십시오'); return; }
       Object.keys(groups).forEach(function (oid) {
         if (err) return;
-        var r = PW.shipFromStock(oid, groups[oid], { memberId: me0.id, dest: { type: t, centerName: t === 'HOME' ? '' : el.querySelector('#sd_center').value.trim(), bookingDate: el.querySelector('#sd_book').value, memo: '재고에서 출고' }, centerMemo: el.querySelector('#sd_memo').value.trim() }, '회원');
+        var r = PW.shipFromStock(oid, groups[oid], { memberId: me0.id, dest: { type: t, centerName: t === 'HOME' ? '' : el.querySelector('#sd_center').value.trim(), bookingDate: t === 'HOME' ? '' : el.querySelector('#sd_book').value, domestic: dom, memo: '재고에서 출고' }, centerMemo: el.querySelector('#sd_memo').value.trim() }, '회원');
         if (r.ok) ids.push(r.id); else err = r.why || '배송 신청을 하지 못했습니다.';
       });
       sel = {}; el.close(); renderList();

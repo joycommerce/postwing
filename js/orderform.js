@@ -129,7 +129,7 @@
     }
     var perm = src ? PW.canCustomerEdit(src) : { items: true, receiver: true, waitItemsOnly: false };
     if (src && !perm.items && !perm.receiver) {
-      lockMsg(esc(src.id) + ' 신청서는 ' + esc(PW.STATUS(src.status)) + ' 상태입니다', '이 단계에서는 신청서를 고칠 수 없습니다. 1:1 문의로 알려 주십시오.',
+      lockMsg(esc(src.id) + ' 신청서는 ' + esc(UI.stName(src.status, src)) + ' 상태입니다', '이 단계에서는 신청서를 고칠 수 없습니다. 1:1 문의로 알려 주십시오.',
         '<a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(src.id) + '">신청서 보기</a>'); return;
     }
     var isTemp = !src || src.status === 'TEMP';          // 접수대기(임시 저장) 단계: 전부 고칠 수 있음
@@ -181,7 +181,7 @@
       sec('부가서비스', '<dl class="of-opt" id="opts"></dl><div class="of-memo"><label class="of-lbl" for="centerMemo">물류 요청사항</label><div class="f"><input type="text" id="centerMemo" maxlength="100"></div></div>') +
       (buy ? '<p class="of-warn">구매견적을 신청하신 후 견적이 완료되면 수정이 불가합니다.<br>(구매견적을 완료하신 후에 부득이한 사유로 요청서 수정이 필요한 경우에는 1:1문의를 주세요)</p>'
         : isTemp ? '<p class="of-warn">접수신청 뒤에도 상품이 입고되기 전까지는 주문 신청 현황에서 상품·받는 사람을 수정할 수 있습니다. 센터·운송방식은 접수대기에서만 바꿀 수 있습니다.<br>(입고 뒤에 부득이한 사유로 요청서 수정이 필요한 경우에는 1:1문의를 주세요)</p>'
-          : '<p class="of-warn">' + esc(src.id) + ' 신청서는 ' + esc(PW.STATUS(src.status)) + ' 상태입니다. ' + (perm.waitItemsOnly ? '이미 입고된 상품과 센터·운송방식은 고칠 수 없습니다.' : '상품이 입고되기 전이라 고칠 수 있습니다. 센터·운송방식은 바꿀 수 없습니다.') + '</p>') +
+          : '<p class="of-warn">' + esc(src.id) + ' 신청서는 ' + esc(UI.stName(src.status, src)) + ' 상태입니다. ' + (perm.waitItemsOnly ? '이미 입고된 상품과 센터·운송방식은 고칠 수 없습니다.' : '상품이 입고되기 전이라 고칠 수 있습니다. 센터·운송방식은 바꿀 수 없습니다.') + '</p>') +
       '<div class="of-btns">' + (buy ? '<button type="button" class="btn" data-save="1">구매견적</button>'
         : isTemp ? '<button type="button" class="btn btn--ink" data-save="0">접수대기</button><button type="button" class="btn" data-save="1">접수신청</button>'
           : '<button type="button" class="btn" data-save="keep">수정 저장</button>') + '</div></form>';

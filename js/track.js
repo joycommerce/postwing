@@ -18,7 +18,13 @@
     var hit = PW.findByTracking(q);
     if (hit) return { order: hit.order, item: hit.item };
     var o = PW.order(PW.norm(q));
-    return o ? { order: o, item: null } : null;
+    if (o) return { order: o, item: null };
+    /* 국내 택배 운송장번호(대표·서브·화물)로도 찾는다. 남의 주문이면 단계·날짜·국내 운송장만 보인다 */
+    var n = PW.norm(q), kr = PW.db.orders.filter(function (x) {
+      var l = [x.krTracking].concat(x.subTrackings || [], x.cargoTrackings || []).map(function (t) { return PW.norm(t && t.no ? t.no : t || ''); });
+      return n && l.indexOf(n) >= 0;
+    })[0];
+    return kr ? { order: kr, item: null, byKr: true } : null;
   }
 
   function stepIndex(o) {
@@ -40,22 +46,22 @@
       return;
     }
     var o = r.order, mine = !!(me && o.memberId === me.id), idx = stepIndex(o);
-    if (!mine && !r.item) {   // 주문번호로 찾은 남의 주문은 보여 주지 않음
+    if (!mine && !r.item && !r.byKr) {   // 주문번호로 찾은 남의 주문은 보여 주지 않음
       box.innerHTML = '<div class="panel"><div class="empty" style="padding:28px 8px"><b>로그인한 본인 주문만 주문번호로 조회할 수 있습니다</b>' +
         (me ? '내 주문이 아닙니다. 중국 송장번호로는 단계와 날짜를 조회할 수 있습니다.' : '<a href="login.html?next=' + encodeURIComponent('track.html?q=' + q) + '"><b>로그인</b></a>하거나 중국 송장번호로 조회해 주십시오.') + '</div></div>';
       return;
     }
     var arrived = PW.arrived(o), total = o.items.length;
-    var h = '<div class="panel"><div class="tk-top"><h2>' + (mine ? esc(o.id) : '조회 결과') + '</h2>' + UI.chip(o.status) +
+    var h = '<div class="panel"><div class="tk-top"><h2>' + (mine ? esc(o.id) : '조회 결과') + '</h2>' + UI.chip(o.status, o) +
       '<span style="color:var(--mute)">상품 ' + total + '개 중 ' + arrived + '개 입고' + (o.updated ? ' · ' + esc(o.updated.slice(0, 10)) + ' 갱신' : '') + '</span></div>';
     if (idx >= 0) {
       h += '<ol class="tk-bar" aria-label="진행 단계">' + PW.FLOW.map(function (c, i) {
-        return '<li class="' + (i < idx || (i === idx && o.status === 'OUT_DONE') ? 'is-done' : i === idx ? 'is-now' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + esc(PW.STATUS(c)) + '</li>';
+        return '<li class="' + (i < idx || (i === idx && o.status === 'OUT_DONE') ? 'is-done' : i === idx ? 'is-now' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + esc(UI.stName(c)) + '</li>';
       }).join('') + '</ol>';
     }
     if (OFFFLOW.hasOwnProperty(o.status) || idx < 0) {
       var why = { ERR_IN: '입고한 상품에 확인할 점이 있습니다.', NOT_ARRIVED: '아직 창고에 도착하지 않았습니다.', HOLD: '출고가 잠시 보류되었습니다.', EXTRA_WAIT: '출고 뒤 추가 비용 결제를 기다립니다.', CANCEL: '취소된 신청입니다.' }[o.status];
-      h += '<div class="note ' + (o.status === 'CANCEL' ? '' : 'note--warn') + '" style="margin-top:14px"><i class="ph ph-info" aria-hidden="true"></i><span>' + esc(why || '지금 단계는 ' + PW.STATUS(o.status) + '입니다.') + (mine && why && o.status !== 'CANCEL' ? ' 주문 문의에서 안내를 확인해 주십시오.' : '') + '</span></div>';
+      h += '<div class="note ' + (o.status === 'CANCEL' ? '' : 'note--warn') + '" style="margin-top:14px"><i class="ph ph-info" aria-hidden="true"></i><span>' + esc(why || '지금 단계는 ' + UI.stName(o.status, o) + '입니다.') + (mine && why && o.status !== 'CANCEL' ? ' 주문 문의에서 안내를 확인해 주십시오.' : '') + '</span></div>';
     }
     if (mine) h += '<div class="actions" style="justify-content:flex-start;margin-top:16px"><a class="btn btn--sm" href="order.html?id=' + encodeURIComponent(o.id) + '">주문 상세</a><a class="btn btn--sm btn--line" href="help.html?order=' + encodeURIComponent(o.id) + '#inquiry">이 주문 문의하기</a></div>';
     h += '</div>';
@@ -137,6 +143,7 @@
   $('#tkForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var q = $('#tkQ').value.trim();
+    if (!q) { $('#result').innerHTML = '<div class="panel"><div class="empty" style="padding:22px 8px"><b>조회할 번호를 입력하십시오.</b>주문번호, 중국 송장번호(트래킹번호), 국내 택배 운송장번호 가운데 하나를 적어 주십시오.</div></div>'; $('#tkQ').focus(); return; }
     history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname);
     render(q);
   });

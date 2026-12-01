@@ -1,4 +1,4 @@
-/* 로그인 (시안: 비밀번호는 검사하지 않고 아이디로 회원을 찾음). 성공하면 ?next 또는 주문 신청 현황으로 */
+/* 로그인: 아이디로 회원을 찾고 비밀번호를 공용 PW.checkPassword 로 검사한다(비밀번호가 없는 시험 계정은 아무 글이나 통과). 성공하면 ?next 또는 주문 신청 현황으로 */
 (function () {
   'use strict';
   var $ = UI.$, f = $('#f'), msg = $('#msg'), SAVE = 'pw_saved_id';
@@ -10,12 +10,17 @@
   }
   function go() { location.href = safeNext(UI.qs('next')) || 'mypage.html'; }
   function fail(text) { msg.textContent = text; msg.hidden = false; $('#id').setAttribute('aria-invalid', 'true'); $('#id').focus(); }
-  function enter(id, typed) {
+  function enter(id, typed, pw) {
     var found = PW.db.members.filter(function (x) { return x.loginId === id || x.id === id; })[0];
     if (found && found.approved === false) { fail('승인되지 않은 계정입니다. 승인 뒤 다시 로그인해 주십시오.'); return; }
     if (found && found.left) { fail('탈퇴를 신청한 계정입니다. 탈퇴를 취소하려면 고객센터로 문의해 주십시오.'); return; }
-    var m = PW.login(id);
-    if (!m) { fail('아이디 또는 비밀번호가 틀립니다. 다시 확인하거나 회원가입을 해 주십시오.'); return; }
+    var BAD = '아이디 또는 비번이 틀립니다. 다시 확인하거나 회원가입을 해 주십시오.';
+    if (found && PW.checkPassword && !PW.checkPassword(found.id, pw)) {
+      if (!typed) { $('#id').value = id; msg.textContent = '비밀번호를 바꾼 계정입니다. 비밀번호를 입력해 주십시오.'; msg.hidden = false; $('#pw').focus(); return; }
+      fail(BAD); $('#pw').value = ''; return;
+    }
+    var m = PW.login(id, pw);
+    if (!m) { fail(BAD); return; }
     if (typed) { try { if ($('#saveId').checked) localStorage.setItem(SAVE, id); else localStorage.removeItem(SAVE); } catch (e) { /* 저장소를 못 쓰면 저장 없이 로그인 */ } }
     go();
   }
@@ -25,7 +30,7 @@
     var id = $('#id').value.trim();
     if (!id) { fail('아이디를 입력해 주십시오.'); return; }
     if (!$('#pw').value) { msg.textContent = '비밀번호를 입력해 주십시오.'; msg.hidden = false; $('#pw').focus(); return; }
-    enter(id, true);
+    enter(id, true, $('#pw').value);
   });
   UI.$$('[data-soon]').forEach(function (b) { b.addEventListener('click', function () { UI.toast(b.dataset.soon + '은 시안에서 연결하지 않았습니다. 아이디로 로그인해 주십시오.'); }); });
 

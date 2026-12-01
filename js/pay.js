@@ -40,7 +40,7 @@
     else if (r.wait > 0) h = '<div class="note result"><i class="ph ph-hourglass" aria-hidden="true"></i><div><b>입금대기중입니다 (' + UI.won(r.wait) + ')</b>' +
       (r.paid ? '예치금 ' + UI.won(r.paid) + ' 은 바로 사용했습니다. ' : '') + E(banks()[0]) + ' 계좌로 입금자명 ' + E(r.depositor) + ' 으로 보내 주십시오. 입금을 확인하면 결제가 끝납니다. 취소는 결제 내역에서 할 수 있습니다.</div></div>';
     else h = '<div class="note result" style="background:#E6F5EC;color:#1B6B3A"><i class="ph ph-check-circle" aria-hidden="true"></i><div><b>' + r.done + '건 ' + UI.won(r.paid) + ' 결제완료 (' + (r.mix && r.method === 'card' ? '예치금 + 카드결제' : E(METHOD[r.method])) + ')</b>' +
-      r.ids.map(function (id) { return '<a href="order.html?id=' + encodeURIComponent(id) + '">' + E(id) + '</a> ' + E(PW.STATUS(PW.order(id).status)); }).join(' · ') + (r.method === 'card' ? '<br>시안에서는 카드 결제창 없이 바로 완료 처리했습니다.' : '') + '</div></div>';
+      r.ids.map(function (id) { return '<a href="order.html?id=' + encodeURIComponent(id) + '">' + E(id) + '</a> ' + E(UI.stName(PW.order(id).status, PW.order(id))); }).join(' · ') + (r.method === 'card' ? '<br>시안에서는 카드 결제창 없이 바로 완료 처리했습니다.' : '') + '</div></div>';
     box.innerHTML = h;
   }
 

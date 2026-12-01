@@ -38,7 +38,7 @@
   }
   function canItem(o, it) { return rights(o).items && it.state === 'WAIT'; }   // 수정·삭제·Sub Tracking 은 입고예정 상품만
   /* 오류무시·반품신청을 고를 수 있는 상품: 반품 주문·재고 주문·끝난 주문에서는 없음(아름: 반품 뒤에는 수취인 수정·주문문의만) */
-  var ERR_OPEN = ['REQ', 'IN_PROG', 'NOT_ARRIVED', 'IN_DONE', 'ERR_IN', 'CN_HOLD', 'BUY_DONE'];
+  var ERR_OPEN = ['REQ', 'IN_PROG', 'NOT_ARRIVED', 'IN_DONE', 'ERR_IN', 'CN_HOLD', 'BUY_DONE', 'STOCK_REQ', 'STOCK_IN', 'STOCK_ERR'];
   function errItems(o) { return o.type === 'return' || ERR_OPEN.indexOf(o.status) < 0 ? [] : o.items.filter(function (it) { return it.state === 'ERR'; }); }
   function sec(title, body, btn, attr) { return '<section class="panel is-flat"' + (attr || '') + '><h2 class="panel__title"><span>' + title + '</span>' + (btn || '') + '</h2>' + body + '</section>'; }
   function kv(rows) {
@@ -79,13 +79,15 @@
   /* ---------- 구역 ---------- */
   function secInfo(o) {
     var canCenter = rights(o).center && o.type !== 'stock' && o.type !== 'return';
-    var kr = o.krTracking ? E(o.krCarrier) + ' : <a class="blue" href="track.html?q=' + encodeURIComponent(o.id) + '"><b>' + E(o.krTracking) + '</b></a>' + (o.shippedAt ? ' <small style="color:var(--mute)">출고 ' + E(o.shippedAt) + '</small>' : '') : '';
+    var kr = o.krTracking ? E(PW.krCarrierName ? PW.krCarrierName(o.krCarrier) : o.krCarrier) + ' : <a class="blue" href="track.html?q=' + encodeURIComponent(o.id) + '"><b>' + E(o.krTracking) + '</b></a>' + (o.shippedAt ? ' <small style="color:var(--mute)">출고 ' + E(o.shippedAt) + '</small>' : '') : '';
     return sec('주문정보', kv([
       ['주문번호', '<b>' + E(o.id) + '</b>'],
       ['진행상태', E(MY.stLabel(o.status, o)) + (o.type === 'return' ? '' : ' (상품 : ' + E(MY.wareDetail(o)) + ')')],
       ['센터/운송방식', E(MY.centerName(o)) + ' / ' + E(MY.methodName(o))],
       ['신청구분', E(PW.orderKind ? PW.orderKind(o) : '배송대행') + ' (예치금결제 : ' + (o.autoPay ? '자동결제' : '수동결제') + ')'],
-      ['운송장번호', kr, true]
+      ['운송장번호', kr, true],
+      ['서브 운송장번호', E((o.subTrackings || []).join(', ')), true],
+      ['화물 운송장', (o.cargoTrackings || []).length ? E(o.cargoCarrier || '화물택배') + ' : <b>' + E(o.cargoTrackings.map(function (x) { return x && x.no ? x.no : x; }).join(', ')) + '</b>' + (+o.cargoFare ? ' <small style="color:var(--mute)">운임 ' + UI.won(o.cargoFare) + ' (받으실 때 내는 착불)</small>' : '') : '', true]
     ]), canCenter ? tbtn('center', 'ph-pencil-simple', '센터 수정') : '');
   }
   function yes(v) { return v === true ? '신청함' : v === false || v == null ? '' : E(v); }
@@ -94,9 +96,28 @@
   function destLock(o) {
     var c = (PW.canCustomerEdit && PW.canCustomerEdit(o)) || {}, st = o.status;
     function pick(v, dflt) { return v == null ? dflt : !!v; }
-    return { info: pick(c.destInfo, INFO_OPEN.indexOf(st) >= 0), bar: pick(c.barcode, BAR_OPEN.indexOf(st) >= 0), docs: pick(c.destDocs, st !== 'CANCEL') };
+    return { info: pick(c.destInfo, INFO_OPEN.indexOf(st) >= 0), bar: pick(c.barcode, BAR_OPEN.indexOf(st) >= 0), docs: pick(c.destDocs, st !== 'CANCEL'), why: c.destWhy || '' };
   }
-  function canEditBuyDest(o) { var t = (o.dest || {}).type; return o.type === 'buy' && !!t && t !== 'HOME' && t !== 'ROCKET' && BUY_OPEN.indexOf(o.status) >= 0; }
+  /* 네이버 N배송·3PL 받을 곳(물류센터·입고 예약일·국내 배송 방식): 배송대행·구매대행 모두 공용 잠금(결제완료부터 잠김)을 따른다 */
+  function canEditBuyDest(o) { var t = (o.dest || {}).type; return o.type !== 'stock' && o.type !== 'return' && !!t && t !== 'HOME' && t !== 'ROCKET' && o.status !== 'CANCEL' && destLock(o).info; }
+  /* 국내 배송 방식(밀크런·N배송 수거 / 택배 / 트럭·용달)과 박스 기준 */
+  function boxLimitOf(code) { var l = (PW.BOX_LIMIT || {})[code]; return l ? '박스 세 변 합 ' + l.sum.toLocaleString('ko-KR') + 'mm · ' + l.weight + 'kg 미만' : ''; }
+  function boxRule() {
+    var B = PW.BOX_LIMIT || {}, m = B.MILKRUN, p = B.PARCEL, t = [];
+    if (m) t.push('밀크런은 박스 세 변 합 ' + m.sum.toLocaleString('ko-KR') + 'mm · ' + m.weight + 'kg 미만');
+    if (p) t.push('직접 보내기(택배)는 ' + p.sum.toLocaleString('ko-KR') + 'mm · ' + p.weight + 'kg 미만');
+    return t.join(', ');
+  }
+  function domSelect(d) {
+    var D = PW.DOMESTIC || {};
+    return '<div class="f"><label for="rkDom">국내 배송 방식</label><select id="rkDom"><option value="">= 국내 배송 방식 선택</option>' + Object.keys(D).map(function (k) { return '<option value="' + k + '"' + (d.domestic === k ? ' selected' : '') + '>' + E(D[k]) + '</option>'; }).join('') + '</select><small>' + E(boxRule()) + '</small></div>';
+  }
+  function domRow(d) { var n = PW.domesticLabel ? PW.domesticLabel(d.domestic) : ''; return ['국내 배송 방식', n ? E(n) + (boxLimitOf(d.domestic) ? ' <small style="color:var(--mute)">' + E(boxLimitOf(d.domestic)) + '</small>' : '') : '']; }
+  function boxWarn(o) {
+    var c = PW.checkBoxLimit ? PW.checkBoxLimit(o) : null;
+    if (!c || c.ok || !c.over.length) return '';
+    return '<div class="note note--warn" id="boxOver" style="margin-top:12px"><i class="ph ph-warning" aria-hidden="true"></i><span>' + E(c.name) + ' 박스 기준을 넘은 박스가 ' + c.over.length + '개 있습니다. ' + c.over.map(function (x) { return '#' + x.no + ' ' + E(x.why); }).join(' / ') + '. 국내 배송 방식을 바꾸거나 주문 문의로 알려 주십시오.</span></div>';
+  }
   function fileName(v) { return v === true ? '등록됨' : v ? String(v) : ''; }
   function docRow(d, k, label) {
     return '<div class="f"><label for="rkDoc_' + k + '">' + label + '</label>' +
@@ -113,6 +134,7 @@
         ['물류센터', buyEdit ? '' : E(d.centerName)],
         ['입고 예약번호', E(d.bookingNo)],
         ['입고 예약일', buyEdit ? '' : E(d.bookingDate)],
+        buyEdit || type === 'HOME' ? ['', ''] : domRow(d),
         ['바코드 파일', E(fileName(d.barcodeFile))],
         ['동봉 문서', E(fileName(d.docsInside))],
         ['부착 문서', E(fileName(d.docsAttach))],
@@ -122,13 +144,15 @@
       ].concat(bar.map(function (it) { return [E(itemName(it)) + ' 바코드', E(it.barcode)]; })));
       if (buyEdit) body += '<div class="pad"><div class="form-grid">' +
         '<div class="f"><label for="rkCenter">물류센터</label><input type="text" id="rkCenter" data-keep="rkCenter" maxlength="60" value="' + E(d.centerName) + '"></div>' +
-        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div></div>' +
+        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>' + domSelect(d) + '</div>' +
         '<div class="actions" style="margin-top:12px"><button type="button" class="btn btn--sm" id="rkSave">받을 곳 저장</button></div></div>';
+      else if (type !== 'HOME' && o.status !== 'CANCEL' && !destLock(o).info) body += '<div class="pad"><div class="note" id="rkLock"><i class="ph ph-lock" aria-hidden="true"></i><span>' + E(destLock(o).why || '결제완료 뒤에는 물류센터·입고 예약일·국내 배송 방식을 바꿀 수 없습니다. 바꿔야 하면 아래 주문 문의로 요청해 주십시오.') + '</span></div></div>';
+      if (type !== 'HOME') body += boxWarn(o);
       return sec('받을 곳', body);
     }
     /* 쿠팡 로켓그로스: 열린 칸은 입력, 잠긴 칸은 값만 보이고 까닭 한 줄 */
     var L = destLock(o), rows = [['받는 방식', E(DEST[type])]];
-    if (!L.info) rows.push(['물류센터', E(d.centerName)], ['입고 예약번호', E(d.bookingNo)], ['입고 예약일', E(d.bookingDate)]);
+    if (!L.info) rows.push(['물류센터', E(d.centerName)], ['입고 예약번호', E(d.bookingNo)], ['입고 예약일', E(d.bookingDate)], domRow(d));
     rows.push(['파렛트', yes(d.pallet)], ['박스 라벨', d.labelReq ? '박스마다 쿠팡 입고 라벨 부착' : ''], ['메모', E(d.memo)]);
     if (!L.bar) { rows.push(['바코드 라벨 파일', E(fileName(d.barcodeFile))]); o.items.forEach(function (it) { if (it.barcode) rows.push([E(itemName(it)) + ' 바코드', E(it.barcode)]); }); }
     if (!L.docs) rows.push(['동봉 문서', E(fileName(d.docsInside))], ['부착 문서', E(fileName(d.docsAttach))]);
@@ -139,7 +163,7 @@
       if (d.centerName && names.indexOf(d.centerName) < 0) names.unshift(d.centerName);
       f += '<div class="f"><label for="rkCenter">쿠팡 물류센터</label><select id="rkCenter"><option value="">= 물류센터 선택</option>' + names.map(function (n) { return '<option' + (n === d.centerName ? ' selected' : '') + '>' + E(n) + '</option>'; }).join('') + '</select></div>' +
         '<div class="f"><label for="rkNo">입고 예약번호</label><input type="text" id="rkNo" data-keep="rkNo" maxlength="30" value="' + E(d.bookingNo) + '"><small>쿠팡 윙에서 입고를 예약하고 받은 번호</small></div>' +
-        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>';
+        '<div class="f"><label for="rkDate">입고 예약일</label><input type="date" id="rkDate" data-keep="rkDate" value="' + E(d.bookingDate) + '"></div>' + domSelect(d);
     }
     if (L.bar) f += o.items.map(function (it, i) {
       return '<div class="f"><label for="rkBar' + i + '">' + E(itemName(it)) + ' 바코드</label><input type="text" id="rkBar' + i + '" data-keep="rkBar' + i + '" data-bar="' + i + '" maxlength="40" value="' + E(it.barcode) + '" placeholder="쿠팡 상품 바코드"></div>';
@@ -150,7 +174,7 @@
       (f ? '<div class="form-grid">' + f + '</div><div class="actions" style="margin:12px 0 0"><button type="button" class="btn btn--sm" id="rkSave">쿠팡 입고 정보 저장</button></div>' : '') +
       (lock ? '<div class="note" id="rkLock"' + (f ? ' style="margin-top:12px"' : '') + '><i class="ph ph-lock" aria-hidden="true"></i><span>' + lock + '</span></div>' : '') +
       (L.docs ? '<div class="form-grid" id="rkDocs" style="margin-top:14px">' + docRow(d, 'docsInside', '동봉 문서') + docRow(d, 'docsAttach', '부착 문서') +
-        '<div class="f f--12"><small>파일을 고르면 바로 저장합니다. 동봉·부착 문서는 출고완료 뒤에도 올리거나 지울 수 있습니다.</small></div></div>' : '') + '</div>';
+        '<div class="f f--12"><small>파일을 고르면 바로 저장합니다. 동봉·부착 문서는 출고완료 뒤에도 올리거나 지울 수 있습니다.</small></div></div>' : '') + '</div>' + boxWarn(o);
     return sec('받을 곳', body);
   }
   function secReceiver(o) {
@@ -258,6 +282,11 @@
       '<div class="form-grid"><div class="f f--12"><textarea id="chatText" data-keep="chat" aria-label="주문 문의 내용" placeholder="예: 포장할 때 완충재를 넉넉히 넣어 주세요"></textarea></div></div>' +
       '<div class="actions" style="margin-top:10px;justify-content:center"><button type="button" class="btn btn--sm" id="chatSend">주문문의 등록</button></div></section>';
   }
+  function buyDeletable(o) {
+    if (o.type !== 'buy' || (o.status !== 'BUY_QUOTE' && o.status !== 'BUY_PAY_WAIT')) return false;
+    if ((o.charges || []).some(function (c) { return c.state === 'PAID' || +c.paidDeposit > 0; }) || MY.waitMap(PW.me())[o.id]) return false;   // 낸 돈·입금 확인 중인 건이 있으면 문의로
+    return PW.canMove(o, 'CANCEL');
+  }
   function footButtons(o) {
     var r = rights(o), b = ['<a class="btn btn--ink" href="mypage.html">목록으로</a>'];
     if (o.status === 'TEMP') b.push('<a class="btn btn--line" href="' + (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?id=' + encodeURIComponent(o.id) + '">이어 쓰기</a>', '<button type="button" class="btn" data-act="submit">접수신청</button>');
@@ -266,6 +295,7 @@
     if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--line" data-act="bundle">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
     if (PW.canReturn && PW.canReturn(o) && o.status !== 'ERR_IN' && PW.arrived(o) > 0) b.push('<button type="button" class="btn btn--line" data-act="return">반품신청</button>');
     if (o.status === 'TEMP' || o.status === 'CANCEL') { if (!(o.charges || []).some(function (c) { return c.state === 'PAID'; })) b.push('<button type="button" class="btn btn--danger" data-act="delete">주문삭제</button>'); }
+    else if (buyDeletable(o)) b.push('<button type="button" class="btn btn--danger" data-act="buyDelete">주문삭제</button>');   // 아름: 구매견적·구매 결제대기는 고객 [주문삭제] 가 열려 있음
     else if (r.cancel && PW.canMove(o, 'CANCEL')) b.push('<button type="button" class="btn btn--danger" data-act="cancel">신청취소</button>');
     return '<div class="foot-btns">' + b.join('') + '</div>';
   }
@@ -464,22 +494,32 @@
   function saveRocket(o) {
     var rocket = isRocket(o), L = rocket ? destLock(o) : { info: canEditBuyDest(o), bar: false };
     if (!L.info && !L.bar) { UI.toast('지금은 바꿀 수 없습니다. 주문 문의로 요청해 주십시오'); return; }
-    var dest = clone(o.dest || {}), patch = {};
+    var dest = clone(o.dest || {}), patch = {}, info = {}, bars = [];
     if (L.info) {
-      if ($('#rkNo')) dest.bookingNo = $('#rkNo').value.trim();
-      if ($('#rkCenter')) { if (rocket && !$('#rkCenter').value) { UI.fieldError($('#rkCenter'), '쿠팡입고센터를 선택하십시오.'); return; } dest.centerName = $('#rkCenter').value.trim(); }
-      if ($('#rkDate')) dest.bookingDate = $('#rkDate').value;
+      if ($('#rkNo')) info.bookingNo = dest.bookingNo = $('#rkNo').value.trim();
+      if ($('#rkCenter')) { if (rocket && !$('#rkCenter').value) { UI.fieldError($('#rkCenter'), '쿠팡입고센터를 선택하십시오.'); return; } info.centerName = dest.centerName = $('#rkCenter').value.trim(); }
+      if ($('#rkDate')) info.bookingDate = dest.bookingDate = $('#rkDate').value;
+      if ($('#rkDom')) info.domestic = dest.domestic = $('#rkDom').value;
       patch.dest = dest;
     }
-    if (L.bar) { var items = clone(o.items), ch = false; $$('[data-bar]', view).forEach(function (i) { var it = items[+i.dataset.bar], v = i.value.trim(); if (it && (it.barcode || '') !== v) { it.barcode = v; ch = true; } }); if (ch) patch.items = items; }
-    if (!PW.updateOrder(o.id, patch, '회원')) { UI.toast('저장하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
+    if (L.bar) { var items = clone(o.items), ch = false; $$('[data-bar]', view).forEach(function (i) { var it = items[+i.dataset.bar], v = i.value.trim(); if (it && (it.barcode || '') !== v) { it.barcode = v; ch = true; bars.push([+i.dataset.bar, v]); } }); if (ch) patch.items = items; }
+    if (PW.setDestInfo && PW.setItemBarcode) {   // 바뀐 칸마다 「이전값 → 새값」 기록이 남는 전용 함수
+      var r1 = L.info ? PW.setDestInfo(o.id, info, '회원') : { ok: true };
+      if (!r1.ok) { UI.toast('저장하지 못했습니다. ' + (r1.why || '')); return; }
+      for (var bi = 0; bi < bars.length; bi++) { var r2 = PW.setItemBarcode(o.id, bars[bi][0], { barcode: bars[bi][1] }, '회원'); if (!r2.ok) { UI.toast('바코드를 저장하지 못했습니다. ' + (r2.why || '')); return; } }
+    } else if (!PW.updateOrder(o.id, patch, '회원')) { UI.toast('저장하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
     UI.toast(rocket ? '쿠팡 입고 정보를 저장했습니다' : '받을 곳을 저장했습니다');
   }
   /* 쿠팡 문서(동봉·부착·바코드 라벨 파일): 파일을 고르면 바로 저장, 이름만 보관. 바코드 라벨 파일은 입고완료부터 잠김 */
   var DOC_NAME = { docsInside: '동봉 문서', docsAttach: '부착 문서', barcodeFile: '상품 바코드 라벨 파일' };
   function docOpen(o, k) { if (!isRocket(o) || !DOC_NAME[k]) return false; var L = destLock(o); return k === 'barcodeFile' ? L.bar : L.docs; }
-  function setDoc(o, k, name) {
+  function setDoc(o, k, name, data) {   // data: 파일 내용(dataURL) — 동봉·부착 문서는 내용까지 저장해 관리자 「쿠팡 문서」 [보기]로 열린다
     if (!docOpen(o, k)) { UI.toast(k === 'barcodeFile' ? '입고완료 뒤에는 바코드 파일을 바꿀 수 없습니다. 주문 문의로 요청해 주십시오' : '지금은 문서를 바꿀 수 없습니다'); return; }
+    if (k !== 'barcodeFile' && PW.setDestDoc) {
+      var rd = PW.setDestDoc(o.id, k, name ? { name: name, data: data || '' } : null, '회원');
+      if (!rd.ok) { UI.toast('저장하지 못했습니다. ' + (rd.why || '')); return; }
+      UI.toast(DOC_NAME[k] + (name ? '를 올렸습니다 (' + name + ')' : '를 지웠습니다')); return;
+    }
     var dest = clone(o.dest || {}); dest[k] = name;
     if (!PW.updateOrder(o.id, { dest: dest }, '회원')) { UI.toast('저장하지 못했습니다. ' + (PW.updateOrder.why || '')); return; }
     UI.toast(DOC_NAME[k] + (name ? '를 올렸습니다 (' + name + ')' : '를 지웠습니다'));
@@ -505,6 +545,15 @@
       ask('주문삭제', E(o.id) + ' 건을 삭제하시겠습니까? 삭제한 주문은 목록에서 사라집니다.', '주문삭제', true, function () {
         var r = PW.deleteOrder ? PW.deleteOrder(o.id, '회원') : { ok: false, why: '' };
         if (!r.ok) { UI.toast('삭제하지 못했습니다. ' + (r.why || '')); return; }
+        UI.toast('주문을 삭제했습니다'); setTimeout(function () { location.href = 'mypage.html'; }, 600);
+      });
+    },
+    buyDelete: function (o) {
+      ask('주문삭제', E(o.id) + ' 건을 삭제하시겠습니까? 삭제한 주문은 목록에서 사라집니다.', '주문삭제', true, function () {
+        var c = PW.setStatus(o.id, 'CANCEL', '회원');
+        if (!c.ok) { UI.toast('삭제하지 못했습니다. ' + (c.why || '')); return; }
+        var r = PW.deleteOrder ? PW.deleteOrder(o.id, '회원') : { ok: false, why: '' };
+        if (!r.ok) { UI.toast('신청취소로 옮겼습니다. ' + (r.why || '')); return; }
         UI.toast('주문을 삭제했습니다'); setTimeout(function () { location.href = 'mypage.html'; }, 600);
       });
     },
@@ -545,7 +594,12 @@
     var o = PW.order(id), t = e.target; if (!o || o.memberId !== PW.me().id) return;
     if (t.dataset.doc) {
       var file = t.files && t.files[0], k = t.dataset.doc; if (!file) return;
-      if (window.confirm('파일을 저장하시겠습니까?')) setDoc(o, k, file.name); else t.value = '';
+      if (!window.confirm('파일을 저장하시겠습니까?')) { t.value = ''; return; }
+      if (file.size > 1500000) { UI.toast('파일이 너무 큽니다. 1.5MB 이하 파일로 올려 주십시오'); t.value = ''; return; }
+      var fr = new FileReader();
+      fr.onload = function () { setDoc(PW.order(id), k, file.name, String(fr.result || '')); };
+      fr.onerror = function () { setDoc(PW.order(id), k, file.name, ''); };
+      fr.readAsDataURL(file);
       return;
     }
     if (t.id === 'taxReq') saveTax(o, t.checked);

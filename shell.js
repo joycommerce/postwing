@@ -85,9 +85,11 @@
     qs: function (k) { return new URLSearchParams(location.search).get(k); },
     toast: function (msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(UI._t); UI._t = setTimeout(function () { t.hidden = true; }, 2600); },
     /* 상태 코드 → 색 알약 */
-    chip: function (code) {
+    /* 화면에 보이는 상태 이름: 관리자 상태판과 같은 이름(PW.statusLabel) + 덧글(입고완료(포장중) 등). 기록용 이름 PW.STATUS 는 쓰지 않는다 */
+    stName: function (code, o) { var n = PW.statusLabel ? PW.statusLabel(code, o) : PW.STATUS(code), sub = (PW.STATUS_SUB || {})[code]; return n + (sub ? '(' + sub + ')' : ''); },
+    chip: function (code, o) {
       var c = WAIT.indexOf(code) >= 0 ? 'wait' : ERR.indexOf(code) >= 0 ? 'err' : DONE.indexOf(code) >= 0 ? 'done' : MUTE.indexOf(code) >= 0 ? 'mute' : 'go';
-      return '<span class="chip chip--' + c + '">' + esc(PW.STATUS(code)) + '</span>';
+      return '<span class="chip chip--' + c + '">' + esc(UI.stName(code, o)) + '</span>';
     },
     /* 팝업: UI.modal('제목', html) → 닫는 함수 돌려줌. 안의 [data-close] 를 누르면 닫힘 */
     modal: function (title, html) {
