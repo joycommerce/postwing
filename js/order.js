@@ -530,11 +530,33 @@
     PW.updateOrder(o.id, { taxInvoice: { req: req, email: email, done: false, doneAt: '' } }, '회원');
     UI.toast(req ? '세금계산서 발행을 요청했습니다' : '세금계산서 요청을 취소했습니다');
   }
+  /* 접수 전에 꼭 있어야 하는 값(신청서 화면의 검사와 같은 기준). 빠진 것이 있으면 그 이름을 돌려준다 */
+  function missing(o) {
+    if (o.type === 'stock' || o.type === 'return') return '';
+    var r = o.receiver || {}, biz = r.kind === 'biz', buy = o.type === 'buy';
+    if (!r.nameKo) return '받는 사람 이름이 비었습니다.';
+    if (!(biz ? r.bizNo : r.pccc)) return (biz ? '사업자번호' : '개인통관고유부호') + '가 비었습니다.';
+    if (String(r.phone || '').replace(/\D/g, '').length < 9) return '받는 사람 연락처가 비었습니다.';
+    if (!r.zip || !r.addr1) return '받는 주소가 비었습니다.';
+    for (var i = 0; i < o.items.length; i++) {
+      var it = o.items[i], n = '상품 ' + (i + 1) + ': ';
+      if (it.stockOrderId) continue;
+      if (!it.customsId) return n + '통관품목이 비었습니다.';
+      if (!(it.nameEn || it.name)) return n + '상품명이 비었습니다.';
+      if (!(+it.qty >= 1)) return n + '수량이 비었습니다.';
+      if (!(+it.price >= 0.1)) return n + '단가가 비었습니다.';
+      if (buy && !it.url) return n + '상품 주소가 비었습니다.';
+    }
+    return '';
+  }
   var ACT = {
     center: popCenter, receiver: popReceiver, addons: popAddons, addItem: function (o) { popItem(o, null); },
     bundle: function (o) { MY.bundle(o); },
     'return': function (o) { popReturn(o, false); },
-    submit: function (o) { ask('접수신청', '접수신청 하시겠습니까?', '접수신청', false, function () { var r = PW.setStatus(o.id, 'REQ', '회원'); UI.toast(r.ok ? '접수신청했습니다' : '접수하지 못했습니다. ' + (r.why || '')); }); },
+    submit: function (o) {
+      var miss = missing(o);
+      if (miss) { UI.toast(miss + ' 이어 쓰기에서 채운 뒤 접수해 주십시오.'); setTimeout(function () { location.href = (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?id=' + encodeURIComponent(o.id); }, 1400); return; }
+      ask('접수신청', '접수신청 하시겠습니까?', '접수신청', false, function () { var r = PW.setStatus(o.id, 'REQ', '회원'); UI.toast(r.ok ? '접수신청했습니다' : '접수하지 못했습니다. ' + (r.why || '')); }); },
     again: function (o) { var r = PW.setStatus(o.id, 'REQ', '회원'); UI.toast(r.ok ? '다시 접수신청했습니다' : '다시 신청하지 못했습니다. ' + (r.why || '')); },
     cancel: function (o) {
       ask('신청취소', E(o.id) + ' 건을 신청취소 하시겠습니까? 이미 센터로 보낸 상품이 있으면 주문 문의로 먼저 알려 주십시오.', '신청취소', true, function () {
