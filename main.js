@@ -339,7 +339,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
   var num = function (n) { return Number(n).toLocaleString('ko-KR'); };
   var mq = document.getElementById('marq');
   var BRAND = { '타오바오': '#FF5000', '1688': '#FF6A00', '티몰': '#E2231A', '핀둬둬': '#E02E24', '징둥': '#E1251B', '알리바바': '#FF6A00', '더우인': '#161823', '쿠팡 로켓그로스': '#C4302B', '네이버 N배송': '#03C75A', '스마트스토어': '#03C75A', '11번가': '#F43142', 'G마켓': '#2DB400', '옥션': '#E4001C', '카페24': '#1A2B6D', '자사몰': '#1677E8', '3PL 창고': '#5B4BDB', '위해 센터': '#0F7AD8', '광저우 센터': '#0F7AD8', '이우 센터': '#0F7AD8', '인천 보세창고': '#0B3C8C', '직접 배송': '#F08C00' };
-  if (mq) mq.innerHTML = MARQ.map(function (col) { var one = col.map(function (t) { return '<span style="--bc:' + (BRAND[t] || '#0F2A4A') + '">' + esc(t) + '</span>'; }).join(''); return '<div class="marq__col">' + one + one + '</div>'; }).join('');
+  /* 로고 그림이 있는 채널: [파일, 로고 옆 글자] (로고 파일 출처: 위키미디어 공용·위키백과) */
+  var LOGO = { '타오바오': ['taobao.svg'], '티몰': ['tmall.svg'], '핀둬둬': ['pdd.svg'], '징둥': ['jd.png'], '알리바바': ['alibaba.svg'], '더우인': ['douyin.svg'], '쿠팡 로켓그로스': ['coupang.svg', '로켓그로스'], '네이버 N배송': ['naver-n.svg', 'N배송'], '스마트스토어': ['naver-n.svg', '스마트스토어'], 'G마켓': ['gmarket.svg'], '옥션': ['auction.gif'], '카페24': ['cafe24.png'] };
+  if (mq) mq.innerHTML = MARQ.map(function (col) { var one = col.map(function (t) { var lg = LOGO[t]; return '<span style="--bc:' + (BRAND[t] || '#0F2A4A') + '"' + (lg ? ' class="has-logo" title="' + esc(t) + '"' : '') + '>' + (lg ? '<img src="img/logo/' + lg[0] + '" alt="' + esc(t) + '">' + (lg[1] ? '<em>' + esc(lg[1]) + '</em>' : '') : esc(t)) + '</span>'; }).join(''); return '<div class="marq__col">' + one + one + '</div>'; }).join('');
   var pc = document.getElementById('proofCards'), pb = document.getElementById('proofBars'), cur = 0;
   function bars() {
     var st = STATS[cur], max = Math.max.apply(null, st.y);

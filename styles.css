@@ -784,3 +784,10 @@ main > .cta:last-child{padding:112px 0}
 .home .top.is-clear .menu{color:#fff;border-color:color-mix(in srgb,#fff 60%,transparent);background:transparent}
 .mnav{background:var(--white)}
 @media (min-width:901px) and (max-aspect-ratio:1/1){.home .hero{min-height:820px}}
+/* 로고 벽: 로고 그림 */
+.marq__col span.has-logo{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff}
+.marq__col span.has-logo img{max-height:30px;max-width:62%;object-fit:contain}
+.marq__col span.has-logo em{font-style:normal;font-size:15px;font-weight:900;color:var(--bc)}
+.marq__note{margin:10px 0 0;font-size:12px;color:var(--mute);text-align:right}
+.bm img{height:26px;width:auto;border-radius:6px}
+.bm img.bm__cp{height:30px;border-radius:0}
