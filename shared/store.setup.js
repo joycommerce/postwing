@@ -694,7 +694,7 @@
     return true;
   };
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
-    (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>') pg.body = '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
+    (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   PW.setMenu = function (key, on) { var s = PW.db.settings, l = (s.menuOff || []).filter(function (k) { return k !== key; }); if (!on) l.push(key); s.menuOff = l; PW.save(); return { ok: true }; };
 })(typeof window !== 'undefined' ? window : globalThis);
