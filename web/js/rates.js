@@ -17,10 +17,10 @@
   /* ---------- 계산기 ---------- */
   function initCenter() {
     var cs = activeCenters();
-    if (!cs.length) { $('#calc').innerHTML = '<div class="empty"><b>지금 이용할 수 있는 센터가 없습니다</b></div>'; $('#table').hidden = true; state.none = true; return; }
+    if (!cs.length) { $('#calc').innerHTML = '<div class="empty"><b>지금 이용할 수 있는 센터가 없습니다</b></div>'; if ($('#table')) $('#table').hidden = true; state.none = true; return; }
     state.centerId = cs[0].id;
-    $('#calc-center').innerHTML = cs.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-    $('#calc-center').addEventListener('change', function () { state.centerId = this.value; renderMethods(); state.rt = state.centerId + '|' + state.methodId; renderTabs(); renderRateTable(); recalc(); });
+    $('#calc-center').innerHTML = cs.map(function (c) { return '<label><input type="radio" name="center" value="' + esc(c.id) + '"' + (c.id === state.centerId ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('');
+    UI.$$('input[name=center]').forEach(function (r) { r.addEventListener('change', function () { state.centerId = r.value; renderMethods(); state.rt = state.centerId + '|' + state.methodId; renderTabs(); renderRateTable(); recalc(); }); });
     if (cs.length < 2) $('#center-wrap').hidden = true;
     renderMethods();
   }
@@ -118,6 +118,7 @@
   function curCombo() { var l = combos(), k = state.rt || (state.centerId + '|' + state.tab); return l.filter(function (x) { return x.key === k; })[0] || l[0]; }
   function gradesOn() { return S().grades.filter(function (g) { return g.use !== false && g.use !== 'N'; }); }
   function renderTabs() {
+    if (!$('#rt-tabs')) return;
     var cur = curCombo(), one = activeCenters().length < 2;
     $('#rt-tabs').innerHTML = combos().map(function (x) {
       return '<button type="button" role="tab" data-k="' + esc(x.key) + '" aria-selected="' + (cur && x.key === cur.key) + '">' + esc(one ? methodName(x.m) : x.c.name.replace(/\s*센터$/, '') + ' (' + methodName(x.m) + ')') + '</button>';
@@ -135,6 +136,7 @@
     return p.filter(function (v) { return v <= max + 1e-9; });
   }
   function renderRateTable() {
+    if (!$('#rt-grid')) return;
     var cb = curCombo(); if (!cb) return;
     var m = cb.m, cid = cb.c.id, unit = unitName(m), gs = gradesOn(), me = PW.me();
     var rate = PW.rate(cid, m, me ? me.grade : (gs[0] || {}).no) || PW.rate(cid, m);
@@ -181,16 +183,20 @@
     state.boxes.push({ w: '', l: '', wd: '', h: '' }); renderBoxes(); recalc();
     var last = UI.$$('.calc-box input'); if (last.length) last[last.length - 4].focus();
   });
-  /* 관리자 페이지관리의 「배송비용안내」 글이 있으면 계산기 위에 보임 */
-  function renderPageNote() {
-    var h = String(PW.pageHtml('rates') || '').trim(), old = $('#rates-page'), host = $('#calc');
-    if (old) old.remove();
-    if (!h || !host) return;
-    host.insertAdjacentHTML('beforebegin', '<section class="panel" id="rates-page" style="margin-top:20px"><h2 class="panel__title">' + esc((PW.pageBySlug('rates') || {}).name || '배송비용 안내') + '</h2><div>' + h + '</div></section>');
+  /* 한 파일을 세 쪽이 같이 씀: 국제운임(rates.html 요율표) · 부가서비스(addons.html) · 배송비 계산기(calc.html 계산기+수수료) */
+  var has = { calc: !!$('#calc'), table: !!$('#table'), addons: !!$('#ad-body'), fee: !!$('#grade-body') };
+  function drawAll() {
+    if (has.table) renderRateTable();
+    if (has.calc && !state.none) recalc();
+    if (has.addons) renderAddonTable();
+    if (has.fee) renderGrades();
   }
-  renderPageNote();
-  initCenter();
-  if (state.none) { renderAddonTable(); renderGrades(); }
-  else { renderBoxes(); renderAddons(); renderTabs(); renderRateTable(); renderAddonTable(); renderGrades(); recalc(); }
-  PW.on(function () { renderPageNote(); if (!state.none) { renderRateTable(); recalc(); } renderAddonTable(); renderGrades(); });
+  var cs0 = activeCenters();
+  if (has.calc) initCenter();
+  else if (cs0.length) state.centerId = cs0[0].id;
+  else { state.none = true; if (has.table) { $('#rt-grid').innerHTML = '<div class="empty"><b>지금 이용할 수 있는 센터가 없습니다</b></div>'; } }
+  if (has.calc && !state.none) { renderBoxes(); renderAddons(); }
+  if (has.table && !state.none) { state.tab = state.tab || (PW.center(state.centerId).methods || [])[0]; renderTabs(); }
+  drawAll();
+  PW.on(drawAll);
 })();

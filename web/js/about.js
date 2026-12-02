@@ -7,7 +7,7 @@
   /* 관리자가 페이지 관리에서 쓴 글이 있으면 그것을 보임 (PW.pageHtml 이 위험한 태그·속성을 걸러 줌) */
   function page(slug) { var h = PW.pageHtml ? PW.pageHtml(slug) : ''; return String(h).trim() ? '<div class="cl">' + h + '</div>' : ''; }
   var NAV = [
-    ['이용안내', [['배송대행 이용 방법', 'guide.html#delivery'], ['구매대행 이용 방법', 'guide.html#buy'], ['로켓그로스·N배송 직출고', 'guide.html#direct'], ['타오바오 주소 입력 방법', 'address.html'], ['배송비용 안내', 'rates.html'], ['부가서비스', 'rates.html#addons'], ['관·부가세 안내', 'guide.html#tax'], ['수입 금지 품목', 'guide.html#banned'], ['폐기·검역 안내', 'guide.html#disposal'], ['교환·반품 안내', 'guide.html#return'], ['재고 관리 시스템', 'guide.html#stock'], ['노데이터 처리 방법', 'guide.html#nodata']]],
+    ['이용안내', [['배송대행 이용 방법', 'guide.html#delivery'], ['구매대행 이용 방법', 'guide.html#buy'], ['로켓그로스·N배송 직출고', 'guide.html#direct'], ['타오바오 주소 입력 방법', 'address.html'], ['국제운임', 'rates.html'], ['부가서비스', 'addons.html'], ['관·부가세 안내', 'guide.html#tax'], ['수입 금지 품목', 'guide.html#banned'], ['폐기·검역 안내', 'guide.html#disposal'], ['교환·반품 안내', 'guide.html#return'], ['재고 관리 시스템', 'guide.html#stock'], ['노데이터 처리 방법', 'guide.html#nodata']]],
     ['배송대행', [['배송대행 신청', 'apply.html'], ['엑셀 대량 등록', 'bulk.html']]],
     ['구매대행', [['구매대행 신청', 'buy.html'], ['등록 상품 관리', 'regpro.html'], ['등록 상품 엑셀 등록', 'regpro.html#excel']]],
     ['재고관리', [['재고 신청', 'stock.html'], ['재고 목록', 'stock.html#list']]],
