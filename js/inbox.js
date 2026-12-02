@@ -1,6 +1,7 @@
 /* 알림함: PW.db.notices 중 내 것, 최신순 */
 (function () {
   'use strict';
+  if (window.MY && MY.head && PW.me()) MY.head('#myHead', '알림함');
   var me0 = PW.me(); if (!me0) return;
   UI.$('#side').innerHTML = UI.side();
   var OLD_DAYS = 5;

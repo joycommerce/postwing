@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021244">
-<link rel="stylesheet" href="app.css?v=12021244">
+<link rel="stylesheet" href="styles.css?v=12021406">
+<link rel="stylesheet" href="app.css?v=12021406">
 <style>
   .calc-box{border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px;background:var(--bg)}
   .calc-box+.calc-box{margin-top:12px}
@@ -84,6 +84,10 @@
         <div class="form-grid">
           <div class="f f--12" id="center-wrap"><span class="label">보내는 센터</span><div class="seg" id="calc-center" role="radiogroup" aria-label="보내는 센터"></div></div>
           <div class="f f--12"><span class="label">운송방식</span><div class="seg" id="calc-method" role="radiogroup" aria-label="운송방식"></div><small id="method-help"></small></div>
+          <div class="f"><label for="calc-grade">회원등급</label><select id="calc-grade"></select></div>
+          <div class="f"><label for="calc-item">품목</label><select id="calc-item"></select></div>
+          <div class="f"><label for="calc-cny">상품구입 및 총금액(¥)</label><input type="number" id="calc-cny" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="f"><label for="calc-fx">적용환율 (1위안 = 원)</label><input type="number" id="calc-fx" min="0" step="0.01" inputmode="decimal"></div>
         </div>
         <p class="calc-sub">박스</p>
         <div id="boxes"></div>
@@ -99,7 +103,7 @@
           <dl class="sum" id="result" aria-live="polite"></dl>
           <details class="lines" id="lines-wrap"><summary>계산 내역 보기</summary><table id="lines"></table></details>
           <p class="calc-total-note" id="calc-note"></p>
-          <div class="actions" style="margin-top:16px"><a class="btn" href="apply.html" style="flex:1;text-align:center">이 조건으로 신청</a></div>
+          <div class="actions" style="margin-top:16px"><button type="button" class="btn btn--ink" id="calc-go" style="flex:1">계산하기</button><a class="btn" href="apply.html" style="flex:1;text-align:center">이 조건으로 신청</a></div>
         </div>
       </aside>
     </div>
@@ -114,8 +118,8 @@
     <div class="table-wrap" style="margin-top:18px"><table class="table table--cards"><thead><tr><th>회원 등급</th><th class="num">오픈 특가 수수료</th><th class="num">특가 종료 후 기준</th></tr></thead><tbody id="grade-body"></tbody></table></div>
   </section>
 </div></main>
-<script src="../shared/store.js?v=12021244"></script>
-<script src="shell.js?v=12021244"></script>
-<script src="js/rates.js?v=12021244"></script>
+<script src="../shared/store.js?v=12021406"></script>
+<script src="shell.js?v=12021406"></script>
+<script src="js/rates.js?v=12021406"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* 쿠폰 내역: 보유 쿠폰은 PW.myCoupons, 번호 등록은 PW.registerCoupon (없으면 번호 형식 검사와 안내까지만) */
 (function () {
   'use strict';
+  if (window.MY && MY.head && PW.me()) MY.head('#myHead', '쿠폰 내역');
   var me = PW.me(); if (!me) return;
   var $ = UI.$, esc = UI.esc, tab = 'ok';
   $('#side').innerHTML = UI.side();

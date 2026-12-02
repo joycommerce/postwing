@@ -110,11 +110,14 @@
       e.preventDefault();
       var bad = null, err = function (k, t) { UI.fieldError(f(k), t); if (t && !bad) bad = f(k); };
       var en = f('nameEn').value.trim(), price = parseFloat(f('price').value);
+      err('cat', !f('cat').value ? '통관품목을 선택하십시오.' : '');
       err('nameEn', !en ? '상품명을 영문으로 적어 주십시오.' : HANGUL.test(en) ? '영문 칸에 한글이 들어 있습니다. 영문으로 고쳐 주십시오.' : '');
-      err('price', !(price >= 0.1) ? '단가를 적어 주십시오. 최소 0.1 위안입니다.' : '');
+      err('price', !(price >= 1) ? '단가를 입력하십시오(단가는 최소 1입니다)' : '');
       err('color', !f('color').value.trim() ? '색상을 적어 주십시오. 없으면 One Color 로 적습니다.' : '');
       err('size', !f('size').value.trim() ? '사이즈를 적어 주십시오. 없으면 One Size 로 적습니다.' : '');
-      if (bad) { bad.focus(); return; }
+      err('img', !f('img').value.trim() && !up ? '이미지URL을 입력하십시오.' : '');
+      if (bad) { bad.focus(); UI.toast((bad.closest('.f') || bad.parentNode).querySelector('.err').textContent); return; }
+      if (!window.confirm('등록상품을 저장하시겠습니까?')) return;
       var c = ci.filter(function (x) { return x.id === f('cat').value; })[0];
       var row = { id: r.id || uid(), code: f('code').value.trim(), shop: f('shop').value.trim(), name: f('name').value.trim(), nameEn: en, category: c ? c.cat : '', customsId: c ? c.id : '', hs: c ? c.hs : '',
         price: Math.round(price * 100) / 100, color: f('color').value.trim(), size: f('size').value.trim(), url: f('url').value.trim(), img: f('img').value.trim() || up, barcode: f('barcode').value.trim(), created: r.created || PW.now() };
@@ -130,8 +133,7 @@
   var parsed = [];
   $('#sample').addEventListener('click', function () {
     var ex = items()[0] || {};
-    var csv = '﻿' + [COLS.join(','), ['A100', 'taobao.com', '원피스', 'Dress', ex.name || '', '25.5', '"black, white"', '"S, M, L"', 'https://item.taobao.com/item.htm?id=1', 'https://img.example.com/1.jpg', '8809000000011'].join(',')].join('\r\n') + '\r\n';
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = '등록상품_엑셀_샘플.csv'; document.body.appendChild(a); a.click(); a.remove();
+    XL.download('등록상품_엑셀_샘플.xlsx', [COLS, ['A100', 'taobao.com', '원피스', 'Dress', ex.name || '', 25.5, 'black, white', 'S, M, L', 'https://item.taobao.com/item.htm?id=1', 'https://img.example.com/1.jpg', '8809000000011']], '등록상품');
     UI.toast('샘플 파일을 내려받았습니다.');
   });
   function csvRows(text) {
@@ -172,7 +174,12 @@
   $('#xfile').addEventListener('change', function () {
     var f = $('#xfile').files[0]; if (!f) return;
     if (f.size > 10 * 1024 * 1024) { UI.toast('파일은 10MB 까지 올릴 수 있습니다.'); return; }
-    if (/\.xlsx?$/i.test(f.name)) { UI.toast('엑셀 파일은 CSV 로 저장해서 올려 주십시오. (다른 이름으로 저장 > CSV)'); return; }
+    if (/\.xls$/i.test(f.name)) { UI.toast('예전 엑셀(.xls) 파일은 .xlsx 로 다시 저장해 올려 주십시오.'); return; }
+    if (/\.xlsx$/i.test(f.name)) {
+      var rx = new FileReader();
+      rx.onload = function () { XL.read(rx.result).then(function (rows) { $('#xtext').value = rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\t\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join('\t'); }).join('\n'); $('#fname').textContent = f.name; preview(); }, function (e) { UI.toast('엑셀 파일을 읽지 못했습니다. ' + (e && e.message || '')); }); };
+      rx.readAsArrayBuffer(f); return;
+    }
     var rd = new FileReader(); rd.onload = function () { $('#xtext').value = rd.result; $('#fname').textContent = f.name; preview(); }; rd.readAsText(f, 'utf-8');
   });
   $('#xgo').addEventListener('click', function () {

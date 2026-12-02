@@ -31,13 +31,14 @@
     var p = parts(c.addr), recv = me.name + ' ' + me.box;
     var r = [
       ['받는 사람', recv, true],
-      ['휴대폰', c.tel, false],
-      ['성·시·구', [p.prov, p.city, p.dist].filter(Boolean).join(' '), false],
-      ['상세 주소', p.prov ? (p.rest ? p.rest + ' ' : '') + me.box : c.addr + ' ' + me.box, false],
-      ['우편번호', c.zip, false]
+      ['상세 주소', p.prov ? [p.dist, p.rest].filter(Boolean).join(' ') + ' ' + me.box : c.addr + ' ' + me.box, false],
+      ['사서함번호', me.box, true],
+      ['성', p.prov, false],
+      ['시', p.city, false],
+      ['우편번호', c.zip, false],
+      ['연락처', c.tel, false]
     ];
-    if (!p.prov) r.splice(2, 1);
-    return r;
+    return r.filter(function (x) { return x[1]; });
   }
 
   function render() {

@@ -32,7 +32,7 @@
     var p = PW.viewPost(id); if (!p || p.use === false) return list();
     var im = safeImg(p.img), mine = PW.me() && PW.me().id === p.authorId;
     $('#view').innerHTML = '<div class="panel"><h2 class="panel__title">' + esc(p.title) + '</h2><p style="font-size:13px;color:var(--mute)">' + esc(mask(p.author)) + ' / ' + esc(p.created.slice(0, 16)) + ' / 조회 ' + (p.views || 0) + (p.orderId ? ' / 주문 ' + esc(p.orderId) : '') + '</p>' +
-      (im ? '<p><img src="' + esc(im) + '" alt="" style="max-width:100%" onerror="this.remove()"></p>' : '') + '<p style="white-space:pre-wrap;margin:14px 0">' + esc(p.body) + '</p>' +
+      (im ? '<p><img src="' + esc(im) + '" alt="" style="max-width:100%" onerror="this.remove()"></p>' : '') + (p.bodyHtml && PW.safeHtml ? '<div style="margin:14px 0;line-height:1.7;overflow-wrap:anywhere">' + PW.safeHtml(p.bodyHtml) + '</div>' : '<p style="white-space:pre-wrap;margin:14px 0">' + esc(p.body) + '</p>') +
       (p.comments || []).map(function (c) { return '<div class="note" style="margin-top:8px"><span><b>' + esc(c.author) + '</b> ' + esc(c.text) + '</span></div>'; }).join('') + '</div>' +
       '<div class="actions"><button class="btn btn--line" id="back" type="button">목록</button>' + (mine ? '<button class="btn btn--danger" id="rm" type="button">삭제</button>' : '') + '</div>';
     $('#back').onclick = list;

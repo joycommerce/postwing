@@ -110,7 +110,7 @@
     PW.db.payments.filter(function (p) { return p.memberId === me.id; }).forEach(function (p) {
       var cancel = p.state === 'CANCEL', key = (p.chargeId || p.id) + (cancel ? '|x' : '');
       var g = groups[key]; if (!g) { g = groups[key] = { chargeId: p.chargeId, orderId: p.orderId, type: p.type, at: p.at, deposit: 0, bank: 0, card: 0, cancel: cancel, depositor: '' }; order.push(key); }
-      g[p.method] = (g[p.method] || 0) + p.amount; if (p.at > g.at) g.at = p.at; if (p.method === 'bank' && p.depositor) g.depositor = p.depositor;
+      g[p.method] = (g[p.method] || 0) + (PW.payNet && !cancel ? PW.payNet(p) : p.amount); if (p.at > g.at) g.at = p.at; if (p.method === 'bank' && p.depositor) g.depositor = p.depositor;
     });
     var pays = order.map(function (k) {
       var g = groups[k], o = PW.order(g.orderId), c = o && (o.charges || []).filter(function (x) { return x.id === g.chargeId; })[0] || {};

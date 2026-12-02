@@ -1,6 +1,8 @@
 /* 회원가입 → 사서함 번호 발급 → 자동 로그인 */
 (function () {
   'use strict';
+  /* 약관 전문: 관리자 페이지관리의 이용약관·개인정보 글이 있으면 그것을 보임 */
+  (function () { if (!PW.pageHtml) return; var bx = document.querySelectorAll('.terms'); [['terms', 0], ['privacy', 1]].forEach(function (x) { var h = String(PW.pageHtml(x[0]) || '').trim(); if (h && bx[x[1]]) { bx[x[1]].innerHTML = h; bx[x[1]].setAttribute('tabindex', '0'); bx[x[1]].style.maxHeight = '180px'; bx[x[1]].style.overflow = 'auto'; } }); })();
   var $ = UI.$, $$ = UI.$$, f = $('#f');
 
   function kind() { return $('input[name=kind]:checked').value; }

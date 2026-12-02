@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021244">
-<link rel="stylesheet" href="app.css?v=12021244">
+<link rel="stylesheet" href="styles.css?v=12021406">
+<link rel="stylesheet" href="app.css?v=12021406">
 <style>
 .side-layout>*{min-width:0}
 .sbox{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:14px;border:1px solid var(--line);background:var(--tint);margin-bottom:14px}
@@ -28,15 +28,16 @@
 <body data-page="coupon" data-auth="required">
 <main id="main" class="page"><div class="wrap">
   <div class="side-layout"><div id="side"></div><div>
-    <div class="page__head"><div><h1 class="page__title">쿠폰 내역</h1></div></div>
+    <div id="myHead"></div>
     <div class="sbox"><select id="s1" aria-label="발행구분"><option value="">= 발행구분</option><option value="SIGNUP">회원가입 이벤트</option><option value="ADMIN">관리자 발급</option><option value="GRADEUP">회원등업 쿠폰발급</option></select><select id="s2" aria-label="발행종류"><option value="">= 발행종류</option><option value="1">배송비용</option></select><button class="btn btn--sm" id="go" type="button">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></div>
     <div class="tabs" role="tablist" id="tabs"><button type="button" data-t="ok" aria-selected="true">사용가능 쿠폰</button><button type="button" data-t="used" aria-selected="false">사용한 쿠폰</button></div>
     <div class="tbl-top"><span id="total"></span></div><div id="list"></div>
     <form class="sbox" id="regF" style="margin-top:18px"><input id="code" type="text" autocomplete="off" placeholder="쿠폰 번호" aria-label="쿠폰 번호"><button class="btn btn--sm" type="submit">쿠폰 번호 등록</button></form><div id="regMsg"></div>
   </div></div>
 </div></main>
-<script src="../shared/store.js?v=12021244"></script>
-<script src="shell.js?v=12021244"></script>
-<script src="js/coupon.js?v=12021244"></script>
+<script src="../shared/store.js?v=12021406"></script>
+<script src="shell.js?v=12021406"></script>
+<script src="js/mytop.js?v=12021406"></script>
+<script src="js/coupon.js?v=12021406"></script>
 </body>
 </html>

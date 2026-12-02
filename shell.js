@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
-  var NAV = [["about", "회사소개", "about.html", [["회사소개", "about.html#company"], ["이용약관", "about.html#terms"], ["개인정보 처리방침", "about.html#privacy"], ["사이트맵", "about.html#sitemap"]]], ["guide", "이용안내", "guide.html", [["배송대행 이용 방법", "guide.html#delivery"], ["구매대행 이용 방법", "guide.html#buy"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["타오바오 주소 입력 방법", "address.html"], ["국제운임", "rates.html"], ["부가서비스", "addons.html"], ["관·부가세 안내", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["폐기·검역 안내", "guide.html#disposal"], ["교환·반품 안내", "guide.html#return"], ["재고 관리 시스템", "guide.html#stock"], ["노데이터 처리 방법", "guide.html#nodata"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 등록", "bulk.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"], ["등록 상품 관리", "regpro.html"], ["등록 상품 엑셀 등록", "regpro.html#excel"]]], ["stock", "재고관리", "stock.html", [["재고 신청", "stock.html"], ["재고 목록", "stock.html#list"]]], ["mall", "미니몰", "mall.html", [["상품 목록", "mall.html"], ["장바구니", "cart.html"]]], ["direct", "쿠팡로켓/N배송", "direct.html", [["로켓그로스 직출고 이용 방법", "direct.html#rocket"], ["N배송 직출고 이용 방법", "direct.html#nbae"]]], ["help", "고객센터", "help.html", [["공지사항", "help.html#notice"], ["자주 하는 질문", "help.html#faq"], ["이용후기", "review.html"], ["노데이터", "nodata.html"], ["통관 조회", "customs.html"], ["배송 조회", "track.html"], ["이벤트", "event.html"], ["쇼핑정보", "shopinfo.html"], ["제안하기", "suggest.html"]]], ["mypage", "마이페이지", "mypage.html", [["주문 신청 현황", "mypage.html"], ["결제 관리", "pay.html"], ["예치금", "deposit.html"], ["쿠폰", "coupon.html"], ["쪽지", "note.html"], ["1:1 문의", "help.html#inquiry"], ["알림함", "inbox.html"], ["회원정보 수정", "member.html"]]]];
+  var NAV = [["about", "회사소개", "about.html", [["회사소개", "about.html#company"], ["이용약관", "about.html#terms"], ["개인정보 처리방침", "about.html#privacy"], ["사이트맵", "about.html#sitemap"]]], ["guide", "이용안내", "guide.html", [["배송대행 이용 방법", "guide.html#delivery"], ["구매대행 이용 방법", "guide.html#buy"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["타오바오 주소 입력 방법", "guide.html#taobao"], ["국제운임", "rates.html"], ["부가서비스", "addons.html"], ["관·부가세 안내", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["폐기·검역 안내", "guide.html#disposal"], ["교환·반품 안내", "guide.html#return"], ["재고 관리 시스템", "guide.html#stock"], ["노데이터 처리 방법", "guide.html#nodata"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 등록", "bulk.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"], ["등록 상품 관리", "regpro.html"], ["등록 상품 엑셀 등록", "regpro.html#excel"]]], ["stock", "재고관리", "stock.html", [["재고 신청", "stock.html"], ["재고 목록", "stock.html#list"]]], ["mall", "미니몰", "mall.html", [["상품 목록", "mall.html"], ["장바구니", "cart.html"]]], ["direct", "쿠팡로켓/N배송", "direct.html", [["로켓그로스 직출고 이용 방법", "direct.html#rocket"], ["N배송 직출고 이용 방법", "direct.html#nbae"]]], ["help", "고객센터", "help.html", [["공지사항", "help.html#notice"], ["자주 하는 질문", "help.html#faq"], ["이용후기", "review.html"], ["노데이터", "nodata.html"], ["통관 조회", "customs.html"], ["배송 조회", "track.html"], ["이벤트", "event.html"], ["쇼핑정보", "shopinfo.html"], ["제안하기", "suggest.html"]]], ["mypage", "마이페이지", "mypage.html", [["주문 신청 현황", "mypage.html"], ["결제 관리", "pay.html"], ["예치금", "deposit.html"], ["쿠폰", "coupon.html"], ["쪽지", "note.html"], ["1:1 문의", "help.html#inquiry"], ["알림함", "inbox.html"], ["회원정보 수정", "member.html"]]]];
   var GROUP = { bulk: 'apply', regpro: 'buy', cart: 'mall', rates: 'guide', addons: 'guide', calc: 'guide', address: 'guide', track: 'help', review: 'help', nodata: 'help', customs: 'help', event: 'help', shopinfo: 'help', suggest: 'help', pay: 'mypage', deposit: 'mypage', coupon: 'mypage', note: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
   /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
   var MY = [
@@ -44,24 +44,36 @@
       return '<p class="mnav__group">' + n[1] + '</p>' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('');
     }).join('') + (off.indexOf('s1688') < 0 ? '<p class="mnav__group">1688 구매대행</p><a href="s1688.html">상품 검색</a><a href="cart.html#1688">장바구니</a>' : '') + (me ? '<a href="#" data-logout>로그아웃</a>' : '<p class="mnav__group">회원</p><a href="login.html">로그인</a><a href="join.html">회원가입</a>');
     var title = (document.title.split('|')[0] || '').trim();
+    var kakao = ((PW.db && PW.db.settings && PW.db.settings.company) || {}).kakao || ''; if (!/^https?:\/\//i.test(kakao)) kakao = '';
     var grp = NAV.filter(function (n) { return n[0] === cur; })[0];
+    /* 윗줄(아름 차례): 즐겨찾기 | 이름(등급) | 노데이터 N | 미결제 N | 예치금 | 쪽지 N(펼침) | 나의 해외주소 | 로그아웃. 좁은 화면은 이름·미결제·예치금·쪽지만 */
+    var nd = 0, nt = 0;
+    if (me) {
+      try { nd = (PW.db.nodata || []).filter(function (n) { return n.state !== 'DISCARD' && n.state !== 'MATCHED' && (n.memberId === me.id || (n.claim && n.claim.memberId === me.id)); }).length; } catch (e) { nd = 0; }
+      try { nt = (PW.myNotes ? PW.myNotes(me.id) : []).filter(function (n) { return !n.read; }).length; } catch (e2) { nt = 0; }
+    }
+    var fav = '<a class="util__hide" href="#" data-fav><i class="ph ph-star" aria-hidden="true"></i>즐겨찾기</a>';
     var util = me
-      ? '<span><b>' + esc(me.name) + '</b> ' + esc(me.box) + '</span>' +
-        (w ? '<a class="is-wait" href="pay.html">결제대기 <b>' + w + '</b></a>' : '') +
+      ? fav + '<a href="mypage.html" title="사서함 ' + esc(me.box) + '"><b>' + esc(me.name) + '</b>' + (PW.gradeName ? '(' + esc(PW.gradeName(me.grade)) + ')' : '') + '<span class="util__hide"> ' + esc(me.box) + '</span></a>' +
+        '<a class="util__hide" href="nodata.html">노데이터 <b>' + nd + '</b></a>' +
+        '<a' + (w ? ' class="is-wait"' : '') + ' href="pay.html">미결제 <b>' + w + '</b></a>' +
         '<a href="deposit.html">예치금 <b>' + PW.won(me.balance) + '</b></a>' +
-        '<a class="util__hide" href="inbox.html">알림함</a><a class="util__hide" href="address.html">내 중국 창고 주소</a><a href="#" data-logout>로그아웃</a>'
-      : '<a href="track.html">배송 조회</a><a href="login.html">로그인</a><a href="join.html">회원가입</a>';
+        '<span class="util__dd"><button type="button" class="util__ddb" aria-expanded="false" aria-haspopup="true">쪽지 <b>' + nt + '</b><i class="ph ph-caret-down" aria-hidden="true"></i></button>' +
+        '<span class="util__ddm" hidden><a href="note.html">쪽지 전체 보기</a><a href="mypage.html">My page</a><a href="inbox.html">알림함</a><a href="#" data-logout>Logout</a></span></span>' +
+        '<a class="util__hide" href="address.html" data-addrpop>나의 해외주소</a><a class="util__hide" href="#" data-logout>로그아웃</a>'
+      : fav + '<a href="address.html" data-addrpop>나의 해외주소</a><a href="login.html">로그인</a><a href="join.html">회원가입</a><a class="util__hide" href="find.html">아이디·비번찾기</a><a class="util__hide" href="track.html">배송 조회</a>';
     return '<a class="skip" href="#main">본문으로 건너뛰기</a>' +
       '<div class="util"><div class="wrap util__in"><span class="util__note"><i class="ph ph-flask" aria-hidden="true"></i>시안: 가짜 자료로 움직입니다</span><div class="util__list">' + util + '</div></div></div>' +
       '<header class="top"><div class="wrap top__in">' + LOGO +
       '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav>' +
       '<button type="button" class="addrbtn" data-addrpop>배송대행 주소보기 <i class="ph ph-caret-right" aria-hidden="true"></i></button>' +
       (off.indexOf('s1688') < 0 ? '<a class="addrbtn addrbtn--1688" href="s1688.html">1688 구매대행 <i class="ph ph-caret-right" aria-hidden="true"></i></a>' : '') +
+      '<a class="top__user" href="' + (me ? 'mypage.html' : 'login.html') + '" aria-label="' + (me ? '마이페이지' : '로그인') + '"><i class="ph ph-user" aria-hidden="true"></i></a>' +
       '<button class="menu" aria-expanded="false" aria-controls="mnav"><i class="ph ph-list" aria-hidden="true"></i><span class="sr">메뉴</span></button></div>' +
       '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>' +
       '<div class="band"><div class="wrap band__in"><a href="index.html" aria-label="처음으로"><i class="ph ph-house" aria-hidden="true"></i></a>' +
       (grp ? '<a href="' + grp[2] + '">' + grp[1] + '</a>' : '') + '<span>' + esc(title) + '</span></div></div>' +
-      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>등록</a><a href="stock.html">재고 관리<br>신청</a></nav>';
+      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>등록</a><a href="stock.html">재고 관리<br>신청</a>' + (kakao ? '<a href="' + esc(kakao) + '" target="_blank" rel="noopener">카카오톡<br>상담</a>' : '') + '</nav>';
   }
   function footer() {
     var co = (PW.db && PW.db.settings && PW.db.settings.company) || {};
@@ -132,6 +144,12 @@
       it.addEventListener('click', function (e) { if (e.target.closest('.nav__sub a')) { it.classList.add('is-shut'); if (document.activeElement) document.activeElement.blur(); } });
       it.addEventListener('mouseleave', function () { it.classList.remove('is-shut'); });
     });
+    $$('[data-fav]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); UI.toast((/Mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl') + ' + D 를 누르면 즐겨찾기에 추가됩니다.'); }); });
+    var ddb = $('.util__ddb'), ddm = $('.util__ddm');
+    if (ddb) {
+      ddb.addEventListener('click', function (e) { e.stopPropagation(); var open = ddm.hidden; ddm.hidden = !open; ddb.setAttribute('aria-expanded', String(open)); });
+      document.addEventListener('click', function (e) { if (ddm.isConnected && !ddm.hidden && !e.target.closest('.util__dd')) { ddm.hidden = true; ddb.setAttribute('aria-expanded', 'false'); } });
+    }
     $$('[data-logout]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); PW.logout(); location.href = 'index.html'; }); });
   }
 

@@ -39,11 +39,11 @@
     if (bf) {
       BOARD.faq = bf.use !== false;
       CATS = PW.faqCats();
-      FAQ = PW.publicPosts('faq', { member: me }).map(function (p) { return { cat: p.cls || '', q: p.title, a: p.body }; });
+      FAQ = PW.publicPosts('faq', { member: me }).map(function (p) { return { cat: p.cls || '', q: p.title, a: p.body, ah: p.bodyHtml || '' }; });
     } else FAQ = FAQ.map(function (f) { return { cat: CATS[f.c], q: f.q, a: f.a }; });
     if (bn) {
       BOARD.notice = bn.use !== false;
-      NOTICES = PW.publicPosts('notice', { member: me }).map(function (p) { return { d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned }; });
+      NOTICES = PW.publicPosts('notice', { member: me }).map(function (p) { return { id: p.id, d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned, w: p.author || '관리자', v: p.views || 0, f: (p.files || []).filter(function (x) { return x && (x.name || typeof x === 'string'); }) }; });
     }
   })();
   var TABS = ['faq', 'notice', 'inquiry'].filter(function (t) { return BOARD[t] !== false; });
@@ -80,15 +80,37 @@
       return (cat < 0 || f.cat === CATS[cat]) && (!q || (f.q + ' ' + f.a).toLowerCase().indexOf(q) >= 0);
     });
     $('#faqList').innerHTML = list.length ? list.map(function (f) {
-      return '<details><summary>' + (f.cat ? '<span class="hq-cat">' + esc(f.cat) + '</span>' : '') + '<span>' + esc(f.q) + '</span></summary><div class="hq-body"><p>' + esc(f.a) + '</p></div></details>';
+      return '<details><summary>' + (f.cat ? '<span class="hq-cat">' + esc(f.cat) + '</span>' : '') + '<span>' + esc(f.q) + '</span></summary><div class="hq-body">' + (f.ah && PW.safeHtml ? PW.safeHtml(f.ah) : '<p>' + esc(f.a) + '</p>') + '</div></details>';
     }).join('') : '<div class="empty"><b>찾는 질문이 없습니다</b>다른 말로 검색하시거나, 1:1 문의로 직접 물어봐 주십시오.<br><a class="btn btn--line" href="#inquiry">1:1 문의 쓰기</a></div>';
   }
   if ($('#faqQ')) $('#faqQ').addEventListener('input', renderFaq);
 
-  /* ---------- 공지사항 ---------- */
-  if ($('#noticeList')) $('#noticeList').innerHTML = NOTICES.length ? NOTICES.map(function (n) {
-    return '<details><summary>' + (n.n ? '<span class="hq-new">NEW</span>' : '') + '<span>' + esc(n.t) + '</span><span class="hq-date">' + esc(n.d) + '</span></summary><div class="hq-body">' + (n.h && PW.safeHtml ? PW.safeHtml(n.b) : '<p>' + esc(n.b) + '</p>') + '</div></details>';
-  }).join('') : '<div class="empty"><b>등록된 공지가 없습니다</b></div>';
+  /* ---------- 공지사항: 제목 검색 · No/제목(첨부)/글쓴이/작성일/조회수 · 상단 고정 「공지」 ---------- */
+  var ntOpen = '';
+  function renderNotice() {
+    var box = $('#noticeList'); if (!box) return;
+    var qel = $('#ntQ'), q = qel ? qel.value.trim().toLowerCase() : '';
+    var list = NOTICES.filter(function (n) { return !q || String(n.t).toLowerCase().indexOf(q) >= 0; });
+    var normal = NOTICES.filter(function (n) { return !n.n; }), no = {}; normal.forEach(function (n, k) { no[n.id || n.t] = normal.length - k; });
+    box.innerHTML = '<form class="hq-bar" id="ntFm"><input type="search" id="ntQ" placeholder="제목 검색" aria-label="공지 제목 검색" value="' + esc(qel ? qel.value : '') + '"><button class="btn btn--sm btn--ink" type="submit">검색</button></form>' +
+      (list.length ? '<div class="table-wrap"><table class="table table--cards hq-tbl"><thead><tr><th>No</th><th>제목</th><th>글쓴이</th><th>작성일</th><th class="num">조회수</th></tr></thead><tbody>' + list.map(function (n) {
+        var key = n.id || n.t, open = ntOpen === key;
+        return '<tr' + (n.n ? ' class="is-pin"' : '') + '><td data-th="No">' + (n.n ? '<span class="hq-new">공지</span>' : no[key]) + '</td><td data-th="제목" class="hq-t"><button type="button" class="hq-link" data-nt="' + esc(key) + '" aria-expanded="' + open + '">' + esc(n.t) + (n.f.length ? ' <i class="ph ph-paperclip" aria-label="첨부 ' + n.f.length + '개"></i>' : '') + '</button></td>' +
+          '<td data-th="글쓴이">' + esc(n.w) + '</td><td data-th="작성일">' + esc(n.d) + '</td><td data-th="조회수" class="num">' + (n.v || 0).toLocaleString('ko-KR') + '</td></tr>' +
+          (open ? '<tr class="hq-open"><td colspan="5"><div class="hq-body" style="padding:14px 6px">' + (n.h && PW.safeHtml ? PW.safeHtml(n.b) : '<p style="white-space:pre-wrap">' + esc(n.b) + '</p>') +
+            (n.f.length ? '<p class="hq-files"><b>첨부</b> ' + n.f.map(function (x) { var nm = typeof x === 'string' ? x : x.name; return x.data ? '<a href="' + esc(x.data) + '" download="' + esc(nm) + '"><i class="ph ph-download-simple" aria-hidden="true"></i> ' + esc(nm) + '</a>' : '<span><i class="ph ph-paperclip" aria-hidden="true"></i> ' + esc(nm) + '</span>'; }).join(' ') + '</p>' : '') + '</div></td></tr>' : '');
+      }).join('') + '</tbody></table></div>' : '<div class="empty"><b>' + (NOTICES.length ? '검색된 공지가 없습니다' : '등록된 공지가 없습니다') + '</b></div>');
+  }
+  if ($('#noticeList')) {
+    $('#noticeList').addEventListener('submit', function (e) { e.preventDefault(); renderNotice(); });
+    $('#noticeList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-nt]'); if (!b) return;
+      var key = b.dataset.nt; ntOpen = ntOpen === key ? '' : key;
+      if (ntOpen) { var n = NOTICES.filter(function (x) { return (x.id || x.t) === key; })[0]; if (n && n.id && PW.viewPost) { PW.viewPost(n.id); n.v = (n.v || 0) + 1; } }
+      renderNotice();
+    });
+    renderNotice();
+  }
 
   /* ---------- 1:1 문의 ---------- */
   var INQ_CATS = ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품', '기타'];
@@ -103,30 +125,38 @@
     var orders = PW.myOrders(me.id);
     box.innerHTML = '<form class="panel" id="inqFm" novalidate><h2 class="panel__title">문의 쓰기</h2><div class="form-grid">' +
       '<div class="f"><label for="iCat">분류 <span class="req">*</span></label><select id="iCat">' + INQ_CATS.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="f"><label for="iOrder">관련 주문</label><select id="iOrder"><option value="">고르지 않음</option>' + orders.map(function (o) {
-        var first = o.items[0] ? (o.items[0].name || '') : '';
-        return '<option value="' + esc(o.id) + '">' + esc(o.id + ' · ' + UI.stName(o.status, o) + (first ? ' · ' + first : '')) + '</option>';
-      }).join('') + '</select><small>주문을 고르면 그 주문의 대화로 이어집니다.</small></div>' +
-      '<div class="f f--12"><div class="note"><i class="ph ph-info" aria-hidden="true"></i><span>주문을 고르면 그 주문의 대화로 이어져 주문 담당자가 답합니다. 고르지 않으면 일반 1:1 문의로 접수됩니다. 서비스 개선 의견은 <a href="suggest.html">제안하기</a>를 이용해 주십시오.</span></div></div>' +
+      '<div class="f"><label for="iOrder">주문번호</label><div style="display:flex;gap:6px"><input type="text" id="iOrder" maxlength="20" placeholder="주문번호 직접 입력" style="min-width:0"><button type="button" class="btn btn--sm btn--ink" id="iOrderBtn" style="flex:none">주문정보 불러오기</button></div><small>주문번호를 적으면 문의에 그 주문이 함께 남습니다.</small></div>' +
       '<div class="f f--12"><label for="iTitle">제목 <span class="req">*</span></label><input type="text" id="iTitle" maxlength="60"></div>' +
       '<div class="f f--12"><label for="iText">내용 <span class="req">*</span></label><textarea id="iText" rows="5"></textarea></div>' +
+      '<div class="f f--12"><label for="iFile">파일 첨부</label><input type="file" id="iFile" accept="image/*,.pdf,application/pdf" multiple><small>이미지·PDF, 파일마다 5MB 이하 (시안: 파일 이름과 크기만 남습니다)</small></div>' +
       '</div><div class="actions"><button class="btn" id="inqSubmit" type="submit">문의 등록</button></div></form>';
     var pre = UI.qs('order');
-    if (pre && $('#iOrder option[value="' + pre + '"]')) $('#iOrder').value = pre;
+    if (pre && orders.some(function (o) { return o.id === pre; })) $('#iOrder').value = pre;
+    $('#iOrderBtn').addEventListener('click', function () {
+      var m = UI.modal('주문정보 불러오기', orders.length ? '<div class="table-wrap" style="max-height:50vh;overflow:auto"><table class="table table--cards"><thead><tr><th>주문번호</th><th>상태</th><th>상품</th><th></th></tr></thead><tbody>' + orders.map(function (o) {
+        var first = o.items[0] ? (o.items[0].name || '') : '';
+        return '<tr><td data-th="주문번호"><b>' + esc(o.id) + '</b></td><td data-th="상태">' + esc(UI.stName(o.status, o)) + '</td><td data-th="상품">' + esc(first) + (o.items.length > 1 ? ' 외 ' + (o.items.length - 1) : '') + '</td><td data-th=""><button type="button" class="btn btn--xs" data-io="' + esc(o.id) + '">선택</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty"><b>불러올 주문이 없습니다</b></div>');
+      m.addEventListener('click', function (e) { var b = e.target.closest('[data-io]'); if (b) { $('#iOrder').value = b.dataset.io; UI.fieldError($('#iOrder'), ''); m.close(); } });
+    });
     $('#inqFm').addEventListener('submit', function (e) {
       e.preventDefault();
       var t = $('#iTitle'), x = $('#iText'), ok = true;
       UI.fieldError(t, t.value.trim() ? '' : '제목을 적어 주십시오.'); if (!t.value.trim()) ok = false;
       UI.fieldError(x, x.value.trim() ? '' : '내용을 적어 주십시오.'); if (!x.value.trim()) ok = false;
       if (!ok) return;
-      var cat = $('#iCat').value, oid = $('#iOrder').value, title = t.value.trim(), text = x.value.trim();
-      if (oid) {
-        PW.addChat(oid, 'member', '[' + cat + '] ' + title + '\n' + text);
-      } else {
-        var m = PW.me(); m.inquiries = m.inquiries || [];
-        m.inquiries.push({ id: 'i' + Date.now().toString(36), at: PW.now(), cat: cat, title: title, text: text, answer: '' });
-        PW.save();
-      }
+      var cat = $('#iCat').value, oid = $('#iOrder').value.trim().toUpperCase(), title = t.value.trim(), text = x.value.trim();
+      if (oid && !orders.some(function (o) { return o.id === oid; })) { UI.fieldError($('#iOrder'), '내 주문에 없는 주문번호입니다. 「주문정보 불러오기」로 골라 주십시오.'); return; }
+      UI.fieldError($('#iOrder'), '');
+      var files = [].slice.call($('#iFile').files || []), big = files.filter(function (f) { return f.size > 5 * 1024 * 1024; })[0];
+      if (big) { UI.fieldError($('#iFile'), big.name + ' 파일이 5MB 를 넘습니다.'); return; }
+      if (files.some(function (f) { return !/^image\//.test(f.type) && !/\.pdf$/i.test(f.name); })) { UI.fieldError($('#iFile'), '이미지와 PDF 파일만 첨부할 수 있습니다.'); return; }
+      UI.fieldError($('#iFile'), '');
+      if (!window.confirm('해당 내용을 등록 하시겠습니까?')) return;
+      var fl = files.map(function (f) { return { name: f.name, size: f.size }; });
+      var r = PW.addInquiry ? PW.addInquiry(PW.me().id, { cat: cat, title: title, text: text, files: fl }) : null;
+      if (!r || !r.ok) { UI.toast((r && r.why) || '문의를 등록하지 못했습니다.'); return; }
+      if (oid) { var mq = (PW.me().inquiries || []).filter(function (q) { return q.id === r.id; })[0]; if (mq) { mq.orderId = oid; PW.save(); } }
       $('#inqFm').reset();
       UI.toast('문의를 등록했습니다. 답변이 달리면 알려 드립니다.');
       renderInqList();
@@ -136,22 +166,57 @@
     var me = from === 'member';
     return '<div class="hq-msg' + (me ? ' hq-msg--me' : '') + '"><span>' + (me ? '나' : '포스트윙') + ' · ' + esc(at) + '</span><p>' + esc(text) + '</p></div>';
   }
+  /* 1:1문의 목록(아름): 분류 칩 + 제목 검색, No/제목[말머리·답글 수·첨부]/글쓴이/상태(문의중→확인중→답변완료)/작성일/조회수. 제목을 누르면 상세 + 댓글 달기 */
+  var iq = { cat: '', q: '', open: '' };
+  function answersOf(q) { return (q.answers && q.answers.length) ? q.answers : (q.answer ? [{ author: '포스트윙', text: q.answer, at: q.answeredAt || '' }] : []); }
   function renderInqList() {
     var me = PW.me(), box = $('#inqList');
     if (!me) { box.innerHTML = ''; return; }
-    var html = '', n = 0;
+    var all = (me.inquiries || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }); var noOf = {}; all.forEach(function (q, k) { noOf[q.id] = k + 1; });
+    var list = all.filter(function (q) { return (!iq.cat || q.cat === iq.cat) && (!iq.q || String(q.title).toLowerCase().indexOf(iq.q.toLowerCase()) >= 0); }).reverse();
+    var cats = [''].concat(INQ_CATS);
+    var html = '<h2 class="panel__title" style="margin:28px 0 14px">내 문의</h2>' +
+      '<div class="seg" id="iqCats" role="radiogroup" aria-label="문의 분류">' + cats.map(function (c) { return '<label><input type="radio" name="iqcat" value="' + esc(c) + '"' + (c === iq.cat ? ' checked' : '') + '><span>' + esc(c || '전체') + '</span></label>'; }).join('') + '</div>' +
+      '<form class="hq-bar" id="iqFm"><input type="search" id="iqQ" placeholder="제목 검색" aria-label="문의 제목 검색" value="' + esc(iq.q) + '"><button class="btn btn--sm btn--ink" type="submit">검색</button></form>';
+    html += list.length ? '<div class="table-wrap"><table class="table table--cards hq-tbl"><thead><tr><th>No</th><th>제목</th><th>글쓴이</th><th>상태</th><th>작성일</th><th class="num">조회수</th></tr></thead><tbody>' + list.map(function (q) {
+      var an = answersOf(q), cm = q.comments || [], n = an.length + cm.length, open = iq.open === q.id, st = PW.inquiryState ? PW.inquiryState(q) : (q.answer ? '답변완료' : '문의중');
+      var talk = an.map(function (a) { return { from: 'staff', at: a.at, text: a.text, html: a.html }; }).concat(cm.map(function (c) { return { from: 'member', at: c.at, text: c.text }; })).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+      return '<tr><td data-th="No">' + noOf[q.id] + '</td><td data-th="제목" class="hq-t"><button type="button" class="hq-link" data-iq="' + esc(q.id) + '" aria-expanded="' + open + '"><span class="hq-cat">' + esc(q.cat || '기타') + '</span> ' + esc(q.title) + (n ? ' <b class="hq-n">[' + n + ']</b>' : '') + ((q.files || []).length ? ' <i class="ph ph-paperclip" aria-label="첨부"></i>' : '') + '</button></td>' +
+        '<td data-th="글쓴이">' + esc(me.name) + '</td><td data-th="상태"><span class="chip chip--' + (st === '답변완료' ? 'done' : st === '확인중' ? 'go' : 'wait') + '">' + esc(st) + '</span></td><td data-th="작성일">' + esc(String(q.at || '').slice(0, 10)) + '</td><td data-th="조회수" class="num">' + (q.views || 0) + '</td></tr>' +
+        (open ? '<tr class="hq-open"><td colspan="6"><div class="hq-thread" style="border:0;padding:8px 2px">' + (q.orderId ? '<p style="font-size:14px;margin-bottom:6px">주문번호 : <a href="order.html?id=' + encodeURIComponent(q.orderId) + '"><b>' + esc(q.orderId) + '</b></a></p>' : '') +
+          (q.html && PW.safeHtml ? '<div class="hq-msg hq-msg--me"><span>나 · ' + esc(q.at) + '</span><div class="hq-html">' + PW.safeHtml(q.html) + '</div></div>' : msg('member', q.at, q.text)) +
+          ((q.files || []).length ? '<p class="hq-files"><b>첨부</b> ' + q.files.map(function (f) { return '<span><i class="ph ph-paperclip" aria-hidden="true"></i> ' + esc(f.name) + (f.size ? ' (' + Math.max(1, Math.round(f.size / 1024)).toLocaleString('ko-KR') + 'KB)' : '') + '</span>'; }).join(' ') + '</p>' : '') +
+          talk.map(function (c) { return c.html && PW.safeHtml ? '<div class="hq-msg"><span>포스트윙 · ' + esc(c.at) + '</span><div class="hq-html">' + PW.safeHtml(c.html) + '</div></div>' : msg(c.from, c.at, c.text); }).join('') +
+          (talk.length ? '' : '<p style="margin-top:10px;font-size:14px;color:var(--mute)">담당자가 확인하고 있습니다.</p>') +
+          '<div class="hq-cmt"><label class="sr" for="iqC_' + esc(q.id) + '">댓글</label><textarea id="iqC_' + esc(q.id) + '" rows="2" placeholder="댓글 달기"></textarea><button type="button" class="btn btn--sm" data-iqc="' + esc(q.id) + '">댓글 달기</button></div></div></td></tr>' : '');
+    }).join('') + '</tbody></table></div>' : '<div class="empty"><b>' + (all.length ? '검색된 문의가 없습니다' : '아직 남긴 문의가 없습니다') + '</b>' + (all.length ? '' : '위 칸에 제목과 내용을 적어 등록하면 여기에 쌓입니다.') + '</div>';
+    /* 주문 상세에서 남긴 주문문의는 아래에 따로(우리 것 — 아름에는 없어 끝에 둠) */
+    var oh = '';
     PW.myOrders(me.id).forEach(function (o) {
-      var cs = PW.chats(o.id); if (!cs.length) return; n++;
-      html += '<div class="hq-thread"><div class="hq-thread__head"><b>주문 ' + esc(o.id) + '</b><span>' + UI.chip(o.status) + ' <a class="btn btn--xs btn--line" href="order.html?id=' + encodeURIComponent(o.id) + '">주문 상세</a></span></div>' +
-        cs.map(function (c) { return msg(c.from, c.at, c.text); }).join('') + '</div>';
+      var cs = PW.chats(o.id); if (!cs.length) return;
+      oh += '<div class="hq-thread"><div class="hq-thread__head"><b>주문 ' + esc(o.id) + '</b><span>' + UI.chip(o.status) + ' <a class="btn btn--xs btn--line" href="order.html?id=' + encodeURIComponent(o.id) + '">주문 상세</a></span></div>' +
+        cs.map(function (c) { return c.html && PW.safeHtml && c.from !== 'member' ? '<div class="hq-msg"><span>포스트윙 · ' + esc(c.at) + '</span><div class="hq-html">' + PW.safeHtml(c.html) + '</div></div>' : msg(c.from, c.at, c.text); }).join('') + '</div>';
     });
-    (me.inquiries || []).slice().reverse().forEach(function (q) {
-      n++;
-      html += '<div class="hq-thread"><div class="hq-thread__head"><b>' + esc(q.title) + '</b><span class="chip chip--mute">' + esc(q.cat) + '</span></div>' +
-        msg('member', q.at, q.text) + (q.answer ? msg('staff', q.answeredAt || q.at, q.answer) : '<p style="margin-top:10px;font-size:14px;color:var(--mute)">담당자가 확인하고 있습니다.</p>') + '</div>';
+    box.innerHTML = html + (oh ? '<h2 class="panel__title" style="margin:28px 0 14px">주문 문의</h2>' + oh : '');
+  }
+  if ($('#inqList')) {
+    $('#inqList').addEventListener('change', function (e) { if (e.target.name === 'iqcat') { iq.cat = e.target.value; renderInqList(); } });
+    $('#inqList').addEventListener('submit', function (e) { e.preventDefault(); iq.q = $('#iqQ').value.trim(); renderInqList(); });
+    $('#inqList').addEventListener('click', function (e) {
+      var me = PW.me(), b = e.target.closest('[data-iq]'), c = e.target.closest('[data-iqc]'), q;
+      if (b) {
+        iq.open = iq.open === b.dataset.iq ? '' : b.dataset.iq;
+        if (iq.open) { q = (me.inquiries || []).filter(function (x) { return x.id === iq.open; })[0]; if (q) { q.views = (q.views || 0) + 1; PW.save(); return; } }   // 저장하면 PW.on 이 다시 그림
+        renderInqList(); return;
+      }
+      if (c) {
+        var ta = $('#iqC_' + c.dataset.iqc), v = ta.value.trim();
+        if (!v) { UI.toast('내용을 입력하십시오.'); ta.focus(); return; }
+        q = (me.inquiries || []).filter(function (x) { return x.id === c.dataset.iqc; })[0]; if (!q) return;
+        q.comments = q.comments || []; q.comments.push({ id: 'cm' + Date.now().toString(36), from: 'member', text: v, at: PW.now() });
+        PW.save(); UI.toast('댓글을 등록했습니다.'); renderInqList();
+      }
     });
-    box.innerHTML = '<h2 class="panel__title" style="margin:28px 0 14px">내 문의</h2>' + (n ? html :
-      '<div class="empty"><b>아직 남긴 문의가 없습니다</b>위 칸에 제목과 내용을 적어 등록하면 여기에 쌓입니다.</div>');
   }
   PW.on(function () { if ($('#p-inquiry') && !$('#p-inquiry').hidden) { renderInqForm(); renderInqList(); } });
 

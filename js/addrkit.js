@@ -27,6 +27,8 @@
   function enWord(w) {
     if (SIDO[w]) return SIDO[w];
     if (!/[가-힣]/.test(w)) return w;
+    var fm = /^(B?\d+)층$/.exec(w); if (fm) return fm[1] + 'F';
+    var hm = /^(\d+)호$/.exec(w); if (hm) return '#' + hm[1];
     var last = w.charAt(w.length - 1);
     if (w.length > 1 && UNIT[last]) return cap(rom(w.slice(0, -1))) + '-' + UNIT[last];
     return cap(rom(w));

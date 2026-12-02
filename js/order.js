@@ -278,9 +278,10 @@
   function secChat(o) {
     var list = PW.chats(o.id);
     return '<section class="panel" id="chat"><h2 class="panel__title"><span>주문 문의</span></h2>' +
-      (list.length ? '<div class="chat">' + list.map(function (c) {
-        var mine = c.from === 'member';
-        return '<div class="chat__msg' + (mine ? ' is-me' : '') + '">' + E(c.text).replace(/\n/g, '<br>') + '<small>' + (mine ? '나' : '관리') + ' · ' + E(c.at) + '</small></div>';
+      (list.length ? '<div class="chat">' + list.map(function (c, k) {
+        var mine = c.from === 'member', day = String(c.at || '').slice(0, 10), prev = k ? String(list[k - 1].at || '').slice(0, 10) : '';
+        return (day && day !== prev ? '<div class="chat__day" style="justify-self:center;font-size:12.5px;color:var(--mute)">' + E(day) + '</div>' : '') +
+          '<div class="chat__msg' + (mine ? ' is-me' : '') + '">' + (!mine && c.html && PW.safeHtml ? PW.safeHtml(c.html) : E(c.text).replace(/\n/g, '<br>')) + '<small>' + (mine ? '나' : '관리') + ' · ' + E(c.at) + '</small></div>';
       }).join('') + '</div>' : '') +
       '<div class="form-grid"><div class="f f--12"><textarea id="chatText" data-keep="chat" aria-label="주문 문의 내용" placeholder="예: 포장할 때 완충재를 넉넉히 넣어 주세요"></textarea></div></div>' +
       '<div class="actions" style="margin-top:10px;justify-content:center"><button type="button" class="btn btn--sm" id="chatSend">주문문의 등록</button></div></section>';
@@ -351,28 +352,37 @@
     });
   }
   function popReceiver(o) {
-    var r = o.receiver || {}, me = PW.me(), book = me.addrBook || [];
+    var r = o.receiver || {}, me = PW.me();
+    var sp0 = (function (a) { a = String(a || ''); var k = a.lastIndexOf(', '); return k > 0 ? [a.slice(0, k), a.slice(k + 2)] : [a, '']; })(r.addr);
     var m = UI.modal('수취인 수정', '<div class="form-grid">' +
-      (book.length ? fld('prBook', '주소록에서 불러오기', '', { w: 'f--12', html: '<select id="prBook"><option value="">= 나의 주소록</option>' + book.map(function (a) { return '<option value="' + E(a.id) + '">' + E((a.label ? a.label + ' · ' : '') + a.name + ' · ' + a.addr) + '</option>'; }).join('') + '</select>' }) : '') +
+      '<div class="f f--12"><button type="button" class="btn btn--sm btn--ink" id="prBookBtn">주소록</button> <small>주소록에서 고르면 이름·통관번호·연락처·주소가 한 번에 채워집니다</small></div>' +
       fld('prKind', '통관 구분', '', { req: 1, html: '<select id="prKind"><option value="person"' + (r.kind === 'biz' ? '' : ' selected') + '>개인</option><option value="biz"' + (r.kind === 'biz' ? ' selected' : '') + '>사업자</option></select>' }) +
       fld('prNo', '개인통관고유부호 / 사업자등록번호', r.kind === 'biz' ? r.bizNo : r.pccc, { req: 1 }) +
       fld('prKo', '이름(한글)', r.nameKo, { req: 1 }) + fld('prEn', '이름(영문)', r.nameEn, { req: 1 }) +
-      fld('prPhone', '연락처', r.phone, { req: 1, type: 'tel' }) + fld('prZip', '우편번호', r.zip, { req: 1, attr: 'maxlength="5" inputmode="numeric"' }) +
-      fld('prAddr', '주소', r.addr, { req: 1, w: 'f--12' }) + fld('prMemo', '배송 요청사항', r.memo, { w: 'f--12' }) + '</div>' + foot('prSave', '저장'));
-    var bk = $('#prBook', m);
-    if (bk) bk.addEventListener('change', function () {
-      var a = book.filter(function (x) { return x.id === bk.value; })[0]; if (!a) return;
-      $('#prKo', m).value = a.name || ''; $('#prPhone', m).value = a.phone || ''; $('#prZip', m).value = a.zip || ''; $('#prAddr', m).value = a.addr || ''; if (a.memo) $('#prMemo', m).value = a.memo;
+      fld('prPhone', '연락처', r.phone, { req: 1, type: 'tel' }) +
+      fld('prZip', '우편번호', r.zip, { req: 1, html: '<div style="display:flex;gap:6px"><input type="text" id="prZip" value="' + E(r.zip || '') + '" maxlength="5" inputmode="numeric" readonly style="min-width:0"><button type="button" class="btn btn--sm btn--ink" id="prZipBtn" style="flex:none">우편번호 검색</button></div>' }) +
+      fld('prAddr', '주소', sp0[0], { req: 1, w: 'f--12', attr: 'readonly' }) + fld('prDet', '상세주소', sp0[1], { req: 1, w: 'f--12', attr: 'maxlength="100"' }) +
+      fld('prMemo', '배송 요청사항', r.memo, { w: 'f--12' }) + '</div>' + foot('prSave', '저장'));
+    $('#prZipBtn', m).addEventListener('click', function () { AddrKit.openZip(function (z) { $('#prZip', m).value = z.zip; $('#prAddr', m).value = z.addr; UI.fieldError($('#prZip', m), ''); UI.fieldError($('#prAddr', m), ''); $('#prDet', m).focus(); }); });
+    $('#prKo', m).addEventListener('blur', function () { if ($('#prKo', m).value.trim() && !$('#prEn', m).value.trim()) $('#prEn', m).value = AddrKit.roman($('#prKo', m).value); });
+    $('#prBookBtn', m).addEventListener('click', function () {
+      AddrKit.openBook({ onPick: function (a) {
+        var sp = a.det ? [a.addr, a.det] : (function (x) { x = String(x || ''); var k = x.lastIndexOf(', '); return k > 0 ? [x.slice(0, k), x.slice(k + 2)] : [x, '']; })(a.addr);
+        $('#prKo', m).value = a.name || ''; $('#prEn', m).value = a.nameEn || AddrKit.roman(a.name); $('#prPhone', m).value = a.phone || ''; $('#prZip', m).value = a.zip || ''; $('#prAddr', m).value = sp[0]; $('#prDet', m).value = sp[1];
+        if (a.ctmsNo) { $('#prKind', m).value = a.ctmsKind === 'biz' ? 'biz' : 'person'; $('#prNo', m).value = a.ctmsNo; }
+        if (a.memo) $('#prMemo', m).value = a.memo;
+        UI.toast((a.label || a.name) + ' 정보로 채웠습니다');
+      } });
     });
     $('#prSave', m).addEventListener('click', function () {
       var biz = $('#prKind', m).value === 'biz', ok = true;
       [need(m, '#prKo', '이름을 적어 주십시오'), need(m, '#prEn', '영문 이름을 영문자로 적어 주십시오', function (v) { return /^[A-Za-z][A-Za-z0-9 .,'&-]*$/.test(v); }),
         need(m, '#prNo', biz ? '사업자등록번호 10자리를 적어 주십시오' : '개인통관고유부호는 P와 숫자 12자리입니다', function (v) { return biz ? v.replace(/\D/g, '').length === 10 : /^P\d{12}$/i.test(v); }),
         need(m, '#prPhone', '연락처를 숫자 9~11자리로 적어 주십시오', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }),
-        need(m, '#prZip', '우편번호는 숫자 5자리입니다', function (v) { return /^\d{5}$/.test(v); }), need(m, '#prAddr', '주소를 적어 주십시오')].forEach(function (x) { if (!x) ok = false; });
+        need(m, '#prZip', '우편번호 검색을 통해 우편번호를 입력해주십시오.', function (v) { return /^\d{5}$/.test(v); }), need(m, '#prAddr', '우편번호 검색을 통해 우편번호를 입력해주십시오.'), need(m, '#prDet', '상세주소(한글)를 입력해주십시오.')].forEach(function (x) { if (!x) ok = false; });
       if (!ok) return;
       var n = clone(r); n.kind = biz ? 'biz' : 'person'; n.nameKo = $('#prKo', m).value.trim(); n.nameEn = $('#prEn', m).value.trim().toUpperCase(); n.phone = $('#prPhone', m).value.trim();
-      n.zip = $('#prZip', m).value.trim(); n.addr = $('#prAddr', m).value.trim(); n.memo = $('#prMemo', m).value.trim();
+      n.zip = $('#prZip', m).value.trim(); n.addr1 = $('#prAddr', m).value.trim(); n.addrDet = $('#prDet', m).value.trim(); n.addr = [n.addr1, n.addrDet].filter(Boolean).join(', '); n.addrEn = [AddrKit.enAddr(n.addrDet), AddrKit.enAddr(n.addr1)].filter(Boolean).join(', '); n.memo = $('#prMemo', m).value.trim();
       if (biz) n.bizNo = $('#prNo', m).value.trim(); else n.pccc = $('#prNo', m).value.trim().toUpperCase();
       function saveRcv() {
         var ce = PW.canEdit ? PW.canEdit(PW.order(o.id), 'receiver', 'member') : { ok: true };

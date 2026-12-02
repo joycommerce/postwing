@@ -8,6 +8,18 @@
   function list(items, icon, ok) { return '<ul class="g-list' + (ok ? ' g-list--ok' : '') + '">' + items.map(function (t) { return '<li><i class="ph ph-' + icon + '" aria-hidden="true"></i><span>' + t + '</span></li>'; }).join('') + '</ul>'; }
   function flow(tag, nodes, us) { return '<div class="g-cmp__row' + (us ? ' g-cmp__row--us' : '') + '"><span class="g-cmp__tag">' + tag + '</span>' + nodes.map(function (n) { return '<span class="n">' + n + '</span>'; }).join('<i class="ph ph-caret-right" aria-hidden="true"></i>') + '</div>'; }
 
+  /* 주요 품목 기본 관세율(관세율표 기본세율, 참고용). [품목, 관세율 %, 부가세 0 이면 면세] */
+  var TAX_RATES = [['의류·패션잡화', 13], ['신발', 13], ['가방·지갑', 8], ['시계', 8], ['화장품', 6.5], ['가전·전자기기', 8], ['컴퓨터·주변기기', 0], ['완구·인형', 8], ['가구', 8], ['주방용품', 8], ['서적·인쇄물', 0, 0]];
+  function taxCalc() {
+    var g = function (id) { var e = $('#' + id); return e ? parseFloat(e.value) || 0 : 0; }, out = $('#tx_out'); if (!out) return;
+    var price = g('tx_price'), base = Math.round(price * g('tx_fx') + g('tx_ship')), sel = $('#tx_rate'), rate = parseFloat(sel.value) || 0, book = /서적/.test(sel.options[sel.selectedIndex].text);
+    if (!(price > 0)) { out.textContent = '물품가격을 넣으면 예상 세액이 나옵니다.'; return; }
+    var duty = Math.floor(base * rate / 100 / 10) * 10, vat = book ? 0 : Math.floor((base + duty) * 0.1 / 10) * 10;
+    out.innerHTML = '과세가격 <b>' + PW.won(base) + '</b> · 관세 <b>' + PW.won(duty) + '</b> · 부가세 <b>' + PW.won(vat) + '</b> · 예상 세액 합계 <b id="tx_total">' + PW.won(duty + vat) + '</b>';
+  }
+  document.addEventListener('input', function (e) { if (e.target.id && e.target.id.indexOf('tx_') === 0) taxCalc(); });
+  document.addEventListener('change', function (e) { if (e.target.id === 'tx_rate') taxCalc(); });
+
   var TABS = [
     { id: 'delivery', name: '배송대행 이용 순서', intro: '중국 쇼핑몰에서 산 상품을 포스트윙 창고로 받아, 한국으로 보내 드립니다.',
       html: function () {
@@ -20,7 +32,12 @@
           ['배송비 결제', '실제로 잰 무게와 크기로 배송비가 정해지면 결제합니다. 예치금, 무통장, 카드 중에서 고릅니다. 계산 방법은 <a href="calc.html">배송비 계산기</a>에서 볼 수 있습니다.'],
           ['통관', '결제가 끝나면 수입 통관 절차를 진행합니다. 통관에 필요한 내용은 <a href="#tax">관세·부가세 안내</a>를 확인해 주십시오.'],
           ['국내 배송 또는 직출고', '개인은 택배로 받고, 사업자는 쿠팡·네이버 물류센터나 내 창고로 바로 보낼 수 있습니다. 자세한 내용은 <a href="#direct">직출고 안내</a>에 있습니다.']
-        ]);
+        ]) + '<h2 class="g-h">꼭 지켜 주실 규칙</h2>' + list([
+          '쇼핑몰에서 한 번에 결제한 상품은 신청서 하나에 함께 적어 주십시오.',
+          '상품이 하나라도 센터에 도착하면 그 상품은 고칠 수 없습니다. 묶음(합배송)은 도착 전에 신청해 주십시오.',
+          '배송비를 결제한 뒤에는 받는 사람을 바꿀 수 없습니다.',
+          '통관이 끝나고 보통 1~2일 뒤에 받으실 수 있습니다.'
+        ], 'check-circle', true);
       }, next: ['배송대행 신청', 'apply.html', '준비가 되셨다면 바로 신청서를 쓰실 수 있습니다.'] },
 
     { id: 'direct', name: '로켓그로스·N배송 직출고', intro: '판매 채널에 넣을 상품을 국내 창고에 한 번 더 내리지 않고, 보세창고에서 라벨 작업 후 바로 입고합니다.',
@@ -60,12 +77,37 @@
           ['입고·검품', '구매한 상품이 창고에 도착하면 수량과 상태를 확인합니다.'],
           ['배송비 결제', '무게와 크기로 정해진 국제 배송비와 부가서비스를 한 번 더 결제합니다.'],
           ['배송·통관', '통관을 거쳐 받는 곳으로 보냅니다.']
-        ]) + '<div class="note" style="margin-top:20px"><i class="ph ph-percent" aria-hidden="true"></i><span>오픈 특가 기간에는 결제대행 수수료가 0%입니다. 자세한 내용은 <a href="calc.html#fee"><b>요금</b></a>에서 볼 수 있습니다.</span></div>';
+        ]) + '<h2 class="g-h">꼭 알아 두실 규칙</h2>' + list([
+          '쇼핑몰 재고가 없어 구매하지 못한 상품은 결제하신 금액을 전액 환불합니다.',
+          '구매하는 사이 상품 가격이나 부가 비용이 바뀌면 결제를 취소하고 다시 결제를 요청드립니다.'
+        ], 'check-circle', true) + '<div class="note" style="margin-top:20px"><i class="ph ph-percent" aria-hidden="true"></i><span>오픈 특가 기간에는 결제대행 수수료가 0%입니다. 자세한 내용은 <a href="calc.html#fee"><b>요금</b></a>에서 볼 수 있습니다.</span></div>';
       }, next: ['구매대행 신청', 'buy.html', '링크와 수량만 적으면 견적이 나옵니다.'] },
+
+    { id: 'taobao', name: '타오바오 주소 입력 방법', intro: '중국 쇼핑몰의 받는 곳에 포스트윙 센터 주소와 내 사서함 번호를 넣는 방법입니다. 로그인하지 않아도 읽을 수 있습니다.',
+      html: function () {
+        var c = (PW.db.settings.centers || []).filter(function (x) { return x.use !== false; })[0] || {}, me = PW.me();
+        return steps([
+          ['받는 곳 관리 열기', '타오바오·1688 에 로그인한 뒤 내 정보의 받는 곳(收货地址) 관리에서 새 주소 추가(添加新地址)를 누릅니다.'],
+          ['지역 고르기', '성(省)·시(市)·구(区)를 센터 주소에 맞게 고릅니다.'],
+          ['상세 주소 넣기', '상세 주소(详细地址) 끝에 내 사서함 번호를 꼭 붙여 적습니다. 사서함 번호가 빠지면 도착한 화물의 주인을 찾지 못합니다.'],
+          ['받는 사람·전화', '받는 사람(收货人)에는 이름과 사서함 번호를, 전화(手机号码)에는 센터 전화번호를 넣습니다.'],
+          ['기본 주소로 저장', '기본 주소(设为默认)로 저장해 두면 주문할 때마다 다시 고르지 않아도 됩니다.']
+        ]) + '<div class="note" style="margin-top:16px"><i class="ph ph-map-pin" aria-hidden="true"></i><span>' + (me ? '내 사서함 번호 <b>' + esc(me.box) + '</b> 가 들어간 주소는 <a href="address.html"><b>내 중국 창고 주소</b></a>에서 칸마다 복사할 수 있습니다.' : '센터 주소 : ' + esc(c.addr || '') + (c.zip ? ' (' + esc(c.zip) + ')' : '') + ' · 사서함 번호는 <a href="join.html"><b>회원가입</b></a> 뒤에 나옵니다. <button type="button" class="btn btn--xs btn--line" data-addrpop>주소 보기</button>') + '</span></div>';
+      }, next: ['내 중국 창고 주소', 'address.html', '내 사서함 번호가 들어간 주소를 복사해 쓰십시오.'] },
 
     { id: 'tax', name: '관세·부가세 안내', intro: '중국에서 들어오는 물품에는 세금이 붙을 수 있습니다. 통관 방식에 따라 필요한 서류가 다릅니다.',
       html: function () {
         return '<div class="g-formula"><span><b>관세</b> = 과세가격 × 해당 품목의 관세율</span><span><b>부가세</b> = (과세가격 + 관세) × 10%</span></div>' +
+          '<div class="g-formula" style="margin-top:10px"><span><b>과세가격</b> = (물품가격 + 현지 운임·세금) × 고시환율 + 과세운임</span><span>고시환율은 관세청이 주 단위로 정합니다. 과세운임은 물품가격이 20만원 이하이면 우체국 선편 일반소포 요금표, 넘으면 특급탁송 요금표를 따릅니다.</span></div>' +
+          '<h2 class="g-h">관·부가세 계산기</h2><div class="g-tax"><div class="form-grid">' +
+          '<div class="f f--4"><label for="tx_price">물품가격(¥)</label><input type="number" id="tx_price" min="0" step="0.01" inputmode="decimal"></div>' +
+          '<div class="f f--4"><label for="tx_fx">환율 (1위안 = 원)</label><input type="number" id="tx_fx" min="0" step="0.01" value="' + esc(((PW.db.settings.fxCustoms || [])[0] || {}).rate || PW.db.settings.fx.CNY) + '"></div>' +
+          '<div class="f f--4"><label for="tx_ship">과세운임(원)</label><input type="number" id="tx_ship" min="0" step="100" value="0"></div>' +
+          '<div class="f f--4"><label for="tx_rate">품목 (관세율)</label><select id="tx_rate">' + TAX_RATES.map(function (r) { return '<option value="' + r[1] + '">' + esc(r[0]) + ' · ' + (r[1] ? r[1] + '%' : '면세') + '</option>'; }).join('') + '</select></div>' +
+          '<div class="f f--8" style="align-self:end"><p id="tx_out" class="g-taxout" aria-live="polite">물품가격을 넣으면 예상 세액이 나옵니다.</p></div></div>' +
+          '<p style="font-size:13px;color:var(--mute);margin-top:6px">예상값입니다. 실제 세액은 세관 신고 때 품목 분류(HS)와 고시환율로 정해집니다.</p></div>' +
+          '<h2 class="g-h">주요 품목 관세율 (기본세율)</h2><div class="table-wrap"><table class="table table--cards"><thead><tr><th>품목</th><th class="num">관세율</th><th class="num">부가세</th></tr></thead><tbody>' +
+          TAX_RATES.map(function (r) { return '<tr><td data-th="품목">' + esc(r[0]) + '</td><td class="num" data-th="관세율">' + (r[1] ? r[1] + '%' : '면세') + '</td><td class="num" data-th="부가세">' + (r[2] === 0 ? '면세' : '10%') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
           '<h2 class="g-h">통관 방식</h2>' +
           cards([
             ['user', '목록통관', '개인이 쓰려고 사는 소량 물품에 쓰는 간단한 방식입니다. 총 물품가가 기준 금액 이하일 때 가능하고, 개인통관고유부호가 필요합니다. 기준 금액과 대상 품목은 관세청 제도에 따르며 바뀔 수 있어, 선적 전에 관세사가 확인해 안내합니다.'],
@@ -119,6 +161,7 @@
             ['비용 결제', '반품 대행 수수료와 중국 내 배송비는 결제 후 진행합니다. 금액은 요금 확정 후 안내합니다.'],
             ['반품 완료', '판매자에게 발송되면 반품 완료로 바뀌고, 환불 대상이면 환불이 이어집니다.']
           ]) +
+          list(['반품 신청은 센터에 입고완료된 상품만 할 수 있습니다.', '센터에 도착하기 전에는 수취 거절로 돌려보낼 수 없습니다. 도착한 뒤 반품을 신청해 주십시오.', '반품은 한국으로 출발하기 전, 중국 안에서만 진행합니다.'], 'check-circle', true) +
           '<div class="note" style="margin-top:16px"><i class="ph ph-info" aria-hidden="true"></i><span>한국으로 출고된 뒤에는 대행 반품이 어렵고, 직접 해외로 보내셔야 할 수 있습니다.</span></div>' +
           '<h2 class="g-h">폐기·검역</h2>' +
           cards([

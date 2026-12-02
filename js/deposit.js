@@ -19,7 +19,9 @@
   if (noBank) { $('#bankSel').disabled = true; $('#go').disabled = true; $('#bankSel').parentNode.insertAdjacentHTML('beforeend', '<p class="err" style="color:#C62828;font-size:13px;margin-top:6px">입금 계좌가 없습니다. 고객센터에 문의해 주십시오.</p>'); }
   function bankPick() { return banks[+$('#bankSel').value] || { id: '', text: '' }; }
   $('#who').value = me0.name; $('#payDate').value = PW.today(); $('#rHolder').value = me0.name;
-  $('#uKind').insertAdjacentHTML('beforeend', Object.keys(KIND).map(function (k) { return '<option value="' + k + '">' + E(KIND[k]) + '</option>'; }).join(''));
+  /* 사용구분 선택지(아름 7종): 글자가 같은 것은 한 번만. 값은 화면에 보이는 사용구분 글자 */
+  var KIND7 = ['예치금 충전', '예치금 환불', '결제비용 사용', '결제비용 취소', '관리자 예치금 결제', '관리자 예치금 적립/차감', '구매상품 환불'];
+  $('#uKind').insertAdjacentHTML('beforeend', KIND7.map(function (k) { return '<option value="' + E(k) + '">' + E(k) + '</option>'; }).join(''));
 
   function day(s) { return E(String(s || '').slice(0, 10)); }
   function recent(r) { return r.state === 'WAIT' || !r.doneAt || (Date.now() - new Date(r.doneAt.replace(' ', 'T')).getTime()) / 864e5 <= (PW.HIDE_DAYS || 5); }
@@ -51,12 +53,12 @@
         '<div data-th="신청일">' + day(r.at) + '</div><div>' + E(RET[r.state] || r.state) + '</div></div>';
     }).join('') : '<div class="empty"><b>환불 신청 내역이 없습니다</b>보유 예치금 ' + UI.won(me.balance) + ' 안에서 신청할 수 있습니다.</div>') + '</div>';
 
-    var rows = PW.db.ledger.filter(function (l) { var d = l.at.slice(0, 10); return l.memberId === me.id && (!uCrit.kind || l.kind === uCrit.kind) && (!uCrit.from || d >= uCrit.from) && (!uCrit.to || d <= uCrit.to); });
+    var rows = PW.db.ledger.filter(function (l) { var d = l.at.slice(0, 10); return l.memberId === me.id && (!uCrit.kind || (PW.ledgerKindName ? PW.ledgerKindName(l) : KIND[l.kind]) === uCrit.kind || KIND[l.kind] === uCrit.kind) && (!uCrit.from || d >= uCrit.from) && (!uCrit.to || d <= uCrit.to); });
     rows = rows.map(function (l, i) { return { l: l, i: i }; }).sort(function (a, b) { return b.l.at.localeCompare(a.l.at) || b.i - a.i; });
     $('#useTotal').textContent = 'Total : ' + rows.length;
     $('#ledger').innerHTML = '<div class="dlist is-use"><div class="dlist__h"><span>No</span><span>사용내역</span><span>사용구분</span><span>사용일</span><span>사용금액</span><span>잔액</span></div>' + (rows.length ? rows.map(function (x, i) {
       var l = x.l, plus = l.amount >= 0;
-      return '<div class="drow"><div>' + (rows.length - i) + '</div><div>' + E(l.memo || KIND[l.kind] || l.kind) + (l.orderId ? ' - 주문번호 : <a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + E(l.orderId) + '</a>' : '') + '</div>' +
+      return '<div class="drow"><div>' + (rows.length - i) + '</div><div>' + E(PW.ledgerMemo ? PW.ledgerMemo(l) || l.memo || KIND[l.kind] || l.kind : l.memo || KIND[l.kind] || l.kind) + (l.orderId ? ' - 주문번호 : <a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + E(l.orderId) + '</a>' : '') + '</div>' +
         '<div>' + E(PW.ledgerKindName ? PW.ledgerKindName(l) : KIND[l.kind] || l.kind) + '</div><div>' + day(l.at) + '</div><div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '' : '-') + UI.won(Math.abs(l.amount)) + '</div><div data-th="잔액">' + UI.won(l.balance) + '</div></div>';
     }).join('') : '<div class="empty"><b>사용 내역이 없습니다</b>예치금을 적립하거나 결제에 쓰면 여기에 쌓입니다.</div>') + '</div>';
   }
@@ -66,6 +68,7 @@
     var a = $('#amt'), w = $('#who'), v = Math.round(+a.value || 0);
     var ok = err(a, v > 0 ? '' : '예치금액을 적어 주십시오') & err(w, w.value.trim() ? '' : '입금자명을 적어 주십시오');
     if (!ok) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test($('#payDate').value)) { UI.toast('입금일을 확인해주십시오.'); $('#payDate').focus(); return; }
     var m = UI.modal('예치금 신청', '<p>' + UI.won(v) + ' 예치금을 신청하시겠습니까?<br>입금계좌 : ' + E(bankPick().text) + '</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="goOk">예치금 신청</button></div>');
     $('#goOk', m).addEventListener('click', function () {
       var bk = bankPick(), r = PW.requestDeposit(me0.id, v, w.value.trim(), [], { payDate: $('#payDate').value, bankId: bk.id });

@@ -9,10 +9,10 @@
   function card(n, extra) {
     var ph = (n.photos || []).filter(Boolean);
     return '<tr><td data-th="송장번호" class="mono">' + (ph.length ? '<button type="button" class="nd-ph" data-photo="' + UI.esc(n.id) + '" aria-label="실사 사진 ' + ph.length + '장 보기"><img src="' + UI.esc(ph[0]) + '" alt="" loading="lazy"></button> ' : '') + UI.esc(mask(n.tracking)) + '</td><td data-th="택배사">' + UI.esc(n.carrier || '-') + '</td>' +
-      '<td data-th="도착 센터">' + UI.esc(cname(n.centerId)) + '</td><td data-th="도착일">' + UI.esc((n.at || '').slice(0, 10)) + '</td><td data-th="상태">' + extra + '</td></tr>';
+      '<td data-th="도착 센터">' + UI.esc(cname(n.centerId)) + '</td><td data-th="입고일시">' + UI.esc(n.at || '') + '</td><td data-th="상태">' + extra + '</td></tr>';
   }
   function table(rows) {
-    return '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>송장번호</th><th>택배사</th><th>도착 센터</th><th>도착일</th><th>상태</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+    return '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>송장번호</th><th>택배사</th><th>도착 센터</th><th>입고일시</th><th>상태</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
   }
   function mineChip(n) {
     var link = n.orderId ? ' <a href="order.html?id=' + encodeURIComponent(n.orderId) + '">' + UI.esc(n.orderId) + '</a>' : '';
@@ -27,6 +27,11 @@
     var claimedByMe = all.filter(function (n) { return n.state === 'OPEN' && !n.memberId && n.claim && n.claim.memberId === me0.id; });
     var mineAll = mine.concat(claimedByMe);
     var open = all.filter(function (n) { return n.state === 'OPEN' && !n.memberId && !(n.claim && n.claim.memberId === me0.id); });
+    /* 검색(아름): 상태 · 노데이타 전체/본인 사서함만 · 기간 · 트래킹번호(일부만 적어도 됨 — 번호는 뒤 4자리만 보임) */
+    var F = { st: val('#ndSt'), who: val('#ndWho'), from: val('#ndFrom'), to: val('#ndTo'), q: PW.norm(val('#ndQ')) };
+    function hit(n) { var d = String(n.at || '').slice(0, 10); return (!F.from || d >= F.from) && (!F.to || d <= F.to) && (!F.q || PW.norm(n.tracking).indexOf(F.q) >= 0); }
+    mineAll = mineAll.filter(hit).filter(function (n) { return !F.st || (F.st === 'OPEN' ? n.state !== 'MATCHED' : n.state === 'MATCHED'); });
+    open = F.who === 'mine' || F.st === 'MATCHED' ? [] : open.filter(hit);
 
     UI.$('#mineBox').hidden = !mineAll.length;
     UI.$('#mine').innerHTML = mineAll.length ? table(mineAll.map(function (n) { return card(n, n.claim && !n.memberId ? '<span class="chip chip--go">내 화물 신청함, 확인 중</span>' + (n.claim.orderId ? ' <small>' + UI.esc(n.claim.orderId) + '</small>' : '') : mineChip(n)); })) : '';
@@ -36,6 +41,7 @@
       : table(open.map(function (n) { return card(n, n.claim ? '<span class="chip chip--mute">다른 신청 확인 중</span>' : '<span class="chip chip--wait">주인 찾는 중</span>'); }));
   }
 
+  function val(q) { var e = UI.$(q); return e ? e.value : ''; }
   function myOrders() { return PW.myOrders(me0.id).filter(function (o) { return o.type !== 'stock' && ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED', 'ERR_IN', 'IN_DONE'].indexOf(o.status) >= 0; }); }
   function find() {
     var inp = UI.$('#trk'), v = PW.norm(inp.value), box = UI.$('#result');
@@ -55,6 +61,7 @@
       '<div class="actions"><button type="button" class="btn" id="claim" data-id="' + UI.esc(hit.id) + '">내 화물입니다</button></div>' +
       '<p style="margin-top:10px;font-size:14px;color:var(--mute)">신청하면 관리자가 확인 뒤 신청서에 연결합니다. 아직 신청서가 없으면 <a href="apply.html?trk=' + encodeURIComponent(hit.tracking) + '"><b>이 송장으로 배송대행 신청</b></a>을 먼저 해 주십시오.</p></div>';
   }
+  if (UI.$('#ndFm')) { UI.$('#ndFm').addEventListener('submit', function (e) { e.preventDefault(); render(); }); UI.$('#ndFm').addEventListener('reset', function () { setTimeout(render, 0); }); }
   UI.$('#find').addEventListener('click', find);
   UI.$('#trk').addEventListener('keydown', function (e) { if (e.key === 'Enter') find(); });
   UI.$('#result').addEventListener('click', function (e) {

@@ -17,7 +17,7 @@
       '<div class="actions"><button class="btn" id="sgSubmit" type="submit">등록</button></div></form>' : '<div class="note"><span>이 게시판은 글쓰기가 막혀 있습니다.</span></div>') +
       '<h2 class="panel__title" style="margin:24px 0 10px">' + (b.secret ? '내가 남긴 글' : '등록된 글') + '</h2>' +
       (list.length ? '<div class="sg-list">' + list.map(function (p) {
-        return '<details><summary><b>' + esc(p.title) + '</b>' + (p.state ? '<span class="chip chip--mute">' + esc(p.state) + '</span>' : '') + '<small>' + esc(String(p.created).slice(0, 10)) + '</small></summary><div class="sg-body">' + esc(p.body) +
+        return '<details><summary><b>' + esc(p.title) + '</b>' + (p.state ? '<span class="chip chip--mute">' + esc(p.state) + '</span>' : '') + '<small>' + esc(String(p.created).slice(0, 10)) + '</small></summary><div class="sg-body">' + (p.bodyHtml && PW.safeHtml ? PW.safeHtml(p.bodyHtml) : esc(p.body)) +
           (p.comments || []).map(function (c) { return '<div class="note" style="margin-top:8px"><span><b>' + esc(c.author) + '</b> ' + esc(c.text) + '</span></div>'; }).join('') + '</div></details>';
       }).join('') + '</div>' : '<div class="empty"><b>아직 남긴 글이 없습니다</b>서비스 이용 중 바라는 점을 위 칸에 적어 주십시오.</div>');
     var fm = $('#sgFm'); if (!fm) return;
