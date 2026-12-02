@@ -200,7 +200,7 @@
   /* 아름 「주문번호 : X」 머리 표 (묶음·나눔·주문문의 공통) */
   const BH = '<td>신청구분<br>출고여부</td><td>배송센터<br>운송방식</td><td>수취인</td><td>트래킹수<br>입고수</td><td>수량<br>총액</td><td>랙번호</td><td>입고상태<br>진행상태</td><td>일자</td>';
   const bundleCells = (o, kind) => `<td><span class="muted bold">${esc(TYPE(o))}</span><br><b class="red">${o.autoPay ? '자동결제' : '수동결제'}</b></td>
-    <td><b>${esc(cname(o.centerId))}</b><br><b>${esc(method(o))}</b></td><td>${esc((o.receiver || {}).nameKo || '')}${kind ? `<br>(${(o.receiver || {}).kind === 'biz' ? '사업자' : '개인'})` : ''}</td>
+    <td><b>${esc(cname(o.centerId))}</b><br><b>${esc(method(o))}</b></td><td><span data-noi18n>${esc((o.receiver || {}).nameKo || '')}</span>${kind ? `<br>(${(o.receiver || {}).kind === 'biz' ? '사업자' : '개인'})` : ''}</td>
     <td><b>${o.items.filter(i => i.tracking).length}</b><br><b>${PW.arrived(o)}</b></td><td><b class="red">${num(qtySum(o))} / ${yuan(amtSum(o))}</b><br>${sub$(amtSum(o))}</td><td>${esc(o.rack || '')}</td>
     <td>${esc(wareState(o))}<br><b>${esc(PW.STATUS(o.status))}</b></td><td>${esc(o.created)}<br>${esc(o.updated)}</td>`;
   const baseHead = o => `<table class="list op-base"><tr><td colspan="8" class="op-big">주문번호 : ${esc(o.id)}</td></tr><tr class="op-sub">${BH}</tr><tr>${bundleCells(o)}</tr></table>`;
@@ -265,7 +265,7 @@
       ${sec('주문정보')}
       <table class="form op-info">
         <tr><th>전체 주문번호</th><td colspan="3">${esc([o.id].concat(o.prevOrderIds || []).join(', '))}</td></tr>
-        <tr><th>대표 주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / ${esc(m.name)}( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr>
+        <tr><th>대표 주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / <span data-noi18n>${esc(m.name)}</span>( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr>
         <tr><th>트래킹 수</th><td class="op-big">${o.items.filter(i => i.tracking).length} 개</td><th>수취인</th><td class="op-big">${esc((o.receiver || {}).nameKo || '')}</td></tr>
         <tr><th>총 수량 / 총금액</th><td colspan="3" class="op-big">${num(qtySum(o))} 개 / ${yuan(amtSum(o))} <small>${sub$(amtSum(o))}</small></td></tr>
       </table>
@@ -469,11 +469,11 @@
     const info = type === 'RETURN'
       ? `<tr><th>주문번호</th><td class="bold">${esc(o.id)}</td><th>배송 센터</th><td class="bold">${esc(country(PW.center(o.centerId)))} - ${esc(cname(o.centerId))}</td></tr><tr><th>총 수량/총액</th><td colspan="3" class="bold">${num(qtySum(o))}개 / ${yuan(amtSum(o))}</td></tr>`
       : type === 'BUY'
-        ? `<tr><th>주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / ${esc(m.name)}( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr><tr><th>트래킹 수</th><td class="op-big">${o.items.filter(i => i.tracking).length} 개</td><th>수취인</th><td class="op-big">${esc(r.nameKo || '')}</td></tr><tr><th>총 수량</th><td class="op-big">${num(qtySum(o))} 개</td><th>총금액</th><td class="op-big">${yuan(amtSum(o))} <small>${sub$(amtSum(o))}</small></td></tr>`
-        : `<tr><th>주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / ${esc(m.name)}( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr><tr><th>총 수량 / 총금액</th><td class="op-big">${num(qtySum(o))} 개 / ${yuan(amtSum(o))} <small>${sub$(amtSum(o))}</small></td><th>운송장번호</th><td class="op-big">${esc(o.krTracking || '')}</td></tr><tr><th>수취인 주소</th><td colspan="3" class="bold">${esc(r.zip || '')} ${esc(r.addr || '')} - ${esc(r.nameKo || '')} ${esc(String(r.phone || '').replace(/\D/g, ''))}</td></tr>`;
+        ? `<tr><th>주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / <span data-noi18n>${esc(m.name)}</span>( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr><tr><th>트래킹 수</th><td class="op-big">${o.items.filter(i => i.tracking).length} 개</td><th>수취인</th><td class="op-big">${esc(r.nameKo || '')}</td></tr><tr><th>총 수량</th><td class="op-big">${num(qtySum(o))} 개</td><th>총금액</th><td class="op-big">${yuan(amtSum(o))} <small>${sub$(amtSum(o))}</small></td></tr>`
+        : `<tr><th>주문번호 / 회원명</th><td class="op-big">${esc(o.id)} / <span data-noi18n>${esc(m.name)}</span>( ${esc(m.box)} )</td><th>센터</th><td>${centerLine(o)}</td></tr><tr><th>총 수량 / 총금액</th><td class="op-big">${num(qtySum(o))} 개 / ${yuan(amtSum(o))} <small>${sub$(amtSum(o))}</small></td><th>운송장번호</th><td class="op-big">${esc(o.krTracking || '')}</td></tr><tr><th>수취인 주소</th><td colspan="3" class="bold" data-noi18n>${esc(r.zip || '')} ${esc(r.addr || '')} - ${esc(r.nameKo || '')} ${esc(String(r.phone || '').replace(/\D/g, ''))}</td></tr>`;
     const items = type === 'BUY'
       ? `<table class="list op-plain"><tr><th>상품번호</th><th>이미지</th><th>수량</th><th>단가</th><th>합계</th><th>색상</th><th>사이즈</th></tr>${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td>${thumb(it)}</td><td class="bold">${num(it.qty)} 개</td><td class="bold">${yuan(it.price)}</td><td class="bold">${yuan((+it.qty || 0) * (+it.price || 0))}</td><td class="bold">${esc(it.color || '')}</td><td class="bold">${esc(it.size || '')}</td></tr>`).join('')}${memoRow(o, 6)}</table>`
-      : `<table class="list op-plain"><tr><th>상품번호</th><th>상품명</th><th>이미지</th><th>수량</th><th>트래킹번호</th><th>상태</th><th>목록통관</th><th>실사</th></tr>${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td>${esc(it.nameEn || it.name || '')}<br>[${esc(it.category || '')}]</td><td>${thumb(it)}</td><td class="bold">${num(it.qty)} 개</td><td class="bold">${esc(it.tracking || '')}</td><td class="bold">${esc(itemState(it))}</td><td class="bold">${it.customs === '일반' ? '일반' : '목록'}</td><td>${photoBtn(it)}</td></tr>`).join('')}${memoRow(o, 7)}</table>`;
+      : `<table class="list op-plain"><tr><th>상품번호</th><th>상품명</th><th>이미지</th><th>수량</th><th>트래킹번호</th><th>상태</th><th>목록통관</th><th>실사</th></tr>${o.items.map((it, i) => `<tr><td class="bold">${pno(it, i)}</td><td><span data-noi18n>${esc(it.nameEn || it.name || '')}</span><br>[${esc(it.category || '')}]</td><td>${thumb(it)}</td><td class="bold">${num(it.qty)} 개</td><td class="bold">${esc(it.tracking || '')}</td><td class="bold">${esc(itemState(it))}</td><td class="bold">${it.customs === '일반' ? '일반' : '목록'}</td><td>${photoBtn(it)}</td></tr>`).join('')}${memoRow(o, 7)}</table>`;
     const form = type === 'BUY' ? sec('구매비용 견적') + `<table class="form op-addon">
           <tr><th>적용환율</th><td colspan="3" class="l">${rateIn}</td></tr>
           <tr><th>상품 구매비용</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-m op-must" data-pro readonly value="${lp ? lp.cny : r2(amtSum(o))}"></td>
@@ -910,7 +910,7 @@
       <table class="list"><tr><th><label><input type="checkbox" data-all> 주문번호</label></th><th>신청구분<br>출고여부</th><th>배송센터<br>운송방식</th><th>수취인</th><th>트래킹수<br>입고수</th><th>수량<br>총액</th><th>랙번호</th><th>입고상태<br>진행상태</th><th>일자</th></tr>
         ${cand.map(o => `<tr><td><label><input type="checkbox" data-m="${esc(o.id)}" ${want.indexOf(o.id) >= 0 ? 'checked' : ''}> <b>${esc(o.id)}</b></label>${(o.mergeReq || {}).ids && want.indexOf(o.id) >= 0 && (base.mergeReq || {}).ids ? '<br><span class="tag warn">고객 묶음 신청</span>' : ''}</td>${bundleCells(o, true)}</tr>`).join('') || '<tr><td colspan="9" class="empty">묶을 수 있는 주문 건이 없습니다</td></tr>'}</table>
       ${FOOT('묶음 저장')}
-      <table class="form op-c op-tail"><tr><th>수취인이 다른 주문 묶기</th><td class="l"><select data-rcv><option value="">= 선택 안 함 (수취인·받을 곳이 같은 주문만 묶음)</option>${[base].concat(cand).map(o => `<option value="${esc(o.id)}">${esc(o.id + ' · ' + rc(o))}</option>`).join('')}</select><div class="muted">받는 사람이나 받을 곳이 서로 다른 주문을 묶어야 할 때만, 묶은 주문이 쓸 수취인을 고릅니다.</div></td></tr></table>`;
+      <table class="form op-c op-tail"><tr><th>수취인이 다른 주문 묶기</th><td class="l"><select data-rcv><option value="">= 선택 안 함 (수취인·받을 곳이 같은 주문만 묶음)</option>${[base].concat(cand).map(o => `<option value="${esc(o.id)}" data-noi18n>${esc(o.id + ' · ' + rc(o))}</option>`).join('')}</select><div class="muted">받는 사람이나 받을 곳이 서로 다른 주문을 묶어야 할 때만, 묶은 주문이 쓸 수취인을 고릅니다.</div></td></tr></table>`;
     $('[data-all]', body).onchange = e => $$('[data-m]', body).forEach(c => (c.checked = e.target.checked));
     $('[data-save]', body).onclick = () => {
       const pick = [base.id].concat($$('[data-m]:checked', body).map(c => c.dataset.m)), rcv = $('[data-rcv]', body).value;
@@ -1024,14 +1024,14 @@
       const diff = Object.keys(NM).filter(k => String(r[k] || '') !== String(n[k] || '')).map(k => NM[k] + ' : ' + (r[k] || '') + ' → ' + (n[k] || ''));
       if (!diff.length) { ADM.closeModal(body); return ADM.toast('바뀐 내용이 없습니다'); }
       const pcccNew = n.kind === 'person' && n.pccc && (n.pccc !== r.pccc || n.nameKo !== r.nameKo || !r.pcccChecked);
-      if (n.kind !== 'person' || !n.pccc || pcccNew) n.pcccChecked = false;
+      if (n.kind !== 'person' || !n.pccc || pcccNew) { n.pcccChecked = false; delete n.pcccBad; delete n.pcccWhy; delete n.pcccReal; delete n.pcccAt; }
       o.receiver = n; PW._.log(o, ADM.ME, '수취인주소 변경 / ' + diff.join(' / ')); PW.save();
       ADM.closeModal(body); ADM.toast('수취인 정보를 저장했습니다');
       // 개인통관고유부호 확인: 결과(유효·불일치)를 알리고 receiver.pcccChecked 에 남김. 조회 서버가 없으면 형식만 확인
       if (pcccNew && window.PWCustoms && window.PWCustoms.checkPccc) window.PWCustoms.checkPccc(n.nameKo, n.pccc, n.phone).then(res => {
         const cur = PW.order(o.id); if (!cur || (cur.receiver || {}).pccc !== n.pccc) return;
-        cur.receiver.pcccChecked = !!res.ok; cur.receiver.pcccReal = !!res.real;
-        PW._.log(cur, ADM.ME, '개인통관고유부호 확인 : ' + (res.ok ? (res.real ? '유효' : '형식만 확인') : '불일치') + (res.why ? ' (' + res.why + ')' : '')); PW.save();
+        if (PW.setPcccResult) PW.setPcccResult(cur.id, res, ADM.ME);   // 5차: receiver.pcccChecked·pcccReal·pcccBad·pcccWhy·pcccAt + 주문 기록 한 줄(공용)
+        else { cur.receiver.pcccChecked = !!res.ok; cur.receiver.pcccReal = !!res.real; PW._.log(cur, ADM.ME, '개인통관고유부호 확인 : ' + (res.ok ? (res.real ? '유효' : '형식만 확인') : '불일치') + (res.why ? ' (' + res.why + ')' : '')); PW.save(); }
         ADM.toast('개인통관고유부호 ' + (res.ok ? (res.real ? '유효합니다' : '형식만 확인했습니다') : '불일치 — ' + (res.why || '')), !res.ok);
       }).catch(() => {});
     };
@@ -1310,7 +1310,7 @@
       if (chats.some(c => c.from === 'member' && !c.read)) setTimeout(() => { if (PW.markChatsRead) PW.markChatsRead(id); else { PW.chats(id).forEach(c => { if (c.from === 'member') c.read = true; }); PW.save(); } }, 0);
       body.innerHTML = `${baseHead(o)}
         <table class="list" style="margin-top:14px"><tr><th>번호</th><th>이미지</th><th>[통관품목]<br>상품명</th><th>[브랜드/셀러]<br>상품코드</th><th>[Tracking No]<br>Order No</th><th>[색상]<br>사이즈</th><th>단가 * 수량<br>합계</th><th>[랙번호]<br>이전 랙번호</th><th>입고상태</th></tr>
-          ${o.items.map((it, i) => `<tr><td>${pno(it, i)}</td><td>${thumb(it)}</td><td class="l">[${esc(it.category || '')}]<br><span class="blue">${esc(it.nameEn || it.name || '')}</span></td><td>[${esc(it.brand || '')}]<br>${esc(it.code || '')}</td><td><b>[${esc(it.tracking || '')}]</b><br>${esc(it.shopOrderNo || '')}</td><td><b>[${esc(it.color || '')}]</b><br><b>${esc(it.size || '')}</b></td>
+          ${o.items.map((it, i) => `<tr><td>${pno(it, i)}</td><td>${thumb(it)}</td><td class="l">[${esc(it.category || '')}]<br><span class="blue" data-noi18n>${esc(it.nameEn || it.name || '')}</span></td><td>[${esc(it.brand || '')}]<br>${esc(it.code || '')}</td><td><b>[${esc(it.tracking || '')}]</b><br>${esc(it.shopOrderNo || '')}</td><td><b>[${esc(it.color || '')}]</b><br><b>${esc(it.size || '')}</b></td>
             <td class="r">${yuan(it.price)} * ${num(it.qty)}<br><b>${yuan((+it.qty || 0) * (+it.price || 0))}</b> ${sub$((+it.qty || 0) * (+it.price || 0))}</td><td>[${esc(it.rack || '')}]<br>${esc(it.prevRack || '')}</td><td class="bold">${esc(itemState(it))}</td></tr>`).join('')}</table>
         <div class="op-chat">${chats.map(c => `<div class="op-msg"><div class="op-msg__d">${esc(c.at)}</div><div class="op-msg__n">${c.from === 'member' ? esc(m.name) : '<span class="blue">' + esc(c.by || '관리자') + '</span>'}</div><div class="op-msg__t">${msgHtml(c)}</div><button class="btn red" data-del="${esc(c.id)}">삭제</button></div>`).join('')}</div>
         ${editorHtml()}
@@ -1474,7 +1474,7 @@
         <table class="form op-docs" data-sec="docs">${docRow('docsInside', '동봉 문서')}${docRow('docsAttach', '부착 문서')}</table>
         ${sec('상품별 바코드 ' + tag(eB, cB))}
         <table class="list op-plain" data-sec="barcode"><tr><th style="width:8%">상품번호</th><th>상품명</th><th style="width:8%">수량</th><th style="width:10%">입고상태</th><th style="width:20%">바코드번호</th><th style="width:18%">바코드 파일</th><th style="width:22%">보기 / 삭제 / 업로드</th></tr>
-          ${o.items.map((it, i) => `<tr data-item="${i}"><td>${esc(pno(it, i))}</td><td class="l">${esc(it.name || it.nameEn || '')}</td><td>${num(it.qty)}</td><td>${esc(itemState(it))}</td>
+          ${o.items.map((it, i) => `<tr data-item="${i}"><td>${esc(pno(it, i))}</td><td class="l" data-noi18n>${esc(it.name || it.nameEn || '')}</td><td>${num(it.qty)}</td><td>${esc(itemState(it))}</td>
             <td><input type="text" maxlength="40" data-bar="${i}" value="${esc(it.barcode || '')}" ${eB.ok ? '' : 'disabled'} style="width:100%"></td>
             <td class="l">${it.barcodeFile ? `<b>${esc(it.barcodeFile)}</b>` : '<span class="muted">없음</span>'}</td>
             <td class="op-docbtn">${it.barcodeFile ? `<button class="btn" data-bview="${i}">보기</button> <button class="btn red" data-bdel="${i}" ${eB.ok ? '' : 'disabled'}>삭제</button> ` : ''}<label class="btn op-green${eB.ok ? '' : ' op-off'}">업로드<input type="file" data-bup="${i}" hidden ${eB.ok ? '' : 'disabled'}></label></td></tr>`).join('')}

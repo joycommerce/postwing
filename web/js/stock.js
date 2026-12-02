@@ -200,7 +200,7 @@
     var out = [];
     PW.stockOrders(me0.id).forEach(function (o) {
       if (!ST[o.status]) return;
-      o.items.forEach(function (it, idx) { out.push({ o: o, it: it, idx: idx, no: o.id + (o.items.length > 1 ? '-' + (idx + 1) : ''), st: ST[o.status][0] }); });
+      o.items.forEach(function (it, idx) { out.push({ o: o, it: it, idx: idx, no: (PW.stockNo ? PW.stockNo(o) || o.id : o.id) + (o.items.length > 1 ? '-' + (idx + 1) : ''), st: ST[o.status][0], goods: PW.stockProState ? ({ WAIT: 'before', DONE: 'done', OUT: 'out' })[PW.stockProState(o, it)] || GOODS[ST[o.status][0]] : GOODS[ST[o.status][0]] }); });
     });
     return out.sort(function (a, b) { return String(b.o.created).localeCompare(String(a.o.created)) || a.idx - b.idx; });
   }
@@ -209,7 +209,7 @@
     if (flowSel !== 'all' && flowSel !== 'USE' && r.st !== flowSel) return false;
     if (f.center && o.centerId !== f.center) return false;
     if (f.state && r.st !== f.state) return false;
-    if (f.goods && GOODS[r.st] !== f.goods) return false;
+    if (f.goods && (r.goods || GOODS[r.st]) !== f.goods) return false;
     if (f.from && String(o.created).slice(0, 10) < f.from) return false;
     if (f.to && String(o.created).slice(0, 10) > f.to) return false;
     if (f.no && r.no.toLowerCase().indexOf(f.no.toLowerCase()) < 0) return false;
@@ -267,7 +267,7 @@
       return '<tr><td data-th="" style="text-align:center">' + (f.length - ((page - 1) * PER + i)) + '</td><td data-th="" style="text-align:center"><span class="st-img">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</span></td>' +
         '<td data-th="" class="st-info" style="text-align:left"><b class="no">재고번호 ' + esc(r.no) + '</b>' + (it.tracking ? '<span class="st-tag">' + esc(it.tracking) + '</span>' : '') + '<div>' + esc(it.nameEn || it.name || '') + '</div>' +
         '<div>' + qtyTxt + ' / ' + yuan(it.price) + ' = ' + yuan(it.price * it.qty) + '</div><div>' + (it.color ? '<span class="st-chip">' + esc(it.color) + '</span>' : '') + (it.size ? '<span class="st-chip">' + esc(it.size) + '</span>' : '') + (it.barcode ? '<span class="st-chip">바코드 ' + esc(it.barcode) + '</span>' : '') + '</div>' + ship + '</td>' +
-        '<td data-th="상태" style="text-align:center"><div style="display:grid;grid-template-columns:auto auto auto;gap:2px 12px;justify-content:end;font-size:12.5px;text-align:right"><span style="color:#777">등록일</span><span style="color:#777">재고상태</span><span style="color:#777">상품상태</span><span>' + esc(String(o.created).slice(0, 16)) + '</span><span>' + s[1] + '</span><span>' + GOODS_NAME[GOODS[r.st]] + '</span></div>' + (r.st === 'ERR' && (it.errReason || o.errReason) ? '<div style="font-size:12.5px;color:#B3261E">' + esc(it.errReason || o.errReason) + '</div>' : '') + '</td>' +
+        '<td data-th="상태" style="text-align:center"><div style="display:grid;grid-template-columns:auto auto auto;gap:2px 12px;justify-content:end;font-size:12.5px;text-align:right"><span style="color:#777">등록일</span><span style="color:#777">재고상태</span><span style="color:#777">상품상태</span><span>' + esc(String(o.created).slice(0, 16)) + '</span><span>' + s[1] + '</span><span>' + GOODS_NAME[r.goods || GOODS[r.st]] + '</span></div>' + (r.st === 'ERR' && (it.errReason || o.errReason) ? '<div style="font-size:12.5px;color:#B3261E">' + esc(it.errReason || o.errReason) + '</div>' : '') + '</td>' +
         '<td data-th="" style="text-align:center">' + btns + '</td></tr>';
     }).join('') + '</tbody></table></div>';
     for (var p = 1; p <= pages && pages > 1; p++) pg += '<button type="button" data-p="' + p + '"' + (p === page ? ' aria-current="true"' : '') + '>' + p + '</button>';

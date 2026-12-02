@@ -46,7 +46,7 @@
   function typeOf(o) { return o.type || 'delivery'; }
   function kind(o) { return PW.orderKind ? PW.orderKind(o) : (o.type === 'buy' ? '구매대행' : '배송대행'); }
   function orderUrl(o) { return 'order.html?id=' + encodeURIComponent(o.id); }
-  function ctmsText(o) { var r = o.receiver || {}; return r.kind === 'biz' ? '사업자' : r.kind === 'foreign' ? '외국인' : '개인' + (r.pcccChecked === true ? '(유효)' : r.pcccBad ? '(불일치)' : ''); }
+  function ctmsText(o) { if (PW.pcccView) { var pv = PW.pcccView(o); return pv.kind + (pv.state ? '(' + pv.state + (pv.state === '불일치' && pv.why ? '[' + pv.why + ']' : '') + ')' : ''); } var r = o.receiver || {}; return r.kind === 'biz' ? '사업자' : r.kind === 'foreign' ? '외국인' : '개인' + (r.pcccChecked === true ? '(유효)' : r.pcccBad ? '(불일치)' : ''); }
   function noTracking(o) { return o.type !== 'buy' && TRK_OPEN.indexOf(o.status) >= 0 && o.items.some(function (i) { return !i.tracking && i.state === 'WAIT'; }); }
 
   function readCrit() {

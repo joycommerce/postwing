@@ -113,18 +113,22 @@
 
   /* ---------- 쪽지 ---------- */
   /* 회원 알림함(notices)에 글 한 건 넣음. 고객 알림함(inbox)에 '[제목] 내용' 으로 보임 */
-  PW.sendNote = function (memberId, title, text, from, orderId) {
+  /* 5차: 여섯째 인자 opt {html} — 꾸민 글(편집기 HTML)을 PW.safeHtml 로 걸러 쪽지의 html 칸에 함께 남긴다(text 는 글자만 그대로). 돌려줌 {ok, id} */
+  PW.sendNote = function (memberId, title, text, from, orderId, opt) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     if (!String(title || '').trim()) return { ok: false, why: '제목을 적어 주십시오' };
-    pushNote(memberId, title, text, from, orderId);
-    PW.save(); return { ok: true };
+    var n = pushNote(memberId, title, text, from, orderId, opt);
+    PW.save(); return { ok: true, id: n.id };
   };
   /* 고객 알림함(db.notices)에 쪽지 한 건: kind 'note', title, text(본문만) */
-  function pushNote(memberId, title, text, from, orderId) {
-    var m = PW.member(memberId) || {};
+  function pushNote(memberId, title, text, from, orderId, opt) {
+    var m = PW.member(memberId) || {}, html = opt && opt.html != null && String(opt.html).trim() ? (PW.safeHtml ? PW.safeHtml(String(opt.html)) : '') : '';
+    if (html && !String(text || '').trim()) text = html.replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();   // 글자만 본문이 비면 꾸민 글에서 뽑음(알림함 목록·검색용)
     if (PW.fillText) { title = PW.fillText(title, memberId, orderId); text = PW.fillText(text, memberId, orderId); }   // 쪽지 글의 #{이름}·#{사서함} 등을 그 회원 값으로
     PW.db.notices.push({ id: U.uid('n'), at: PW.now(), memberId: memberId, orderId: orderId || null, tpl: '', kind: 'note', title: title, text: text || '', from: from || '관리자', read: false,
       code: 'NOTE', name: title, channel: '쪽지', to: m.phone || '', state: '보내지 않음', result: '쪽지(알림함에만 남김)', cost: 0, by: from || '관리자' });
+    var made = PW.db.notices[PW.db.notices.length - 1]; if (html) made.html = html;
+    return made;
   }
   /* 쪽지와 알림 가르기: 쪽지는 kind 'note' 만(PW.sendNote 로 보낸 글), 그 밖은 전부 알림. 고객 쪽지함·알림함, 관리자 알림메시지 화면이 같이 씀 */
   PW.isNote = function (n) { return !!n && n.kind === 'note'; };
@@ -136,11 +140,11 @@
     n.hidden = true; n.hiddenAt = PW.now(); PW.save(); return { ok: true };
   };
   /* gradeNo 0 = 회원 전체 */
-  PW.sendNoteToGroup = function (gradeNo, title, text, from) {
+  PW.sendNoteToGroup = function (gradeNo, title, text, from, opt) {
     var list = PW.activeMembers().filter(function (m) { return !gradeNo || m.grade === +gradeNo; });
     if (!String(title || '').trim()) return { ok: false, why: '제목을 적어 주십시오' };
     if (!list.length) return { ok: false, why: '받을 회원이 없습니다' };
-    list.forEach(function (m) { pushNote(m.id, title, text, from); });
+    list.forEach(function (m) { pushNote(m.id, title, text, from, null, opt); });
     PW.save(); return { ok: true, count: list.length };
   };
 
@@ -266,6 +270,32 @@
   /* 예치금 장부 줄의 사용구분 글(관리자 예치금사용내역·고객 예치금 화면 공용). 줄에 kindName 이 있으면 그것(예: 환불 거절(되돌림)) */
   PW.LEDGER_KIND = { CHARGE: '예치금 충전', WITHDRAW: '예치금 환불', HOLD: '예치금 환불', USE: '결제비용 사용', REFUND: '결제비용 취소', ADJ: '관리자 예치금 적립/차감' };
   PW.ledgerKindName = function (l) { return !l ? '' : l.kindName || PW.LEDGER_KIND[l.kind] || l.kind || ''; };
+  /* 5차: 비용 건의 바뀌지 않는 번호(결제내역의 No · 예치금 장부 글의 결제번호). 처음 부를 때 번호 없는 건에 주문 등록 순서대로 매긴다(db.seq.charge) — 지금 결제내역 화면의 줄 번호와 같은 순서 */
+  function numberCharges() {
+    var db = PW.db, todo = false; db.seq = db.seq || {};
+    db.orders.forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) todo = true; else if (c.no > (db.seq.charge || 0)) db.seq.charge = c.no; }); });
+    if (!todo) return;
+    db.orders.slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }).forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) c.no = db.seq.charge = (db.seq.charge || 0) + 1; }); });
+  }
+  PW.chargeNo = function (ch) {
+    if (typeof ch === 'string') { var id = ch; ch = null; PW.db.orders.some(function (o) { ch = (o.charges || []).concat(o.voidCharges || []).filter(function (c) { return c.id === id; })[0] || null; return !!ch; }); }
+    if (!ch) return 0; if (!ch.no) numberCharges(); return ch.no || 0;
+  };
+  /* 5차: 예치금 장부 줄의 내용 글(아름 예치금사용내역 「내용」 칸). 결제 사용 줄 = 「결제비용 사용 - 결제번호」, 구매 상품취소 환불 = 「상품 구매비용 환불 · 구매수수료 환불」, 그 밖은 적어 둔 글(memo) 그대로.
+     l.memo 는 바꾸지 않는다(예전 화면·시험이 읽음). 옛 사용 줄(chargeIds 없음)은 같은 주문·같은 시각의 결제 기록으로 비용 건을 찾고, 못 찾으면 memo */
+  PW.ledgerCharges = function (l) {
+    if (!l || l.kind !== 'USE' || !l.orderId) return [];
+    if (l.chargeIds && l.chargeIds.length) return l.chargeIds.slice();
+    var ids = []; (PW.db.payments || []).forEach(function (p) { if (p.orderId === l.orderId && p.at === l.at && p.memberId === l.memberId && ids.indexOf(p.chargeId) < 0) ids.push(p.chargeId); });
+    return ids;
+  };
+  PW.ledgerMemo = function (l) {
+    if (!l) return '';
+    if (l.parts && l.parts.length) return l.parts.map(function (x) { return x.name; }).join(' · ');
+    var nos = PW.ledgerCharges(l).map(function (id) { return PW.chargeNo(id); }).filter(Boolean);
+    if (nos.length) return '결제비용 사용 - ' + nos.join(', ');
+    return l.memo || '';
+  };
 
   /* ---------- 쿠폰 ---------- */
   PW.couponState = function (c) {
@@ -381,7 +411,7 @@
     var o = PW.order(orderId), m = o && PW.member(o.memberId); p = p || {};
     if (!o) return { ok: false, why: '주문 없음' };
     var ids = PW.payIds(p), list = PW.openCharges(o).filter(function (c) { return !ids || ids.indexOf(c.id) >= 0; });
-    var zero = list.filter(function (c) { return !(c.amount > 0) && !(c.paidPart > 0); }), n0 = PW.db.payments.length, r;
+    var zero = list.filter(function (c) { return !(c.amount > 0) && !(c.paidPart > 0); }), n0 = PW.db.payments.length, l0 = PW.db.ledger.length, r;
     if (zero.length) {
       zero.forEach(function (c) { c.state = 'PAID'; c.method = 'deposit'; c.free = true; c.paidAt = PW.now(); });
       U.log(o, p.actor || '회원', zero.map(function (c) { return PW.CHARGE_TYPE[c.type]; }).join('·') + ' 0원 (쿠폰 전액 할인) 결제완료 처리');
@@ -394,10 +424,15 @@
       p = Object.assign({}, p, { chargeIds: list.map(function (c) { return c.id; }) }); delete p.chargeId;
     }
     r = list.some(function (c) { return c.paidPart > 0; }) ? payRest(o, m, p, list) : basePay(orderId, p);
-    if (r && r.ok) { tagPayments(o, p, n0, list); var pts = 0; list.forEach(function (c) { pts += givePoint(o, c); }); if (pts) r.point = pts; PW.save(); }
+    if (r && r.ok) { tagPayments(o, p, n0, list); tagLedger(o, l0, list); var pts = 0; list.forEach(function (c) { pts += givePoint(o, c); }); if (pts) r.point = pts; PW.save(); }
     else if (zero.length) PW.save();
     return r;
   };
+  /* 5차: 이번 결제로 생긴 예치금 장부 사용 줄(USE)에 어느 비용 건을 냈는지 남김(chargeIds) → PW.ledgerMemo 가 아름 글 「결제비용 사용 - 번호」 를 만든다 */
+  function tagLedger(o, l0, list) {
+    var ids = list.map(function (c) { return c.id; });
+    PW.db.ledger.slice(l0).forEach(function (l) { if (l.kind === 'USE' && l.orderId === o.id && !l.chargeIds) l.chargeIds = ids.slice(); });
+  }
   function tagPayments(o, p, n0, list) {
     var rows = PW.db.payments.slice(n0).filter(function (x) { return x.orderId === o.id; }), ctx = bankCtx && p.actor === '입금 확인' ? bankCtx : null;
     rows.forEach(function (row) {
@@ -459,7 +494,7 @@
     list.forEach(function (c) {
       var rest = c.amount - (c.paidPart || 0), part = Math.min(rest, left); if (part <= 0) return;
       left -= part; c.paidPart = (c.paidPart || 0) + part;
-      U.ledger(m, 'USE', -part, o.id, PW.CHARGE_TYPE[c.type] + ' 일부 결제(예치금)');
+      U.ledger(m, 'USE', -part, o.id, PW.CHARGE_TYPE[c.type] + ' 일부 결제(예치금)'); PW.db.ledger[PW.db.ledger.length - 1].chargeIds = [c.id];
       PW.db.payments.push({ id: U.uid('p'), at: PW.now(), memberId: m.id, orderId: o.id, chargeId: c.id, type: c.type, method: 'deposit', amount: part });
       if (c.paidPart >= c.amount) { c.state = 'PAID'; c.method = 'deposit'; c.paidAt = PW.now(); givePoint(o, c); }
     });

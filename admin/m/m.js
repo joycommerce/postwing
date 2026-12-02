@@ -27,6 +27,12 @@ Object.assign(L.zh, { rackStep: '指定货架 · 保存实拍', sizeL: '尺寸',
   applyL: '计费重量', applyAuto: '自动', applyReal: '实重', applyVol: '体积重', smsY: '发送短信', smsN: '不发送短信', domesticL: '韩国境内配送', boxOver: '超出箱规', boxOverAsk: '有超出箱规的箱子，仍要保存吗？' });
 Object.assign(L.zh, { cancel: '取消选择', cost: '运费', goodsAmt: '商品金额', itemsTotal: '商品总数量', trkCnt: '单号数', trkShort: '请输入8位以上单号', saveAsk: '确定保存运费吗？', center: '仓库', all: '全部', search: '查询', orderNo: '订单号', delScan: '删除', delAsk: '删除此入库记录，确定吗？', delOnly: '已关联订单的入库请在管理后台取消', label: '收货标签', qty: '数量', from: '开始日', to: '结束日', trk: '快递单号',
   deposit: '预付款', memoL: '管理员备注', memoPh: '输入备注', memoReg: '登记管理员备注', memoSaved: '备注已登记', addonL: '增值服务', each: '件', boxCnt: '箱数', cjFee: 'CJ附加费(₩)', overMax: '超过费率表最大重量', paidTab: '已付款', readyTab: '待出库', ivcSearch: '搜索运单号', totalQty: '总数量', totalW: '总重量', noIvc: '当前订单状态下没有此运单号', backConfirm: '在待出库中扫描将退回已付款，确定吗？', backDone: '已退回已付款', rackFail: '货架指定失败', print: '打印', close: '关闭', recvr: '收件人' });
+Object.assign(L.ko, { in: '입고스캔', pack: '포장관리', out: '출고스캔', packOne: '포장관리 상세보기', codHead: '착불금 (元)', recvTime: '수취시간', codL: '착불금', rackNo: '랙번호', ndSaveAsk: '노데이터 정보를 저장하시겠습니까?', ndSaved: '노데이터 정보를 저장했습니다', ndBox: '사서함', saveB: '저장', detail: '상세', cust: '고객', img: '이미지', proNo: '상품번호', shot: '실사', noPhoto: '실사 사진이 없습니다',
+  methodL: '운송방식', codFee: '착불비', addonSum: '부가서비스 총액', wInfo: '무게정보', lenL: '길이', volSum: '부피합', cjL: 'CJ할증료', applySel: '= 선택', totalMny: '총금액', listB: '목록', needReal: '실제무게를 입력하십시오', needApply: '적용무게를 선택하십시오', negNo: '무게·크기·금액은 0 이상으로 입력해 주십시오', mbCnt: '박스수',
+  oursL: '포스트윙 추가', oursAddon: '포스트윙 추가 부가서비스', applyBase: '적용무게 기준', packChk: '상품 담기 확인', chkAsk: '체크하지 않은 상품이 있습니다. 그래도 저장하시겠습니까?', moveB: '이동', ivcPh: '운송장번호', movedOk: '이동되었습니다.', noIvcIn: '운송장번호가 없습니다.', boxW: '박스수 / 무게', noIvc: '현재 주문상태에서는 없는 운송장번호 입니다.', vol: '부피무게', real: '실무게' });
+Object.assign(L.zh, { packOne: '打包管理详情', codHead: '到付金 (元)', recvTime: '签收时间', codL: '到付金', rackNo: '货架号', ndSaveAsk: '确定保存无主包裹信息吗？', ndSaved: '已保存无主包裹信息', ndBox: '会员号', saveB: '保存', detail: '详情', cust: '客户', img: '图片', proNo: '商品编号', shot: '实拍', noPhoto: '没有实拍照片',
+  methodL: '运输方式', codFee: '到付费', addonSum: '增值服务合计', wInfo: '重量信息', lenL: '长', volSum: '三边之和', cjL: 'CJ附加费', applySel: '= 请选择', totalMny: '总金额', listB: '列表', needReal: '请输入实际重量', needApply: '请选择计费重量', negNo: '重量·尺寸·金额不能为负数', mbCnt: '箱数',
+  oursL: 'POSTWING 附加', oursAddon: 'POSTWING 附加增值服务', applyBase: '计费重量标准', packChk: '装箱确认', chkAsk: '有未勾选的商品，仍要保存吗？', moveB: '移动', ivcPh: '运单号', movedOk: '已移动。', noIvcIn: '没有运单号。', boxW: '箱数 / 重量', w: '宽' });
 let lang = localStorage.getItem('pw_m_lang') || 'ko';
 const ZH = { '해운': '海运', '항공': '空运', 'LCL 해운': 'LCL海运', 'LCL해운': 'LCL海运', '위해': '威海', '광저우': '广州', '이우': '义乌', '일반': '普通', '노데이터': '无主', '재고': '库存', '소': '小', '중': '中', '대': '大', '일반검수': '普通检验', '정밀검수': '精细检验', '실사 촬영': '实拍', '포장 보완(에어캡)': '加固包装', '신발·의류 박스 제거': '去除鞋/衣盒', '영수증·라벨 제거': '去除小票/标签', '멀티박스(박스 추가)': '多箱', '도서산간': '偏远地区', '사업자 통관': '企业清关', '간이통관': '简易清关', '간이통관(본인선택)': '简易清关(自选)', '입고완료': '已入库', '입고예정': '待入库', '센터도착': '已到仓', '오류입고': '异常入库', '부분입고(수량)': '部分入库', '밀크런·N배송 수거': '牛奶取货·N配送揽收', '택배': '快递', '트럭·용달': '货车·专车', '일회용 파렛트': '一次性托盘', '박스 교체': '更换箱子', '입고처리중': '入库处理中', '접수신청': '已申请', '포장준비중': '打包中', '결제대기': '待付款', '결제완료': '已付款', '출고대기': '待出库', '출고완료': '已出库', '쿠팡 로켓그로스': '쿠팡火箭成长', '입고예약': '入库预约', '검수옵션': '检验选项', '포장옵션': '包装选项', '제거옵션': '去除选项', '통관옵션': '清关选项', '기타옵션': '其他选项' };
 Object.assign(ZH, { '쿠팡 로켓그로스': '酷澎火箭仓', '네이버 N배송': 'NAVER N配送', '일반 배송지': '普通收货地址', '3PL 창고': '3PL仓库', '관리자': '管理员', '인천': '仁川', '동탄': '东滩', '센터': '中心', '직접 보내기 택배': '直发快递', '밀크런 택배': '牛奶取货快递',
@@ -50,7 +56,7 @@ const ZH_RE = [
   [/국내 배송 방식 미정/, '韩国配送方式未定'], [/박스 기준 초과/, '超出箱规'], [/세 변 합/g, '三边之和'], [/\(기준 (\S+) 미만\)/g, '(标准 低于$1)'], [/무게 /g, '重量 '], [/(\d+)번 /g, '$1号箱 '],
   [/이미 입고된 송장입니다/, '该单号已入库'], [/상품 없음/, '无商品']];
 const ZH_KEYS = Object.keys(ZH).filter(k => k.length >= 2).sort((a, b) => b.length - a.length);
-const trs = x => { if (lang !== 'zh' || x == null) return x; let v = String(x); ZH_RE.forEach(r => (v = v.replace(r[0], r[1]))); ZH_KEYS.forEach(k => { if (v.indexOf(k) >= 0) v = v.split(k).join(ZH[k]); }); return v; };
+const trs = x => { if (lang !== 'zh' || x == null) return x; let v = String(x); if (PW.whyZh) v = PW.whyZh(v);   /* 공용 거부 글 34틀(5차) 먼저, 남은 낱말은 아래 사전 */ ZH_RE.forEach(r => (v = v.replace(r[0], r[1]))); ZH_KEYS.forEach(k => { if (v.indexOf(k) >= 0) v = v.split(k).join(ZH[k]); }); return v; };
 const tr = x => (lang === 'zh' && x != null ? String(x).replace(/\s*센터$/, '').split(' · ').map(w => ZH[w.trim()] || trs(w)).join(' · ') : x);
 const stN = c => tr(PW.STATUS(c)), mnN = id => tr(PW.METHODS[id].name);
 const t = k => (L[lang][k] ?? L.ko[k] ?? k);
@@ -134,7 +140,7 @@ function draw() {
   document.documentElement.lang = lang === 'ko' ? 'ko' : 'zh-CN';
   $('#lang').textContent = lang === 'ko' ? '中文' : '한국어';
   $('#back').hidden = route.name === 'home';
-  $('#title').textContent = route.name === 'home' ? t('app') : route.name === 'packOne' ? route.arg : t(route.name);
+  $('#title').textContent = route.name === 'home' ? t('app') : t(route.name);
   net(); views[route.name](route.arg);
   window.scrollTo(0, 0);
 }
@@ -168,7 +174,7 @@ const rackOpts = (sel, target) => {
 /* ---------- 입고 스캔 ----------
    아름 실측 흐름: ① 스캔(무게·착불·상태) = 상품 센터도착, 주문 상태 그대로 → ② 랙 지정 저장(크기 소/중/대 → 빈 랙 자동 배정, 또는 랙 직접 지정) + 실사 사진 = 입고완료.
    연속 스캔일 때는 ②를 아래 목록의 [랙지정] 단추로 나중에 한다 */
-const inState = { cont: localStorage.getItem('pw_m_cont') === '1', pending: null, photos: [], last: null, rackFor: null, rackPhotos: [], size: '소' };
+const inState = { cont: localStorage.getItem('pw_m_cont') !== '0',   /* 아름: 찍으면 바로 저장이 기본. 풀면 무게·상품 상태·사진 양식(우리 것) */ pending: null, photos: [], last: null, rackFor: null, rackPhotos: [], size: '소' };
 function vIn() {
   const S = inState, p = S.pending, today = PW.today();
   const F = S.f || (S.f = { from: today, to: today, trk: '' });
@@ -207,7 +213,7 @@ function vIn() {
       : `<div class="res warn"><p class="big">${t('notFound')}</p><p class="sub mono">${esc(p.tracking)}</p></div>`;
     res += `<div class="card"><div class="fields">
         <label>${t('weight')}<input id="fW" type="number" inputmode="decimal" step="0.01"></label>
-        <label>${t('cod')}<input id="fC" type="number" inputmode="decimal" step="0.1"></label>
+        <label>${t('cod')}<input id="fC" type="number" inputmode="decimal" step="0.1" value="${esc(p.cod || '')}"></label>
         ${hit ? `<label>${t('errL')}<select id="fE"><option value="">${t('eOk')}</option>${['e1', 'e2', 'e3', 'e4'].map(k => `<option value="${L.ko[k]}">${t(k)}</option>`).join('')}</select></label>` : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label><label>${t('qty')}<input id="fQ" type="number" inputmode="numeric" min="1" value="1"></label>`}
         <label class="wide">${t('memo')}<input id="fM"></label></div>
         <div class="photos" id="ph">${S.photos.map(x => `<img src="${x}" alt="">`).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="fP"></label></div>
@@ -220,14 +226,15 @@ function vIn() {
       : `<div class="res warn"><p class="big">✓ ${t('notFound')}</p><p class="sub mono">${esc(r.tracking)}</p></div>`;
   }
   $('#view').innerHTML = `
-    <form class="scan" id="scan"><input id="code" placeholder="${t('scanPh')}" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button type="submit" class="reg" id="regBtn">${t('reg')}</button><button type="button" id="camBtn" aria-label="camera">◉</button></form>
-    <div class="opt"><label><input type="checkbox" id="cont" ${S.cont ? 'checked' : ''}> ${t('cont')}</label></div>
+    <form id="scan"><table class="tot2 regt"><tr><th>${t('codHead')}</th><th>${t('trk')}</th></tr><tr><td><input id="codTop" inputmode="decimal" maxlength="7" autocomplete="off"></td><td><input id="code" class="mono" maxlength="40" autocomplete="off" autocapitalize="characters" enterkeyhint="done"></td></tr></table>
+      <button type="submit" class="btn" id="regBtn">${t('reg')}</button></form>
+    <div class="opt"><label><input type="checkbox" id="cont" ${S.cont ? 'checked' : ''}> ${t('cont')}</label><button type="button" class="btn sm sub" id="camBtn" aria-label="camera">◉</button></div>
     ${res}
-    <div class="card"><h2>${t('today')} ${mine.length}</h2>
-      <form class="fields" id="sf"><label>${t('from')}<input type="date" id="sfF" value="${esc(F.from)}"></label><label>${t('to')}<input type="date" id="sfT" value="${esc(F.to)}"></label><label class="wide">${t('trk')}<input id="sfK" value="${esc(F.trk)}"></label><button class="btn sm sub" type="submit">${t('search')}</button></form>
-      ${mine.length ? `<ul class="list">${mine.slice(0, 30).map(x => { const I = pkInfo(x); return `<li><div class="row"><b>${esc(x.tracking)}</b><small>${esc(x.at.slice(5, 16))}</small></div><small>${x.orderId ? esc(x.orderId) + ' · ' + esc((PW.member(x.memberId) || {}).name) : t('nodata')}${x.weight ? ' · ' + x.weight + 'kg' : ''}${x.cod ? ' · ¥' + x.cod : ''}${I.rack ? ' · ' + esc(I.rack) : ''}${x.photos && x.photos.length ? ' · 📷' + x.photos.length : ''} · ${esc(x.worker)}</small>
-        <div class="row"><span class="chip" data-st="${esc(x.tracking)}" style="background:${I.wait ? 'var(--warn-bg)' : 'var(--bg)'}">${I.it ? esc(tr(PW.ITEM_STATE[I.it.state] || I.it.state)) + (I.wait ? ' · ' + t('needRack') : '') : I.nd ? t('nodata') + (I.wait ? ' · ' + t('needRack') : '') : ''}</span>
-          <span><button class="btn sm ${I.wait ? '' : 'sub'}" data-rk="${esc(x.tracking)}">${t('rackBtn')}</button> ${x.orderId ? `<button class="btn sm sub" data-lb="${esc(x.orderId)}">${t('label')}</button> ` : ''}<button class="btn sm sub" data-dl="${esc(x.tracking)}">${t('delScan')}</button></span></div></li>`; }).join('')}</ul>` : `<p class="empty">${t('none')}</p>`}</div>`;
+    <form class="card sf" id="sf"><div class="fields"><label><input type="date" id="sfF" value="${esc(F.from)}" aria-label="${t('from')}"></label><label><input type="date" id="sfT" value="${esc(F.to)}" aria-label="${t('to')}"></label><label class="wide"><input id="sfK" value="${esc(F.trk)}" placeholder="${t('trk')}"></label></div><button class="btn dark" type="submit">${t('search')}</button></form>
+    ${mine.length ? `<ul class="ocards">${mine.slice(0, 30).map(x => { const I = pkInfo(x), o = I.o; return `<li><h3><span>${t('orderNo')} : <b class="num">${o ? esc(o.id) + '(' + esc(mnN(o.methodId)) + ')' : t('nodata')}</b></span><button type="button" class="trash" data-dl="${esc(x.tracking)}" aria-label="${t('delScan')}">🗑</button></h3>
+        <table class="kv"><tr><th>${t('trk')}</th><td class="trkno mono">${esc(x.tracking)}</td></tr><tr><th>${t('recvTime')}</th><td>${esc(x.at.slice(0, 16))}</td></tr><tr><th>${t('codL')}</th><td class="red">￥${(+x.cod || 0).toFixed(2)}</td></tr><tr><th>${t('rackNo')}</th><td class="mono">${esc(I.rack)}</td></tr><tr><th>${t('worker')}</th><td>${esc(tr(x.worker))}</td></tr></table>
+        <div class="cbtn"><button type="button" class="btn sm" data-rk="${esc(x.tracking)}">${t('rackBtn')}</button>${x.orderId ? `<button type="button" class="btn sm dark" data-lb="${esc(x.orderId)}">${t('label')}</button>` : ''}${I.nd ? `<button type="button" class="btn sm dark" data-nd="${esc(I.nd.id)}">${t('nodata')}</button>` : ''}</div>
+        <p class="ours"><span class="chip" data-st="${esc(x.tracking)}" style="background:${I.wait ? 'var(--warn-bg)' : 'var(--bg)'}">${I.it ? esc(tr(PW.ITEM_STATE[I.it.state] || I.it.state)) + (I.wait ? ' · ' + t('needRack') : '') : I.nd ? t('nodata') + (I.wait ? ' · ' + t('needRack') : '') + (I.nd.box ? ' · ' + esc(I.nd.box) : '') + (I.nd.qty ? ' · ' + t('qty') + ' ' + I.nd.qty : '') : ''}</span>${x.orderId ? ' ' + esc((PW.member(x.memberId) || {}).name || '') : ''}${x.weight ? ' · ' + x.weight + 'kg' : ''}${x.photos && x.photos.length ? ' · 📷' + x.photos.length : ''}</p></li>`; }).join('')}</ul>` : `<p class="empty">${t('none')}</p>`}`;
   const code = $('#code');
   if (!p && !S.rackFor) code.focus();
   $('#cont').onchange = e => { S.cont = e.target.checked; localStorage.setItem('pw_m_cont', S.cont ? '1' : '0'); code.focus(); };
@@ -252,13 +259,16 @@ function vIn() {
       const why = ((PW.center(hit.order.centerId) || {}).name || hit.order.centerId) + ' 주문(' + hit.order.id + ')의 화물입니다. 입고 센터를 확인해 주십시오';
       S.pending = null; S.last = { kind: 'error', tracking: trk, why }; beep(false); flash(why, true); return vIn();
     }
-    if (S.cont) return commit({ tracking: trk });
-    S.pending = { tracking: trk, hit: hit && hit.order.status !== 'CANCEL' ? hit : null }; S.last = null; S.photos = []; beep(!!S.pending.hit); vIn();
+    const codV = $('#codTop') ? $('#codTop').value.trim() : '';
+    if (+codV < 0) { beep(false); return flash(lang === 'zh' ? '重量·到付不能为负数' : '무게·착불비는 0 이상으로 적어 주십시오', true); }
+    if (S.cont) return commit({ tracking: trk, cod: codV });
+    S.pending = { tracking: trk, cod: codV, hit: hit && hit.order.status !== 'CANCEL' ? hit : null }; S.last = null; S.photos = []; beep(!!S.pending.hit); vIn();
   };
   $('#scan').onsubmit = e => { e.preventDefault(); onCode(code.value); };
   $('#camBtn').onclick = () => openCam(onCode);
   $('#sf').onsubmit = e => { e.preventDefault(); S.f = { from: $('#sfF').value || today, to: $('#sfT').value || today, trk: $('#sfK').value.trim() }; vIn(); };
   $$('[data-lb]').forEach(b => b.onclick = () => labelPop(b.dataset.lb));
+  $$('[data-nd]').forEach(b => b.onclick = () => ndPop(b.dataset.nd, vIn));
   $$('[data-rk]').forEach(b => b.onclick = () => { const pk0 = PW.db.packages.find(x => norm(x.tracking) === norm(b.dataset.rk)), blk = pk0 && pk0.orderId ? rackWhy(pk0.orderId) : ''; if (blk) { beep(false); return flash(blk, true); }
     S.rackFor = b.dataset.rk; S.rackPhotos = []; S.pending = null; vIn(); });
   $$('[data-dl]').forEach(b => b.onclick = () => {   // 입고 기록 삭제(잘못 찍은 것). 주문에 연결된 입고도 공용 PW.deleteScan 으로(상품은 입고예정으로, 비용을 책정한 주문은 거부)
@@ -298,119 +308,216 @@ function vIn() {
   }
 }
 
-/* ---------- 포장·무게 ---------- */
-const packState = { q: '' };
+/* 노데이터 탭(아름 모바일 입고스캔의 레이어): 트래킹번호(읽기 전용)·사서함 → [저장] 확인창. 수량은 우리 것이라 끝 */
+function ndPop(ndId, done) {
+  const n = PW.db.nodata.find(x => x.id === ndId); if (!n) return; const box = document.createElement('div'); box.className = 'layer';
+  box.innerHTML = `<div class="layer__in"><h3 class="tabh">${t('nodata')}</h3><div class="fields"><label class="wide">${t('trk')}<input id="ndT" class="mono" readonly value="${esc(n.tracking)}"></label><label class="wide">${t('ndBox')}<input id="ndB" maxlength="15" value="${esc(n.box || '')}" autocomplete="off"></label><label class="wide">${t('qty')}<input id="ndQ" type="number" inputmode="numeric" min="1" value="${esc(n.qty || 1)}"></label></div><div class="cbtn"><button class="btn sm" id="ndS">${t('saveB')}</button><button class="btn sm sub" id="ndX">${t('close')}</button></div></div>`;
+  document.body.appendChild(box); $('#ndX', box).onclick = () => box.remove();
+  $('#ndS', box).onclick = () => {
+    if (!confirm(t('ndSaveAsk'))) return;
+    const bx = $('#ndB', box).value.trim().toUpperCase(), q = Math.max(1, Math.floor(+$('#ndQ', box).value || 1)), mb = bx && PW.db.members.find(m => String(m.box || '').toUpperCase() === bx);
+    n.box = bx; n.qty = q; if (mb) PW.assignNodata(n.id, mb.id); else PW.save();
+    box.remove(); beep(true); flash(t('ndSaved')); if (done) done();
+  };
+}
+
+/* ---------- 포장관리 (아름 Packing_L · Packing_V 구성) ---------- */
+const packState = { q: '', page: 1 };
+const ARUM_SVC = ['일반검수', '정밀검수', '박스성형', '포장보완', '멀티박스', '신발박스 제거', '의류박스 제거', '영수증 및 라벨 제거', '통관수수료', '간이통관', '간이통관(본인선택)', '사업자통관', '도서산간[지역별상이]'];
+const ARUM_GRP = ['검수옵션', '검수옵션', '포장옵션', '포장옵션', '포장옵션', '제거옵션', '제거옵션', '제거옵션', '통관옵션', '통관옵션', '통관옵션', '통관옵션', '기타옵션'];
+const svcRank = a => { const k = ARUM_SVC.indexOf(a.code === 'MULTIBOX' ? '멀티박스' : a.name === '기본검수' ? '일반검수' : a.name); return k < 0 ? 99 : k; };
 function vPack() {
-  const S = packState, q = norm(S.q), list = [...by('PACK'), ...by('IN_DONE')].filter(o => !q || norm(o.id).includes(q));
-  $('#view').innerHTML = `<form class="scan" id="pq"><input id="pqi" value="${esc(S.q)}" placeholder="${t('orderNo')}" autocomplete="off" enterkeyhint="search"><button type="submit" aria-label="search">${t('search')}</button></form>` + (list.length ? `<ul class="list">${list.map(o => `<li class="tap" data-o="${o.id}"><div class="row"><b>${o.id} <small class="muted">(${esc(mem(o).box)})</small></b><span class="chip" style="background:${o.status === 'PACK' ? 'var(--warn-bg)' : 'var(--bg)'}">${stN(o.status)}</span></div>
-      <small>${esc(mem(o).name)} → ${esc((o.receiver || {}).nameKo || '')} · ${mnN(o.methodId)} · ${o.items.reduce((s, i) => s + i.qty, 0)}${o.rack ? ' · ' + t('rackL') + ' ' + esc(o.rack) : ''}</small>
-      ${todo(o).length ? `<small style="color:var(--bad);font-weight:700">${esc(todo(o).join(' · '))}</small>` : ''}${overChip(o)}</li>`).join('')}</ul>` : `<p class="empty">${t('none')}</p>`);
-  $('#pq').onsubmit = e => { e.preventDefault(); S.q = $('#pqi').value.trim(); vPack(); };
-  $$('[data-o]').forEach(li => li.onclick = () => go('packOne', li.dataset.o));
+  const S = packState, q = norm(S.q), all = [...by('PACK'), ...by('IN_DONE')].filter(o => !q || norm(o.id).includes(q)), PER = 20, pages = Math.max(1, Math.ceil(all.length / PER));
+  if (S.page > pages) S.page = pages;
+  const list = all.slice((S.page - 1) * PER, S.page * PER);
+  $('#view').innerHTML = `<form class="scan" id="pq"><input id="pqi" value="${esc(S.q)}" placeholder="${t('orderNo')}" autocomplete="off" enterkeyhint="search"><button type="submit" aria-label="search">${t('search')}</button></form>` + (list.length ? `<ul class="ocards">${list.map(o => `<li><h3><span>${t('orderNo')} : <b class="num">${o.id}</b> (${esc(mem(o).box)})</span><button type="button" class="btn sm" data-o="${o.id}">${t('detail')}</button></h3>
+      <table class="kv"><tr><th>${t('cust')}</th><td>${esc(mem(o).name)}</td></tr><tr><th>${t('recvr')}</th><td>${esc((o.receiver || {}).nameKo || '')}</td></tr><tr><th>${t('rackNo')}</th><td class="mono">${esc(o.rack || '')}</td></tr></table>
+      <p class="ours"><span class="chip" style="background:${o.status === 'PACK' ? 'var(--warn-bg)' : 'var(--bg)'}">${stN(o.status)}</span> ${mnN(o.methodId)} · ${o.items.reduce((s, i) => s + i.qty, 0)}${todo(o).length ? ` · <b style="color:var(--bad)">${esc(todo(o).join(' · '))}</b>` : ''}</p>${overChip(o)}</li>`).join('')}</ul>
+      <div class="pager">${Array.from({ length: pages }, (_, k) => `<button type="button" data-pg="${k + 1}" class="${k + 1 === S.page ? 'on' : ''}">${k + 1}</button>`).join('')}</div>` : `<p class="empty">${t('none')}</p>`);
+  $('#pq').onsubmit = e => { e.preventDefault(); S.q = $('#pqi').value.trim(); S.page = 1; vPack(); };
+  $$('[data-o]').forEach(b => b.onclick = () => go('packOne', b.dataset.o));
+  $$('[data-pg]').forEach(b => b.onclick = () => { S.page = +b.dataset.pg; vPack(); window.scrollTo(0, 0); });
+}
+/* 실사 보기: 그 트래킹(재고에서 불러온 상품은 원래 화물)의 입고 사진 + 상품에 붙은 사진 */
+function shotPop(o, it) {
+  const k = norm(it.tracking || it.srcTracking || ''), list = [];
+  if (k) PW.db.packages.forEach(p => { if (norm(p.tracking) === k) (p.photos || []).forEach(x => list.push(x)); });
+  (it.photos || []).concat(it.errPhotos || []).forEach(x => { if (list.indexOf(x) < 0) list.push(x); });
+  const box = document.createElement('div'); box.className = 'layer';
+  box.innerHTML = `<div class="layer__in"><h3>${t('shot')} <small class="mono">${esc(it.tracking || it.srcTracking || '')}</small></h3>${list.length ? `<div class="photos big">${list.map(x => `<img src="${x}" alt="">`).join('')}</div>` : `<p class="empty">${t('noPhoto')}</p>`}<button class="btn sub" data-x>${t('close')}</button></div>`;
+  document.body.appendChild(box); $('[data-x]', box).onclick = () => box.remove();
 }
 const packDraft = {};
 function vPackOne(id) {
   const o = PW.order(id); if (!o || !['IN_DONE', 'PACK'].includes(o.status)) return go('pack');
-  const D = packDraft[id] || (packDraft[id] = { boxes: [{ w: '', l: '', wd: '', h: '' }], checked: {}, addons: new Set((o.addons || []).map(a => a.code)), cj: '', memo: o.adminMemo || '', applyBy: '', sms: 'Y' });
+  const m = mem(o), pos = v => Math.max(0, +v || 0), r2 = x => Math.round(x * 100) / 100, fxCny = () => +((PW.db.settings.fx || {}).CNY) || 0;
+  const cod0 = r2(o.items.reduce((s, i) => s + (+i.cod || 0), 0));
+  const blank = () => ({ w: '', l: '', wd: '', h: '', add: '', auto: true });
+  const D = packDraft[id] || (packDraft[id] = (() => { const pick = {}; (o.addons || []).forEach(a => { const d = PW.addon(a.code); if (d && a.code !== 'MULTIBOX') pick[a.code] = { on: true, amt: d.price * (d.perQty ? Math.max(1, +a.qty || 1) : 1) }; });
+    return { boxes: [blank()], checked: {}, pick, cod: { on: cod0 > 0, amt: cod0 }, mb: { manual: false, on: false, amt: '' }, memo: o.adminMemo || '', applyBy: '', applyManual: '', sms: 'Y' }; })());
   const dom = o.dest && o.dest.type && o.dest.type !== 'HOME' && PW.domesticLabel ? PW.domesticLabel(o.dest.domestic) : '';
-  const adds = PW.db.settings.addons.filter(a => a.pick !== false || D.addons.has(a.code)), groups = [...new Set(adds.map(a => a.group || '기타옵션'))];
-  const addonList = () => [...D.addons].map(c => { const old = (o.addons || []).find(a => a.code === c); return { code: c, qty: old ? old.qty : 1 }; });
-  const m = mem(o), cod = PW.codExtras ? PW.codExtras(o) : [];
+  const adds = PW.db.settings.addons.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+  const arum = adds.filter(a => svcRank(a) < 99), ours = adds.filter(a => svcRank(a) >= 99), mbA = PW.addon('MULTIBOX'), mbPrice = mbA ? mbA.price : 0;
+  const qtyOf = a => { const old = (o.addons || []).find(x => x.code === a.code); return a.perQty ? Math.max(1, +(old && old.qty) || 1) : 1; };
+  const adRow = a => { const mb = a.code === 'MULTIBOX', p = mb ? D.mb : D.pick[a.code], on = mb ? (D.mb.manual ? D.mb.on : D.boxes.length > 1) : !!(p && p.on), val = mb ? (D.mb.manual && D.mb.amt !== '' ? D.mb.amt : D.boxes.length > 1 ? mbPrice * (D.boxes.length - 1) : mbPrice) : p && p.on ? p.amt : a.price * qtyOf(a);
+    return `<tr><th><label><input type="checkbox" data-ad="${esc(a.code)}" ${on ? 'checked' : ''}> <span data-noi18n>${esc(tr(a.name))}</span>${a.perQty && !mb && qtyOf(a) > 1 ? ' × ' + qtyOf(a) : ''}</label></th><td><span class="unit"><input type="number" inputmode="numeric" min="0" data-aa="${esc(a.code)}" value="${esc(val)}" ${on ? '' : 'disabled'}><i>₩</i></span>${mb ? `<small>${t('mbCnt')} : ${D.boxes.length}${t('each')}</small>` : ''}</td></tr>`; };
+  const grpRows = list => { let h = '', g0 = ''; list.forEach(a => { const g = svcRank(a) < 99 ? ARUM_GRP[svcRank(a)] : a.group || '기타옵션'; if (g !== g0) { h += `<tr class="grp"><td colspan="2">${esc(tr(g))}</td></tr>`; g0 = g; } h += adRow(a); }); return h; };
+  const goods = o.items.reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0), 0);
+  const rt = PW.rateTable ? PW.rateTable(o.centerId, o.methodId, m.grade) : null, unit = (PW.METHODS[o.methodId] || {}).unit || 'kg', tiers = rt && rt.rows ? rt.rows.map(r => [r.w, r.amount]) : [];
   $('#view').innerHTML = `
-    <div class="res ok"><p class="big">${esc(m.box)} ${esc(m.name)}</p><p class="sub">${mnN(o.methodId)}${o.rack ? ' · ' + t('rackL') + ' ' + esc(o.rack) : ''}${tr(PW.destText(o)) ? ' · ' + esc(tr(PW.destText(o))) : ''}${dom ? ' · ' + t('domesticL') + ' ' + esc(tr(dom)) : ''} · ${t('deposit')} ${won(m.balance || 0)}</p>
-      <div class="todo">${todo(o).map(x => `<span class="chip hot">${esc(x)}</span>`).join('')}${o.centerMemo ? `<span class="chip">${t('req')}: ${esc(o.centerMemo)}</span>` : ''}</div></div>
-    ${o.status === 'IN_DONE' ? `<button class="btn" id="start">${t('startPack')}</button>` : ''}
-    <div class="card"><h2>${t('items')}</h2><ul class="items">${o.items.map((i, x) => `<li>${o.status === 'PACK' ? `<input type="checkbox" data-i="${x}" ${D.checked[x] ? 'checked' : ''}>` : ''}<span>${esc(i.name)}<br><small class="muted mono">${esc(i.tracking)} · ${esc(tr(PW.ITEM_STATE[i.state] || i.state || ''))}</small></span><b>× ${i.qty}</b></li>`).join('')}</ul><p class="sub">${t('itemsTotal')} ${o.items.reduce((a, i) => a + (+i.qty || 0), 0)}, ${t('trkCnt')} ${o.items.filter(i => i.tracking).length}</p></div>
-    <div class="card"><h2>${t('cost')}</h2><p class="sub">${esc(tr((PW.center(o.centerId) || {}).name || ''))} · ${mnN(o.methodId)} · ${t('goodsAmt')} ¥${o.items.reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0), 0).toFixed(2)} / $${(o.items.reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0), 0) / ((PW.db.settings.customs || {}).usdCny || 6.85)).toFixed(2)}</p></div>
-    <div class="card"><h2>${t('memoL')}</h2><div class="fields"><label class="wide"><input id="am" value="${esc(D.memo)}" placeholder="${t('memoPh')}"></label></div><button class="btn sm sub" id="amSave">${t('memoReg')}</button></div>
-    ${o.status === 'IN_DONE' ? '' : `
-    <div class="card"><h2>${t('addonL')}</h2>${groups.map(g => `<p class="sub"><b>${esc(tr(g))}</b></p>${adds.filter(a => (a.group || '기타옵션') === g).map(a => `<label class="opt"><input type="checkbox" data-ad="${esc(a.code)}" ${D.addons.has(a.code) ? 'checked' : ''}> ${esc(tr(a.name))} <small class="muted">${won(a.price)}${a.perQty ? '/' + t('each') : ''}</small></label>`).join('')}`).join('')}${cod.length ? `<p class="sub">${cod.map(x => esc(trs(x.name)) + ' ' + won(x.amount)).join(' · ')}</p>` : ''}</div>
-    <div class="card"><h2>${t('box')}</h2>
-      <label class="opt">${t('boxCnt')} <select id="bc">${Array.from({ length: 50 }, (_, k) => `<option ${D.boxes.length === k + 1 ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>
-      <div class="box boxhead"><span></span><span>${t('kg')}</span><span>${t('w')}</span><span>${t('d')}</span><span>${t('h')}</span></div>
-      ${D.boxes.map((b, n) => `<div class="box"><b>${n + 1}</b>${['w', 'l', 'wd', 'h'].map(k => `<input type="number" inputmode="decimal" step="0.01" data-b="${n}" data-k="${k}" value="${b[k]}">`).join('')}</div>`).join('')}
-      <div class="fields"><label class="wide">${t('cjFee')}<input id="cj" type="number" inputmode="decimal" step="1" value="${esc(D.cj)}"></label>
-        <label>${t('applyL')}<select id="ab">${[['', 'applyAuto'], ['real', 'applyReal'], ['vol', 'applyVol']].map(x => `<option value="${x[0]}" ${D.applyBy === x[0] ? 'selected' : ''}>${t(x[1])}</option>`).join('')}</select></label>
-        <label>SMS<select id="smsSel"><option value="Y" ${D.sms === 'Y' ? 'selected' : ''}>${t('smsY')}</option><option value="N" ${D.sms === 'N' ? 'selected' : ''}>${t('smsN')}</option></select></label></div>
-      <div class="sum" id="sum"></div><p class="sub" id="boxWarn" style="color:var(--bad);font-weight:700" hidden></p>
-      <button class="btn" id="bill">${t('bill')}</button></div>`}`;
-  const saveMemo = () => { D.memo = $('#am').value.trim(); const r = PW.setAdminMemo ? PW.setAdminMemo(id, D.memo, worker) : null; if (r && r.ok === false) { beep(false); return flash(r.why || t('noOrder'), true); } beep(true); flash(t('memoSaved')); };
-  $('#amSave').onclick = saveMemo;
-  if (o.status === 'IN_DONE') return ($('#start').onclick = () => { PW.startPack(id, worker); beep(true); vPackOne(id); });
-  const extras = () => (+D.cj > 0 ? [{ name: 'CJ할증료', amount: +D.cj }] : []);
-  const boxChk = () => (PW.checkBoxLimit ? PW.checkBoxLimit(o, D.boxes) : { ok: true, over: [] });
-  const upd = () => { const f = PW.shipQuote ? PW.shipQuote(id, { boxes: D.boxes, addons: addonList(), extras: extras(), applyBy: D.applyBy }) : PW.calcFee({ centerId: o.centerId, methodId: o.methodId, memberId: o.memberId, boxes: D.boxes, addons: addonList(), extras: extras().concat(PW.codExtras(o)), applyBy: D.applyBy });
-    const bw = boxChk(), w = $('#boxWarn'); if (w) { w.hidden = bw.ok; w.textContent = bw.ok ? '' : t('boxOver') + ' (' + trs(bw.name) + '): ' + bw.over.map(x => x.no + ' — ' + trs(x.why)).join(' / ') + (bw.why ? ' · ' + trs(bw.why) : ''); }
-    $('#sum').innerHTML = `<span>${t('real')}</span><b>${f.realW}kg</b><span>${t('vol')}</span><b>${f.volW}kg</b><span>${t('apply')}</span><b>${f.applyW}${f.unit}</b>${f.overMax ? `<span class="t" style="color:var(--bad)">${t('overMax')} ${f.overMax.max}${f.unit}</span>` : ''}<span>${t('fee')}</span><b>${won(f.ship)}</b>${f.lines.map(l => `<span>${esc(trs(l.name))}${l.qty > 1 ? ' ×' + l.qty : ''}</span><b>${won(l.amount)}</b>`).join('')}<span class="t">${won(f.total)}</span>`; };
-  $$('[data-b]').forEach(i => i.oninput = () => { D.boxes[+i.dataset.b][i.dataset.k] = i.value; upd(); });
+    <div class="ohead">${t('orderNo')} : <b class="num">${esc(o.id)}</b> (${esc(m.box)})${o.rack ? `<br><span class="mono">${esc(o.rack)}</span>` : ''}</div>
+    <table class="ptab"><thead><tr><th>${t('img')}</th><th>${t('qty')}</th><th>${t('trk')}</th></tr></thead><tbody>${o.items.map((i, x) => `<tr class="pno"><td colspan="3">${t('proNo')} : <b>${esc(i.proNo || x + 1)}</b></td></tr>
+      <tr><td>${i.img ? `<img src="${esc(i.img)}" alt="">` : ''}</td><td><b>${+i.qty || 0}</b> ${t('each')}</td><td><b>${esc(i.nameEn || i.name || '')}</b><br><span class="trkno mono">${esc(i.tracking || i.srcTracking || '')}</span><br>${esc([i.color, i.size].filter(Boolean).join(' / '))}<br>${esc(tr(PW.ITEM_STATE[i.state] || i.state || ''))}<br><button type="button" class="lnk" data-shot="${x}">${t('shot')}</button></td></tr>`).join('')}</tbody></table>
+    <p class="psum">${t('itemsTotal')} : <b>${o.items.reduce((a, i) => a + (+i.qty || 0), 0)}</b>, ${t('trkCnt')} : <b>${o.items.filter(i => i.tracking).length}</b></p>
+    <input id="am" value="${esc(D.memo)}" placeholder="${t('memoPh')}"><button class="btn" id="amSave">${t('memoReg')}</button>
+    <h2 class="dot">${t('cost')}</h2>
+    <table class="kv"><tr><th>${t('center')}</th><td>${esc(tr((PW.center(o.centerId) || {}).name || ''))}</td></tr><tr><th>${t('methodL')}</th><td>${mnN(o.methodId)}</td></tr><tr><th>${t('goodsAmt')}</th><td><b>¥ ${goods.toFixed(2)}</b></td></tr><tr><th>${t('goodsAmt')}(USD)</th><td><b>$ ${(goods / ((PW.db.settings.customs || {}).usdCny || 6.85)).toFixed(2)}</b></td></tr></table>
+    <h2 class="dot">${t('addonL')}</h2>
+    <table class="kv adt">${grpRows(arum)}
+      <tr><th><label><input type="checkbox" data-ad="_COD" ${D.cod.on ? 'checked' : ''}> ${t('codFee')}</label></th><td><span class="unit"><input type="number" inputmode="decimal" min="0" step="0.01" data-aa="_COD" value="${esc(D.cod.amt)}" ${D.cod.on ? '' : 'disabled'}><i>¥</i></span></td></tr>
+      <tr><th>${t('addonSum')}</th><td>₩ <b id="adSum">0</b></td></tr>
+      <tr><th>${t('boxCnt')}</th><td><select id="bc" style="width:90px">${Array.from({ length: Math.max(50, D.boxes.length) }, (_, k) => `<option ${D.boxes.length === k + 1 ? 'selected' : ''}>${k + 1}</option>`).join('')}</select> Box</td></tr></table>
+    ${D.boxes.map((b, n) => `<h2 class="dot">${t('wInfo')} #${n + 1}</h2>
+    <table class="kv wt" data-box="${n}"><tr><th>${t('real')}</th><td><span class="unit"><input type="number" inputmode="decimal" step="0.01" min="0" data-b="${n}" data-k="w" value="${esc(b.w)}"><i>kg</i></span></td></tr>
+      <tr><td colspan="2"><div class="dim3">${[['l', 'w'], ['wd', 'lenL'], ['h', 'h']].map(k => `<label>${t(k[1])}<span class="unit"><input type="number" inputmode="decimal" step="0.1" min="0" data-b="${n}" data-k="${k[0]}" value="${esc(b[k[0]])}"><i>cm</i></span></label>`).join('')}</div></td></tr>
+      <tr><th>${t('vol')}</th><td><input readonly tabindex="-1" data-ob="vol"></td></tr><tr><th>${t('volSum')}</th><td><input readonly tabindex="-1" data-ob="vsum"></td></tr><tr><th>CBM</th><td><span class="unit"><input readonly tabindex="-1" data-ob="cbm"><i>cbm</i></span></td></tr>
+      <tr><th>${t('cjL')}</th><td><span class="unit"><input type="number" inputmode="numeric" min="0" data-b="${n}" data-k="add" value="${esc(b.add)}"><i>₩</i></span></td></tr></table>`).join('')}
+    <h2 class="dot">${t('wInfo')}</h2>
+    <table class="kv"><tr><th>${t('applyL')}</th><td><select id="ap"><option value="">${t('applySel')}</option>${tiers.map(x => `<option value="${x[0]}">${x[0]}${unit} (￦${x[1].toLocaleString()})</option>`).join('')}</select></td></tr>
+      <tr><th>${t('totalMny')}</th><td><span class="unit"><input id="tot" readonly tabindex="-1" class="totin" value="0"><i>₩</i></span></td></tr>
+      <tr><th>${t('deposit')}</th><td><b>${won(m.balance || 0)}</b></td></tr></table>
+    <p class="sub" id="overMax" style="color:var(--bad);font-weight:700" hidden></p><p class="sub" id="boxWarn" style="color:var(--bad);font-weight:700" hidden></p>
+    <select id="smsSel" class="smssel"><option value="Y" ${D.sms === 'Y' ? 'selected' : ''}>${t('smsY')}</option><option value="N" ${D.sms === 'N' ? 'selected' : ''}>${t('smsN')}</option></select>
+    <div class="cbtn"><button class="btn sm" id="bill">${t('saveB')}</button><button class="btn sm sub" id="toList">${t('listB')}</button></div>
+    <div class="card oursbox"><h2>${t('oursL')}</h2>
+      <p class="sub">${mnN(o.methodId)}${tr(PW.destText(o)) ? ' · ' + esc(tr(PW.destText(o))) : ''}${dom ? ' · ' + t('domesticL') + ' ' + esc(tr(dom)) : ''} · ${stN(o.status)}</p>
+      <div class="todo">${todo(o).map(x => `<span class="chip hot">${esc(x)}</span>`).join('')}${o.centerMemo ? `<span class="chip" style="background:var(--bg)">${t('req')}: ${esc(o.centerMemo)}</span>` : ''}</div>${overChip(o)}
+      ${ours.length ? `<details ${ours.some(a => D.pick[a.code] && D.pick[a.code].on) ? 'open' : ''}><summary>${t('oursAddon')} (${ours.length})</summary><table class="kv adt">${grpRows(ours)}</table></details>` : ''}
+      <div class="fields"><label class="wide">${t('applyBase')}<select id="ab">${[['', 'applyAuto'], ['real', 'applyReal'], ['vol', 'applyVol']].map(x => `<option value="${x[0]}" ${D.applyBy === x[0] ? 'selected' : ''}>${t(x[1])}</option>`).join('')}</select></label></div>
+      <div class="sum" id="sum"></div>
+      <p class="sub"><b>${t('packChk')}</b></p><ul class="items">${o.items.map((i, x) => `<li><input type="checkbox" data-i="${x}" ${D.checked[x] ? 'checked' : ''}><span>${esc(i.name)}</span><b>× ${i.qty}</b></li>`).join('')}</ul>
+      ${o.status === 'IN_DONE' ? `<button class="btn sub" id="start">${t('startPack')}</button>` : ''}</div>`;
+  $('#amSave').onclick = () => { D.memo = $('#am').value.trim(); const r = PW.setAdminMemo ? PW.setAdminMemo(id, D.memo, worker) : null; if (r && r.ok === false) { beep(false); return flash(r.why || t('noOrder'), true); } beep(true); flash(t('memoSaved')); };
+  $('#am').oninput = e => { D.memo = e.target.value; };
+  if ($('#start')) $('#start').onclick = () => { PW.startPack(id, worker); beep(true); vPackOne(id); };
+  $$('[data-shot]').forEach(b => b.onclick = () => shotPop(o, o.items[+b.dataset.shot]));
+  const leave = () => { if (depth > 0) { depth--; history.back(); } else { route = { name: 'pack', arg: null }; history.replaceState(route, '', '#pack'); draw(); } };
+  $('#toList').onclick = leave;
+  const collect = () => {
+    const ad = [], ex = [];
+    adds.forEach(a => { if (a.code === 'MULTIBOX') return; const p = D.pick[a.code]; if (!p || !p.on) return; const q = qtyOf(a), amt = Math.round(pos(p.amt)); if (amt === a.price * q) ad.push({ code: a.code, qty: q }); else ex.push({ name: a.name, amount: amt }); });   // 금액을 고치면 그 금액 그대로 한 줄(PC 배송비용 팝업과 같음)
+    const n = D.boxes.length, mbAuto = n > 1 ? mbPrice * (n - 1) : 0, mbWant = D.mb.manual ? (D.mb.on ? Math.round(pos(D.mb.amt === '' ? (n > 1 ? mbAuto : mbPrice) : D.mb.amt)) : 0) : mbAuto;
+    let multibox; if (mbWant !== mbAuto) { if (n > 1) multibox = mbWant; else if (mbWant > 0) ex.push({ name: mbA ? mbA.name : '멀티박스', amount: mbWant }); }
+    D.boxes.forEach(b => { if (b.auto && PW.parcelExtra) { const f = PW.parcelExtra({ w: pos(b.w), l: pos(b.l), wd: pos(b.wd), h: pos(b.h) }).fee || 0; b.add = f || ''; } });
+    const bx = D.boxes.map(b => ({ w: pos(b.w), l: pos(b.l), wd: pos(b.wd), h: pos(b.h), add: Math.round(pos(b.add)) }));
+    let addSum = 0; bx.forEach((b, i) => { if (b.add > 0) { addSum += b.add; ex.push({ name: '택배 추가비용(CJ할증료) #' + (i + 1), amount: b.add }); } });
+    if (!addSum && PW.parcelExtra && bx.some(b => PW.parcelExtra(b).fee > 0)) ex.push({ name: '택배 추가비용 면제', amount: 0 });
+    const view = ex.slice(), cod = D.cod.on ? r2(pos(D.cod.amt)) : 0;
+    if (PW.islandFee) { const isl = PW.islandFee((o.receiver || {}).zip); if (isl && !ad.some(a => a.code === 'ISLAND') && !ex.some(e => String(e.name).indexOf('도서산간') === 0)) view.push({ name: '도서산간 배송비 (' + isl.region + ')', amount: isl.fee }); }
+    if (cod > 0) view.push({ name: '현지 착불비 ¥' + cod, amount: Math.round(cod * fxCny()) });
+    return { boxes: bx, addons: ad, extras: ex, view, cod, multibox };
+  };
+  const upd = () => {
+    const q = collect(), base = { centerId: o.centerId, methodId: o.methodId, memberId: o.memberId, boxes: q.boxes, addons: q.addons, extras: q.view, applyBy: D.applyBy, multibox: q.multibox };
+    let f = PW.calcFee(base); const autoW = f.applyW, sel = $('#ap');
+    if (autoW > 0 && !$$('option', sel).some(x => x.value !== '' && +x.value === autoW)) sel.insertAdjacentHTML('beforeend', `<option value="${autoW}">${autoW}${f.unit} (￦${f.ship.toLocaleString()})</option>`);
+    let manual = 0; if (D.applyManual !== '' && +D.applyManual > 0 && +D.applyManual !== autoW) { manual = +D.applyManual; f = PW.calcFee(Object.assign({}, base, { applyW: manual })); } else D.applyManual = '';
+    sel.value = manual ? String(D.applyManual) : autoW > 0 ? String(($$('option', sel).find(x => x.value !== '' && +x.value === autoW) || {}).value || '') : '';
+    $$('[data-box]').forEach((tb, i) => { const b = q.boxes[i]; $('[data-ob="vol"]', tb).value = r2(PW.volWeight(b)).toFixed(2); $('[data-ob="vsum"]', tb).value = r2(b.l + b.wd + b.h); $('[data-ob="cbm"]', tb).value = PW.cbm(b).toFixed(3); const a = $('[data-k="add"]', tb); if (D.boxes[i].auto && document.activeElement !== a) a.value = D.boxes[i].add; });
+    $('#adSum').textContent = (f.addonSum + f.extraSum).toLocaleString(); $('#tot').value = f.total.toLocaleString();
+    const om = $('#overMax'); om.hidden = !f.overMax; om.textContent = f.overMax ? t('overMax') + ' ' + f.overMax.max + f.unit : '';
+    const bw = PW.checkBoxLimit ? PW.checkBoxLimit(o, q.boxes) : { ok: true, over: [] }, w = $('#boxWarn'), txt = bw.ok ? (bw.undecided && bw.why && q.boxes.some(b => b.w > 0) ? trs(bw.why) : '') : '⚠ ' + t('boxOver') + ' (' + trs(bw.name) + '): ' + bw.over.map(x => x.no + ' — ' + trs(x.why)).join(' / ') + (bw.why ? ' · ' + trs(bw.why) : '');
+    w.hidden = !txt; w.textContent = txt;
+    $('#sum').innerHTML = `<span>${t('real')}</span><b>${f.realW}kg</b><span>${t('vol')}</span><b>${f.volW}kg</b><span>${t('apply')}</span><b>${f.applyW}${f.unit}</b><span>${t('fee')}</span><b>${won(f.ship)}</b>${f.lines.map(l => `<span>${esc(trs(l.name))}${l.qty > 1 ? ' ×' + l.qty : ''}</span><b>${won(l.amount)}</b>`).join('')}<span class="t">${won(f.total)}</span>`;
+    return { q, f, manual, bw };
+  };
+  const redraw = () => { const y = window.scrollY; vPackOne(id); window.scrollTo(0, y); };
+  $$('[data-b]').forEach(i => { i.onfocus = () => i.select(); i.oninput = () => { const b = D.boxes[+i.dataset.b]; b[i.dataset.k] = i.value; if (i.dataset.k === 'add') b.auto = false; upd(); }; });
   $$('[data-i]').forEach(c => c.onchange = () => (D.checked[c.dataset.i] = c.checked));
   $$('[data-ad]').forEach(c => c.onchange = () => {
-    const a = PW.addon(c.dataset.ad);
-    if (c.checked) { D.addons.add(a.code); (a.not || []).forEach(x => D.addons.delete(x)); } else D.addons.delete(a.code);
-    vPackOne(id);
+    const code = c.dataset.ad;
+    if (code === '_COD') { D.cod.on = c.checked; if (c.checked && !(+D.cod.amt > 0)) D.cod.amt = cod0; }
+    else if (code === 'MULTIBOX') { D.mb.manual = true; D.mb.on = c.checked; }
+    else { const a = PW.addon(code); if (c.checked) { D.pick[code] = { on: true, amt: a.price * qtyOf(a) }; (a.not || []).forEach(x => { if (D.pick[x]) D.pick[x].on = false; }); } else if (D.pick[code]) D.pick[code].on = false; }
+    redraw();
   });
-  $('#bc').onchange = e => { const n = +e.target.value; while (D.boxes.length < n) D.boxes.push({ w: '', l: '', wd: '', h: '' }); D.boxes.length = n; vPackOne(id); };
-  $('#cj').oninput = e => { D.cj = e.target.value; upd(); };
-  $('#ab').onchange = e => { D.applyBy = e.target.value; upd(); };
+  $$('[data-aa]').forEach(x => x.oninput = () => { const code = x.dataset.aa; if (code === '_COD') D.cod.amt = x.value; else if (code === 'MULTIBOX') { D.mb.manual = true; D.mb.on = true; D.mb.amt = x.value; } else if (D.pick[code]) D.pick[code].amt = x.value; upd(); });
+  $('#bc').onchange = e => { const n = +e.target.value; while (D.boxes.length < n) D.boxes.push(blank()); D.boxes.length = n; D.mb.manual = false; D.mb.amt = ''; redraw(); };
+  $('#ap').onchange = e => { D.applyManual = e.target.value; upd(); };
+  $('#ab').onchange = e => { D.applyBy = e.target.value; D.applyManual = ''; upd(); };
   $('#smsSel').onchange = e => { D.sms = e.target.value; };
   $('#bill').onclick = () => {
-    const bad = m => { beep(false); flash(m, true); };
-    if (o.items.some((_, x) => !D.checked[x])) return bad(t('needItems'));
-    if (D.boxes.some(b => !(+b.w > 0))) return bad(t('needW'));
-    if (o.methodId !== 'SEA' && D.boxes.some(b => !(+b.l > 0 && +b.wd > 0 && +b.h > 0))) return bad(t('needDim'));
-    if (!boxChk().ok && !confirm(t('boxOverAsk'))) return;
+    const bad = m => { beep(false); flash(m, true); }, r = upd();
+    if (D.boxes.some(b => ['w', 'l', 'wd', 'h', 'add'].some(k => +b[k] < 0)) || $$('[data-aa]').some(x => !x.disabled && +x.value < 0)) return bad(t('negNo'));
+    if (!(r.f.realW > 0) || D.boxes.some(b => !(+b.w > 0))) return bad(t('needReal'));
+    if (!(r.f.applyW > 0)) return bad(t('needApply'));
+    const chk = o.items.filter((_, x) => D.checked[x]).length; if (chk && chk < o.items.length && !confirm(t('chkAsk'))) return;   // 상품 담기 체크는 우리 것: 하나라도 쓰기 시작했을 때만 묻는다
+    if (!r.bw.ok && !confirm(t('boxOverAsk'))) return;
     if (!confirm(t('saveAsk'))) return;
     if (D.memo !== (o.adminMemo || '') && PW.setAdminMemo) PW.setAdminMemo(id, $('#am').value.trim(), worker);
-    const ch = PW.addCharge(id, { type: 'SHIP', boxes: D.boxes.map(b => ({ w: +b.w, l: +b.l || 0, wd: +b.wd || 0, h: +b.h || 0 })), addons: addonList(), extras: extras(), actor: worker, applyBy: D.applyBy || undefined, sms: D.sms === 'N' ? false : undefined });   // SMS 발송안함: 알림함에만 남김
-    if (!ch || ch.ok === false) return bad((ch && ch.why) || t('noOrder'));
+    const cur = PW.order(id), codBak = cur.items.map(i => i.cod), logN = (cur.log || []).length;
+    if (r.q.cod !== cod0) { cur.items.forEach((it, i) => { it.cod = i ? 0 : r.q.cod; }); PW._.log(cur, worker, '착불비 수정 / ¥' + cod0 + ' → ¥' + r.q.cod); }
+    const req = { type: 'SHIP', boxes: r.q.boxes, addons: r.q.addons, extras: r.q.extras, actor: worker, applyBy: D.applyBy || undefined, sms: D.sms === 'N' ? false : undefined };   // SMS 발송안함: 알림함에만 남김
+    if (r.manual) req.applyW = r.manual;
+    if (r.q.multibox != null) req.multibox = r.q.multibox;
+    const ch = PW.addCharge(id, req);
+    if (!ch || ch.ok === false) { cur.items.forEach((it, i) => { it.cod = codBak[i]; }); if (cur.log) cur.log.length = Math.min(cur.log.length, logN); PW.save(); return bad((ch && ch.why) || t('noOrder')); }
     const ov = PW.boxOverText ? PW.boxOverText(PW.order(id)) : '';
-    delete packDraft[id]; beep(true); flash(`${id} ${t('billed')} ${won(ch.amount)}` + (ov ? ' · ' + t('boxOverSaved') : '')); history.back();
+    delete packDraft[id]; beep(true); flash(`${id} ${t('billed')} ${won(ch.amount)}` + (ch.amount !== r.f.total ? ' (' + t('totalMny') + ' ' + won(r.f.total) + ')' : '') + (ov ? ' · ' + t('boxOverSaved') : ''));
+    leave();
   };
   upd();
 }
 
-/* ---------- 출고 스캔 (탭: 결제완료 / 출고대기) ---------- */
+/* ---------- 출고 스캔 (아름 OutScan_L: 검색 → 탭 → 총 수량/총 무게 → 운송장번호 [이동] → 카드) ---------- */
 const outState = { cur: null, tab: 'PAID', q: '' };
 function vOut() {
-  const S = outState, o = S.cur && PW.order(S.cur), wait = by('PAID'), ready = by('OUT_READY'), inTab = S.tab === 'PAID' ? wait : ready;
+  const S = outState, wait = by('PAID'), ready = by('OUT_READY'), inTab = S.tab === 'PAID' ? wait : ready;
   const q = norm(S.q), shown = inTab.filter(x => !q || norm(x.krTracking).includes(q) || norm(x.id).includes(q));
-  const kg = l => l.reduce((s, x) => s + x.boxes.reduce((a, b) => a + (+b.w || 0), 0), 0).toFixed(2), qty = l => l.reduce((s, x) => s + x.boxes.length, 0);
+  const kg = l => l.reduce((s, x) => s + x.boxes.reduce((a, b) => a + (+b.w || 0), 0), 0), qty = l => l.reduce((s, x) => s + x.boxes.length, 0);
+  if (S.cur && !inTab.some(x => x.id === S.cur)) S.cur = null;
   $('#view').innerHTML = `
+    <form class="scan" id="sq"><input id="sqi" value="${esc(S.q)}" placeholder="${t('ivcPh')}" autocomplete="off" enterkeyhint="search"><button type="submit">${t('search')}</button></form>
     <div class="tabs2"><button data-tab="PAID" class="${S.tab === 'PAID' ? 'on' : ''}">${t('paidTab')} (${wait.length})</button><button data-tab="OUT_READY" class="${S.tab === 'OUT_READY' ? 'on' : ''}">${t('readyTab')} (${ready.length})</button></div>
-    <form class="scan" id="scan"><input id="code" placeholder="${o ? t('krPh') : t('outPh')}" autocomplete="off" enterkeyhint="done"><button type="button" id="camBtn">◉</button></form>
-    ${o ? `<div class="res ok"><p class="big">${o.id}</p><p class="sub">${esc(mem(o).name)} · ${o.boxes.length}${t('boxes')} · ${kg([o])}kg${tr(PW.destText(o)) ? ' · ' + esc(tr(PW.destText(o))) : ''}</p><p class="sub">${esc(o.receiver.addr || '')}</p>${overChip(o)}
-      <div class="fields"><label class="wide"><select id="kc">${PW.KR_CARRIERS.map(c => `<option ${c === o.krCarrier ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div><button class="btn sm sub" id="pickX">${t('cancel')}</button></div>` : ''}
-    <form class="scan" id="sq"><input id="sqi" value="${esc(S.q)}" placeholder="${t('ivcSearch')}" autocomplete="off" enterkeyhint="search"><button type="submit">${t('search')}</button></form>
-    <div class="card"><h2>${t('totalQty')} ${qty(shown)} · ${t('totalW')} ${kg(shown)}kg</h2>${shown.length ? `<ul class="list">${shown.map(x => `<li class="tap" data-o="${x.id}"><div class="row"><b>${x.id}</b><small>${x.boxes.length}${t('boxes')} / ${kg([x])}kg</small></div><small>${esc((x.receiver || {}).nameKo || mem(x).name)}${tr(PW.destText(x)) ? ' · ' + esc(tr(PW.destText(x))) : ''}${x.krTracking ? ' · <span class="mono">' + esc(x.krTracking) + '</span>' : ''}</small>${overChip(x)}</li>`).join('')}</ul>` : `<p class="empty">${t('none')}</p>`}</div>`;
-  const code = $('#code'); code.focus();
+    <table class="tot2"><tr><th>${t('totalQty')}</th><th>${t('totalW')}</th></tr><tr><td><b>${qty(shown)}</b></td><td><b>${Math.round(kg(shown) * 100) / 100}</b></td></tr>
+      <tr><td colspan="2"><form class="scan mv" id="scan"><input id="code" type="tel" maxlength="40" placeholder="${t('ivcPh')}" autocomplete="off" enterkeyhint="done"><button type="submit" class="reg" id="mvBtn">${t('moveB')}</button><button type="button" id="camBtn" aria-label="camera">◉</button></form></td></tr></table>
+    ${shown.length ? `<ul class="ocards">${shown.map(x => `<li data-o="${x.id}" class="${S.cur === x.id ? 'sel' : ''}"><h3><span>${t('orderNo')} : <b class="num">${x.id}</b></span></h3>
+      <table class="kv"><tr><th>${t('recvr')}</th><td>${esc((x.receiver || {}).nameKo || mem(x).name || '')}</td></tr><tr><th>${t('boxW')}</th><td>${x.boxes.length} / ${kg([x]).toFixed(2)} kg</td></tr><tr><th>${t('ivcPh')}</th><td class="mono">${esc(x.krTracking || '')}</td></tr></table>${overChip(x)}
+      ${tr(PW.destText(x)) ? `<p class="ours">${esc(tr(PW.destText(x)))}</p>` : ''}
+      ${S.cur === x.id && S.tab === 'PAID' ? `<div class="ivcin"><select id="kc">${PW.KR_CARRIERS.map(c => `<option value="${esc(c)}" ${c === x.krCarrier ? 'selected' : ''}>${esc(tr(c))}</option>`).join('')}</select><input id="kno" class="mono" placeholder="${t('ivcPh')}" value="${esc(x.krTracking || '')}" autocomplete="off"><button type="button" class="btn sm" id="kgo">${t('moveB')}</button><button type="button" class="btn sm sub" id="pickX">${t('cancel')}</button></div>` : ''}</li>`).join('')}</ul>` : `<p class="empty">No Data</p>`}`;
+  const code = $('#code'); if (!S.cur) code.focus(); else if ($('#kno')) $('#kno').focus();
   const msg = (k, bad) => { beep(!bad); flash(t(k), bad); };
+  const move = (o, no, carrier) => { const r = PW.scanOut(o.id, { krTracking: no, krCarrier: carrier || o.krCarrier, worker }); if (!r || r.ok === false) { beep(false); flash((r && r.why) || t('noOrder'), true); return false; } S.cur = null; beep(true); flash(`${o.id} ${t('movedOk')}`); vOut(); return true; };
   const onCode = raw => {
-    const v = String(raw).trim(); if (!v) return;
-    if (!S.cur) {
-      const byIvc = inTab.find(x => x.krTracking && norm(x.krTracking) === norm(v));
-      if (S.tab === 'OUT_READY') {   // 아름: 출고대기에서 스캔하면 결제완료로 되돌림(확인창)
-        if (!byIvc) return msg('noIvc', true);
-        if (!confirm(t('backConfirm'))) return;
-        const r = PW.setStatus(byIvc.id, 'PAID', worker); if (r === false || (r && r.ok === false)) { beep(false); return flash((r && r.why) || t('noOrder'), true); }
-        beep(true); flash(`${byIvc.id} ${t('backDone')}`); return vOut();
-      }
-      if (byIvc) { const r = PW.scanOut(byIvc.id, { krTracking: v, krCarrier: byIvc.krCarrier, worker }); if (!r.ok) { beep(false); return flash(r.why, true); } beep(true); flash(`${byIvc.id} ${t('outDone')}`); return vOut(); }
-      const hit = PW.order(v.toUpperCase()) || (PW.findByTracking(v) || {}).order;
-      if (!hit) return msg('noIvc', true);
-      if (['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(hit.status) >= 0) { beep(false); return flash(`${hit.id} ${stN(hit.status)} — ${t('outAlready')}`, true); }
-      if (hit.status !== 'PAID' && hit.status !== 'OUT_READY') { beep(false); return flash(`${hit.id} ${stN(hit.status)} — ${t('notPaid')}`, true); }
-      S.cur = hit.id; beep(true); return vOut();
+    const v = String(raw).trim(); if (!v) return msg('noIvcIn', true);
+    const byIvc = inTab.find(x => x.krTracking && norm(x.krTracking) === norm(v));
+    if (S.tab === 'OUT_READY') {   // 아름: 출고대기에서 스캔하면 결제완료로 되돌림(확인창)
+      if (!byIvc) return msg('noIvc', true);
+      if (!confirm(t('backConfirm'))) return;
+      const r = PW.setStatus(byIvc.id, 'PAID', worker); if (r === false || (r && r.ok === false)) { beep(false); return flash((r && r.why) || t('noOrder'), true); }
+      beep(true); flash(`${byIvc.id} ${t('backDone')}`); return vOut();
     }
-    const r = PW.scanOut(S.cur, { krTracking: v, krCarrier: $('#kc').value, worker });
-    if (!r.ok) { beep(false); return flash(r.why, true); }
-    beep(true); flash(`${S.cur} ${t('outDone')}`); S.cur = null; vOut();
+    if (byIvc) return move(byIvc, v);
+    /* 아래는 우리 것: 주문번호·중국 송장으로도 찾는다. 운송장이 이미 있으면 바로 이동, 없으면 그 카드에 운송장 넣는 칸을 연다 */
+    const hit = PW.order(v.toUpperCase()) || (PW.findByTracking(v) || {}).order;
+    if (!hit) return msg('noIvc', true);
+    if (['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(hit.status) >= 0) { beep(false); return flash(`${hit.id} ${stN(hit.status)} — ${t('outAlready')}`, true); }
+    if (hit.status === 'OUT_READY') return msg('noIvc', true);
+    if (hit.status !== 'PAID') { beep(false); return flash(`${hit.id} ${stN(hit.status)} — ${t('notPaid')}`, true); }
+    if (!inCenter(hit)) return msg('noIvc', true);
+    if (hit.krTracking) return move(hit, '');
+    S.q = ''; S.cur = hit.id; beep(true); vOut();
   };
   $('#scan').onsubmit = e => { e.preventDefault(); onCode(code.value); };
-  if ($('#pickX')) $('#pickX').onclick = () => { S.cur = null; vOut(); };
   $('#sq').onsubmit = e => { e.preventDefault(); S.q = $('#sqi').value.trim(); vOut(); };
   $('#camBtn').onclick = () => openCam(onCode);
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.cur = null; vOut(); });
-  $$('[data-o]').forEach(li => li.onclick = () => { if (S.tab === 'PAID') { S.cur = li.dataset.o; beep(true); vOut(); } });
+  $$('li[data-o]').forEach(li => li.onclick = e => { if (S.tab !== 'PAID' || S.cur === li.dataset.o || e.target.closest('.ivcin')) return; S.cur = li.dataset.o; beep(true); vOut(); });
+  if ($('#pickX')) {
+    $('#pickX').onclick = e => { e.stopPropagation(); S.cur = null; vOut(); };
+    const goK = () => { const o = PW.order(S.cur), no = $('#kno').value.trim(); if (!no && !o.krTracking) return msg('noIvcIn', true); move(o, no, $('#kc').value); };
+    $('#kgo').onclick = goK; $('#kno').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); goK(); } };
+  }
 }
 
 /* ---------- 접수 라벨 (아름 LabelPrt) ---------- */

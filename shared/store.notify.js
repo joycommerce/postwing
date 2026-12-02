@@ -63,6 +63,7 @@
     ['IN_PROG', '입고(부분)', '배송대행', 'IN_PROG', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개 중 #{입고수}개가 센터에 도착했습니다. 나머지가 오면 다시 알려 드립니다.', '주문 보기', ''],
     ['IN_DONE', '입고(완료)', '배송대행', 'IN_DONE', 0, 1, '[포스트윙] 주문 #{주문번호} 화물 #{송장수}개가 모두 센터에 도착했습니다. 무게를 재는 대로 배송비를 알려 드립니다.', '주문 보기', ''],
     ['PHOTO_DONE', '실사처리완료', '배송대행', '실사 사진 올림', 0, 1, '[포스트윙] 주문 #{주문번호} 실사 사진이 올라왔습니다. 송장 #{트래킹}.', '사진 보기', 'DLKKO012'],
+    ['PHOTO_DONE_TRK', '실사 완료 처리_트래킹', '배송대행', '걸리는 곳 없음(아름 표의 틀)', 0, 0, '[포스트윙] 주문 #{주문번호} 송장 #{트래킹} 실사를 마쳤습니다.', '사진 보기', 'DLKKO012_01'],
     ['ERR_IN', '오류입고', '배송대행', 'ERR_IN', 1, 1, '[포스트윙] 주문 #{주문번호} 도착 화물에 확인할 점이 있습니다: #{까닭}. 사진을 보고 그대로 진행할지 알려 주십시오.', '확인하기', 'DLKKO003'],
     ['ERR_FIXED', '오류 해결 안내', '배송대행', '오류 풀기', 0, 1, '[포스트윙] 주문 #{주문번호} 확인을 마쳤습니다. 정상 진행합니다.', '', ''],
     ['NODATA', '노데이터 안내 기본', '배송대행', '노데이터 등록·회원 지정', 0, 1, '[포스트윙] #{이름}님 사서함으로 신청서 없는 화물이 도착했습니다. 송장 #{트래킹}. 신청서를 쓰면 바로 입고 처리됩니다.', '신청서 쓰기', 'DLKKO32'],
@@ -73,6 +74,7 @@
     ['HOLD', '출고보류 안내', '배송대행', 'HOLD', 1, 1, '[포스트윙] 주문 #{주문번호} 출고를 잠시 멈췄습니다: #{까닭}. 확인해 주십시오.', '주문 보기', ''],
     ['STATUS', '주문서 상태 변경', '배송대행', '따로 틀이 없는 상태로 바뀜·상태를 되돌림', 0, 1, '[포스트윙] 주문 #{주문번호} 상태가 #{상태}(으)로 바뀌었습니다.', '주문 보기', 'DLKKO002'],
 
+    ['SHIP_MEASURE', '배송비 측정', '결제', '걸리는 곳 없음(아름 표의 틀)', 0, 0, '[포스트윙] 주문 #{주문번호} 배송비를 측정했습니다. 적용무게 #{무게}, 배송비 #{금액}.', '주문 보기', 'DLKKO004'],
     ['PAY_WAIT', '배송비 요금안내', '결제', 'PAY_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 배송비 #{금액}. 적용무게 #{무게}. 결제하시면 출고합니다.', '결제하기', 'DLKKO004_04'],
     ['BUY_PAY_WAIT', '구매비 측정', '결제', 'BUY_PAY_WAIT', 1, 1, '[포스트윙] 구매대행 #{주문번호} 견적 #{금액}. 결제하시면 구매합니다.', '결제하기', 'DLKKO005'],
     ['EXTRA_WAIT', '추가결제', '결제', 'EXTRA_WAIT', 1, 1, '[포스트윙] 주문 #{주문번호} 추가비용 #{금액}. #{까닭}', '결제하기', 'DLKKO014'],
@@ -109,7 +111,7 @@
   /* 이 틀을 실제로 부르는 곳이 있는지 — 알림톡(SMS) 관리 화면의 「걸림 / 걸리는 곳 없음」 표시는 이 표만 읽는다(화면 파일에 목록을 따로 두지 않음).
      false = 틀만 있고 아직 부르는 곳이 없음(트래킹 입력 요청·통관 진행/완료·국내 배송 시작·배송 완료). 관리자가 더한 틀(custom)은 표에 없음 → 화면이 '직접 발송용'으로 보임 */
   PW.NOTIFY_HOOKS = {};
-  BASE.forEach(function (a) { PW.NOTIFY_HOOKS[a[0]] = ['TRK_ASK', 'CUSTOMS_ING', 'CUSTOMS_DONE', 'KR_SHIP', 'DELIVERED'].indexOf(a[0]) < 0; });
+  BASE.forEach(function (a) { PW.NOTIFY_HOOKS[a[0]] = ['TRK_ASK', 'CUSTOMS_ING', 'CUSTOMS_DONE', 'KR_SHIP', 'DELIVERED', 'SHIP_MEASURE', 'PHOTO_DONE_TRK'].indexOf(a[0]) < 0; });
   PW.notifyHooked = function (code) { return PW.NOTIFY_HOOKS[code] === true; };
   /* 단추 주소: 카카오 심사는 주소의 앞부분(도메인)이 고정이어야 하므로 #{링크} 통째가 아니라 고정 주소 + 변수로 둔다 */
   var SITE = 'https://postwing.co.kr', ORDER = SITE + '/order.html?id=#{주문번호}';
@@ -155,6 +157,11 @@
       });
       var armKey2 = function (t) { var x = /(\d+)(?:_(\d+))?$/.exec(t.arm || ''); return x ? +x[1] * 100 + (+x[2] || 0) : 1e9; };
       s.notifyTpl = s.notifyTpl.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return armKey2(a.t) - armKey2(b.t) || a.i - b.i; }).map(function (x) { return x.t; });
+    }
+    if (!s._tplArm3) { // 5차: 아름 표에 있는 틀 둘(DLKKO004 「배송비 측정」 · DLKKO012_01 「실사 완료 처리_트래킹」)을 더했으니 아름 코드 차례로 한 번 더 줄 세움(우리 틀은 그대로 맨 끝)
+      s._tplArm3 = true;
+      var armKey3 = function (t) { var x = /(\d+)(?:_(\d+))?$/.exec(t.arm || ''); return x ? +x[1] * 100 + (+x[2] || 0) : 1e9; };
+      s.notifyTpl = s.notifyTpl.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return armKey3(a.t) - armKey3(b.t) || a.i - b.i; }).map(function (x) { return x.t; });
     }
     if (!s._statusOn) { // 「주문서 상태 변경」(아름 DLKKO002)은 아름 기본값이 '사용'. 따로 틀이 없는 상태(중국창고 임시보류·재고 입고·재고소진 등)와 되돌리는 상태 변경이 이 틀로 나간다 — 한 번만 켬(그 뒤에는 관리자가 고른 값 그대로)
       s._statusOn = true;
@@ -259,6 +266,8 @@
     if (x.amount != null && x.amount !== '') V['금액'] = PW.won(x.amount);
     if (x.memo && !(o && V['까닭'] && V['까닭'].indexOf(x.memo) >= 0)) V['까닭'] = x.memo;
     Object.keys(x).forEach(function (k) { if (/[가-힣]/.test(k) && x[k] != null) V[k] = (k === '금액' || k === '충전금액') && typeof x[k] === 'number' ? PW.won(x[k]) : x[k]; });
+    if (V['NAME'] == null && V['이름'] != null) V['NAME'] = V['이름'];           // 5차: 아름 틀의 변수 이름(#{NAME} · #{ORDNO})으로 쓴 글도 채워지게(확인된 둘만)
+    if (V['ORDNO'] == null && V['주문번호'] != null) V['ORDNO'] = V['주문번호'];
     return V;
   }
   PW.notifyVars = buildVars;

@@ -102,19 +102,10 @@
       if (v(b, 'from') === '' || v(b, 'to') === '') { toast('시작 ~ 종료무게를 적어 주십시오', true); return false; }
       const q = { centerId: c, methodId: m, grade: v(b, 'grade'), from: from, to: to, interval: iv, startAmt: v(b, 'startAmt'), amtInterval: v(b, 'amtInterval') };
       if (!tiered) return done(PW.saveRateRange(q), '요율을 저장했습니다');
-      /* 구간 요율: 줄마다 (시작금액, 금액간격) → 식(base + per × 무게). 고치지 않은 줄은 같은 식으로 다시 저장되어 그대로 남음 */
-      const min = from > 0 ? from : iv, tiers = []; let prev = null, bad = '';
-      $$('#tiers tr[data-t]', b).forEach((tr, i) => {
-        const up = +$('[data-up]', tr).value, sa = +$('[data-sa]', tr).value, gap = +$('[data-gap]', tr).value, st = prev == null ? min : r2(prev + iv);
-        if (!(up > 0) || (prev != null && !(up > prev)) || !(sa >= 0) || !(gap >= 0) || $('[data-sa]', tr).value === '') bad = bad || (i + 1) + '번째 구간의 무게·금액을 확인해 주십시오(구간 끝은 앞 구간보다 커야 합니다)';
-        const per = gap / iv; tiers.push({ upto: up, base: r2(sa - per * st), per: r2(per) }); prev = up;
-      });
-      if (bad) { toast(bad, true); return false; }
-      const sa = +v(b, 'startAmt'), per = +v(b, 'amtInterval') / iv, st = prev == null ? min : r2(prev + iv), base = r2(sa - per * st);
-      if (!(sa >= 0) || !(per >= 0)) { toast('마지막 구간의 금액을 확인해 주십시오', true); return false; }
-      const res = PW.saveRateRange(Object.assign({}, q, { startAmt: Math.max(0, r2(base + per * from)) })); if (!say(res)) return false;
-      res.rate.base = base; res.rate.per = r2(per); res.rate.tiers = tiers.filter(t => t.upto + 1e-9 >= res.rate.min); if (!res.rate.tiers.length) delete res.rate.tiers; PW.save();   // 공용 저장은 구간을 지우므로 화면이 다시 붙임(요청_store.setup.js 4차)
-      toast('요율을 저장했습니다 (구간 ' + tiers.length + '개 + 그 뒤 구간)');
+      /* 구간 요율: 줄마다 {어디까지, 시작금액, 금액간격}을 공용에 한 번에 넘김(5차 — 검사·저장은 PW.saveRateRange 가 함). 맨 아래 칸(시작금액·금액간격)은 마지막 구간 다음 무게부터의 값 */
+      const tiers = $$('#tiers tr[data-t]', b).map(tr => ({ upto: $('[data-up]', tr).value, startAmt: $('[data-sa]', tr).value, amtInterval: $('[data-gap]', tr).value }));
+      const res = PW.saveRateRange(Object.assign({}, q, { tiers })); if (!say(res)) return false;
+      toast('요율을 저장했습니다 (구간 ' + (res.tiers != null ? res.tiers : tiers.length) + '개 + 그 뒤 구간)');
     });
     const unit = () => ((v(b, 'combo').split('|')[1] || '') === 'LCL' ? 'cbm' : 'kg');
     const drawTiers = r => {

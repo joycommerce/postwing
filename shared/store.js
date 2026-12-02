@@ -306,7 +306,7 @@
     o.status = to;
     if (to === 'OUT_DONE') { o.shippedAt = PW.now(); o.rackBefore = o.rack || ''; }
     if (from === 'OUT_DONE' && to === 'OUT_READY') { o.shippedAt = ''; delete o.archived; delete o.archivedAt; }
-    if (to === 'HOLD') o.holdReason = opt.memo || '';
+    if (to === 'HOLD' || to === 'CN_HOLD') o.holdReason = opt.memo || '';   // 5차: 중국창고 임시보류 사유도 자료 칸에(목록이 기록 줄 대신 이 칸을 읽음)
     if (to === 'CANCEL') o.cancelReason = opt.memo || '';
     log(o, actor, PW.STATUS(from) + ' → ' + PW.STATUS(to) + (opt.force ? ' (강제)' : '') + (opt.memo ? ' · ' + opt.memo : ''));
     PW.hooks.status.forEach(function (f) { try { f(o, from, to, opt, actor); } catch (e) { console.error(e); } });

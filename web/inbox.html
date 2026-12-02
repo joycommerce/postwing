@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021244">
-<link rel="stylesheet" href="app.css?v=12021244">
+<link rel="stylesheet" href="styles.css?v=12021406">
+<link rel="stylesheet" href="app.css?v=12021406">
 <style>
 .side-layout>*{min-width:0}
 .nt{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:start;padding:16px 4px;border-top:1px solid var(--line)}
@@ -28,14 +28,16 @@
   <div class="side-layout">
     <div id="side"></div>
     <div>
-      <div class="page__head"><div><h1 class="page__title">알림함</h1><p class="page__desc">신청한 주문의 진행과 결제 안내가 최신순으로 쌓입니다.</p></div>
+      <div id="myHead"></div>
+      <div class="page__head" style="margin-top:14px"><div><p class="page__desc">신청한 주문의 진행과 결제 안내가 최신순으로 쌓입니다.</p></div>
         <button type="button" class="btn btn--line btn--sm" id="readAll" hidden>모두 읽음으로 표시</button></div>
       <section class="panel" id="list"></section>
     </div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=12021244"></script>
-<script src="shell.js?v=12021244"></script>
-<script src="js/inbox.js?v=12021244"></script>
+<script src="../shared/store.js?v=12021406"></script>
+<script src="shell.js?v=12021406"></script>
+<script src="js/mytop.js?v=12021406"></script>
+<script src="js/inbox.js?v=12021406"></script>
 </body>
 </html>

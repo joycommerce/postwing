@@ -76,3 +76,6 @@ table.form.mem-arum th{text-align:center}
 .mem-ed__tabs button{border:0;border-left:1px solid #D5D5D5;background:#E4E4E4;padding:2px 14px;font-size:11.5px;cursor:pointer;color:#555}
 .mem-ed__tabs button.on{background:#fff;color:#111}
 .mem-rich{white-space:normal;line-height:1.6}
+/* 5차: 편집기 [사진] 단추(띠 오른쪽 끝) · 넣은 사진 */
+.mem-ed__photo{margin-left:auto}
+.mem-ed__area img,.mem-rich img{max-width:100%;height:auto}

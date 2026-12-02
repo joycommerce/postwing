@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021244">
-<link rel="stylesheet" href="app.css?v=12021244">
+<link rel="stylesheet" href="styles.css?v=12021406">
+<link rel="stylesheet" href="app.css?v=12021406">
 <style>
 .side-layout>*{min-width:0}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}
@@ -28,6 +28,17 @@
         <div id="result"></div>
       </section>
 
+      <form class="panel" id="ndFm" style="padding-top:14px">
+        <div class="form-grid">
+          <div class="f f--4"><label for="ndSt">상태</label><select id="ndSt"><option value="">전체</option><option value="OPEN">미매칭</option><option value="MATCHED">매칭완료</option></select></div>
+          <div class="f f--4"><label for="ndWho">범위</label><select id="ndWho"><option value="">노데이터 전체</option><option value="mine">본인 사서함만</option></select></div>
+          <div class="f f--4"><label for="ndQ">트래킹번호</label><input type="text" id="ndQ" maxlength="40" placeholder="일부만 적어도 됩니다" autocomplete="off"></div>
+          <div class="f f--4"><label for="ndFrom">입고일 시작</label><input type="date" id="ndFrom"></div>
+          <div class="f f--4"><label for="ndTo">입고일 끝</label><input type="date" id="ndTo"></div>
+          <div class="f f--4" style="align-self:end"><div class="actions" style="margin:0"><button type="submit" class="btn btn--sm">검색</button><button type="reset" class="btn btn--line btn--sm">초기화</button></div></div>
+        </div>
+      </form>
+
       <section class="panel" id="mineBox" hidden>
         <h2 class="panel__title">내 화물로 연결된 화물</h2>
         <div id="mine"></div>
@@ -40,8 +51,8 @@
     </div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=12021244"></script>
-<script src="shell.js?v=12021244"></script>
-<script src="js/nodata.js?v=12021244"></script>
+<script src="../shared/store.js?v=12021406"></script>
+<script src="shell.js?v=12021406"></script>
+<script src="js/nodata.js?v=12021406"></script>
 </body>
 </html>

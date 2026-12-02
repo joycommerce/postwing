@@ -1,6 +1,7 @@
 /* 쪽지: PW.db.notices 중 kind 'note' 만(PW.isNote). 삭제는 PW.hideNotice, 읽음은 read */
 (function () {
   'use strict';
+  if (window.MY && MY.head && PW.me()) MY.head('#myHead', '쪽지');
   var me = PW.me(); if (!me) return;
   var $ = UI.$, esc = UI.esc;
   $('#side').innerHTML = UI.side();
@@ -30,7 +31,7 @@
     var n = PW.db.notices.filter(function (x) { return x.id === a.dataset.open; })[0]; if (!n) return;
     setRead(n); PW.save();
     var s = split(n);
-    UI.modal('쪽지', '<dl class="dl"><dt>제목</dt><dd>' + esc(s.title) + '</dd><dt>글쓴이</dt><dd>' + esc(n.from || '관리자') + '</dd><dt>작성일</dt><dd>' + esc(n.at) + '</dd></dl><p style="white-space:pre-wrap;margin:14px 0">' + esc(s.body) + '</p>' + (n.orderId ? '<a class="btn btn--line btn--sm" href="order.html?id=' + encodeURIComponent(n.orderId) + '">주문 ' + esc(n.orderId) + ' 보기</a>' : ''));
+    UI.modal('쪽지', '<dl class="dl"><dt>제목</dt><dd>' + esc(s.title) + '</dd><dt>글쓴이</dt><dd>' + esc(n.from || '관리자') + '</dd><dt>작성일</dt><dd>' + esc(n.at) + '</dd></dl>' + (n.html && PW.safeHtml ? '<div class="note-html" style="margin:14px 0;line-height:1.7;overflow-wrap:anywhere">' + PW.safeHtml(n.html) + '</div>' : '<p style="white-space:pre-wrap;margin:14px 0">' + esc(s.body) + '</p>') + (n.orderId ? '<a class="btn btn--line btn--sm" href="order.html?id=' + encodeURIComponent(n.orderId) + '">주문 ' + esc(n.orderId) + ' 보기</a>' : ''));
   });
   $('#go').addEventListener('click', render);
   $('#rd').addEventListener('click', function () { var ids = checked(); if (!ids.length) { UI.toast('읽음으로 바꿀 쪽지를 골라 주십시오.'); return; } if (!window.confirm('선택 쪽지 건을 읽음처리하시겠습니까?')) return; PW.db.notices.forEach(function (n) { if (ids.indexOf(n.id) >= 0) setRead(n); }); PW.save(); });

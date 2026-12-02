@@ -49,7 +49,7 @@ with sync_playwright() as p:
     ad.evaluate(f"PW.load(); PW.startPack('{oid}','王芳'); PW.addCharge('{oid}',{{type:'SHIP', boxes:[{{w:8.2,l:60,wd:40,h:40}}]}})")
     cu.reload(); cu.wait_for_timeout(900); due=cu.evaluate(f"PW.due(PW.order('{oid}'))"); st=cu.evaluate(f"PW.order('{oid}').status")
     ok('운임 청구 뒤 결제대기·낼 돈 생김',st=='PAY_WAIT' and due>0,f'{st} {due}')
-    ok('위 회원 정보 줄에 결제대기 표시','결제대기' in cu.inner_text('.util'))
+    ok('위 회원 정보 줄에 미결제 표시','미결제' in cu.inner_text('.util'))
     # 5. 고객: 결제(화면, 예치금)
     cu.goto(B+f'/web/pay.html?id={oid}'); cu.wait_for_timeout(900); bal0=cu.evaluate("PW.me().balance")
     cu.screenshot(path=OUT+'/2_pay.png',full_page=True)

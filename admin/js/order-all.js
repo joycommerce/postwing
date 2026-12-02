@@ -386,12 +386,14 @@
   /* 개인통관고유부호 확인 결과(아름 글자 둘): 유효 / 불일치(형식이 틀리거나 조회 결과가 다름). 사업자·통관 정보 없는 주문은 빈 글 */
   function pcccOk(r) {
     if (!r || r.kind === 'biz' || !r.pccc) return '';
+    if (typeof PW.pcccView === 'function') return PW.pcccView({ receiver: r }).state;   // 5차: 공용 기준(형식만 확인 = 유효, 형식 틀림·조회 결과 다름 = 불일치)
     if (!/^P\d{12}$/i.test(r.pccc)) return '불일치';
-    return r.pcccReal === false ? '불일치' : '유효';
+    return r.pcccBad ? '불일치' : '유효';
   }
+  const pcccWhy = r => (typeof PW.pcccView === 'function' && r ? PW.pcccView({ receiver: r }).why : '') || '';
   /* 화면 글자는 아름처럼 둘뿐. 관세청 조회 전(형식만 맞음)인 유효는 마우스를 올리면 설명 */
-  const pcccTip = r => (r && r.pccc && /^P\d{12}$/i.test(r.pccc) && r.pcccReal !== false && !r.pcccChecked ? '관세청 조회 전입니다 (형식만 확인)' : '');
-  const pcccHtml = (v, r) => (v === '불일치' ? '<span class="red">불일치</span>' : pcccTip(r) ? `<span title="${pcccTip(r)}">유효</span>` : v);
+  const pcccTip = r => (r && r.pccc && /^P\d{12}$/i.test(r.pccc) && !r.pcccBad && r.pcccReal !== true ? '관세청 조회 전입니다 (형식만 확인)' : '');
+  const pcccHtml = (v, r) => (v === '불일치' ? `<span class="red">불일치${pcccWhy(r) ? '[' + D(pcccWhy(r)) + ']' : ''}</span>` : pcccTip(r) ? `<span title="${pcccTip(r)}">유효</span>` : v);
   function row(o, open, p) {
     p = p || {};
     const m = mem(o), r = o.receiver || {}, sh = ship(o), dest = PW.destText(o), v = pcccOk(r), d = o.dest || {};
@@ -764,13 +766,12 @@
           ${it.srcOrderId ? `<div class="muted">구매상품번호 : ${esc(it.srcProNo || it.srcOrderId)}</div>` : ''}
           <div>${safeSrc(it.img) ? `<a href="${esc(safeSrc(it.img))}" target="_blank" rel="noopener"><img class="ph ph--lg" src="${esc(safeSrc(it.img))}" alt="상품 사진"></a>` : '<span class="ph ph--lg ph--none">사진 없음</span>'}</div>
           ${nd ? `<div class="red bold">[노데이터번호 : ${nd}]</div>` : ''}
-          ${ph.length ? `<div class="thumbs">${ph.slice(0, 3).map((x, k) => `<button class="thumb" data-act="photo" data-idx="${i}" title="실사 사진 크게 보기"><img src="${esc(safeSrc(x.src))}" alt="실사 사진 ${k + 1}"></button>`).join('')}</div><button class="cam" data-act="photo" data-idx="${i}">📷 실사 ${ph.length}장</button>` : ''}
-          <div class="vpro__ours"><button class="btn green" data-act="proLog" data-idx="${i}" title="아름 주문보기에는 없는 단추">상품로그</button></div></td>
+          ${ph.length ? `<div class="thumbs">${ph.slice(0, 3).map((x, k) => `<button class="thumb" data-act="photo" data-idx="${i}" title="실사 사진 크게 보기"><img src="${esc(safeSrc(x.src))}" alt="실사 사진 ${k + 1}"></button>`).join('')}</div><button class="cam" data-act="photo" data-idx="${i}">📷 실사 ${ph.length}장</button>` : ''}</td>
         <th>트래킹번호</th><td>${trk}${(it.subTrackings || []).length ? `<div class="muted mono">Sub : ${it.subTrackings.map(esc).join(', ')}</div>` : ''}</td><th>주문사이트</th><td>${esc(it.shop || '')}</td><th>오더번호</th><td>${ono ? `<input data-ono="${i}" data-oid="${o.id}" value="${esc(dv('ono:' + o.id + ':' + i, it.shopOrderNo))}" placeholder="오더번호 입력" aria-label="오더번호" style="width:130px"> <button class="btn" data-act="onoSave" data-idx="${i}">오더번호 저장</button>` : esc(it.shopOrderNo || '')}</td></tr>
         <tr><th>상품명</th><td>${safeUrl(it.url) ? `<a class="blue bold" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.name || it.nameEn)}</a>` : `<b class="blue">${esc(it.name || it.nameEn)}</b>`}${it.name && it.nameEn && it.name !== it.nameEn ? ` <span class="muted">${esc(it.nameEn)}</span>` : ''}</td><th>통관품목</th><td>${esc(it.category || '')}</td><th>브랜드/셀러</th><td>${esc(it.brand || '')}</td></tr>
         <tr><th>색상</th><td>${esc(it.color || '')}</td><th>사이즈</th><td>${esc(it.size || '')}</td><th>입고상태</th><td>${it.state === 'ARRIVED' ? `<b class="blue">입고완료</b> &nbsp;( 입고일 : ${esc((it.arrivedAt || '').slice(0, 10))} )` : `<b class="${it.state === 'ERR' ? 'red' : ''}">${esc(PW.ITEM_STATE[it.state] || it.state)}</b>${it.state === 'PART' && it.partQty ? ` <span class="muted">${num(it.partQty)}개</span>` : ''}${it.errReason ? ` <span class="red">${esc(it.errReason)} ${esc(it.errMemo || '')}</span>` : ''}`}</td></tr>
         <tr><th>수량 * 단가 = 합계</th><td><span class="vbig">${num(it.qty)} 개 &nbsp;x&nbsp; ${(+it.price || 0).toFixed(2)} &nbsp;=&nbsp; <b class="red">${y2(sum)}</b></span>${o.type === 'stock' ? ` <span class="red">남은 수량 ${num(it.remain)}</span>` : ''}</td>
-          <td colspan="2">${btns}${cancelBuy && !/SOLDOUT|DISCARD/.test(it.state) ? ` <span class="ol-cq"><select data-cq="${i}" aria-label="취소할 수량">${opts(Array.from({ length: Math.max(1, +it.qty || 1) }, (_, k) => k + 1), +it.qty || 1)}</select> <button class="btn red" data-act="proCancel" data-idx="${i}">상품취소</button></span>` : ''}</td>
+          <td colspan="2">${btns}<span class="vpro__ours">${cancelBuy && !/SOLDOUT|DISCARD/.test(it.state) ? `<span class="ol-cq"><select data-cq="${i}" aria-label="취소할 수량">${opts(Array.from({ length: Math.max(1, +it.qty || 1) }, (_, k) => k + 1), +it.qty || 1)}</select> <button class="btn red" data-act="proCancel" data-idx="${i}" title="아름 주문보기에는 없는 단추">상품취소</button></span> ` : ''}<button class="btn green" data-act="proLog" data-idx="${i}" title="아름 주문보기에는 없는 단추">상품로그</button></span></td>
           <th>랙번호</th><td>${esc(it.rack || o.rack || '')}</td></tr>
         ${ex.length ? `<tr class="vpro__x"><th>고객 입력·재고</th><td colspan="5">${ex.join(' &nbsp; ')}</td></tr>` : ''}</table>`; }).join('');
     const cny = cnySum(o), gen = isGeneral(o);

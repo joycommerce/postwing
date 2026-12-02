@@ -259,43 +259,26 @@
       var k = MEMOS.indexOf(m); $('#r_memoSel').value = k >= 0 ? m : ''; $('#r_memo').value = m || ''; $('#r_memo').readOnly = k >= 0;
     }
     function openZip() {
-      var m = UI.modal('도로명 주소 검색', '<div class="of-pop"><div class="of-pop__top"><div class="f"><input type="text" id="zipQ" placeholder="예) 판교역로 235, 제주 첨단로 242"></div><button type="button" class="btn btn--sm of-gray" id="zipGo" style="background:#EEF0F2;color:var(--ink)">우편번호 검색</button></div>' +
-        '<div id="zipList"><p style="text-align:center;font-size:13.5px;padding:10px 0">도로명을 입력하여 검색해주십시오.</p></div><p class="of-star" style="margin:10px 0 14px">시안: 실제 주소 연동 없이 예시 주소 ' + ZIPS.length + '곳에서만 찾습니다.</p></div>');
-      function go() {
-        var q = $('#zipQ', m).value.replace(/\s/g, '');
-        var hit = ZIPS.filter(function (z) { return !q || (z[0] + z[1]).replace(/\s/g, '').indexOf(q) >= 0; });
-        $('#zipList', m).innerHTML = hit.length ? '<div class="of-pop__list">' + hit.map(function (z) { return '<div><p><b>' + z[0] + '</b> ' + esc(z[1]) + '</p><button type="button" class="btn btn--xs" data-zip="' + ZIPS.indexOf(z) + '">선택</button></div>'; }).join('') + '</div>'
-          : '<p style="text-align:center;font-size:13.5px;padding:10px 0">검색 결과가 없습니다. 도로명과 건물번호를 다시 확인해 주십시오.</p>';
-      }
-      m.addEventListener('click', function (e) {
-        if (e.target.closest('#zipGo')) return go();
-        var b = e.target.closest('[data-zip]'); if (!b) return;
-        var z = ZIPS[+b.dataset.zip]; $('#r_zip').value = z[0]; $('#r_addr').value = z[1]; UI.fieldError($('#r_zip'), ''); UI.fieldError($('#r_addr'), ''); m.close(); $('#r_det').focus();
-      });
-      m.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'zipQ') { e.preventDefault(); go(); } });
+      AddrKit.openZip(function (z) { $('#r_zip').value = z.zip; $('#r_addr').value = z.addr; UI.fieldError($('#r_zip'), ''); UI.fieldError($('#r_addr'), ''); $('#r_det').focus(); });
     }
     /* 주소록(me.addrBook: {id,label,type,name,phone,zip,addr,memo}). 직접 수령이면 받는 사람 칸을, 그 밖에는 받을 곳 칸을 채움 */
     function openBook() {
-      var list = [{ label: '', type: 'HOME', self: true, name: me.name, nameEn: me.nameEn, phone: me.phone, zip: me.zip, addr: me.addr }].concat(me.addrBook || []);
-      var m = UI.modal('배송지목록', '<div class="of-pop"><div class="of-pop__list">' + list.map(function (a, i) {
-        return '<div><button type="button" class="btn btn--line btn--xs" data-pick="' + i + '">선택</button><p><b>' + esc(a.name) + (a.nameEn ? '(' + esc(a.nameEn) + ')' : '') + '</b>' + (a.self ? '' : ' <span class="chip chip--go">' + esc(DEST[a.type] || DEST.HOME) + (a.label ? ' ' + esc(a.label) : '') + '</span>') +
-          '<br><i class="ph ph-phone" aria-hidden="true"></i> ' + esc(a.phone) + '<br><i class="ph ph-house" aria-hidden="true"></i> ' + esc(a.zip) + ' ' + esc(a.addr) + '</p></div>';
-      }).join('') + '</div><div class="of-pop__btns"><a class="btn btn--sm" href="addrbook.html">배송지 신규 등록</a><button type="button" class="btn btn--ink btn--sm" data-close>닫기</button></div></div>');
-      m.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-pick]'); if (!b) return;
-        var a = list[+b.dataset.pick];
+      AddrKit.openBook({ onPick: function (a) {
         if (a.self) {
           noByKind.person = me.pccc || noByKind.person; noByKind.biz = me.bizNo || noByKind.biz;
           kind = methodId === 'LCL' ? 'biz' : me.kind === 'biz' ? 'biz' : 'person';
           fillReceiver({ nameKo: me.name, nameEn: me.nameEn, phone: me.phone, zip: me.zip, addr: me.addr }); $('#r_no').value = noByKind[kind]; setCtms(''); drawKind();
         } else if (!DEST[a.type] || a.type === 'HOME') {
-          dest.type = 'HOME'; var sp = splitAddr(a.addr);
-          $('#r_nameKo').value = a.name || ''; $('#r_phone').value = String(a.phone || '').replace(/\D/g, ''); $('#r_zip').value = a.zip || ''; $('#r_addr').value = sp[0]; $('#r_det').value = sp[1]; if (a.memo) setMemo(a.memo); setCtms('');
+          /* 아름: 이름·영문·통관구분·통관번호·휴대폰·우편번호·주소·상세·영문주소 를 한 번에 채우고 사업자면 사업자통관 자동 체크 */
+          dest.type = 'HOME'; var sp = a.det ? [a.addr, a.det] : splitAddr(a.addr);
+          $('#r_nameKo').value = a.name || ''; $('#r_nameEn').value = a.nameEn || AddrKit.roman(a.name); $('#r_phone').value = String(a.phone || '').replace(/\D/g, ''); $('#r_zip').value = a.zip || ''; $('#r_addr').value = sp[0]; $('#r_det').value = sp[1]; if (a.memo) setMemo(a.memo);
+          if (a.ctmsNo) { kind = methodId === 'LCL' || a.ctmsKind === 'biz' ? 'biz' : 'person'; noByKind[a.ctmsKind === 'biz' ? 'biz' : 'person'] = a.ctmsNo; $('#r_no').value = noByKind[kind] || ''; drawKind(); }
+          setCtms(''); ['r_nameKo', 'r_nameEn', 'r_phone', 'r_zip', 'r_addr', 'r_det', 'r_no'].forEach(function (k) { UI.fieldError($('#' + k), ''); });
         } else {
-          dest.type = a.type; dest.centerName = a.label || ''; dest.addr = [a.zip, a.addr].filter(Boolean).join(' '); dest.contact = [a.name, a.phone].filter(Boolean).join(' '); if (a.memo) dest.memo = a.memo;
+          dest.type = a.type; dest.centerName = a.label || ''; dest.addr = [a.zip, AddrKit.full(a)].filter(Boolean).join(' '); dest.contact = [a.name, a.phone].filter(Boolean).join(' '); if (a.memo) dest.memo = a.memo;
         }
-        drawDestPick(); drawDestFields(); recalc(); m.close(); UI.toast((a.label || a.name) + ' 정보로 채웠습니다');
-      });
+        drawDestPick(); drawDestFields(); recalc(); UI.toast((a.label || a.name) + ' 정보로 채웠습니다');
+      } });
     }
 
     /* ---------- 상품 줄 ---------- */
@@ -350,6 +333,12 @@
       if (dest.type === 'ROCKET') o.barcode = g('barcode');
       o.state = o.state || 'WAIT'; return o;
     }
+    /* 아름: 저장하면 상품명이 「입력한 상품명 (통관품목 영문명)」 */
+    function withCtmsName(it) {
+      var c = cItem(it.customsId), en = c && c.nameEn ? String(c.nameEn) : '';
+      if (!en || it.stockOrderId || !it.nameEn || it.nameEn.toLowerCase() === en.toLowerCase() || it.nameEn.toLowerCase().indexOf('(' + en.toLowerCase() + ')') >= 0) return it;
+      var same = !it.name || it.name === it.nameEn; it.nameEn = (it.nameEn + ' (' + en + ')').slice(0, 140); if (same) it.name = it.nameEn; return it;
+    }
     function clean(u) { return String(u || '').replace(/[<>"'`]/g, ''); }
     function rows() { return $$('#items .it'); }
     function isBlank(el) { var it = readItem(el); return !el._stock && !el._lock && !it.shop && !it.nameEn && !it.customsId && !it.color && !it.size && !it.url && !it.img && !it.tracking && !(it.price > 0); }
@@ -370,7 +359,7 @@
     function fromReg(r) {
       var c = cItem(r.customsId) || cItems().filter(function (x) { return r.hs && x.hs === r.hs; })[0];
       return { proCode: r.code || '', shop: r.shop || '', nameEn: r.nameEn || r.name || '', name: r.name || r.nameEn || '', customsId: c ? c.id : '', category: c ? c.cat : r.category || '', hs: c ? c.hs : r.hs || '',
-        qty: r.qty || 1, price: r.price || 0, color: r.color || '', size: r.size || '', url: r.url || '', img: r.img || '', barcode: r.barcode || '' };
+        brand: r.brand || '', qty: r.qty || 1, price: r.price || 0, color: r.color || '', size: r.size || '', url: r.url || '', img: r.img || '', barcode: r.barcode || '' };
     }
     function openReg(el) {
       if (window.PWRegPro && PWRegPro.pick) return PWRegPro.pick(function (list) { putRows(list.map(fromReg), el); });
@@ -435,7 +424,7 @@
       return out;
     }
     function openStock(el) {
-      var all = stockList(), qty = {};
+      var all = stockList(), qty = {}, spg = 1, SPER = 6;
       var m = UI.modal('재고상품 목록', '<div class="of-pop"><div class="of-pop__top"><div class="f"><input type="text" id="skNo" placeholder="재고번호"></div><div class="f"><input type="text" id="skNm" placeholder="상품명"></div><button type="button" class="btn btn--sm" id="skGo">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></div><div id="skList"></div>' +
         '<div class="of-pop__btns">' + (all.length ? '<button type="button" class="btn btn--sm" id="skOk">선택</button>' : '') + '<button type="button" class="btn btn--ink btn--sm" data-close>닫기</button></div></div>');
       $('.modal__box', m).style.width = 'min(960px,100%)';
@@ -444,16 +433,17 @@
         var list = all.filter(function (s) { return (!a || s.no.toLowerCase().indexOf(a) >= 0) && (!b || ((s.it.name || '') + ' ' + (s.it.nameEn || '')).toLowerCase().indexOf(b) >= 0); });
         $('#skList', m).innerHTML = !all.length ? '<div class="empty"><b>사용 가능한 재고가 없습니다</b>' + esc((PW.center(centerId) || {}).name || '') + '에 재고등록(사용가능) 상태인 재고가 있어야 불러올 수 있습니다.<br><a class="btn btn--sm" href="stock.html">재고 신청으로 가기</a></div>'
           : !list.length ? '<div class="empty"><b>검색 결과가 없습니다</b></div>'
-            : '<div class="of-stk">' + list.map(function (s) {
+            : '<div class="of-stk">' + list.slice((spg - 1) * SPER, spg * SPER).map(function (s) {
               var k = all.indexOf(s);
               return '<div data-s="' + k + '"><div class="of-stk__top"><span class="of-stk__img">' + (s.it.img ? '<img src="' + esc(s.it.img) + '" alt="">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</span><div style="flex:1;min-width:0"><p class="of-stk__no">재고번호 : ' + esc(s.no) + '</p>' +
                 '<p class="of-stk__pr">' + UI.yuan(s.it.price) + ' * <b>' + s.remain + '</b></p><p class="of-stk__nm">' + esc(s.it.name || '') + ' (' + esc(s.it.nameEn || '') + ')<br>' + esc(s.it.color || '') + ' / ' + esc(s.it.size || '') + '</p></div></div>' +
                 '<div class="of-stk__q"><button type="button" class="btn btn--line btn--xs" data-sq="-1" aria-label="수량 줄이기">-</button><input type="number" min="0" max="' + s.remain + '" value="' + (qty[k] || 0) + '" aria-label="수량"><button type="button" class="btn btn--line btn--xs" data-sq="1" aria-label="수량 늘리기">+</button></div></div>';
-            }).join('') + '</div>';
+            }).join('') + '</div>' + (list.length > SPER ? '<div class="ak-pg">' + Array.apply(null, Array(Math.ceil(list.length / SPER))).map(function (_, i) { return '<button type="button" data-spg="' + (i + 1) + '"' + (i + 1 === spg ? ' aria-current="page"' : '') + '>' + (i + 1) + '</button>'; }).join('') + '</div>' : '');
       }
       function setQ(card, v) { var k = +card.dataset.s; v = Math.max(0, Math.min(all[k].remain, Math.floor(+v || 0))); qty[k] = v; $('input', card).value = v; }
       m.addEventListener('click', function (e) {
-        if (e.target.closest('#skGo')) return draw();
+        if (e.target.closest('#skGo')) { spg = 1; return draw(); }
+        var pgb = e.target.closest('[data-spg]'); if (pgb) { spg = +pgb.dataset.spg; return draw(); }
         var q = e.target.closest('[data-sq]'); if (q) { var c = q.closest('[data-s]'); return setQ(c, (qty[+c.dataset.s] || 0) + (+q.dataset.sq)); }
         if (e.target.closest('#skOk')) {
           var pick = all.filter(function (s, k) { return qty[k] > 0; });
@@ -463,11 +453,12 @@
             var it = s.it, c = cItems().filter(function (x) { return (it.customsId && x.id === it.customsId) || (it.hs && x.hs === it.hs) || (it.customsName && x.cat === it.category && x.name === it.customsName); })[0];
             return { stockOrderId: s.o.id, stockIdx: s.idx, stockNo: s.no, stockRemain: +it.remain || 0, shop: it.shop || '', shopOrderNo: it.shopOrderNo || '', tracking: '', srcTracking: it.tracking || '',
               name: it.name || it.nameEn || '', nameEn: it.nameEn || it.name || '', customsId: c ? c.id : '', category: c ? c.cat : it.category || '', hs: c ? c.hs : it.hs || '',
-              qty: qty[all.indexOf(s)], price: it.price || 0, color: it.color || '', size: it.size || '', url: it.url || '', img: it.img || '', barcode: it.barcode || '' };
+              brand: it.brand || '', qty: qty[all.indexOf(s)], price: it.price || 0, color: it.color || '', size: it.size || '', url: it.url || '', img: it.img || '', barcode: it.barcode || '' };
           }), el); m.close();
         }
       });
       m.addEventListener('change', function (e) { var c = e.target.closest('[data-s]'); if (c && e.target.type === 'number') setQ(c, e.target.value); });
+      m.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.target.id === 'skNo' || e.target.id === 'skNm')) { e.preventDefault(); spg = 1; draw(); } });
       draw();
     }
     function uploadImg(el, file) {
@@ -578,7 +569,7 @@
         type: buy ? 'buy' : 'delivery', memberId: me.id, centerId: centerId, methodId: methodId,
         receiver: { kind: kind, nameKo: $('#r_nameKo').value.trim(), nameEn: $('#r_nameEn').value.trim(), phone: $('#r_phone').value.replace(/\s/g, ''),
           pccc: kind === 'person' ? no.toUpperCase() : '', bizNo: kind === 'biz' ? no : '', pcccChecked: kind === 'person' && ctmsChk,
-          zip: $('#r_zip').value.trim(), addr: [a1, det].filter(Boolean).join(', '), addr1: a1, addrDet: det, memo: $('#r_memo').value.trim() },
+          zip: $('#r_zip').value.trim(), addr: [a1, det].filter(Boolean).join(', '), addr1: a1, addrDet: det, addrEn: [AddrKit.enAddr(det), AddrKit.enAddr(a1)].filter(Boolean).join(', '), addrDetEn: AddrKit.enAddr(det), memo: $('#r_memo').value.trim() },
         items: rows().map(readItem), addons: readAddons(), centerMemo: $('#centerMemo').value.trim(),
         autoPay: ($('input[name=autoPay]:checked') || {}).value === '1', dest: d,
         customs: { list: t.list, totalQty: t.qty, totalCny: t.cny, totalUsd: t.usd, usdCny: t.usdCny, limitUsd: S.customs.listLimitUsd, fxCustoms: t.fxCustoms, totalKrw: t.customsKrw }
@@ -605,7 +596,7 @@
       if (r.phone.replace(/\D/g, '').length < 9 || r.phone.length > 20) return say($('#r_phone'), '휴대폰번호를 입력하십시오.');   // 회원가입과 같은 기준(숫자 9자 이상)
       if (!r.zip || !r.addr1) return say($('#btnZip'), '우편번호 검색을 이용하여 주소를 선택하십시오.');
       if (!r.addrDet) return say($('#r_det'), '상세주소를 입력하십시오.');
-      if (r.addrDet.length > 100) return say($('#r_det'), '상세주소가 너무 깁니다. 중복된 내용이 없는지 확인바랍니다. 지번 주소가 있다면 삭제해주십시오.');
+      if (r.addrDet.length > 100 || (r.addrDetEn || '').length > 100) return say($('#r_det'), '상세주소가 너무 깁니다. 중복된 내용이 없는지 확인바랍니다. 지번 주소가 있다면 삭제해주십시오.');
       var list = rows(), seen = {};
       for (var i = 0; i < list.length; i++) {
         var el = list[i], it = d.items[i]; if (el._lock) continue;
@@ -645,7 +636,7 @@
       var d = collect();
       if (!validate(d)) return;
       if (!window.confirm('저장하시겠습니까?')) return;
-      busy = true;
+      busy = true; rows().forEach(function (el, i) { if (!el._lock && !el._stock) d.items[i] = withCtmsName(d.items[i]); });
       var submit = how === '1', extra = { dest: d.dest, customs: d.customs }, id; delete d.dest; delete d.customs;
       if (buy) { var t = totals(); extra.buyQuote = { goodsYuan: t.cny, cnShipYuan: t.cn, fx: S.fx.CNY, estimateKrw: t.krw, feeRate: 0 }; }
       if (editId) {
@@ -722,10 +713,21 @@
         var el = t.closest('.it'), sel = $('[data-k="customsId"]', el), cur = sel.value, kw = t.value.trim().toLowerCase();
         var hit = cItems().filter(function (c) { return !kw || (c.cat + ' ' + c.name + ' ' + c.nameEn + ' ' + (c.nameCn || '') + ' ' + c.hs).toLowerCase().indexOf(kw) >= 0 || c.id === cur; });
         sel.innerHTML = '<option value="">= 통관품목 선택' + (kw ? ' (' + hit.length + '건)' : '') + '</option>' + hit.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(cName(c)) + '</option>'; }).join('');
+        /* 아름: 1글자부터 「분류> 품목명」 목록이 떠서 바로 고름 */
+        var box = t.parentNode, ac = $('.of-ac', box); if (ac) ac.remove();
+        var sug = kw ? cItems().filter(function (c) { return (c.cat + ' ' + c.name + ' ' + c.nameEn + ' ' + (c.nameCn || '') + ' ' + c.hs).toLowerCase().indexOf(kw) >= 0; }).slice(0, 12) : [];
+        if (kw) { ac = document.createElement('div'); ac.className = 'of-ac'; ac.setAttribute('role', 'listbox'); box.style.position = 'relative';
+          ac.style.cssText = 'position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--ink);max-height:220px;overflow:auto;box-shadow:0 8px 20px rgba(0,0,0,.14)';
+          ac.innerHTML = sug.length ? sug.map(function (c) { return '<button type="button" role="option" data-ac="' + esc(c.id) + '" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #EEF0F2;background:#fff;padding:8px 10px;font:inherit;font-size:13.5px;cursor:pointer">' + esc(cName(c)) + '</button>'; }).join('') : '<p style="margin:0;padding:8px 10px;font-size:13px;color:var(--mute)">맞는 통관품목이 없습니다</p>';
+          box.appendChild(ac); }
       }
       if (t.dataset.k === 'qty' || t.dataset.k === 'price' || t.dataset.k === 'cnShip' || t.dataset.addonQty) recalc();
     });
     $('#items').addEventListener('click', function (e) {
+      var acb = e.target.closest('[data-ac]');
+      if (acb) { var ael = acb.closest('.it'), asel = $('[data-k="customsId"]', ael), ac1 = cItem(acb.dataset.ac);
+        if (!$('option[value="' + acb.dataset.ac + '"]', asel)) asel.insertAdjacentHTML('beforeend', '<option value="' + esc(ac1.id) + '">' + esc(cName(ac1)) + '</option>');
+        asel.value = acb.dataset.ac; $('[data-q]', ael).value = ac1.name; acb.parentNode.remove(); asel.dispatchEvent(new Event('change', { bubbles: true })); return; }
       var b = e.target.closest('[data-act]'); if (!b) return;
       var el = b.closest('.it'), a = b.dataset.act;
       if (a === 'reg') openReg(el);
@@ -742,6 +744,10 @@
         el.remove(); recalc();
       }
     });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.of-ac') && !(e.target.dataset && e.target.dataset.q != null)) $$('.of-ac').forEach(function (x) { x.remove(); }); });
+    /* 아름: 받는 사람(한글) 칸을 벗어나면 영문 칸을 로마자로 채움(홍길동 → HONGGILDONG) */
+    var autoEn = '';
+    $('#r_nameKo').addEventListener('blur', function () { var ko = $('#r_nameKo').value.trim(), en = $('#r_nameEn'); if (ko && /[가-힣]/.test(ko) && (!en.value.trim() || en.value === autoEn)) { autoEn = AddrKit.roman(ko); en.value = autoEn; UI.fieldError(en, ''); } });
     $('#btnZip').addEventListener('click', openZip);
     $('#btnBook').addEventListener('click', openBook);
     $('#btnCtms').addEventListener('click', function () {

@@ -39,7 +39,10 @@
   const onlyNum = v => String(v || '').replace(/\D/g, '');
   const hyphen = d => (/^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : d);
   /* 예치금 장부 사용구분 글: 공용(PW.ledgerKindName) 하나. 구매대행 상품취소 환불은 아름 글자 「구매상품 환불」 */
-  const kindName = l => (l && l.sub === 'BUY_ITEM_CANCEL' ? '구매상품 환불' : PW.ledgerKindName ? PW.ledgerKindName(l) : (l && l.kind) || '');
+  const kindName = l => (l && l.sub === 'BUY_ITEM_CANCEL' && !l.kindName ? '구매상품 환불' : PW.ledgerKindName ? PW.ledgerKindName(l) : (l && l.kind) || '');   // 앞 차수에 쌓인 줄(kindName 없음)만 화면에서 채움
+  /* 예치금 장부 내용 글(5차): 공용 PW.ledgerMemo — 결제 사용 줄 「결제비용 사용 - 번호」, 구매 상품취소 환불은 두 몫(l.parts), 그 밖은 적어 둔 글 */
+  const ledMemo = l => (PW.ledgerMemo ? PW.ledgerMemo(l) : (l && l.memo) || '');
+  const ledMemoHtml = l => (l && l.parts && l.parts.length ? l.parts.map(x => `${esc(x.name)} <b>${num(x.amount)}</b>`).join('<br>') : esc(ledMemo(l)));
   const memberOf = id => PW.member(id) || { name: '(없는 회원)', loginId: '', box: '', grade: 1, balance: 0, point: 0 };
   const mlink = m => `<a data-mem="${m.id}"><b>${esc(m.name)}</b></a> <span>(${esc(m.loginId)})</span>`;
 
@@ -241,7 +244,7 @@
       const cps = (m.coupons || []), led = PW.db.ledger.filter(x => x.memberId === id).slice(-5).reverse();
       $('#mgLive', body).innerHTML = `
         <div class="mem-sec"><h4>예치금 · 포인트 · 주문 (주문 ${orders.length}건 · 진행 ${open}건 · ${esc(pointRule(id))})</h4><div class="btnrow"><button class="btn" data-a="dep">예치금 넣기/빼기</button><button class="btn" data-a="pt">포인트 적립/차감</button><button class="btn" data-a="orders">주문보기</button></div>
-          <div class="grid2" style="margin-top:6px"><div>${tbl(['일자', '구분', '금액', '잔액', '내용'], led.map(l => `<tr><td>${esc(l.at)}</td><td>${esc(kindName(l))}</td><td class="r">${num(l.amount)}</td><td class="r">${num(l.balance)}</td><td class="l">${esc(l.memo)}</td></tr>`).join('') || empty(5, '예치금 내역이 없습니다.'))}</div>
+          <div class="grid2" style="margin-top:6px"><div>${tbl(['일자', '구분', '금액', '잔액', '내용'], led.map(l => `<tr><td>${esc(l.at)}</td><td>${esc(kindName(l))}</td><td class="r">${num(l.amount)}</td><td class="r">${num(l.balance)}</td><td class="l">${ledMemoHtml(l)}</td></tr>`).join('') || empty(5, '예치금 내역이 없습니다.'))}</div>
           <div>${pointTable(id, 5)}</div></div></div>
         <div class="mem-sec"><h4>쿠폰함 (${PW.myCoupons(id, true).length}장 사용가능)</h4><div class="btnrow"><button class="btn" data-a="cp">쿠폰발급</button></div>
           ${tbl(['쿠폰종류 (발급구분)', '금액', '유효일자', '사용여부', '발급일자', '-'], cps.map(c => `<tr><td>배송비용 (${esc(PW.COUPON_ISSUE[c.src] || c.src)}) <span class="muted">${esc(c.name || '')}</span></td><td>${esc(PW.couponText(c))}</td><td>${esc(c.expires)}</td><td>${esc(PW.COUPON_STATE[PW.couponState(c)])}${c.orderId ? ' (' + esc(c.orderId) + ')' : ''}</td><td>${esc(c.issuedAt)}</td><td>${PW.couponState(c) === 'OK' ? `<button class="btn red" data-cc="${c.id}">삭제</button>` : ''}</td></tr>`).join('') || empty(6, '쿠폰이 없습니다.'))}</div>
@@ -259,14 +262,18 @@
 
   /* 글 편집기(아름 알림메시지 본문의 편집기 자리): 바깥 프로그램 없이 글자 크기·굵게·밑줄·기울임·취소선·글자색·배경색·정렬 + 아래 Editor / HTML / TEXT 탭.
      → { text(): 꾸밈 뺀 글, html(): 걸러 낸 글, rich(): 꾸밈이 있는지, set(글, html) } */
-  const cleanHtml = h => (PW.safeHtml ? PW.safeHtml(h) : esc(String(h || '').replace(/<[^>]*>/g, ''))).replace(/<\/?(?:form|input|button|select|textarea|meta|link|base|svg|math|img)\b[^>]*>/gi, '');
+  const cleanHtml = h => (PW.safeHtml ? PW.safeHtml(h) : esc(String(h || '').replace(/<[^>]*>/g, ''))).replace(/<\/?(?:form|input|button|select|textarea|meta|link|base|svg|math)\b[^>]*>/gi, '').replace(/<img\b(?![^>]*\ssrc="data:image\/(?:jpeg|png|gif|webp);base64,)[^>]*>/gi, '');   // 사진은 편집기 [사진]으로 넣은 것(data:image)만 남김
+  const ED_FONTS = [['', '글꼴'], ['나눔고딕, NanumGothic, sans-serif', '나눔고딕'], ['맑은 고딕, Malgun Gothic, sans-serif', '맑은 고딕'], ['돋움, Dotum, sans-serif', '돋움'], ['굴림, Gulim, sans-serif', '굴림'], ['바탕, Batang, serif', '바탕'], ['궁서, Gungsuh, serif', '궁서'], ['Arial', 'Arial'], ['Tahoma', 'Tahoma'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana']];
+  const ED_PHOTO_MAX = 600, ED_HTML_MAX = 400000;   // 쪽지는 회원마다 한 건씩 쌓이므로 사진을 작게(긴 변 600) 줄이고 꾸민 글 길이를 막음
   function noteEditor(host) {
     host.innerHTML = `<div class="mem-ed"><div class="mem-ed__bar" role="toolbar" aria-label="글 편집 도구">
+        <select data-edfont title="글꼴" aria-label="글꼴" data-noi18n>${ED_FONTS.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>
         <select data-edsize title="글자 크기" aria-label="글자 크기"><option value="2">9pt</option><option value="3">10pt</option><option value="4">12pt</option><option value="5">14pt</option><option value="6">18pt</option></select>
         <button type="button" data-edcmd="bold" title="굵게"><b>가</b></button><button type="button" data-edcmd="underline" title="밑줄"><u>가</u></button><button type="button" data-edcmd="italic" title="기울임"><i>가</i></button><button type="button" data-edcmd="strikeThrough" title="취소선"><s>가</s></button>
         <label class="mem-ed__color" title="글자색">가<input type="color" data-edcolor="foreColor" value="#e60012" aria-label="글자색"></label><label class="mem-ed__color mem-ed__bg" title="배경색">가<input type="color" data-edcolor="hiliteColor" value="#fff200" aria-label="배경색"></label>
         <button type="button" data-edcmd="justifyLeft" title="왼쪽 정렬">좌</button><button type="button" data-edcmd="justifyCenter" title="가운데 정렬">중</button><button type="button" data-edcmd="justifyRight" title="오른쪽 정렬">우</button><button type="button" data-edcmd="justifyFull" title="양쪽 정렬">양</button>
-        <button type="button" data-edcmd="removeFormat" title="꾸밈 지우기">지움</button></div>
+        <button type="button" data-edcmd="removeFormat" title="꾸밈 지우기">지움</button>
+        <label class="mem-ed__photo" title="사진 넣기">사진<input type="file" accept="image/*" data-edphoto hidden></label></div>
       <div class="mem-ed__area" id="nsText" contenteditable="true" role="textbox" aria-multiline="true" aria-label="알림메시지 내용" data-noi18n></div>
       <textarea class="mem-ed__src" id="nsSrc" hidden aria-label="알림메시지 내용(HTML · TEXT)"></textarea>
       <div class="mem-ed__tabs"><button type="button" data-edtab="E" class="on">Editor</button><button type="button" data-edtab="H">HTML</button><button type="button" data-edtab="T">TEXT</button></div></div>`;
@@ -277,6 +284,9 @@
     $$('[data-edcmd]', host).forEach(b => { b.onmousedown = ev => ev.preventDefault(); b.onclick = () => cmd(b.dataset.edcmd); });
     $$('[data-edcolor]', host).forEach(c => (c.oninput = () => cmd(c.dataset.edcolor, c.value)));
     $('[data-edsize]', host).onchange = ev => cmd('fontSize', ev.target.value);
+    $('[data-edfont]', host).onchange = ev => { if (ev.target.value) cmd('fontName', ev.target.value); };
+    $('[data-edphoto]', host).onchange = ev => { const fl = ev.target.files[0]; ev.target.value = ''; if (!fl || !/^image\//.test(fl.type)) return; if (mode !== 'E') return ADM.toast('사진은 Editor 탭에서 넣어 주십시오', true);
+      const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, ED_PHOTO_MAX / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cmd('insertHTML', `<img src="${c.toDataURL('image/jpeg', 0.75)}" alt="첨부 사진">`); }; im.onerror = () => ADM.toast('사진을 읽지 못했습니다', true); im.src = rd.result; }; rd.readAsDataURL(fl); };
     area.addEventListener('paste', ev => { const t = ev.clipboardData; if (!t) return; ev.preventDefault(); cmd('insertText', t.getData('text/plain')); });   // 붙여 넣는 글은 꾸밈 없이
     /* HTML·TEXT 탭에서 고친 글을 편집 칸으로 되돌려 넣음 */
     const sync = () => { if (mode === 'H') area.innerHTML = cleanHtml(src.value); else if (mode === 'T') area.innerText = src.value; };
@@ -289,7 +299,7 @@
     return {
       text: () => { sync(); return text0(); },
       html: () => { sync(); return cleanHtml(area.innerHTML); },
-      rich: () => { sync(); return /<(b|i|u|s|strong|em|strike|font|span)\b|style=|align=/i.test(area.innerHTML); },
+      rich: () => { sync(); return /<(b|i|u|s|strong|em|strike|font|span|img)\b|style=|align=/i.test(area.innerHTML); },
       set: (t, h) => { if (h) area.innerHTML = cleanHtml(h); else area.innerText = t || ''; fillSrc(); }
     };
   }
@@ -311,13 +321,15 @@
     const keep = () => { const t = $('#nsTitle', body).value.trim(), x = ed.text(); if (!t || !x) { ADM.toast('제목과 내용을 입력해 주십시오', true); return false; } const row = { id: PW._.uid('nt'), title: t, text: x }; if (ed.rich()) row.html = ed.html(); PW.db.noteTpls.push(row); PW.save(); drawTpl(); return true; };
     const send = k => {
       const t = $('#nsTitle', body).value.trim(), x = ed.text(), to = $('#nsTo', body).value;
-      if (!t) return ADM.toast('제목을 입력해 주십시오', true); if (!x) return ADM.toast('내용을 입력해 주십시오', true);
-      let r; const from = PW.db.notices.length, rich = ed.rich(), rh = rich ? ed.html() : '';
-      if (to === 'one') { const ids = pk.get(); if (!ids.length) return ADM.toast('받는 회원을 골라 주십시오', true); r = PW.sendNote(ids[0], t, x, ADM.ME); if (r.ok) r.count = 1; }
-      else r = PW.sendNoteToGroup(to === '0' ? 0 : +to.slice(1), t, x, ADM.ME);
+      const rich = ed.rich(), rh = rich ? ed.html() : '', photo = /<img\b/i.test(rh);
+      if (!t) return ADM.toast('제목을 입력해 주십시오', true); if (!x && !photo) return ADM.toast('내용을 입력해 주십시오', true);
+      if (rh.length > ED_HTML_MAX) return ADM.toast('사진이 너무 많거나 큽니다. 사진을 줄여 주십시오', true);
+      let r; const from = PW.db.notices.length;
+      if (to === 'one') { const ids = pk.get(); if (!ids.length) return ADM.toast('받는 회원을 골라 주십시오', true); r = PW.sendNote(ids[0], t, x || '(사진)', ADM.ME, null, rich ? { html: rh } : undefined); if (r.ok) r.count = 1; }
+      else r = PW.sendNoteToGroup(to === '0' ? 0 : +to.slice(1), t, x || '(사진)', ADM.ME, rich ? { html: rh } : undefined);
       if (!ADM.say(r)) return;
-      /* 꾸민 글이면 방금 만든 쪽지에 꾸민 글(html)도 함께 남김 — text 는 꾸밈 뺀 글 그대로 */
-      if (rich) { PW.db.notices.slice(from).filter(n => PW.isNote(n)).forEach(n => { n.html = PW.fillText ? PW.fillText(rh, n.memberId, n.orderId) : rh; }); PW.save(); }
+      /* 꾸민 글(html)은 공용(PW.sendNote 의 {html})이 걸러 남긴다(5차). 꾸민 글 안의 #{이름} 같은 변수만 회원 값으로 채움(공용은 제목·글자만 채움) */
+      if (rich && /#\{/.test(rh) && PW.fillText) { PW.db.notices.slice(from).filter(n => PW.isNote(n) && n.html).forEach(n => { n.html = PW.fillText(n.html, n.memberId, n.orderId); }); PW.save(); }
       if (k) keep(); ADM.toast(`${r.count}명에게 알림메시지를 보냈습니다`); ADM.closeModal(body);
     };
     $('#nsSend', body).onclick = () => send(false); $('#nsSendKeep', body).onclick = () => send(true); $('#nsKeep', body).onclick = () => { if (keep()) ADM.toast('문구를 보관했습니다'); };
@@ -448,21 +460,21 @@
   /* ================= 예치금사용내역 ================= */
   function ledgerRows(p) {
     return PW.db.ledger.map((l, i) => Object.assign({ no: i + 1 }, l)).filter(l => { const m = memberOf(l.memberId);
-      return inR(l.at, p) && (!p.kind || kindNo(l) === p.kind) && hasNo(l.no, p.no) && has(m.name, p.name) && has(m.loginId, p.loginId) && has(l.memo + ' ' + (l.orderId || ''), p.memo) && (!p.memberId || l.memberId === p.memberId); })
+      return inR(l.at, p) && (!p.kind || kindNo(l) === p.kind) && hasNo(l.no, p.no) && has(m.name, p.name) && has(m.loginId, p.loginId) && has(ledMemo(l) + ' ' + (l.memo || '') + ' ' + (l.orderId || ''), p.memo) && (!p.memberId || l.memberId === p.memberId); })
       .sort((a, b) => b.no - a.no);
   }
   ADM.screen({
     id: 'member/depuse', menu: M, sub: '예치금사용내역', order: 4,
     render(p) {
       const pg = pager(ledgerRows(p), p), total = PW.db.members.reduce((s, m) => s + (m.balance || 0), 0);
-      const body = pg.rows.map(l => { const m = memberOf(l.memberId); return `<tr><td><b>${l.no}</b></td><td>${mlink(m)}</td><td>${esc(kindName(l))}</td><td class="l">${esc(l.memo)}${l.orderId ? ` - 주문번호 : ${esc(l.orderId)}` : ''}</td><td><b class="${l.amount < 0 ? 'red' : ''}">${num(l.amount)}</b></td><td><b>${num(l.balance)}</b></td><td class="muted">${esc(l.at)}</td><td></td></tr>`; }).join('');
+      const body = pg.rows.map(l => { const m = memberOf(l.memberId); return `<tr><td><b>${l.no}</b></td><td>${mlink(m)}</td><td>${esc(kindName(l))}</td><td class="l">${ledMemoHtml(l)}${l.orderId ? ` <span class="muted">- 주문번호 : ${esc(l.orderId)}</span>` : ''}</td><td><b class="${l.amount < 0 ? 'red' : ''}">${num(l.amount)}</b></td><td><b>${num(l.balance)}</b></td><td class="muted">${esc(l.at)}</td><td></td></tr>`; }).join('');
       return `<div class="search mem-tight">${sizeF(p)}${dateF(p)}${lab('사용구분', sel('kind', p, KIND_FILTER, '= 선택', 'w-l'))}${lab('예치금사용번호', inp('no', p))}${lab('회원이름', inp('name', p))}${lab('회원아이디', inp('loginId', p, 'w-l'))}${lab('내용', inp('memo', p))}${goBtn}<button class="btn" id="dpNew">예치금 등록</button><button class="btn green" id="dpXls">엑셀다운로드</button><span class="mem-tot">전체 예치금 : <b class="red">${won(total)}</b></span></div>
         ${tbl(['No', '회원명(아이디)', '사용구분', '내용', '예치금(￦)', '잔여 예치금(￦)', '일자', '-'], body || empty(8))}${pg.html}`;
     },
     after(p, root) {
       bind(root);
       $('#dpNew', root).onclick = () => ADM.pop.deposit('');
-      $('#dpXls', root).onclick = () => ADM.download('예치금사용내역.csv', [['No', '회원', '아이디', '사용구분', '내용', '주문번호', '예치금', '잔여 예치금', '일자']].concat(ledgerRows(p).map(l => [l.no, memberOf(l.memberId).name, memberOf(l.memberId).loginId, kindName(l), l.memo, l.orderId || '', l.amount, l.balance, l.at])));
+      $('#dpXls', root).onclick = () => ADM.download('예치금사용내역.csv', [['No', '회원', '아이디', '사용구분', '내용', '주문번호', '예치금', '잔여 예치금', '일자']].concat(ledgerRows(p).map(l => [l.no, memberOf(l.memberId).name, memberOf(l.memberId).loginId, kindName(l), ledMemo(l), l.orderId || '', l.amount, l.balance, l.at])));
     }
   });
 
@@ -520,12 +532,14 @@
   });
 
   /* ================= 알림메시지 ================= */
+  /* 보낸사람 칸: 아름은 관리자 아이디. 쪽지에 남은 보낸 사람 이름(n.from)으로 관리자 줄을 찾아 아이디를 보이고, 못 찾으면 적힌 이름 그대로 */
+  const fromId = n => { const nm = n.from || (n.kind === 'note' ? '관리자' : '시스템'), a = ((PW.db.admins || []).filter(x => x.name === nm || x.loginId === nm)[0]) || (nm === '관리자' && ADM.admin && ADM.admin()) || null; return a && a.loginId ? a.loginId : nm; };
   ADM.screen({
     id: 'member/note', menu: M, sub: '알림메시지', order: 6,
     render(p) {
       const rows = PW.db.notices.map((n, i) => Object.assign({ no: i + 1 }, n)).filter(n => PW.isNote(n) && inR(n.at, p) && (!p.read || (p.read === 'Y') === !!n.read) && has(n.orderId, p.orderNo) && has(memberOf(n.memberId).name, p.name) && has(noteTitle(n), p.title) && has(fillNote(n), p.cont)).sort((a, b) => b.at.localeCompare(a.at));
       const pg = pager(rows, p), body = pg.rows.map(n => { const m = memberOf(n.memberId);
-        return `<tr><td class="l"><label><input type="checkbox" class="ck" value="${n.id}"> ${n.no}</label></td><td class="l">${esc(m.name)} (${esc(m.loginId)})</td><td><b class="blue">${esc(n.orderId || '')}</b></td><td class="l"><a data-v="${n.id}"><b>${esc(noteTitle(n))}</b></a></td><td>${esc(n.from || (n.kind === 'note' ? '관리자' : '시스템'))}</td><td>${n.read ? esc(String(n.readAt || '').slice(0, 16) || '읽음') : '읽지않음'}${n.hidden ? ' <span class="muted">(고객 삭제)</span>' : ''}</td><td class="muted">${esc(n.at)}</td></tr>`; }).join('');
+        return `<tr><td class="l"><label><input type="checkbox" class="ck" value="${n.id}"> ${n.no}</label></td><td class="l">${esc(m.name)} (${esc(m.loginId)})</td><td><b class="blue">${esc(n.orderId || '')}</b></td><td class="l"><a data-v="${n.id}"><b>${esc(noteTitle(n))}</b></a></td><td title="${esc(n.from || '관리자')}" data-noi18n>${esc(fromId(n))}</td><td>${n.read ? esc(String(n.readAt || '').slice(0, 16) || '읽음') : '읽지않음'}${n.hidden ? ' <span class="muted">(고객 삭제)</span>' : ''}</td><td class="muted">${esc(n.at)}</td></tr>`; }).join('');
       return `<div class="search mem-tight">${sizeF(p)}${dateF(p)}${lab('읽음여부', sel('read', p, [['Y', '읽음'], ['N', '읽지않음']], '= 선택'))}${lab('주문번호', inp('orderNo', p))}${lab('회원이름', inp('name', p))}${lab('제목', inp('title', p, 'w-l'))}${lab('내용', inp('cont', p, 'w-l'))}${goBtn}<button class="btn" id="ntNew">알림메시지발송</button></div>
         ${tbl([ckAll('No'), '회원이름', '주문번호', '제목', '보낸사람', '읽음', '보낸일자'], body || empty(7))}
         <div class="btnrow between"><button class="btn red" id="ntDel">삭제</button></div>${pg.html}`;
@@ -596,7 +610,7 @@
     },
     after(p, root) { bind(root); $$('[data-iq]', root).forEach(a => (a.onclick = () => { const [m, q] = a.dataset.iq.split('|'); ADM.pop.inquiry(m, q); })); }
   });
-  ADM.topCounts.push({ label: '1:1문의 문의중', count: () => PW.openInquiries().length, href: '#/member/inquiry?state=open', unit: '개' });
+  ADM.topCounts.push({ label: '1:1문의 문의중', count: () => PW.openInquiries().length, href: '#/board/l-qna?tab=' + encodeURIComponent('문의중'), unit: '개' });
 
   /* ================= (아름에 없음, 끝에 덧붙임) 세금계산서요청 ================= */
   ADM.screen({
