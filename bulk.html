@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12020131">
-<link rel="stylesheet" href="app.css?v=12020131">
+<link rel="stylesheet" href="styles.css?v=12021204">
+<link rel="stylesheet" href="app.css?v=12021204">
 <style>
 .page__head--c{justify-content:center;text-align:center}
 .bk-star{font-size:12.5px;color:var(--mute);line-height:1.6;padding-left:10px;text-indent:-10px}.bk-star::before{content:"* ";color:#D32F2F;font-weight:700}
@@ -27,6 +27,14 @@
 tr.is-bad{background:#FFF8F7}
 tr.is-bad:hover{background:#FDECEC!important}
 .rowerr{display:block;color:#B3261E;font-size:13px;font-weight:600;line-height:1.5;margin-top:2px}
+.rowwarn{display:block;color:#8A5A00;font-size:13px;line-height:1.5;margin-top:2px}
+.pv-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line,#E2E5EA)}
+.pv-edit{width:max-content;min-width:100%;font-size:13px}
+.pv-edit th{white-space:nowrap;font-size:12.5px}.pv-edit th.must{color:#D32F2F}
+.pv-edit td{padding:4px 5px;vertical-align:top}
+.pv-edit td input{font:inherit;font-size:13px;padding:5px 6px;border:1px solid var(--line,#D5D9E0);border-radius:3px;min-width:0;background:#fff}
+.pv-edit td input[aria-invalid="true"]{border-color:#D32F2F;background:#FFF4F3}
+.pv-edit .pv-st{min-width:190px;max-width:260px;white-space:normal}
 .pv-head{margin-bottom:12px;font-size:14px}
 .bk-btns{display:flex;justify-content:center;gap:4px;margin-top:28px}
 body[data-page] .bk-btns .btn{padding:12px 18px;font-size:17px}
@@ -36,7 +44,7 @@ body[data-page] .bk-btns .btn{padding:12px 18px;font-size:17px}
 @media (max-width:640px){
   .bk-two,.bk-three{grid-template-columns:minmax(0,1fr)}
   .bk .form-grid .f--4{grid-column:1 / -1}
-  .rowerr{text-align:right}
+
 }
 </style>
 </head>
@@ -70,24 +78,29 @@ body[data-page] .bk-btns .btn{padding:12px 18px;font-size:17px}
       <p class="bk-star" style="margin-top:10px" id="recvNote"></p>
       <hr class="bk-hr">
       <button type="button" class="bk-file" id="btnFile">파일찾기 <i class="ph ph-upload-simple" aria-hidden="true"></i></button>
-      <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
+      <input type="file" id="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <p style="font-size:13px;color:var(--mute);margin-top:8px"><span id="fileName"></span>파일 최대 크기 : 10 MB</p>
-      <div class="f" style="margin-top:10px"><label for="paste">엑셀 표를 복사해 붙여넣기</label><textarea id="paste" class="paste" spellcheck="false" placeholder="엑셀에서 상품 줄을 골라 복사한 뒤 여기에 붙여넣어도 됩니다. 머리글 줄은 있어도 되고 없어도 됩니다."></textarea></div>
+      <div class="f" style="margin-top:10px"><label for="paste">엑셀 표를 복사해 붙여넣기</label><textarea id="paste" class="paste" spellcheck="false" placeholder="엑셀(.xlsx) 파일을 올리거나, 엑셀에서 상품 줄을 골라 복사한 뒤 여기에 붙여넣어도 됩니다. 머리글 줄은 있어도 되고 없어도 됩니다."></textarea></div>
     </section>
 
     <section class="panel" id="pvPanel" hidden>
       <h2 class="panel__title">미리보기</h2>
       <p class="pv-head" id="pvSum"></p>
       <div id="pvErr"></div>
-      <div class="table-wrap"><table class="table table--cards" id="pv"></table></div>
-      <div class="actions"><button type="button" class="btn btn--line btn--sm" id="btnClear">지우고 다시</button></div>
+      <p class="bk-star">우편번호는 5자리 입니다.</p>
+      <p class="bk-star" style="margin-bottom:10px">주소는 꼭 도로명을 입력해주십시오. 칸을 눌러 그 자리에서 고칠 수 있습니다.</p>
+      <div class="pv-wrap"><table class="table pv-edit" id="pv"></table></div>
+      <p id="ctmsChkRes" style="margin-top:10px;font-size:14px" aria-live="polite"></p>
+      <div class="actions"><button type="button" class="btn btn--ink btn--sm" id="btnCtmsChk">통관부호 유효성 체크</button><button type="button" class="btn btn--line btn--sm" id="btnClear">지우고 다시</button></div>
     </section>
 
-    <div class="bk-btns"><button type="button" class="btn" id="btnSubmit">등록</button></div>
+    <div class="bk-btns"><button type="button" class="btn" id="btnSubmit">저장완료</button></div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=12020131"></script>
-<script src="shell.js?v=12020131"></script>
-<script src="js/bulk.js?v=12020131"></script>
+<script src="../shared/store.js?v=12021204"></script>
+<script src="shell.js?v=12021204"></script>
+<script src="js/addrkit.js?v=12021204"></script>
+<script src="js/xlsx-lite.js?v=12021204"></script>
+<script src="js/bulk.js?v=12021204"></script>
 </body>
 </html>
