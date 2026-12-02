@@ -792,3 +792,22 @@ main > .cta:last-child{padding:112px 0}
 .marq__note{margin:10px 0 0;font-size:12px;color:var(--mute);text-align:right}
 .bm img{height:26px;width:auto;border-radius:6px}
 .bm img.bm__cp{height:30px;border-radius:0}
+/* 머리 줄: 메뉴 8개 + 단추 2개가 한 줄에 들어가게 */
+.top .addrbtn{padding:9px 12px}
+html body[data-page] .nav__top{padding:10px 10px}
+@media (max-width:1500px){
+  .top__in,html body[data-page] .top__in{gap:16px}
+  .nav__top,html body[data-page] .nav__top{padding:10px 7px;font-size:15px}
+}
+@media (max-width:1360px){
+  .nav__top>i{display:none}
+  .top .addrbtn{font-size:13px;padding:8px 10px}
+  .top .addrbtn i{display:none}
+  .top__act{gap:14px}
+  .top__act .addrbtn+.addrbtn{margin-left:-8px}
+}
+@media (max-width:1220px){
+  .nav__top,html body[data-page] .nav__top{padding:10px 5px;font-size:14.5px}
+  .logo__ko{display:none}
+}
+.home .top .wrap{max-width:1480px}
