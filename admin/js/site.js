@@ -42,14 +42,17 @@
   const textToHtml = t => esc(String(t == null ? '' : t)).replace(/\r?\n/g, '<br>');
   const htmlText = h => { const d = document.createElement('div'); d.innerHTML = cleanHtml(h).replace(/<br\s*\/?>/gi, '\n').replace(/<(?:div|p|li|tr|h[1-6])\b[^>]*>/gi, '\n'); return String(d.textContent || '').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); };
   const isRich = h => /<(?:b|i|u|s|strong|em|strike|font|a|img|table|ul|ol|h[1-6]|span|blockquote)\b|\sstyle=|\salign=/i.test(String(h || ''));
+  /* 5차: 글꼴 고르기 · 표 넣기(아름 편집기에 있는 것) */
+  const ED_FONTS = [['', '글꼴'], ['나눔고딕, NanumGothic, sans-serif', '나눔고딕'], ['맑은 고딕, Malgun Gothic, sans-serif', '맑은 고딕'], ['돋움, Dotum, sans-serif', '돋움'], ['굴림, Gulim, sans-serif', '굴림'], ['바탕, Batang, serif', '바탕'], ['궁서, Gungsuh, serif', '궁서'], ['Arial', 'Arial'], ['Tahoma', 'Tahoma'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana']];
   const richField = (name, val, opt) => { opt = opt || {}; const src = opt.plain ? textToHtml(val) : String(val == null ? '' : val);
     return `<div class="st-ed" data-ed="${name}" data-mode="edit">
       <div class="st-ed__bar" role="toolbar" aria-label="글 편집 도구">
+        <select data-edfont title="글꼴" aria-label="글꼴" data-noi18n>${ED_FONTS.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>
         <select data-edsize title="글자 크기" aria-label="글자 크기"><option value="2">9pt</option><option value="3" selected>10pt</option><option value="4">12pt</option><option value="5">14pt</option><option value="6">18pt</option></select>
         <button type="button" data-edcmd="bold" title="굵게"><b>가</b></button><button type="button" data-edcmd="underline" title="밑줄"><u>가</u></button><button type="button" data-edcmd="italic" title="기울임"><i>가</i></button><button type="button" data-edcmd="strikeThrough" title="취소선"><s>가</s></button>
         <label class="st-ed__color" title="글자색">가<input type="color" data-edcolor="foreColor" value="#e60012" aria-label="글자색"></label><label class="st-ed__color st-ed__bg" title="배경색">가<input type="color" data-edcolor="hiliteColor" value="#fff200" aria-label="배경색"></label>
         <button type="button" data-edcmd="justifyLeft" title="왼쪽 정렬">좌</button><button type="button" data-edcmd="justifyCenter" title="가운데 정렬">중</button><button type="button" data-edcmd="justifyRight" title="오른쪽 정렬">우</button>
-        <button type="button" data-edlink title="링크 넣기">링크</button><button type="button" data-edcmd="removeFormat" title="꾸밈 지우기">지움</button>
+        <button type="button" data-edlink title="링크 넣기">링크</button><button type="button" data-edtable title="표 넣기">표</button><button type="button" data-edcmd="removeFormat" title="꾸밈 지우기">지움</button>
         <label class="st-ed__photo" title="사진 넣기">사진<input type="file" accept="image/*" data-edphoto hidden></label>
       </div>
       <div class="st-ed__area" data-edarea data-noi18n contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(opt.label || '본문')}" style="min-height:${opt.height || 300}px"></div>
@@ -68,6 +71,10 @@
       $$('[data-edcmd]', box).forEach(b => { b.onmousedown = ev => ev.preventDefault(); b.onclick = () => cmd(b.dataset.edcmd); });
       $$('[data-edcolor]', box).forEach(c => (c.oninput = () => cmd(c.dataset.edcolor, c.value)));
       $('[data-edsize]', box).onchange = ev => cmd('fontSize', ev.target.value);
+      $('[data-edfont]', box).onchange = ev => { if (ev.target.value) cmd('fontName', ev.target.value); };
+      $('[data-edtable]', box).onmousedown = ev => ev.preventDefault();
+      $('[data-edtable]', box).onclick = () => { const m = /^\s*(\d{1,2})\s*[xX×*,\s]\s*(\d{1,2})\s*$/.exec(prompt('표의 줄 수 × 칸 수를 입력하십시오 (예: 3x3)', '3x3') || ''); if (!m) return; const R = Math.min(20, +m[1]), C = Math.min(10, +m[2]); if (!(R > 0) || !(C > 0)) return ADM.toast('줄 수와 칸 수는 1 이상이어야 합니다', true);
+        const cell = '<td style="border:1px solid #999;padding:4px 8px;min-width:40px">&nbsp;</td>'; cmd('insertHTML', `<table style="border-collapse:collapse;width:100%"><tbody>${('<tr>' + cell.repeat(C) + '</tr>').repeat(R)}</tbody></table><p><br></p>`); };
       $('[data-edlink]', box).onmousedown = ev => ev.preventDefault();
       $('[data-edlink]', box).onclick = () => { const u = (prompt('링크 주소를 입력하십시오', 'https://') || '').trim(); if (!u || u === 'https://') return; if (!/^(https?:\/\/|mailto:|tel:)/i.test(u)) return ADM.toast('링크 주소는 http:// 또는 https:// 로 시작해야 합니다', true); const sel = window.getSelection(); if (sel && !sel.isCollapsed && area.contains(sel.anchorNode)) cmd('createLink', u); else cmd('insertHTML', `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`); };
       $('[data-edphoto]', box).onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f || !/^image\//.test(f.type)) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cmd('insertHTML', `<img src="${c.toDataURL('image/jpeg', 0.8)}" alt="첨부 사진">`); }; im.onerror = () => ADM.toast('사진을 읽지 못했습니다', true); im.src = rd.result; }; rd.readAsDataURL(f); };
@@ -262,13 +269,17 @@
           for (const f of fi.files) { if (f.size > b.fileMB * 1048576) return ADM.toast(`"${f.name}" 이 ${b.fileMB}MB 를 넘습니다`, true); files.push({ name: f.name, size: f.size }); }
         }
         if (inq) {
-          let mid, qid;
-          if (isNew) { mid = v.mid; const r = PW.addInquiry(mid, { cat: v.cls || '', title, text: text || '(사진)' }); if (!ok(r)) return; qid = (PW.member(mid).inquiries.slice(-1)[0] || {}).id; }
-          else { [mid, qid] = String(p.id).split('~'); if (!ok(PW.editInquiry(mid, qid, { cat: v.cls || '', title, text: text || '(사진)' }))) return; }
-          const q = (PW.member(mid).inquiries || []).filter(x => x.id === qid)[0];
-          if (q) { if (rich) q.html = html; else delete q.html; q.files = files; PW.save(); }   // 꾸밈 글·첨부는 문의에 덧붙임(글자는 text 그대로 — 고객 화면은 text 를 읽음)
-          let tail = '';
-          if (q && b.useState && v.state && v.state !== PW.inquiryState(q)) { const sr = PW.setInquiryState(mid, qid, v.state, false); if (!sr.ok) tail = ' · 상태는 그대로 두었습니다: ' + sr.why; }
+          /* 5차: 꾸밈 글(html — 공용이 거름)·첨부(이름·크기)·상태를 공용에 한 번에 넘김. 글자는 text 그대로(고객 화면은 text 를 읽음) */
+          let mid, qid, tail = '';
+          const f = { cat: v.cls || '', title, text: text || '(사진)', html: rich ? html : '', files };
+          if (b.useState && v.state) f.state = v.state;
+          if (isNew) { mid = v.mid; const r = PW.addInquiry(mid, f); if (!ok(r)) return; qid = r.id; }
+          else {
+            [mid, qid] = String(p.id).split('~'); const r = PW.editInquiry(mid, qid, f);
+            if (r && r.ok === false) { const q0 = (((PW.member(mid) || {}).inquiries) || []).filter(x => x.id === qid)[0]; if (!q0 || q0.title !== title) { ok(r); return; } tail = ' · 상태는 그대로 두었습니다: ' + r.why; }   // 글은 저장되고 상태만 거부된 경우(답변 없는 답변완료)
+          }
+          const q = (((PW.member(mid) || {}).inquiries) || []).filter(x => x.id === qid)[0];
+          if (!tail && q && f.state && f.state !== PW.inquiryState(q)) tail = ' · 상태는 「' + PW.inquiryState(q) + '」 그대로 두었습니다: 답변을 먼저 달아 주십시오';
           draft = null; ADM.toast((isNew ? '글을 등록했습니다' : '글을 고쳤습니다') + tail, !!tail); return isNew ? toList() : toView(p.id);
         }
         const cur = isNew ? null : PW.siteFind('posts', p.id);

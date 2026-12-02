@@ -46,11 +46,18 @@
     ['s-r4-rate', 'done', '관리자', '운임표를 직꾸 기준으로 (구간 요율)', '직꾸 공개 운임표의 식을 기본값으로 넣음. 무게 구간마다 식이 다른 구간 요율 지원. 환경설정 > 배송비요율 등록 팝업에서 구간별로 고침. 직꾸에 없는 구간(이우 해운 · 광저우)은 위해 값을 임시로 씀.', '2026-12-02'],
     ['s-r4-login', 'done', '관리자', '관리자 로그인 · 등급별 메뉴 권한', 'Logout 을 누르면 로그인 화면. 로그인한 관리자는 등급별 메뉴 권한대로 큰 메뉴가 가려짐. 정보수정 팝업.', '2026-12-02'],
     ['s-r4-board', 'done', '관리자', '게시판 글쓰기 화면 · 글 편집기', '글쓰기·글수정을 팝업에서 화면으로(제목 · 공지글 여부 · 머릿글 · 상태 · 본문 · 첨부). 굵게 · 색 · 정렬 · 링크 · 사진 편집 띠를 글쓰기 · 페이지 · 팝업 · 이벤트 · 미니몰 상세설명에 넣음.', '2026-12-02'],
-    ['s-r4-screens', 'doing', '관리자', '4차 화면 수정', '주문전체 · 주문 팝업 · 환경설정 · 랙 · 게시판 · 홈페이지 · 미니몰은 반영. 입금·노데이터·모바일 · 회원·SMS·세무정산 · 고객 화면은 수정 중.', '2026-12-02'],
-    ['s-r4-stock', 'doing', '관리자', '재고 화면 제작', '재고 목록(상품 단위 표 · 재고번호 · 상품상태) · 재고배송내역 · 팝업 4개(재고상품 수정 · 추가 · 재고 로그 · 신청 내역).', '2026-12-02'],
+    ['s-r4-screens', 'done', '관리자', '4차 화면 수정', '주문전체 · 주문 팝업 · 입금·노데이터·모바일 · 회원·SMS·세무정산 · 환경설정 · 랙 · 게시판 · 홈페이지 · 미니몰 · 고객 화면 반영.', '2026-12-02'],
+    ['s-r4-stock', 'done', '관리자', '재고 화면 제작', '재고 목록(상품 단위 표 · 재고번호 · 상품상태) · 재고배송내역 · 팝업 4개(재고상품 수정 · 추가 · 재고 로그 · 신청 내역).', '2026-12-02'],
     ['s-r4-ratefix', 'wait', '대표 결정', '운임표 확정 값', '지금은 직꾸 공개 운임표 기준. 이우 해운 · 광저우 구간은 위해 값을 임시로 넣음. 확정 값을 주시면 배송비요율에 넣음.', '2026-12-02'],
     ['s-r4-addon', 'wait', '대표 결정', '부가서비스 항목 · 금액표', '지금 63개는 직꾸 신청서 값. 아름 샘플(13개)과 항목 · 금액이 다름. 어느 쪽으로 둘지 결정 필요.', '2026-12-02'],
   ].map(a => ({ id: a[0], col: a[1] === 'idea' || a[1] === 'wait' ? 'plan' : a[1], area: a[2], title: a[3], memo: a[4], date: a[5] || '2026-11-30', by: '개발' }));
+
+  /* 올린 카드의 칸 옮기기(개발 쪽) — 이미 카드가 있는 브라우저에도 한 번만 반영한다(d.seen 에 표시).
+     대표님이 다른 칸으로 옮겨 둔 카드는 건드리지 않고(from 칸에 그대로 있을 때만), 글은 올릴 때 글 그대로일 때만 새 글로 바꾼다 */
+  const MOVES = [
+    ['mv-r5-screens', 's-r4-screens', 'doing', 'done', '주문전체 · 주문 팝업 · 환경설정 · 랙 · 게시판 · 홈페이지 · 미니몰은 반영. 입금·노데이터·모바일 · 회원·SMS·세무정산 · 고객 화면은 수정 중.'],
+    ['mv-r5-stock', 's-r4-stock', 'doing', 'done', ''],
+  ];
 
   /* 연동 상태 — 시스템 현황 화면 */
   const SYS = [
@@ -63,8 +70,8 @@
     ['배송 조회 (택배사)', 'gray', '연동 전', '송장번호 입력값만 표시'],
     ['운임표', 'warn', '임시 값', '직꾸 공개 운임표 기준(구간 요율). 확정 값은 환경설정 > 배송비요율에서 고침'],
     ['관리자 로그인 · 메뉴 권한', 'ok', '동작', 'Logout 뒤 로그인 화면 · 등급별 메뉴 권한'],
-    ['4차 검수', 'ok', '완료', '검수 10개(일꾼 9명 + GPT) · 공용 계층 수정 반영 · 화면 수정 진행 중'],
-    ['재고 화면', 'warn', '제작 중', '재고 목록 · 재고배송내역 · 팝업 4개'],
+    ['4차 검수', 'ok', '완료', '검수 10개(일꾼 9명 + GPT) · 공용 계층 수정 · 화면 수정 반영'],
+    ['재고 화면', 'ok', '완료', '재고 목록 · 재고배송내역 · 팝업 4개'],
   ];
 
   /* ---------- 저장 ---------- */
@@ -73,7 +80,14 @@
     if (!d || !Array.isArray(d.cards)) d = { cards: [], seen: [] };
     d.cards.forEach(c => { if (c.col === 'idea' || c.col === 'wait') c.col = 'plan'; });
     const fresh = SEED.filter(s => !d.seen.includes(s.id));
-    if (fresh.length) { d.cards = d.cards.concat(fresh.map(s => Object.assign({}, s))); d.seen = d.seen.concat(fresh.map(s => s.id)); save(d); }
+    let dirty = fresh.length > 0;
+    if (fresh.length) { d.cards = d.cards.concat(fresh.map(s => Object.assign({}, s))); d.seen = d.seen.concat(fresh.map(s => s.id)); }
+    MOVES.forEach(([key, id, from, to, oldMemo]) => {
+      if (d.seen.includes(key)) return; d.seen.push(key); dirty = true;
+      const c = d.cards.find(x => x.id === id), s = SEED.find(x => x.id === id); if (!c || c.col !== from) return;
+      c.col = to; if (s && oldMemo && c.memo === oldMemo && c.title === s.title) c.memo = s.memo;
+    });
+    if (dirty) save(d);
     return d;
   }
   function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }

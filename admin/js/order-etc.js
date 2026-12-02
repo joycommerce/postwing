@@ -213,7 +213,7 @@
   const sameNo = (v, q) => String(v || '').trim().toLowerCase() === String(q || '').trim().toLowerCase();
   function payRows(p) {
     const out = []; let no = 0;
-    PW.db.orders.slice().sort((a, b) => a.created.localeCompare(b.created)).forEach(o => (o.charges || []).forEach(ch => out.push({ o, ch, no: ++no })));
+    PW.db.orders.slice().sort((a, b) => a.created.localeCompare(b.created)).forEach(o => (o.charges || []).forEach(ch => { no++; out.push({ o, ch, no: (typeof PW.chargeNo === 'function' && PW.chargeNo(ch)) || no }); }));   // 5차: 화면 줄 번호 대신 공용 번호(비용 건이 지워져도 안 바뀜)
     return out.filter(r => {
       const { o, ch } = r, m = mem(o.memberId), meth = payMethod(o, ch), v = view(o, ch);
       if (p.method && !(p.method == 1 ? v.paidBank > 0 || v.waitBank > 0 : p.method == 2 ? v.paidCard > 0 : v.paidDeposit > 0 && v.paidBank === 0 && v.paidCard === 0)) return false;
@@ -518,7 +518,7 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
       root.onclick = e => {
         const b = e.target.closest('[data-act]'); if (!b || b.closest('[data-search]')) return; e.preventDefault();
         const oid = b.dataset.o;
-        if (b.dataset.act === 'open') chatPop(oid);
+        if (b.dataset.act === 'open') (ADM.pop.chat || chatPop)(oid);   // 5차: order-pop.js 의 주문문의 팝업(글 편집기)이 있으면 그것으로
         else if (b.dataset.act === 'read') { if (confirm('해당 문의내역을 확인처리 하시겠습니까?')) { const c = PW.db.chats.filter(x => x.id === b.dataset.c)[0]; if (c) { c.read = true; PW.save(); } ADM.toast('확인 처리했습니다'); } }
         else if (b.dataset.act === 'del') { if (confirm('삭제하시겠습니까?')) { PW.deleteChat(b.dataset.c); ADM.toast('삭제했습니다'); } }
       };
@@ -697,14 +697,20 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
     const early = o.status === 'STOCK_REQ' && it.state === 'WAIT', v = k => E(it[k] == null ? '' : it[k]);
     const cats = (PW.db.settings.categories || PW.CATEGORIES || []).map(c => (typeof c === 'string' ? c : c.name)).filter(Boolean);
     const lockQ = !isNew && !early;
-    const body = ADM.modal(isNew ? '재고상품 추가' : '재고상품 수정', `<div class="sk-edit"><div class="sk-editimg">${thumb(it.img)}<input type="text" data-e="img" value="${v('img')}" placeholder="이미지 URL"><small class="muted">이미지등록 (주소)</small></div>
+    const body = ADM.modal(isNew ? '재고상품 추가' : '재고상품 수정', `<div class="sk-edit"><div class="sk-editimg"><span data-imgbox>${thumb(it.img)}</span><label class="btn green">이미지등록<input type="file" accept="image/*" data-imgfile hidden></label><input type="text" data-e="img" value="${v('img')}" placeholder="이미지 URL" title="아름에는 없는 칸: 사진 주소를 직접 넣을 때"></div>
       <table class="form"><tr><th>트래킹번호</th><td><input type="text" data-e="tracking" value="${isNew ? '' : v('tracking')}" ${isNew || early ? '' : 'readonly class="sk-ro"'}></td><th>주문사이트</th><td><input type="text" data-e="shop" value="${v('shop')}"></td><th>오더번호</th><td><input type="text" data-e="shopOrderNo" value="${v('shopOrderNo')}" placeholder="쇼핑몰 오더번호"></td></tr>
-      <tr><th>통관품목</th><td colspan="5"><input type="text" data-e="category" value="${v('category')}" list="skCats" placeholder="통관품목 검색" style="width:60%"><datalist id="skCats">${cats.map(c => `<option value="${E(c)}">`).join('')}</datalist></td></tr>
+      <tr><th>통관품목</th><td colspan="5"><input type="text" data-catq placeholder="통관품목 검색" style="width:30%"> <select data-e="category" style="width:40%"><option value="">= 선택</option>${(cats.indexOf(it.category) < 0 && it.category ? [it.category] : []).concat(cats).map(c => `<option value="${E(c)}" ${c === it.category ? 'selected' : ''} data-noi18n>${E(c)}</option>`).join('')}</select></td></tr>
       <tr><th>상품명</th><td colspan="5"><input type="text" data-e="nameEn" value="${v('nameEn')}" placeholder="영문 상품명" style="width:90%"></td></tr>
       <tr><th>색상</th><td><input type="text" data-e="color" value="${v('color')}"></td><th>사이즈</th><td><input type="text" data-e="size" value="${v('size')}"></td><th>입고상태</th><td>${isNew ? '' : E(PW.ITEM_STATE[it.state] || '')}</td></tr>
       <tr><th>수량 / 단가</th><td><input type="number" min="1" data-e="qty" value="${v('qty')}" style="width:70px" ${lockQ ? 'readonly class="sk-ro"' : ''}> 개 / ￥<input type="number" min="0" step="0.01" data-e="price" value="${v('price')}" style="width:90px" ${lockQ ? 'readonly class="sk-ro"' : ''}></td><th>상품URL</th><td colspan="3"><input type="text" data-e="url" value="${v('url')}" placeholder="상품 URL" style="width:95%"></td></tr>
       <tr><th>상품명(한글)</th><td colspan="3"><input type="text" data-e="name" value="${v('name')}" style="width:95%"></td><th>바코드번호</th><td><input type="text" data-e="barcode" value="${v('barcode')}"></td></tr></table></div>
       <div class="modal__foot"><button class="btn fill" data-save>저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 1200 });
+    /* 통관품목 검색: 적은 글이 들어간 품목만 목록에 남김(지금 고른 값은 그대로) */
+    $('[data-catq]', body).oninput = e => { const q = e.target.value.trim().toLowerCase(), sel = $('[data-e="category"]', body); let first = null; $$('option', sel).forEach(op => { if (!op.value) return; const hit = !q || op.value.toLowerCase().indexOf(q) >= 0; op.hidden = !hit; op.disabled = !hit; if (hit && !first) first = op; }); if (q && first && (sel.selectedOptions[0] || {}).disabled) sel.value = first.value; };
+    /* 이미지등록: 고른 사진을 긴 변 640px 로 줄여 상품 사진으로 */
+    $('[data-imgfile]', body).onchange = e => { const f = e.target.files[0]; if (!f) return; if (!/^image\//.test(f.type)) { alert('이미지 파일만 등록할 수 있습니다.'); return; }
+      const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 640 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        const d = c.toDataURL('image/jpeg', .7); $('[data-e="img"]', body).value = d; $('[data-imgbox]', body).innerHTML = thumb(d); }; img.onerror = () => alert('이미지를 읽지 못했습니다.'); img.src = url; };
     $('[data-save]', body).onclick = () => {
       const o2 = PW.order(orderId), it2 = o2 && o2.items[i]; if (!it2) { alert('존재하지 않는 재고 상품입니다.'); return; }
       const f = {}; $$('[data-e]', body).forEach(x => (f[x.dataset.e] = x.value.trim()));
@@ -750,7 +756,7 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
   function stockUsePop(o, i) {
     const rows = stockUseRows(o.id, i).sort((a, b) => String(b.o.created).localeCompare(String(a.o.created)));
     ADM.modal('재고 신청 내역 - ' + stkNo(o, i), `<table class="list"><thead><tr><th>주문번호</th><th>수량</th><th>주문상태</th><th>입고상태</th><th>사용일</th></tr></thead><tbody>
-      ${rows.length ? rows.map(r => `<tr><td>${link(r.o.id)}</td><td>${ADM.num(r.it.qty)}</td><td>${E(stLabel(r.o))}</td><td>${E(wareOf(r.o))}</td><td>${E(d16(r.o.created))}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">자료가 없습니다.</td></tr>'}</tbody></table>
+      ${rows.length ? rows.map(r => `<tr><td>${link(r.o.id)}${r.o.type === 'return' ? ' <span class="tag bad" title="재고에서 반품으로 넘긴 수량">반품</span>' : ''}</td><td>${ADM.num(r.it.qty)}</td><td>${E(stLabel(r.o))}</td><td>${E(wareOf(r.o))}</td><td>${E(d16(r.o.created))}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">자료가 없습니다.</td></tr>'}</tbody></table>
       <div class="modal__foot"><button class="btn" data-close>닫 기</button></div>`, { width: 1000 });
   }
   /* 재고 반품신청 (아름 fnStockReturn_M): 수량 검사 → 확인 → 반품신청 목록으로. 우리 반품 주문은 사유·반품처가 꼭 있어야 해 그 칸을 이어서 받는다 */
@@ -767,7 +773,7 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
       <tr><th>반품 사유 *</th><td><input type="text" data-k="reason" style="width:100%" value="${E(it.errReason || '')}"></td></tr>
       <tr><th>반품처 이름 *</th><td><input type="text" data-k="rname" style="width:100%"></td></tr><tr><th>연락처 *</th><td><input type="text" data-k="rphone" style="width:100%"></td></tr>
       <tr><th>우편번호</th><td><input type="text" data-k="rzip" style="width:120px"></td></tr><tr><th>주소 *</th><td><input type="text" data-k="raddr" style="width:100%"></td></tr></table>
-      <p class="note">* 표시는 꼭 적어야 합니다. 저장하면 반품신청 목록에 반품 주문이 생기고 이 재고는 재고 목록에서 빠집니다.</p>
+      <p class="note">* 표시는 꼭 적어야 합니다. 저장하면 반품신청 목록에 반품 주문이 생기고 ${partial ? '이 재고는 남은 수량 ' + (max - n) + '개로 줄어듭니다.' : '이 재고는 재고 목록에서 빠집니다.'}</p>
       <div class="modal__foot"><button class="btn fill" data-save>반품신청</button><button class="btn" data-close>닫 기</button></div>`, { width: 560 });
     $('[data-save]', body).onclick = () => {
       const g = k => $(`[data-k="${k}"]`, body).value.trim(), miss = [['reason', '반품 사유'], ['rname', '반품처 이름'], ['rphone', '연락처'], ['raddr', '주소']].filter(x => !g(x[0])).map(x => x[1]);
@@ -777,7 +783,7 @@ ${mname(o.memberId)} 님 주문 ${oid} 에 붙이면 화물의 소유 회원이 
       if (!ADM.say(r)) return;
       const ro = PW.order(r.id), ri = ro && ro.items[0];
       if (!partial && ri && +ri.qty !== n && PW.updateItem) PW.updateItem(r.id, 0, { qty: n }, ADM.ME);   // 이미 일부를 쓴 재고: 반품 주문 수량을 남은 수량으로 맞춤
-      ADM.closeModal(body); ADM.toast('반품 주문 ' + r.id + ' 을 만들었습니다'); ADM.go('order/all', { state: 'RET_REQ' });
+      ADM.closeModal(body); ADM.toast('반품 주문 ' + r.id + ' 을 만들었습니다' + (partial && r.remain != null ? ' · 재고 남은 수량 ' + r.remain + '개' : '')); ADM.go('order/all', { state: 'RET_REQ' });
     };
   }
 

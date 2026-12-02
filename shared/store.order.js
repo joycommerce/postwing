@@ -311,6 +311,9 @@
   /* 랙을 지정(등록·이동·자동 배정)해도 되는 주문인지 → {ok, why}. 나간 화물(출고완료·추가비용 결제대기/완료)·끝난 주문(신청취소·반품완료·환불완료·구매최종완료)·아직 아무것도 도착하지 않은 주문은 거부.
      PW.setRack·PW.moveRack·PW.rackBySize·PW.assignRackAuto 와 화면(모바일 랙 이동·랙 자동 배정·입고 목록 [랙지정])이 랙을 넣기 전에 부른다(4차 q4 표1-3 · q7 표1-4) */
   var RACK_GONE = ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'], RACK_END = ['CANCEL', 'RET_DONE', 'REFUND_DONE', 'BUY_FINAL', 'STOCK_OUT'];
+  /* 5차: 랙을 더 넣지 않는 상태(출고됨·끝남)인지 — store.setup.js 의 rackBlock 이 목록을 따로 두지 않고 이것을 읽는다 */
+  PW.RACK_CLOSED = RACK_GONE.concat(RACK_END);
+  PW.rackClosed = function (o) { if (typeof o === 'string') o = PW.order(o); return !!o && PW.RACK_CLOSED.indexOf(o.status) >= 0; };
   PW.canRack = function (o) {
     if (typeof o === 'string') o = PW.order(o);
     if (!o) return fail('주문 없음');
@@ -453,7 +456,11 @@
       if (!m) { bad = bad || '없는 부가서비스입니다: ' + code; return; }
       if (seen[code]) return; seen[code] = 1;
       var x = typeof a === 'object' ? U().clone(a) : { code: code };
-      if (m.perQty) x.qty = Math.max(1, Math.floor(+x.qty || 1)); else delete x.qty;
+      if (m.perQty) x.qty = Math.max(1, Math.floor(+x.qty || 1));
+      else {   // 5차: 수량 칸이 없는 항목이라도 고객이 신청한 수량(예: 기본검수×4)이 주문에 있으면 그대로 둔다(넘긴 값에 qty 가 없거나 같은 값일 때). 새로 넣는 수량은 받지 않음
+        var was = (o.addons || []).filter(function (b) { return (b.code || b) === code; })[0], wq = was && +was.qty > 0 ? +was.qty : 0;
+        if (wq && (x.qty == null || x.qty === '' || +x.qty === wq)) x.qty = wq; else delete x.qty;
+      }
       out.push(x);
     });
     out.forEach(function (x) { var m = PW.addon(x.code); (m.not || []).forEach(function (n) { if (seen[n]) bad = bad || m.name + ' 와(과) ' + ((PW.addon(n) || {}).name || n) + ' 은(는) 함께 신청할 수 없습니다'; }); });
@@ -689,6 +696,39 @@
       recalc(o, actor);
     }
     PW.save(); return { ok: true, id: id };
+  };
+  /* 5차: 재고 반품신청을 수량 일부만(아름 fnStockReturn_M: 반품 수량 n 개만 반품으로 이동). PW.returnFromStock(stockOrderId, idx, qty, info, actor) → {ok, id, qty, remain}
+     · 재고 줄의 남은 수량(remain)을 qty 만큼 줄이고 그 수량의 반품 주문(RET_REQ)을 새로 만든다. 재고 줄·화물·랙은 재고 주문에 그대로 남는다
+     · qty 가 맡긴 수량 전부(쓴 적 없는 줄)이면 PW.requestReturn(줄 통째 이동)과 같은 길 → 결과에 moved:true
+     · 사유·반품처 검사, 반품 가능한 재고 상태(입고·오류)는 PW.requestReturn 과 같다. 재고 사용 기록(stockUses)에 kind '반품' 한 줄 */
+  PW.returnFromStock = function (stockOrderId, idx, qty, info, actor) {
+    var o = PW.order(stockOrderId), it = o && o.items[+idx]; info = info || {}; actor = actor || '회원';
+    if (!o || o.type !== 'stock' || !it) return fail('재고 상품 없음');
+    if (!PW.canReturn(o)) return fail(PW.STATUS(o.status) + ' 재고는 반품을 신청할 수 없습니다');
+    var have = it.remain != null ? Math.max(0, Math.floor(+it.remain || 0)) : Math.max(0, Math.floor(+it.qty || 0)), n = Math.floor(+qty || 0);
+    if (!(n >= 1)) return fail('반품수량을 입력하십시오');
+    if (n > have) return fail('반품할 수량이 현재 재고수량 보다 큽니다 (남은 ' + have + '개)');
+    if (!String(info.reason || '').trim()) return fail('반품 사유를 적어 주십시오');
+    var rcv = info.receiver || {};
+    if (!String(rcv.name || '').trim() || !String(rcv.phone || '').trim() || !String(rcv.addr || '').trim()) return fail('반품처 이름·연락처·주소를 적어 주십시오');
+    if (info.way && PW.RETURN_WAYS.indexOf(info.way) < 0) return fail('없는 반품 방법입니다');
+    if (n === have && have === Math.floor(+it.qty || 0)) {   // 줄 전부: 예전 길 그대로(줄이 반품 주문으로 옮겨 감)
+      var whole = PW.requestReturn(o.id, [+idx], info, actor); if (whole && whole.ok) { whole.qty = n; whole.remain = 0; whole.moved = true; } return whole;
+    }
+    var c = U().clone(it); c.qty = n; c.srcOrderId = o.id; c.srcStockIdx = +idx; c.log = [];
+    ['remain', 'returnOrderId', 'stockShort', 'proState', 'stockOrderId', 'stockIdx', 'returnQty'].forEach(function (k) { delete c[k]; });
+    var id = PW.createOrder({ type: 'return', memberId: o.memberId, centerId: o.centerId, methodId: o.methodId, receiver: U().clone(o.receiver), items: [c], addons: [], centerMemo: info.memo || '', noStockSync: true, actor: actor }, true);
+    var r = PW.order(id); if (!r) return fail('반품 주문을 만들지 못했습니다');
+    r.status = 'RET_REQ'; r.prevOrderIds = [o.id]; r.rack = it.rack || o.rack || '';
+    r.returnInfo = { reason: info.reason || '', way: info.way || PW.RETURN_WAYS[3], receiver: U().clone(rcv), memo: info.memo || '', labelFile: info.labelFile || '', srcTracking: info.tracking || '', carrier: '', tracking: '', sentAt: '', fromStock: true, stockOrderId: o.id, stockIdx: +idx, qty: n };
+    r.log = []; U().log(r, actor, '반품 신청 (재고 ' + (o.stockNo || o.id) + ' 에서 ' + (it.name || it.nameEn || '') + ' ' + n + '개)' + (info.reason ? ' · ' + info.reason : ''));
+    it.remain = have - n; it.returnQty = (+it.returnQty || 0) + n;
+    var text = '재고 반품 신청: ' + (it.name || it.nameEn || '') + ' ' + n + '개 → ' + id + ' (남은 수량 ' + have + ' → ' + it.remain + ')';
+    U().log(o, actor, text); itemLog(it, actor, text);
+    PW.db.stockUses = PW.db.stockUses || [];
+    PW.db.stockUses.push({ id: U().uid('su'), at: PW.now(), stockOrderId: o.id, orderId: id, memberId: o.memberId, lines: [{ idx: +idx, name: it.name || it.nameEn || '', barcode: it.barcode || '', qty: n, remain: it.remain }], actor: actor, kind: '반품' });
+    if (o.status === 'STOCK_READY' && PW.stockRemain(o) <= 0) PW.setStatus(o.id, 'STOCK_OUT', actor, { system: true, noSave: true, notify: false });
+    PW.save(); return { ok: true, id: id, qty: n, remain: it.remain };
   };
   /* 반품 정보(방법·반품처) 고치기 */
   PW.setReturnInfo = function (orderId, patch, actor) {
@@ -995,7 +1035,29 @@
     if (receiver.addr1 !== undefined || receiver.addrDet !== undefined) n.addr = [n.addr1 || '', n.addrDet || ''].filter(Boolean).join(' ');   // 주소·상세주소를 나눠 받으면 한 줄 주소도 맞춤
     else if (receiver.addr !== undefined && cur.addr1 != null) { n.addr1 = n.addr; n.addrDet = receiver.addr2 !== undefined ? n.addr2 || '' : ''; }
     if (!diff.length) return { ok: true, same: true };
+    if (String(cur.pccc || '') !== String(n.pccc || '') || String(cur.nameKo || '') !== String(n.nameKo || '')) { delete n.pcccWhy; delete n.pcccBad; if (receiver.pcccChecked === undefined) { n.pcccChecked = false; delete n.pcccReal; } }   // 5차: 부호·이름이 바뀌면 지난 불일치 까닭은 지움(다시 확인해야 함)
     o.receiver = n; U().log(o, actor || '관리자', '수취인 정보 수정 / ' + diff.join(' / ')); PW.save(); return { ok: true, changed: diff.length };
+  };
+
+  /* 5차: 개인통관고유부호 확인 결과를 수취인 자료에 남김(화면이 receiver 칸을 직접 쓰지 않게).
+     PW.setPcccResult(orderId, {ok, real, why}, actor) → {ok}. 칸: receiver.pcccChecked(일치 여부) · pcccReal(관세청에 실제로 물었는지) · pcccBad(불일치) · pcccWhy(불일치 까닭 — 아름 목록의 「불일치[우편번호틀림]」 대괄호 글) · pcccAt
+     PW.pcccView(o) → {kind:'개인'|'사업자'|'외국인', state:''|'유효'|'불일치', why, text:'개인/불일치[까닭]'} — 목록·주문보기·고객 화면이 같은 글을 쓰게 */
+  PW.setPcccResult = function (orderId, res, actor) {
+    var o = PW.order(orderId), r = o && o.receiver; res = res || {};
+    if (!o || !r) return fail('주문 없음');
+    r.pcccChecked = !!res.ok; r.pcccReal = !!res.real; r.pcccAt = PW.now();
+    if (res.ok) { delete r.pcccBad; delete r.pcccWhy; } else { r.pcccBad = true; r.pcccWhy = String(res.why || '').trim(); }
+    U().log(o, actor || '관리자', '개인통관고유부호 확인 : ' + (res.ok ? (res.real ? '유효' : '형식만 확인') : '불일치') + (res.why ? ' (' + res.why + ')' : ''));
+    PW.save(); return { ok: true };
+  };
+  PW.pcccView = function (o) {
+    var r = (o && o.receiver) || {}, kind = r.kind === 'biz' ? '사업자' : r.kind === 'foreign' ? '외국인' : '개인', state = '', why = '';
+    if (kind === '개인' && r.pccc) {
+      if (!/^P[0-9]{12}$/i.test(String(r.pccc).trim())) { state = '불일치'; why = r.pcccWhy || '형식틀림'; }
+      else if (r.pcccBad || (r.pcccReal === true && r.pcccChecked === false)) { state = '불일치'; why = r.pcccWhy || ''; }   // 관세청 조회 결과가 다름. 형식만 확인(pcccReal false)은 유효
+      else state = '유효';
+    }
+    return { kind: kind, state: state, why: why, text: kind + (state ? '/' + state + (state === '불일치' && why ? '[' + why + ']' : '') : '') };
   };
 
   /* ================= 구매대행: 상품취소 · 배송전환 ================= */
@@ -1005,6 +1067,8 @@
      · 예전 꼴 PW.cancelBuyItem(orderId, idx, qty, actor) 도 받음 */
   var BUY_CANCELABLE = ['BUY_QUOTE', 'BUY_PAY_WAIT', 'BUY_PAID', 'BUY_DONE', 'REQ', 'IN_PROG', 'IN_DONE', 'ERR_IN', 'NOT_ARRIVED'];
   function goodsLeft(ch) { var g = 0, hit = false; (ch.lines || []).forEach(function (l) { if (['PRO', 'FEE', 'BUY_PRO', 'BUY_FEE'].indexOf(l.code) >= 0) { g += +l.amount || 0; hit = true; } }); return Math.max(0, (hit ? g : ch.amount) - (ch.refundedGoods || 0)); }   // 비용 팝업이 저장하는 줄 코드(BUY_PRO·BUY_FEE)도 읽음
+  /* 5차: 환불액 가운데 구매수수료 몫(비용 건 줄의 상품금액 : 수수료 비율대로). 줄 구분이 없는 비용 건은 0 */
+  function feePart(ch, amt) { var pro = 0, fee = 0; (ch.lines || []).forEach(function (l) { if (l.code === 'PRO' || l.code === 'BUY_PRO') pro += +l.amount || 0; else if (l.code === 'FEE' || l.code === 'BUY_FEE') fee += +l.amount || 0; }); return pro + fee > 0 && fee > 0 ? Math.min(amt, Math.round(amt * fee / (pro + fee))) : 0; }
   /* 결제 건에 환불액을 연결(4차 q3 표1-1 · GPT): 비용 건의 살아 있는 결제 기록(payments)에 refunded(누적)·refunds[{at, amount, why, by}] 를 남긴다(늦게 낸 결제부터).
      결제내역·입금확인·세무정산·고객 결제내역은 PW.payNet(결제 기록) = 받은 돈 − 돌려준 돈 으로 센다. PW.payRefunded(결제 기록) = 돌려준 돈 */
   function refundOnPays(ch, amount, why, actor) {
@@ -1034,10 +1098,11 @@
     var last = q === have && liveItems.length === 1, m = PW.member(o.memberId), refund = 0, nm = it.name || it.nameEn || '';
     (o.charges || []).filter(function (c) { return c.type === 'BUY'; }).forEach(function (c) {
       if (c.state === 'PAID') {
-        var rest = c.amount - (c.refunded || 0), amt = last ? rest : Math.min(rest, Math.round(goodsLeft(c) * ratio));
+        var rest = c.amount - (c.refunded || 0), gl0 = goodsLeft(c), amt = last ? rest : Math.min(rest, Math.round(gl0 * ratio));
         if (amt > 0 && m) {
           U().ledger(m, 'REFUND', amt, o.id, '구매대행 상품취소 · ' + nm + ' ' + q + '개'); c.refunded = (c.refunded || 0) + amt; c.refundedGoods = (c.refundedGoods || 0) + (last ? goodsLeft(c) : amt); refund += amt;
-          var lg = PW.db.ledger[PW.db.ledger.length - 1]; if (lg) { lg.chargeId = c.id; lg.sub = 'BUY_ITEM_CANCEL'; }
+          var lg = PW.db.ledger[PW.db.ledger.length - 1], fPart = feePart(c, Math.min(amt, gl0));
+          if (lg) { lg.chargeId = c.id; lg.sub = 'BUY_ITEM_CANCEL'; lg.kindName = '구매상품 환불'; lg.parts = [{ name: '상품 구매비용 환불', amount: amt - fPart }].concat(fPart > 0 ? [{ name: '구매수수료 환불', amount: fPart }] : []); }   // 5차: 아름 예치금사용내역 글(두 줄)
           refundOnPays(c, amt, '구매대행 상품취소 · ' + nm + ' ' + q + '개', actor);
         }
       } else if (c.state === 'WAIT' && !last) {

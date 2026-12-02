@@ -105,7 +105,7 @@ table.vpro td.vpro__l{width:188px;text-align:center;vertical-align:top}
 .vchat__in{display:flex;gap:6px;align-items:flex-end}
 .vchat__in textarea{flex:1}
 .vextra{margin-top:34px;border-top:2px dashed var(--line);padding-top:20px}
-.vpro__ours{margin-top:8px}
+.vpro__ours{display:inline-flex;gap:4px;align-items:center;margin-left:10px;padding-left:10px;border-left:1px dashed var(--line);vertical-align:middle}.vpro__ours .ol-cq{margin-top:0}
 .vpro__ours .btn{opacity:.6;padding:0 5px;font-size:11.5px}
 table.vpro tr.vpro__x th,table.vpro tr.vpro__x td{background:#FAFBFC;font-size:11.5px}
 .vaddr2{margin-left:4px}

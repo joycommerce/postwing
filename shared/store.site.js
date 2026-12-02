@@ -289,6 +289,10 @@
     var db = PW.db, strict = !!(rec && rec.__strict); db[coll] = db[coll] || [];
     if (strict) { rec = Object.assign({}, rec); delete rec.__strict; }   // 화면 입력창에서 부른 저장(필수 칸 검사)
     if ((coll === 'pages' || coll === 'popups') && rec && rec.body != null) { rec = Object.assign({}, rec); rec.body = PW.safeHtml(rec.body); }   // 본문 HTML 은 걸러서 저장
+    if (coll === 'posts' && rec && PW.safeHtml) {   // 5차: 게시글 꾸밈 글(bodyHtml, 그리고 html:true 인 글의 body)도 저장할 때 한 번 더 거름
+      var kp = keyOf(coll), curP = rec[kp] ? find(coll, rec[kp]) : null, isHtml = rec.html != null ? rec.html === true : !!(curP && curP.html === true);
+      if (rec.bodyHtml != null || (isHtml && rec.body != null)) { rec = Object.assign({}, rec); if (rec.bodyHtml != null) rec.bodyHtml = PW.safeHtml(String(rec.bodyHtml)); if (isHtml && rec.body != null) rec.body = PW.safeHtml(String(rec.body)); }
+    }
     var k = keyOf(coll), cur = rec[k] ? find(coll, rec[k]) : null;
     var why = check(coll, cur ? Object.assign({}, cur, rec) : rec, strict); if (why) return { ok: false, why: why };
     if (cur) { Object.keys(rec).forEach(function (f) { cur[f] = rec[f]; }); if ('updated' in cur || coll === 'posts' || coll === 'pages') cur.updated = PW.now(); PW.save(); return { ok: true, rec: cur }; }
@@ -338,6 +342,18 @@
     return { use: on, canView: on && (b.viewAuth !== 'MEMBER' || !!member), canWrite: on && !!b.writeAuth && !!member, canComment: on && !!b.commentAuth && !!member, classes: b.useClass ? (b.classes || []).slice() : [], states: b.useState ? (b.states || []).slice() : [], pageSize: b.pageSize || 10, secret: !!b.secret, noticeCnt: b.noticeCnt || 0 };
   };
   /* 1:1 문의 분류 선택지 = 게시판관리 > 1:1문의의 머릿글(고객 문의 쓰기·관리자 글쓰기가 같은 목록을 쓰게) */
+  /* 5차: 1:1문의 머릿글을 아름 것(배송대행/구매대행/예치금/결제/기타)으로. 머릿글이 우리 옛 기본값 그대로일 때만 한 번 바꾸고(관리자가 고친 머릿글은 그대로), 옛 머릿글로 쓴 문의는 새 머릿글로 옮김.
+     고객 문의 쓰기(web/js/help.js)는 PW.inquiryCats() 를 읽으므로 함께 바뀐다 */
+  var INQ_OLD = ['신청·입고', '요금·결제', '통관', '로켓그로스·N배송', '교환·반품', '기타'], INQ_ARM = ['배송대행', '구매대행', '예치금', '결제', '기타'];
+  var INQ_MOVE = { '신청·입고': '배송대행', '요금·결제': '결제', '통관': '배송대행', '로켓그로스·N배송': '배송대행', '교환·반품': '기타', '기타': '기타' };
+  PW.ensure(function (db) {
+    if (!db.boards || db._inqCls5) return;
+    db._inqCls5 = true;
+    var qb = db.boards.filter(function (x) { return x.code === 'qna'; })[0];
+    if (!qb || (qb.classes || []).join('|') !== INQ_OLD.join('|')) return;
+    qb.classes = INQ_ARM.slice();
+    (db.members || []).forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (INQ_MOVE[q.cat]) q.cat = INQ_MOVE[q.cat]; }); });
+  });
   PW.inquiryCats = function () { var b = find('boards', 'qna'); return b && b.useClass ? (b.classes || []).slice() : []; };
   PW.faqCats = function () { var b = find('boards', 'faq'); return b && b.use !== false && b.useClass ? (b.classes || []).slice() : []; };
   PW.viewPost = function (id) { var p = find('posts', id); if (p) { p.views = (p.views || 0) + 1; PW.save(); } return p; };
@@ -365,12 +381,21 @@
   PW.addInquiry = function (memberId, f) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원을 골라 주십시오' };
     if (!String(f.title || '').trim() || !String(f.text || '').trim()) return { ok: false, why: '제목과 내용을 적어 주십시오' };
-    m.inquiries = m.inquiries || []; m.inquiries.push({ id: _().uid('i'), at: PW.now(), cat: f.cat || '기타', title: f.title.trim(), text: f.text.trim(), answer: '', state: '문의중' }); PW.save(); return { ok: true };
+    var q = { id: _().uid('i'), at: PW.now(), cat: f.cat || '기타', title: f.title.trim(), text: f.text.trim(), answer: '', state: '문의중' };
+    inqExtra(q, f); if (f.state === '확인중') q.state = '확인중';   // 5차: 꾸밈 글·첨부·상태를 한 번에(답변완료는 답변이 있어야 하므로 여기서 받지 않음)
+    m.inquiries = m.inquiries || []; m.inquiries.push(q); PW.save(); return { ok: true, id: q.id };
   };
+  /* 5차: 1:1문의의 꾸밈 글(html — PW.safeHtml 로 거름)·첨부(files [{name, size}] — 이름·크기만)를 문의에 붙임. 넘기지 않은 칸은 그대로 */
+  function inqExtra(q, f) {
+    if (f.html !== undefined) { var h = f.html == null ? '' : String(f.html).trim(); if (h && PW.safeHtml) q.html = PW.safeHtml(h); else delete q.html; }
+    if (f.files !== undefined) q.files = (f.files || []).filter(function (x) { return x && x.name; }).map(function (x) { return { name: String(x.name), size: +x.size || 0 }; });
+  }
   PW.editInquiry = function (memberId, id, f) {
     var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (!q) return { ok: false, why: '문의가 없습니다' };
     if (!String(f.title || '').trim()) return { ok: false, why: '제목을 적어 주십시오' };
-    q.title = f.title.trim(); q.text = f.text; q.cat = f.cat || q.cat; PW.save(); return { ok: true };
+    q.title = f.title.trim(); q.text = f.text; q.cat = f.cat || q.cat; inqExtra(q, f);
+    if (f.state && f.state !== PW.inquiryState(q)) { var sr = PW.setInquiryState(memberId, id, f.state, false); if (sr && sr.ok === false) { PW.save(); return sr; } }   // 5차: 상태도 함께(답변 없는 답변완료는 거부 글 그대로)
+    PW.save(); return { ok: true };
   };
   PW.setInquiryState = function (memberId, id, state, sms) {
     var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (!q) return { ok: false, why: '문의가 없습니다' };
