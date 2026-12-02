@@ -296,7 +296,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
 (function () {
   try {
     var off = (window.PW && PW.db && PW.db.settings && PW.db.settings.menuOff) || ['mall'];   // 홈은 store.js 만 읽으므로 기본값을 여기에도 둔다
-    var PAGE = { mall: 'mall.html', s1688: 's1688.html' }, NAME = { mall: '미니몰', s1688: '1688 상품검색' };
+    var PAGE = { mall: 'mall.html', s1688: 's1688.html' }, NAME = { mall: '미니몰', s1688: '1688 구매대행' };
     var hide = function (el) { if (el) el.hidden = true; };
     off.forEach(function (k) {
       var href = PAGE[k]; if (!href) return;
@@ -306,6 +306,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
         var n = g.nextElementSibling; while (n && !n.classList.contains('mnav__group')) { hide(n); n = n.nextElementSibling; }
         hide(g);
       });
+      document.querySelectorAll('.top a.addrbtn[href="' + href + '"]').forEach(hide);
       if (k === 'mall') ['lvMd', 'lvHot'].forEach(function (id) { hide(document.getElementById(id)); });
       document.querySelectorAll('footer a[href="' + href + '"]').forEach(hide);
     });

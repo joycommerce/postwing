@@ -12,7 +12,8 @@
     ['구매대행', [['구매대행 신청', 'buy.html'], ['등록 상품 관리', 'regpro.html'], ['등록 상품 엑셀 등록', 'regpro.html#excel']]],
     ['재고관리', [['재고 신청', 'stock.html'], ['재고 목록', 'stock.html#list']]],
     ['미니몰', [['상품 목록', 'mall.html'], ['장바구니', 'cart.html']]],
-    ['1688 상품검색', [['상품 검색', 's1688.html'], ['장바구니', 'cart.html#1688']]],
+    ['쿠팡로켓/N배송', [['로켓그로스 직출고 이용 방법', 'direct.html#rocket'], ['N배송 직출고 이용 방법', 'direct.html#nbae']]],
+    ['1688 구매대행', [['상품 검색', 's1688.html'], ['장바구니', 'cart.html#1688']]],
     ['고객센터', [['공지사항', 'help.html#notice'], ['자주 하는 질문', 'help.html#faq'], ['이용후기', 'review.html'], ['노데이터', 'nodata.html'], ['통관 조회', 'customs.html'], ['배송 조회', 'track.html']]],
     ['마이페이지', [['주문 신청 현황', 'mypage.html'], ['결제 관리', 'pay.html'], ['예치금', 'deposit.html'], ['쿠폰', 'coupon.html'], ['쪽지', 'note.html'], ['1:1 문의', 'help.html#inquiry'], ['알림함', 'inbox.html'], ['회원정보 수정', 'member.html']]],
     ['회사소개', [['이용약관', 'about.html#terms'], ['개인정보 처리방침', 'about.html#privacy'], ['사이트맵', 'about.html#sitemap']]]
