@@ -812,5 +812,5 @@ html body[data-page] .nav__top{padding:10px 10px}
 }
 .home .top .wrap{max-width:1480px}
 a.addrbtn{text-decoration:none}
-.top__in>.addrbtn+.addrbtn{margin-left:-16px}
-@media (max-width:1500px){.top__in>.addrbtn+.addrbtn{margin-left:-8px}}
+html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
+@media (max-width:1500px){html .top__in>.addrbtn+.addrbtn{margin-left:-8px}}
