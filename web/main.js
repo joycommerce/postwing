@@ -391,7 +391,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     var pins = cs.map(function (c) { return { c: c, p: at(c.name) }; }).filter(function (x) { return x.p; });
     /* 지도에는 위해·상해·이우·광주를 늘 찍는다(등록된 센터가 없으면 도시 이름만) */
     [['위해', 64.8, 18.7], ['상해', 62.4, 44.9], ['이우', 57.4, 52.9], ['광주', 33.1, 78.6]].forEach(function (g) {
-      if (!pins.some(function (x) { return x.p[0] === g[1] && x.p[1] === g[2]; })) pins.push({ c: { name: g[0] }, p: [g[1], g[2]] });
+      if (!pins.some(function (x) { return x.p[0] === g[1] && x.p[1] === g[2]; })) pins.push({ c: { name: g[0] + ' 센터' }, p: [g[1], g[2]] });
     });
     var X = function (v) { return (v * 7.27).toFixed(1); }, Y = function (v) { return (v * 7.2).toFixed(1); };
     var route = function (p) { var mx = (p[0] + HUB[0]) / 2 + 6, my = Math.min(p[1], HUB[1]) + (p[1] - HUB[1]) * 0.25 - 6; return 'M' + X(p[0]) + ' ' + Y(p[1]) + 'Q' + X(mx) + ' ' + Y(my) + ' ' + X(HUB[0]) + ' ' + Y(HUB[1]); };

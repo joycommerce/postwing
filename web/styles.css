@@ -586,7 +586,8 @@ details p{padding:0 0 24px;color:var(--mute);max-width:40em}
 
 .voices{background:#0A0F1F;color:#fff;padding:112px 0}
 .voices .h2{color:#fff}
-.voices__row{margin-top:48px;display:flex;gap:20px;overflow-x:auto;padding:4px max(32px,calc((100vw - 1176px)/2)) 20px;scroll-snap-type:x proximity}
+.voices__row{margin-top:48px;display:flex;gap:20px;overflow-x:auto;padding:4px max(32px,calc((100% - 1176px)/2)) 20px;scroll-snap-type:x proximity;scrollbar-width:none}
+.voices__row::-webkit-scrollbar{display:none}
 .voice{flex:0 0 380px;scroll-snap-align:start;background:color-mix(in srgb,#fff 6%,transparent);border:1px solid color-mix(in srgb,#fff 12%,transparent);border-radius:20px;padding:28px;display:grid;gap:14px;text-decoration:none;color:#fff;align-content:start}
 .voice:hover{border-color:color-mix(in srgb,#fff 40%,transparent)}
 .voice b{font-size:18px;letter-spacing:-.02em}
