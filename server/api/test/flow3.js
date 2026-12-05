@@ -216,6 +216,7 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     console.log('\n[8] 보고서 표 · 돈 흐름');
     await AD.fn('admin', 'adjustDeposit', mid, 50000, '시험 충전', 'CHARGE');
     await AD.fn('admin', 'startPack', oid, '王芳');
+    await AD.fn('admin', 'confirmInbound', oid, { rack: 'A-001' }, '대표님');   // 9차: 입고완료 전에는 배송비를 청구할 수 없음(앞에서 센터도착까지 스캔한 상품을 입고완료로)
     r = await AD.fn('admin', 'addCharge', oid, { type: 'SHIP', boxes: [{ w: 1.2, l: 30, wd: 20, h: 10 }], actor: '대표님' });
     Cs = await C.state('member'); const co = Cs.db.orders.find(o => o.id === oid);
     r = await C.fn('member', 'pay', oid, { method: 'deposit' }); check('고객 예치금 결제', r.body.ok && r.body.result && r.body.result.ok, r.body.result);

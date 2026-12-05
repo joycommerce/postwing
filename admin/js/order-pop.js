@@ -556,7 +556,7 @@
     const due = c.state === 'WAIT' ? Math.max(0, c.amount - (c.paidPart || 0)) : 0;
     const req = due > 0 ? PW.db.depositReqs.filter(r => r.state === 'WAIT' && (r.orderIds || []).indexOf(o.id) >= 0 && (!(r.chargeIds || []).length || r.chargeIds.indexOf(c.id) >= 0))[0] : null;
     const waitBank = req ? Math.min(due, req.amount) : 0; if (req && !who) who = req.depositor || '';
-    return { id: c.id, type: c.type, orig: c.origAmount != null ? c.origAmount : c.amount, discount: +c.discount || 0, coupon: '', amount: c.amount, paidDeposit: sum.deposit, paidBank: sum.bank, paidCard: sum.card, paid: sum.deposit + sum.bank + sum.card,
+    return { id: c.id, type: c.type, orig: PW.grossOf ? PW.grossOf(c) : (c.origAmount != null ? c.origAmount : c.amount), discount: +c.discount || 0, coupon: '', amount: c.amount, paidDeposit: sum.deposit, paidBank: sum.bank, paidCard: sum.card, paid: sum.deposit + sum.bank + sum.card,
       due: due, waitBank: waitBank, depositor: sum.bank > 0 || waitBank > 0 ? who : '', state: c.state === 'PAID' ? 'PAID' : waitBank > 0 ? 'WAITBANK' : 'WAIT', methodText: '', paidAt: c.paidAt || '' };
   }
   /* 낸 길별 금액 글: "예치금 ₩5,000 + 무통장입금 ₩8,750 [김민지]" · 기다리는 입금 · 남은 돈 */

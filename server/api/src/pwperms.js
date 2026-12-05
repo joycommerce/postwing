@@ -102,7 +102,7 @@ const CUSTOMER = {
   markChatsRead: { own: [0] },
   // 결제: 예치금만(카드는 PG 계약 전, 무통장은 입금 신청 → 관리자 확인). 담당자 '입금 확인' 같은 안쪽 길을 못 쓰게 칸을 골라 다시 만듦
   pay: { own: [0], fix(a) { const p = pick(a[1], ['chargeId', 'chargeIds']); if (a[1] && a[1].method && a[1].method !== 'deposit') throw new Deny('고객 결제는 예치금으로만 할 수 있습니다(무통장은 입금 신청, 카드는 준비 중)'); a[1] = Object.assign(p, { method: 'deposit', actor: '회원' }); } },
-  payMixed: { own: [0], fix(a) { if (a[2] && a[2].rest === 'card') throw new Deny('카드 결제는 아직 준비 중입니다'); a[2] = Object.assign(pick(a[2], ['deposit', 'depositor', 'payDate', 'bankId']), { actor: '회원' }); } },
+  payMixed: { own: [0], fix(a) { if (a[2] && a[2].rest === 'card') throw new Deny('카드 결제는 아직 준비 중입니다'); a[2] = Object.assign(pick(a[2], ['deposit', 'depositor', 'payDate', 'bankId']), { actor: '회원' }); if (a[2].deposit !== undefined && !(Number.isInteger(+a[2].deposit) && +a[2].deposit >= 0)) throw new Deny('사용할 예치금은 0 이상 정수로 적어 주십시오'); } },   // 9차(s8)
   requestDeposit: { me: [0], fix(a, c) { (a[3] || []).forEach(id => c.ownOrder(id)); if (!(Number.isInteger(+a[1]) && +a[1] >= 1 && +a[1] <= 100000000)) throw new Deny('입금 금액은 1원~1억 원의 정수로 적어 주십시오'); } },   // 9차(s2)
   cancelDeposit: { actor: 1, fix(a, c) { c.ownRow('depositReqs', a[0]); } },
   useCoupon: { me: [0], own: [2] },

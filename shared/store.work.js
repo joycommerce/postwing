@@ -356,7 +356,7 @@
     var baseUnuse = PW.unuseCoupon;
     PW.unuseCoupon = function (orderId, chargeId) {
       var r = baseUnuse.apply(this, arguments), o = PW.order(orderId), ch = o && (o.charges || []).filter(function (x) { return x.id === chargeId; })[0];
-      if (r && r.ok && ch && ch.pointUsed > 0 && ch.pointAfterCoupon) { ch.amount = Math.max(0, ch.amount - ch.pointUsed); ch.pointAfterCoupon = false; U().refreshFees(o); PW.save(); r.amount = ch.amount; }
+      if (r && r.ok && ch) { ch.pointAfterCoupon = false; r.amount = ch.amount; }   // 9차(s4): 포인트를 뺀 금액은 기본 unuseCoupon 이 이미 계산(origAmount = 할인 전)
       return r;
     };
   }

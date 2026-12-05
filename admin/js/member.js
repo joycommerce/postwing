@@ -153,10 +153,11 @@
     let cur = memberId || '';
     picker($('#dpPick', body), { init: cur ? [cur] : [], nameEl: $('#dpName', body), onChange: ids => { cur = ids[0] || ''; } });
     $('#dpSave', body).onclick = () => {
-      const m = PW.member(cur), amt = Math.round(+$('#dpAmt', body).value || 0), memo = $('#dpMemo', body).value.trim(), sign = $('#dpSign', body).value === '1' ? 1 : -1;
+      const m = PW.member(cur), amt = +String($('#dpAmt', body).value || '').replace(/,/g, '') || 0, memo = $('#dpMemo', body).value.trim(), sign = $('#dpSign', body).value === '1' ? 1 : -1;
       if (!m) return ADM.toast('회원을 선택해 주십시오', true);
       if (!memo) return ADM.toast('내용을 입력해 주십시오', true);
       if (amt <= 0) return ADM.toast('금액은 0보다 커야 합니다', true);
+      if (!Number.isInteger(amt)) return ADM.toast('금액은 원 단위 정수로 입력해 주십시오', true);   // 9차(s4): 소수를 몰래 반올림하지 않음
       if (sign < 0 && m.balance < amt) return ADM.toast(`예치금이 ${won(amt - m.balance)} 모자랍니다`, true);
       PW.adjustDeposit(m.id, sign * amt, memo, 'ADJ');
       ADM.toast(`${m.name} 님 예치금 ${sign > 0 ? '+' : '-'}${won(amt)} → 잔액 ${won(PW.member(m.id).balance)}`); ADM.closeModal(body);

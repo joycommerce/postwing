@@ -92,6 +92,16 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) ADM.closeModal(); });
 
   /* ---------- 메뉴·화면 등록 ---------- */
+  /* 9차(s4): 단추를 빠르게 두 번 누르면 첫 처리 뒤 다시 그려진 목록의 다른 줄(다른 회원 신청·다른 결제)이 둘째 클릭을 받는다 →
+     같은 자리 두 번째 클릭(detail≥2)과, 확인창을 거친 처리 직후 0.7초 안의 단추 클릭은 버린다 */
+  if (typeof document !== 'undefined') {
+    let lastOk = 0; const conf = window.confirm.bind(window);
+    window.confirm = function (m) { const r = conf(m); if (r) lastOk = Date.now(); return r; };
+    document.addEventListener('click', e => {
+      const b = e.target && e.target.closest && e.target.closest('button, .btn'); if (!b) return;
+      if (e.detail > 1 || (lastOk && Date.now() - lastOk < 700 && !b.closest('.modal, [role=dialog]'))) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+  }
   ADM.MENUS = ['대행종합관리', '미니몰', '회원관리', '게시판관리', '홈페이지관리', '쿠폰관리', 'SMS관리', '환경설정', '랙관리', '통계관리', '오늘 할 일', '개발관리'];   // 9차(s3): 아름에 없는 메뉴는 맨 끝(규약 ★)
   const ICON = { '오늘 할 일': '✓', '대행종합관리': '▣', '미니몰': '🛍', '회원관리': '👤', '게시판관리': '☰', '홈페이지관리': '🖥', '쿠폰관리': '🏷', 'SMS관리': '✉', '환경설정': '⚙', '랙관리': '▤', '통계관리': '◔', '개발관리': '🛠' };
   ADM.screens = {};

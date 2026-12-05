@@ -1488,6 +1488,10 @@
   PW.ensure(function (db) {
     db.stockUses = db.stockUses || []; db.deleted = db.deleted || [];
     db.orders.forEach(function (o) { o.items.forEach(function (it) { if (!it.subTrackings) it.subTrackings = []; }); });
+  });
+  /* 9차(s8): 새 주문 상품 줄에도 처음부터 subTrackings 를 둠(불러올 때 채우면 서버 재시작 뒤 자료 지문이 바뀌어 저장이 거부됨) */
+  (function () { var base = PW.createOrder; PW.createOrder = function () { var id = base.apply(PW, arguments), o = id && PW.order(id); if (o && o.items) o.items.forEach(function (it) { if (!it.subTrackings) it.subTrackings = []; }); return id; }; })();
+  PW.ensure(function (db) {
     // 상품 줄 일련번호: 번호 없는 줄에 주문 등록 순으로 매김(이미 있는 번호는 그대로)
     var maxPro = db.seq.pro || 0, miss = [];
     db.orders.concat(db.merged || [], db.deleted || []).forEach(function (o) { (o.items || []).forEach(function (it) { if (it.proNo > maxPro) maxPro = it.proNo; }); });

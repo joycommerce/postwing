@@ -689,6 +689,7 @@ function makeEngine(pool, sec, M, log, opts) {
         const arr = d[coll] = Array.isArray(d[coll]) ? d[coll] : [];
         const idx = arr.findIndex(x => x && String(x.id) === id), cur = idx >= 0 ? arr[idx] : null;
         const view = cur ? viewRow(who, coll, cur) : null, seen = cur ? JSON.stringify(view) : 'null';
+        if (cur && it.prev === undefined) { const e = new P.Deny('받았던 자료 확인값이 없습니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }   // 9차(s8): prev 없이 있는 자료를 덮어쓰지 않음
         if (it.prev !== undefined && fnv(seen) !== it.prev) { const e = new P.Deny('다른 화면에서 먼저 바뀐 자료입니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }
         let next = it.row ? Object.assign({}, it.row) : null;
         if (next) { strip(next); delete next.piiMasked; next.id = cur ? cur.id : next.id; }
