@@ -38,16 +38,16 @@
     inpEl.setAttribute('aria-invalid', text ? 'true' : 'false');
     if (text) { var p = document.createElement('p'); p.className = 'err'; p.textContent = text; box.appendChild(p); }
   }
-  function req(id, test, msg) {
-    var i = $('#' + id), v = i.value.trim(), bad = !v ? '필수 항목입니다.' : (test && !test(v) ? msg : '');
+  function req(id, test, msg, empty) {
+    var i = $('#' + id), v = i.value.trim(), bad = !v ? (empty || '필수 항목입니다.') : (test && !test(v) ? msg : '');
     fe(i, bad); return !bad;
   }
   function save() {
     var ok = true; function chk(r) { if (!r) ok = false; }
     var biz = me.kind === 'biz';
     chk(req('name'));
-    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z0-9 .,'&-]*$/.test(v); }, '영문이름은 영문자로 적어 주십시오.'));
-    chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9~11자리로 적어 주십시오.'));
+    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z0-9 .,'&-]*$/.test(v); }, '영문이름은 영문자로 적어 주십시오.', '이름(영문)을 입력하십시오.'));
+    chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9~11자리로 적어 주십시오.', '휴대폰번호를 입력하십시오.'));
     var em = $('#email'), ev = em.value.trim(), eb = ev && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev) ? '이메일 주소 모양이 맞지 않습니다.' : '';
     fe(em, eb); if (eb) ok = false;
     if (biz) chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
@@ -70,6 +70,8 @@
     if (!r.ok) { UI.toast('저장하지 못했습니다. ' + (r.why || '')); if (/휴대폰/.test(r.why || '')) fe($('#phone'), r.why); return; }
     render(); UI.refreshHeader(); UI.toast('회원정보를 수정했습니다.');
   }
+  /* 휴대폰·담당자 휴대폰 칸: 숫자와 - 가 아닌 글자는 치는 즉시 지움(아름) */
+  $('#f').addEventListener('input', function (e) { var t = e.target; if (t.id !== 'phone' && t.id !== 'managerPhone') return; var v = t.value.replace(/[^\d-]/g, ''); if (v !== t.value) t.value = v; });
   $('#f').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!$('#smsOk').checked) {

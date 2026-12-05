@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021406">
-<link rel="stylesheet" href="app.css?v=12021406">
+<link rel="stylesheet" href="styles.css?v=12051704">
+<link rel="stylesheet" href="app.css?v=12051704">
 <style>
 [hidden]{display:none!important}
 .bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
@@ -33,7 +33,7 @@
 .notes{font-size:12.5px;margin:10px 0 14px;display:grid;gap:2px}
 .notes span::before{content:"* ";color:#D32020}
 .paybox{display:grid;grid-template-columns:minmax(0,1fr) 300px;border:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}
-.paybox__l{padding:16px;display:grid;gap:12px;min-width:0}
+.paybox__l{padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .paybox__r{background:color-mix(in srgb,var(--ink) 5%,#fff);padding:16px;display:grid;gap:6px;align-content:start;font-size:14px}
 .paybox__r div{display:flex;justify-content:space-between;gap:10px}
 .paybox__r .is-total{font-size:16px;align-items:baseline}.paybox__r .is-total b{color:#D32020;font-size:21px}
@@ -56,8 +56,9 @@
   .crow>:nth-child(3){grid-column:2;text-align:left}
   .crow>:nth-child(4){grid-column:3;grid-row:2;text-align:right}
   .crow>:nth-child(5){grid-column:2/-1;text-align:left}
-  .paybox{grid-template-columns:1fr}
-  .pay2{grid-template-columns:1fr}
+  .paybox{grid-template-columns:minmax(0,1fr)}
+  .pay2{grid-template-columns:minmax(0,1fr)}
+  .pay2 .with-btn input{flex:1 1 0;width:0}
 }
 </style>
 </head>
@@ -69,9 +70,9 @@
   <div id="pay"></div>
   <div id="history" hidden></div>
 </div></main>
-<script src="../shared/store.js?v=12021406"></script>
-<script src="shell.js?v=12021406"></script>
-<script src="js/mytop.js?v=12021406"></script>
-<script src="js/pay.js?v=12021406"></script>
+<script src="../shared/store.js?v=12051704"></script>
+<script src="shell.js?v=12051704"></script>
+<script src="js/mytop.js?v=12051704"></script>
+<script src="js/pay.js?v=12051704"></script>
 </body>
 </html>

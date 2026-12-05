@@ -348,3 +348,11 @@ body[data-page] .biz{justify-content:center}
 .top__user{display:none;margin-left:auto;width:40px;height:40px;place-items:center;color:var(--ink);font-size:24px;text-decoration:none}
 @media (max-width:640px){.util__in{min-width:0}.util__list{min-width:0;max-width:100%}.util__list>*{padding:0 7px;gap:4px;min-width:0}.util__list>a:first-of-type{flex:0 1 auto;overflow:hidden}.util__list>a:first-of-type b{display:inline-block;max-width:5.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}.util__ddb{padding:0 7px;gap:4px}}
 @media (max-width:900px){.util__list .util__hide{display:none}.top__user{display:grid}.top__user+.menu{margin-left:0}}
+/* 6차: 트래킹번호 눌러 복사, 꾸민 글(쪽지·문의·게시글) 안의 그림·표가 칸 밖으로 나가지 않게 */
+.trkcopy{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;overflow-wrap:anywhere}
+.trkcopy:hover,.trkcopy:focus-visible{text-decoration:underline}
+.trkcopy i{font-size:.95em;color:var(--mute)}
+.rich,.note-html,.hq-body,.hq-html,.ev-body,.sg-body,.chat__msg,.rv-body{overflow-wrap:anywhere;max-width:100%;min-width:0}
+.rich img,.note-html img,.hq-body img,.hq-html img,.ev-body img,.sg-body img,.chat__msg img,.rv-body img{max-width:100%;height:auto}
+.rich table,.note-html table,.hq-body table,.hq-html table,.ev-body table,.sg-body table,.chat__msg table,.rv-body table{display:block;width:auto;max-width:100%;overflow-x:auto;border-collapse:collapse}
+.rich td,.note-html td,.hq-body td,.hq-html td,.ev-body td,.sg-body td,.chat__msg td,.rv-body td,.rich th,.note-html th,.hq-body th,.hq-html th,.ev-body th,.sg-body th,.chat__msg th,.rv-body th{border:1px solid var(--line);padding:4px 8px}

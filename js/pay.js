@@ -117,7 +117,7 @@
       var v = !g.cancel && o && c.id && PW.chargeView ? PW.chargeView(o, c) : null, dep = g.deposit, total = dep + g.bank + g.card, real = g.bank + g.card;
       var mt = v && v.methodText ? v.methodText : [dep > 0 ? '예치금' : '', g.bank > 0 ? '무통장입금' + (g.depositor ? ' [' + g.depositor + ']' : '') : '', g.card > 0 ? '카드' : ''].filter(Boolean).join(' + ');
       var part = !g.cancel && c.state && c.state !== 'PAID';
-      return { chargeId: g.chargeId, at: g.at, method: dep > 0 && !real ? 'deposit' : g.bank > 0 ? 'bank' : g.card > 0 ? 'card' : 'deposit', has: { deposit: dep > 0, bank: g.bank > 0, card: g.card > 0 }, orderId: g.orderId,
+      return { chargeId: g.chargeId, no: PW.chargeNo && g.chargeId ? PW.chargeNo(g.chargeId) || '' : '', at: g.at, method: dep > 0 && !real ? 'deposit' : g.bank > 0 ? 'bank' : g.card > 0 ? 'card' : 'deposit', has: { deposit: dep > 0, bank: g.bank > 0, card: g.card > 0 }, orderId: g.orderId,
         text: '주문번호: ' + g.orderId + ' (' + MY.chargeName({ type: g.type }) + ' : ' + UI.won(c.origAmount != null ? c.origAmount : total) + ')',
         sub: (mt || '결제') + '  /  결제비용 : ' + UI.won(total) + '  /  사용예치금 : ' + UI.won(dep) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0),
         amount: real, state: g.cancel ? '결제취소' : part ? '일부 결제' : '결제완료' };
@@ -128,7 +128,7 @@
       var cs = [], dp = 0, cost = 0, cpn = 0;
       r.orderIds.forEach(function (oid) { var o = PW.order(oid); if (!o) return; (o.charges || []).forEach(function (c) { if (c.state !== 'WAIT' || (r.chargeIds && r.chargeIds.length && r.chargeIds.indexOf(c.id) < 0)) return; cs.push({ o: o, c: c }); waitCh[c.id] = 1; dp += +c.paidPart || 0; cost += +c.amount || 0; cpn += +c.discount || 0; }); });
       var names = cs.map(function (x) { return MY.chargeName(x.c) + ' : ' + UI.won(x.c.origAmount != null ? x.c.origAmount : x.c.amount); }).join(', ');
-      return { at: r.at, method: 'bank', has: { bank: true, deposit: dp > 0 }, text: '주문번호: ' + r.orderIds.join(', ') + (names ? ' (' + names + ')' : ''), orderId: r.orderIds[0],
+      return { no: PW.chargeNo ? cs.map(function (x) { return PW.chargeNo(x.c); }).filter(Boolean).join(', ') : '', at: r.at, method: 'bank', has: { bank: true, deposit: dp > 0 }, text: '주문번호: ' + r.orderIds.join(', ') + (names ? ' (' + names + ')' : ''), orderId: r.orderIds[0],
         sub: (dp > 0 ? '예치금 + ' : '') + '무통장입금 [' + r.depositor + ']  /  결제비용 : ' + UI.won(cost || r.amount) + '  /  사용예치금 : ' + UI.won(dp) + '  /  사용쿠폰금액 : ' + UI.won(cpn), amount: r.amount, state: '입금대기중', reqId: r.id, dep: dp };
     });
     pays = pays.filter(function (p) { return !(p.state === '일부 결제' && waitCh[p.chargeId]); });
@@ -136,9 +136,9 @@
     var list = all.filter(function (x) { var d = x.at.slice(0, 10); return (!hCrit.method || (x.has ? x.has[hCrit.method] : x.method === hCrit.method)) && (!hCrit.from || d >= hCrit.from) && (!hCrit.to || d <= hCrit.to); });
     $('#history').innerHTML = '<form class="srch" id="hSearch" onsubmit="return false"><select id="hMethod" aria-label="결제수단"><option value="">= 결제수단</option><option value="bank">무통장입금</option><option value="card">신용카드</option><option value="deposit">예치금 결제</option></select>' +
       '<input type="date" id="hFrom" aria-label="시작일" title="시작일" value="' + E(hCrit.from) + '"><input type="date" id="hTo" aria-label="종료일" title="종료일" value="' + E(hCrit.to) + '"><button type="submit" class="btn btn--sm" style="flex:0 0 auto">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button></form>' +
-      '<p class="total">Total : ' + list.length + '</p><div class="clist hlist"><div class="clist__h"><span>No</span><span>결제내역</span><span>처리일자</span><span>결제금액</span><span>상태</span></div>' +
+      '<p class="total">Total : ' + list.length + '</p><div class="clist hlist"><div class="clist__h"><span title="결제번호 — 예치금 내역의 「결제비용 사용 - 번호」와 같은 번호">No</span><span>결제내역</span><span>처리일자</span><span>결제금액</span><span>상태</span></div>' +
       (list.length ? list.map(function (x, i) {
-        return '<div class="crow"><div class="crow__ck">' + (list.length - i) + '</div><div><div class="crow__t"><a href="order.html?id=' + encodeURIComponent(x.orderId) + '">' + E(x.text) + '</a></div><div class="hrow__sub">' + E(x.sub) + '</div></div>' +
+        return '<div class="crow"><div class="crow__ck" data-payno title="결제번호">' + E(x.no || (list.length - i)) + '</div><div><div class="crow__t"><a href="order.html?id=' + encodeURIComponent(x.orderId) + '">' + E(x.text) + '</a></div><div class="hrow__sub">' + E(x.sub) + '</div></div>' +
           '<div class="crow__date">' + E(x.at.slice(0, 10).replace(/-/g, '.')) + '</div><div class="crow__amt">' + UI.won(x.amount) + '</div>' +
           '<div>' + (x.reqId ? '<span class="chip chip--wait">입금대기중</span> <button type="button" class="btn btn--xs btn--danger" data-dcancel="' + E(x.reqId) + '">취소</button>' : E(x.state)) + '</div></div>';
       }).join('') : '<div class="empty"><b>결제 내역이 없습니다</b>비용을 결제하면 여기에 쌓입니다.</div>') + '</div>';
@@ -211,10 +211,11 @@
     var me = PW.me(), o = PW.order(oid), c = o && o.charges.filter(function (x) { return x.id === cid; })[0]; if (!c) return;
     var list = PW.myCoupons ? PW.myCoupons(me.id, true) : [];
     var m = UI.modal('배송비용 쿠폰', !list.length ? '<div class="empty"><b>사용가능한 쿠폰이 없습니다</b>쿠폰 내역에서 쿠폰 번호를 등록할 수 있습니다.<br><a class="btn btn--sm btn--line" href="coupon.html">쿠폰 내역</a></div>'
-      : '<p class="pop-h">' + E(MY.chargeName(c)) + ' · 주문번호 : ' + E(oid) + ' · ' + UI.won(c.amount) + '</p><table class="pop-tbl"><thead><tr><th>쿠폰정보</th><th>할인</th><th>남은기간</th><th></th></tr></thead><tbody>' + list.map(function (cp) {
-        var left = cp.expires ? Math.max(0, Math.ceil((new Date(cp.expires + 'T23:59:59') - Date.now()) / 864e5)) + '일' : '';
-        return '<tr><td>' + E(cp.name) + ' (' + E(PW.couponText(cp)) + ')</td><td class="num">' + UI.won(PW.couponValue(cp, c.amount)) + '</td><td>' + E(left) + '</td><td><button type="button" class="btn btn--xs" data-use="' + E(cp.id) + '">적용</button></td></tr>';
-      }).join('') + '</tbody></table>');
+      : '<p class="pop-h">' + E(MY.chargeName(c)) + ' · 주문번호 : ' + E(oid) + ' · ' + UI.won(c.amount) + '</p><p style="font-size:13px;color:var(--mute);margin-bottom:8px">쿠폰을 누르면 바로 적용됩니다.</p><div class="cp-cards">' + list.map(function (cp) {
+        var SRC = { ADMIN: '관리자 발급', SIGNUP: '회원가입 쿠폰', EVENT: '이벤트 쿠폰', GRADEUP: '등업 쿠폰', CODE: '쿠폰번호 등록' };
+        return '<button type="button" class="cp-card" data-use="' + E(cp.id) + '"><span><b>' + E(String(cp.name || '').replace(/\s*쿠폰\s*$/, '')) + ' 쿠폰</b><small>' + E(SRC[cp.src] || '발급 쿠폰') + (cp.expires ? ' · 유효기간 ' + E(cp.expires) + ' 까지' : '') + ' · ' + E(PW.couponText(cp)) + '</small></span><strong>' + UI.won(PW.couponValue(cp, c.amount)) + '</strong></button>';
+      }).join('') + '</div>');
+    if (!document.getElementById('cpCardCss')) document.head.insertAdjacentHTML('beforeend', '<style id="cpCardCss">.cp-cards{display:grid;gap:8px}.cp-card{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ink) 20%,#fff);border-left:4px solid #D32020;background:#fff;font:inherit;text-align:left;cursor:pointer}.cp-card:hover,.cp-card:focus-visible{background:color-mix(in srgb,var(--ink) 5%,#fff)}.cp-card span{min-width:0;display:grid;gap:2px}.cp-card small{color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}.cp-card strong{color:#D32020;font-size:16px;white-space:nowrap}</style>');
     m.addEventListener('click', function (e) {
       var b = e.target.closest('[data-use]'); if (!b) return;
       if (!PW.unuseCoupon) { m.close(); UI.toast('쿠폰 적용은 준비 중입니다'); return; }

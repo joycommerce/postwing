@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12021406">
-<link rel="stylesheet" href="app.css?v=12021406">
+<link rel="stylesheet" href="styles.css?v=12051704">
+<link rel="stylesheet" href="app.css?v=12051704">
 <style>
 .side-layout>*{min-width:0}
 .srow{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:12px;padding:0 12px 12px}
@@ -33,6 +33,8 @@
 .pager button[aria-current="true"]{background:#EEF0F3}
 .lbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.srow__body{grid-template-columns:minmax(0,1fr)}.srow__img{justify-items:start;grid-template-columns:auto 1fr;align-items:end}}
+/* 좁은 화면 재고 목록: 카드 한 장이 칸 너비를 넘지 않게(표가 가로로 밀리지 않음) */
+@media(max-width:860px){#list .table--cards,#list .table--cards tbody{display:block;width:100%;min-width:0}#list .table--cards tr{grid-template-columns:minmax(0,1fr)}#list .table--cards td{min-width:0;flex-wrap:wrap}#list .table--cards td.st-info{display:block;text-align:left;overflow-wrap:anywhere}#list .table--cards td > div{max-width:100%}}
 </style>
 </head>
 <body data-page="stock" data-auth="required">
@@ -72,10 +74,10 @@
     </div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=12021406"></script>
-<script src="shell.js?v=12021406"></script>
-<script src="js/regpro-pick.js?v=12021406"></script>
-<script src="js/addrkit.js?v=12021406"></script>
-<script src="js/stock.js?v=12021406"></script>
+<script src="../shared/store.js?v=12051704"></script>
+<script src="shell.js?v=12051704"></script>
+<script src="js/regpro-pick.js?v=12051704"></script>
+<script src="js/addrkit.js?v=12051704"></script>
+<script src="js/stock.js?v=12051704"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@
       if (v.getUint32(p, true) !== 0x02014b50) break;
       var method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), el = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), off = v.getUint32(p + 42, true);
       var name = dec.decode(u.subarray(p + 46, p + 46 + nl));
-      if (/^(xl\/sharedStrings\.xml|xl\/workbook\.xml|xl\/worksheets\/sheet\d+\.xml)$/.test(name)) {
+      if (/^(xl\/sharedStrings\.xml|xl\/workbook\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/worksheets\/[^\/]+\.xml)$/.test(name)) {
         var ds = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), data = u.subarray(ds, ds + csize);
         jobs.push((function (nm, m, d) { return (m === 0 ? Promise.resolve(d) : inflate(d)).then(function (x) { files[nm] = dec.decode(x); }); })(name, method, data));
       }
@@ -38,10 +38,23 @@
   function read(buf) {
     return unzip(buf).then(function (f) {
       var names = Object.keys(f).filter(function (k) { return /worksheets\/sheet\d+\.xml$/.test(k); }).sort(function (a, b) { return parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10); });
-      if (!names.length) throw new Error('엑셀 파일에서 시트를 찾지 못했습니다');
       var px = new DOMParser(), shared = [];
+      /* 화면에서 맨 앞에 있는 시트 = workbook.xml 의 첫 <sheet>. 그 r:id 를 관계 파일에서 찾아 실제 시트 파일을 고른다(파일 이름 번호 차례가 아님) */
+      var first = '';
+      try {
+        var wb = px.parseFromString(f['xl/workbook.xml'] || '', 'application/xml'), sh = wb.getElementsByTagName('sheet')[0];
+        var rid = sh ? (sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')) : '';
+        var rels = px.parseFromString(f['xl/_rels/workbook.xml.rels'] || '', 'application/xml').getElementsByTagName('Relationship');
+        for (var ri = 0; rid && ri < rels.length; ri++) if (rels[ri].getAttribute('Id') === rid) {
+          var tg = String(rels[ri].getAttribute('Target') || '');
+          tg = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, '');
+          if (Object.prototype.hasOwnProperty.call(f, tg)) first = tg;
+        }
+      } catch (e) { first = ''; }
+      if (!first) first = names[0];
+      if (!first) throw new Error('엑셀 파일에서 시트를 찾지 못했습니다');
       if (f['xl/sharedStrings.xml']) { var sx = px.parseFromString(f['xl/sharedStrings.xml'], 'application/xml').getElementsByTagName('si'); for (var s = 0; s < sx.length; s++) shared.push(texts(sx[s])); }
-      var doc = px.parseFromString(f[names[0]], 'application/xml'), rs = doc.getElementsByTagName('row'), rows = [];
+      var doc = px.parseFromString(f[first], 'application/xml'), rs = doc.getElementsByTagName('row'), rows = [];
       for (var i = 0; i < rs.length; i++) {
         var cs = rs[i].getElementsByTagName('c'), row = [], next = 0;
         for (var k = 0; k < cs.length; k++) {
