@@ -165,20 +165,28 @@
 /* ================= 2단계: 서버 모드에서 화면의 PW.* 업무 함수를 서버가 실행 =================
    켜지는 때: 서버 주소(PW.API_BASE 또는 <meta name="pw-api">)가 있는 브라우저 화면. 없으면 이 부분은 아무것도 하지 않는다(지금 사이트·시험 그대로)
    하는 일
-   (가) 화면을 열 때 서버에서 보일 자료(고객: 자기 회원·주문·돈 기록 + 공개 자료 / 관리자: 전부)를 받아 PW.db 를 채움
-   (나) 화면이 부른 업무 함수(서버 권한 표에 있는 것: createOrder·pay·addCharge·adjustDeposit·scanInbound·shipOut …)는 이 브라우저에서 돌리지 않고 서버로 보내 실행 →
-        서버가 돌려준 결과·바뀐 건을 PW.db 에 제자리로 넣고 다시 그림(PW.on). 함수가 돌려주는 값·PW.함수.why 는 지금과 같음
-   (다) 그 밖의 화면이 PW.db 를 직접 고치고 PW.save() 한 것은 바뀐 건만 서버로 보냄(서버가 허용한 칸만 받음 — 돈 칸은 거부)
-   (라) 3초마다 자료 번호(rev)를 보고 다른 사람(고객 ↔ 관리자)이 바꿨으면 새로 받아 다시 그림
-   화면 코드가 동기(값을 바로 돌려받는) 꼴이라 서버 부르기는 동기 XHR 로 한다 — 화면을 비동기로 바꾸는 것은 다음 단계(README) */
+   (가) 화면을 열 때 서버에서 보일 자료(고객: 자기 회원·주문·돈 기록 + 공개 자료 / 관리자: 일하는 몫 — 끝나지 않은 주문 + 최근 기록)를 받아 PW.db 를 채움
+   (나) 화면이 부른 업무 함수(서버 권한 표에 있는 것)는 — b4: 기다리지 않는다
+        ① 이 브라우저의 자료로 먼저 돌려 화면에 바로 보이고 그 결과를 화면에 돌려줌(지금 화면 코드는 값을 바로 받는 꼴)
+        ② 같은 부르기를 서버로 보냄(비동기, 차례대로 한 줄). 서버 답이 오면 서버 결과로 확정(바뀐 건 제자리 갱신) —
+           서버가 거부하면 먼저 바꾼 건을 서버가 준 값으로 되돌리고 까닭을 띄움(ADM.toast·UI.toast)
+        ③ 이 브라우저에서 새로 만든 건의 번호가 서버 번호와 다르면 같은 객체에 서버 번호를 넣고, 뒤에 줄 선 부르기의 인자도 서버 번호로 바꿔 보냄
+        등급상 못 하는 업무(작업자의 돈 함수 등)는 서버에 묻지 않고 서버가 준 까닭으로 바로 거절
+   (다) 화면이 PW.db 를 직접 고치고 PW.save() 한 것은 고친 건만(건 단위 추적 — 전체를 직렬화해 견주지 않음) 서버로 보냄(비동기, 같은 줄)
+   (라) 3초마다 "그 뒤 바뀐 건"만 받아(GET /api/pw/changes) 제자리에서 고침. 서버가 기록을 못 주면 전체를 다시 받음
+   (마) 관리자: 첫 화면에 안 받은 옛 주문·기록은 검색 조건(주소의 일자·번호·이름 …)을 보고 서버에서 그 몫만 받아 더함(GET /api/pw/rows)
+   시험·화면이 서버 답을 기다려야 하면: PW.api.srv.idle() (Promise) · 마지막 서버 답: PW.api.srv.last · 새 건의 서버 번호: PW.api.srv.realId(id)
+   아직 동기 요청이 남은 곳: 처음 자료 받기, 고객 로그인·가입·비밀번호, 찾기·본인 확인, 배송 조회, 관리자 로그인·계정 관리(업무 함수가 아니고 화면이 결과를 바로 받는 1회성 길) */
 (function (root) {
   'use strict';
   var PW = root.PW, api = PW && PW.api;
   if (!api || !api.enabled() || !root.XMLHttpRequest || !root.document || !PW.db || api.srv) return;
   var SESSION = 'pw_v2_me', loc = root.location || {}, SCOPE = /\/admin\//.test(loc.pathname || '') ? 'admin' : 'member';
-  var S = api.srv = { rev: -1, who: { kind: 'guest', calls: [] }, calls: {}, base: {}, kvBase: {}, depth: 0, dirty: false };
+  var S = api.srv = { rev: -1, who: { kind: 'guest', calls: [] }, calls: {}, base: {}, kvBase: {}, order: {}, depth: 0, dirty: false, mode: '', q: [], busy: false, last: null,
+    idMap: {}, ownGen: 0, baseGen: {}, win: null, extra: {}, sent: 0, answered: 0, localThrow: [] };
   var OFF = '서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주십시오';
 
+  /* 동기 요청(남은 1회성 길만) */
   function sx(method, path, body) {
     var x = new XMLHttpRequest();
     try {
@@ -191,6 +199,16 @@
     j.status = x.status; return j;
   }
   api.srv.sx = sx;
+  /* 비동기 요청 — 업무 함수·저장·자료 받기 */
+  function ax(method, path, body, keep) {
+    var opt = { method: method, credentials: 'include', headers: { Accept: 'application/json' } };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    if (keep) opt.keepalive = true;
+    return root.fetch(api._base() + path, opt).then(function (r) {
+      return r.json().catch(function () { return { ok: false, why: '서버 답을 읽지 못했습니다 (' + r.status + ')' }; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
+    }, function () { return { ok: false, offline: true, why: OFF, status: 0 }; });
+  }
+  api.srv.ax = ax;
   function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
   function isRows(k, v) {
     if (k === 'members') return true;
@@ -202,84 +220,170 @@
   function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
   /* 같은 객체를 그대로 두고 속만 바꿈(열려 있는 팝업이 쥔 주문 객체가 낡지 않게). 칸 순서도 서버와 같게 */
   function refill(obj, row) { Object.keys(obj).forEach(function (k) { delete obj[k]; }); Object.keys(row).forEach(function (k) { obj[k] = row[k]; }); return obj; }
-  function setKv(k, v) { if (plain(PW.db[k]) && plain(v)) refill(PW.db[k], v); else PW.db[k] = v; }
   function idxOf(arr, id) { for (var i = 0; i < arr.length; i++) if (arr[i] && String(arr[i].id) === String(id)) return i; return -1; }
+
+  /* ---------- 건 단위 변경 추적(server/api/src/track.js 와 같은 규칙 — 두 곳을 함께 고칠 것) ----------
+     화면·업무 함수가 PW.db 로 꺼낸 건을 고치면 그 건이 "바뀜"으로, 배열에 넣고 빼면 그 배열이 "들고 남"으로 적힘. 적는 곳(sink)은
+     평소엔 S.direct(화면 직접 저장용), 업무 함수를 먼저 돌리는 동안엔 그 부르기 몫. 감싼 객체는 원래 객체당 하나(=== 비교 유지) */
+  var RAW = null, P2R = new WeakMap(), CACHE = new WeakMap(), freshRun = null, kindMemo = {};
+  function blank() { return { rows: {}, colls: {}, kv: {}, repl: {} }; }
+  S.direct = blank(); S.sink = S.direct;
+  function isObj(v) { return v !== null && typeof v === 'object'; }
+  function unwrap(v) { return isObj(v) && P2R.has(v) ? P2R.get(v) : v; }
+  function adopt(v) { var r = unwrap(v); if (freshRun && isObj(r) && r === v && !CACHE.has(r)) freshRun.add(r); return r; }
+  function markRow(coll, row) { if (!isObj(row)) return; var m = S.sink.rows[coll] || (S.sink.rows[coll] = []); if (m.indexOf(row) < 0) m.push(row); }
+  function mark(tag) { if (tag.coll) markRow(tag.coll, tag.row); else if (tag.kv) S.sink.kv[tag.kv] = 1; }
+  var SEARCH = { indexOf: 1, includes: 1, lastIndexOf: 1 };
+  function searchFn(t, k) { return function (x, i) { return Array.prototype[k].apply(t, [unwrap(x)].concat(arguments.length > 1 ? [i] : [])); }; }
+  function wrapObj(raw, tag) {
+    if (!isObj(raw) || (freshRun && freshRun.has(raw)) || (root.Node && raw instanceof root.Node)) return raw;
+    var c = CACHE.get(raw); if (c) return c;
+    var p = new Proxy(raw, {
+      get: function (t, k) { if (Array.isArray(t) && typeof k === 'string' && SEARCH[k]) return searchFn(t, k); var v = Reflect.get(t, k); return isObj(v) ? wrapObj(v, tag) : v; },
+      set: function (t, k, v) { mark(tag); t[k] = adopt(v); return true; },
+      deleteProperty: function (t, k) { mark(tag); return delete t[k]; },
+      defineProperty: function (t, k, d) { mark(tag); if ('value' in d) d = Object.assign({}, d, { value: adopt(d.value) }); return Reflect.defineProperty(t, k, d); }
+    });
+    CACHE.set(raw, p); P2R.set(p, raw); return p;
+  }
+  /* 배열을 바꾸는 함수는 원래 배열에 바로(하나씩 감싸 옮기면 느림). 옮기기만 한 건은 "바뀜"이 아니고 새 객체만 */
+  var MUT = { push: 1, unshift: 1, splice: 1, pop: 1, shift: 1, reverse: 1, sort: 1 };
+  function mutFn(t, k, coll, p) {
+    var addR = function (xs) { return xs.map(function (v) { var u = unwrap(v), known = isObj(u) && CACHE.has(u), r = adopt(v); if (isObj(r) && !known) markRow(coll, r); return r; }); };
+    var rowOf = function (x) { return isObj(x) ? wrapObj(x, { coll: coll, row: x }) : x; };
+    if (k === 'push' || k === 'unshift') return function () { S.sink.colls[coll] = 1; return Array.prototype[k].apply(t, addR([].slice.call(arguments))); };
+    if (k === 'splice') return function (i, n) { S.sink.colls[coll] = 1; var xs = addR([].slice.call(arguments, 2)), args = arguments.length < 2 ? [i] : [i, n].concat(xs); return Array.prototype.splice.apply(t, args).map(rowOf); };
+    if (k === 'pop' || k === 'shift') return function () { S.sink.colls[coll] = 1; return rowOf(Array.prototype[k].call(t)); };
+    if (k === 'reverse') return function () { S.sink.colls[coll] = 1; Array.prototype.reverse.call(t); return p; };
+    return function (cmp) { S.sink.colls[coll] = 1; Array.prototype.sort.call(t, typeof cmp === 'function' ? function (a, b) { return cmp(rowOf(a), rowOf(b)); } : undefined); return p; };
+  }
+  function wrapColl(arr, coll) {
+    var c = CACHE.get(arr); if (c) return c;
+    var p = null;
+    p = new Proxy(arr, {
+      get: function (t, k) { if (typeof k === 'string' && SEARCH[k]) return searchFn(t, k); if (typeof k === 'string' && MUT[k]) return mutFn(t, k, coll, p); var v = Reflect.get(t, k); return isObj(v) && typeof k === 'string' && /^\d+$/.test(k) ? wrapObj(v, { coll: coll, row: v }) : v; },
+      set: function (t, k, v) { S.sink.colls[coll] = 1; var u = unwrap(v), known = isObj(u) && CACHE.has(u), r = adopt(v); if (isObj(r) && !known && /^\d+$/.test(String(k))) markRow(coll, r); t[k] = r; return true; },
+      deleteProperty: function (t, k) { S.sink.colls[coll] = 1; return delete t[k]; },
+      defineProperty: function (t, k, d) { S.sink.colls[coll] = 1; return Reflect.defineProperty(t, k, d); }
+    });
+    CACHE.set(arr, p); P2R.set(p, arr); return p;
+  }
+  function kindOf(k, v) {
+    if (S.base[k]) return 'rows';
+    if (Object.prototype.hasOwnProperty.call(S.kvBase, k)) return 'kv';
+    if (kindMemo[k]) return kindMemo[k];
+    return (kindMemo[k] = isRows(k, v) ? 'rows' : 'kv');
+  }
+  function wrapRoot(db) {
+    var c = CACHE.get(db); if (c) return c;
+    var p = new Proxy(db, {
+      get: function (t, k) { var v = Reflect.get(t, k); if (!isObj(v) || typeof k !== 'string') return v; return Array.isArray(v) && kindOf(k, v) === 'rows' ? wrapColl(v, k) : wrapObj(v, { kv: k }); },
+      set: function (t, k, v) { S.sink.repl[String(k)] = 1; delete kindMemo[k]; t[k] = adopt(v); return true; },
+      deleteProperty: function (t, k) { S.sink.repl[String(k)] = 1; return delete t[k]; },
+      defineProperty: function (t, k, d) { S.sink.repl[String(k)] = 1; return Reflect.defineProperty(t, k, d); }
+    });
+    CACHE.set(db, p); P2R.set(p, db); return p;
+  }
+  function install(raw) { RAW = raw; kindMemo = {}; PW.db = wrapRoot(raw); }
+  function anyMarks(m) { return Object.keys(m.rows).length || Object.keys(m.colls).length || Object.keys(m.kv).length || Object.keys(m.repl).length; }
+  api.srv.raw = function () { return RAW; };
+
+  /* ---------- 서버 기준 자료(base): 건마다 서버에서 받은 꼴의 JSON + 배열 순서 ---------- */
   function snapBase() {
-    S.base = {}; S.kvBase = {};
-    Object.keys(PW.db).forEach(function (k) {
-      var v = PW.db[k];
-      if (isRows(k, v)) { var b = S.base[k] = {}; v.forEach(function (r) { b[String(r.id)] = JSON.stringify(r); }); }
+    S.base = {}; S.kvBase = {}; S.order = {}; kindMemo = {};
+    Object.keys(RAW).forEach(function (k) {
+      var v = RAW[k];
+      if (k === '__win') return;
+      if (isRows(k, v)) { var b = S.base[k] = {}, o = S.order[k] = []; v.forEach(function (r) { b[String(r.id)] = JSON.stringify(r); o.push(String(r.id)); }); }
       else S.kvBase[k] = JSON.stringify(v);
     });
   }
   function setMe() { try { if (S.who.kind === 'member') sessionStorage.setItem(SESSION, S.who.id); else sessionStorage.removeItem(SESSION); } catch (e) { /* 저장소 없음 */ } }
-  function takeWho(w) { S.who = w || { kind: 'guest', calls: [] }; S.calls = {}; (S.who.calls || []).forEach(function (n) { S.calls[n] = 1; }); (S.who.deny || []).forEach(function (n) { S.calls[n] = 1; }); /* 못 하는 업무도 서버로(서버가 까닭과 함께 거부) */ setMe(); }
-  /* 서버 자료 전체를 넣음: 처음이면 통째로, 아니면 건마다 제자리에서 */
+  function takeWho(w) { S.who = w || { kind: 'guest', calls: [] }; S.calls = {}; (S.who.calls || []).forEach(function (n) { S.calls[n] = 1; }); (S.who.deny || []).forEach(function (n) { S.calls[n] = 1; }); setMe(); }
+  function takeWin(db) { S.win = db.__win || null; delete db.__win; }
+  /* 서버 자료 전체를 넣음: 처음이면 통째로, 아니면 건마다 제자리에서(관리자가 검색으로 더 받은 옛 건은 남김) */
   function applyState(j, first) {
     takeWho(j.who); S.rev = j.rev;
-    var db = j.db || {};
-    if (first) PW.db = db;
+    var db = j.db || {}; takeWin(db);
+    if (first) install(db);
     else {
-      Object.keys(PW.db).forEach(function (k) { if (!(k in db)) delete PW.db[k]; });
+      Object.keys(RAW).forEach(function (k) { if (!(k in db)) delete RAW[k]; });
       Object.keys(db).forEach(function (k) {
-        var v = db[k], cur = PW.db[k];
+        var v = db[k], cur = RAW[k];
         if (isRows(k, v) && Array.isArray(cur)) {
           var by = {}; cur.forEach(function (r) { if (r && r.id != null) by['_' + r.id] = r; });
-          var next = v.map(function (r) { var o = by['_' + r.id]; return o ? refill(o, r) : r; });
+          var next = v.map(function (r) { var o = by['_' + r.id]; if (o) delete by['_' + r.id]; return o ? refill(o, r) : r; });
+          var ex = S.extra[k] || {}; cur.forEach(function (r) { if (r && by['_' + r.id] && ex[r.id]) next.push(r); });   // 검색으로 더 받은 옛 건
           cur.length = 0; next.forEach(function (r) { cur.push(r); });
-        } else setKv(k, v);
+        } else if (plain(RAW[k]) && plain(v)) refill(RAW[k], v); else RAW[k] = v;
       });
     }
     PW.gen += 1; snapBase();
   }
-  function pull(boot) {
-    var j = sx('GET', '/api/pw/state?scope=' + SCOPE + (boot ? '&boot=1' : ''));
-    if (!j.ok) { if (boot) { PW.db = { v: 2, rev: 0, settings: PW.db.settings, members: [], orders: [] }; takeWho(null); } say(j.why || OFF); return false; }
+  function pullSync(boot) {
+    var j = sx('GET', '/api/pw/state?scope=' + SCOPE + (boot ? '&boot=1' : '') + (PW.API_FULL ? '&full=1' : ''));   // API_FULL: 전체 받기(견줘 재기·내보내기용)
+    if (!j.ok) { if (boot) { install({ v: 2, rev: 0, settings: PW.db.settings, members: [], orders: [] }); takeWho(null); snapBase(); } say(j.why || OFF); return false; }
     applyState(j, !!boot); return true;
   }
-  api.srv.pull = function () { var r = pull(false); PW.changeSource = 'remote'; PW._emit(); return r; };
-  /* 서버가 돌려준 바뀐 건 넣기: [{coll,id,row|null}] · [{k,v,del}] · [{order:coll, ids}] */
-  function applyChanges(list) {
-    var ords = [];
+  /* 전체 다시 받기(비동기) — 줄이 비었을 때만 넣음(먼저 보인 결과가 서버 답보다 앞서 덮이지 않게) */
+  var pulling = null;
+  function pull(source) {
+    if (pulling) return pulling;
+    pulling = ax('GET', '/api/pw/state?scope=' + SCOPE + (PW.API_FULL ? '&full=1' : '')).then(function (j) {
+      return whenIdle().then(function () {
+        pulling = null;
+        if (!j.ok) { say(j.why || OFF); return false; }
+        applyState(j, false); PW.changeSource = source || 'remote'; PW._emit(); return true;
+      });
+    });
+    return pulling;
+  }
+  api.srv.pull = function () { return pull('remote'); };
+
+  /* 서버가 돌려준 바뀐 건 넣기: [{coll,id,row|null}] · [{k,v,del}] · [{order:coll, ids}|{order:coll, tail}] — 서버 기준(base)도 함께 */
+  function applyChanges(list, own, hold) {
+    var ords = []; hold = hold || {};
     (list || []).forEach(function (c) {
       if (c.order) { ords.push(c); return; }
       if (c.coll) {
-        var arr = Array.isArray(PW.db[c.coll]) ? PW.db[c.coll] : (PW.db[c.coll] = []), i = idxOf(arr, c.id), b = S.base[c.coll] = S.base[c.coll] || {};
-        if (!c.row) { if (i >= 0) arr.splice(i, 1); delete b[c.id]; return; }
-        if (i >= 0) refill(arr[i], c.row); else arr.unshift(c.row);
+        var arr = Array.isArray(RAW[c.coll]) ? RAW[c.coll] : (RAW[c.coll] = []), i = idxOf(arr, c.id), b = S.base[c.coll] = S.base[c.coll] || {}, o = S.order[c.coll] = S.order[c.coll] || [];
+        if (own) S.baseGen[c.coll + ':' + c.id] = S.ownGen;
+        var held = hold[c.coll + ':' + c.id];   // 뒤에 줄 선 부르기가 이미 먼저 바꿔 둔 건: 화면 객체는 그대로(그 부르기의 답이 확정), 서버 기준만 갱신
+        if (!c.row) { if (i >= 0 && !held) arr.splice(i, 1); delete b[c.id]; var oi = o.indexOf(String(c.id)); if (oi >= 0) o.splice(oi, 1); return; }
+        if (held && i >= 0) { /* 그대로 */ } else if (i >= 0) refill(arr[i], c.row); else arr.unshift(c.row);
+        if (b[c.id] === undefined && o.indexOf(String(c.id)) < 0) o.unshift(String(c.id));
         b[c.id] = JSON.stringify(c.row); return;
       }
-      if (c.k) { if (c.del) { delete PW.db[c.k]; delete S.kvBase[c.k]; } else { setKv(c.k, c.v); S.kvBase[c.k] = JSON.stringify(c.v); } }
+      if (c.k) { if (c.del) { delete RAW[c.k]; delete S.kvBase[c.k]; } else { if (plain(RAW[c.k]) && plain(c.v)) refill(RAW[c.k], c.v); else RAW[c.k] = c.v; S.kvBase[c.k] = JSON.stringify(c.v); } delete kindMemo[c.k]; }
     });
     ords.forEach(function (o) {
-      var arr = PW.db[o.order]; if (!Array.isArray(arr)) return;
+      var arr = RAW[o.order]; if (!Array.isArray(arr)) return;
+      if (o.tail) {   // 뒤에 붙은 새 건: 앞에 넣었던 것을 뒤로
+        o.tail.forEach(function (id) { var i = idxOf(arr, id); if (i >= 0) arr.push(arr.splice(i, 1)[0]); var so = S.order[o.order] || [], k = so.indexOf(String(id)); if (k >= 0) so.push(so.splice(k, 1)[0]); });
+        return;
+      }
       var by = {}; arr.forEach(function (r) { by['_' + r.id] = r; });
       var next = []; o.ids.forEach(function (id) { if (by['_' + id]) { next.push(by['_' + id]); delete by['_' + id]; } });
       arr.forEach(function (r) { if (by['_' + r.id]) next.push(r); });
       arr.length = 0; next.forEach(function (r) { arr.push(r); });
+      S.order[o.order] = o.ids.map(String);
     });
-  }
-  function after(j) {
-    var n = (j.changes || []).length, behind = n && j.rev !== S.rev + 1;
-    applyChanges(j.changes);
-    if (behind) pull(false); else if (n) S.rev = j.rev;
-    PW.changeSource = 'local'; PW._emit();
   }
   function say(why) {
     if (!why) return;
     try { if (root.ADM && root.ADM.toast) return root.ADM.toast(why, true); if (root.UI && root.UI.toast) return root.UI.toast(why); } catch (e) { /* 화면 도구 없음 */ }
     if (root.console) console.warn('[서버] ' + why);
   }
-  /* 함수 결과 중 자료 건(주문·회원 …)은 이 화면의 PW.db 안 객체로 바꿔 돌려줌(화면이 그 객체를 고치고 저장하는 길 유지) */
+  /* 함수 결과 중 자료 건(주문·회원 …)은 이 화면의 PW.db 안 객체(감싼 것)로 바꿔 돌려줌(화면이 그 객체를 고치고 저장하는 길 유지) */
   function findById(id) {
-    var ks = ['orders', 'members'].concat(Object.keys(PW.db)), hit = null;
-    ks.some(function (k) { var a = PW.db[k]; if (!Array.isArray(a)) return false; var i = idxOf(a, id); if (i >= 0 && a[i] && typeof a[i] === 'object') { hit = a[i]; return true; } return false; });
+    var ks = ['orders', 'members'].concat(Object.keys(RAW)), hit = null;
+    ks.some(function (k) { var a = RAW[k]; if (!Array.isArray(a) || !S.base[k] && kindOf(k, a) !== 'rows') return false; var i = idxOf(a, id); if (i >= 0 && a[i] && typeof a[i] === 'object') { hit = PW.db[k][i]; return true; } return false; });
     return hit;
   }
   function resolve(v) {
     if (!plain(v)) return v;
-    if (v.id != null) { var h = findById(v.id); if (h) return h; }
-    Object.keys(v).forEach(function (k) { var x = v[k]; if (plain(x) && x.id != null) { var y = findById(x.id); if (y) v[k] = y; } });
+    if (v.id != null) { var h = findById(v.id); if (h && unwrap(h) === unwrap(v)) return h; }
+    Object.keys(v).forEach(function (k) { var x = v[k]; if (plain(x) && x.id != null) { var y = findById(x.id); if (y && unwrap(y) === unwrap(x)) v[k] = y; } });
     return v;
   }
   /* 서버가 거부했을 때 돌려줄 값: {ok,…} 를 돌려주는 함수면 {ok:false, why}(화면의 ADM.say·r.ok 검사가 실패로 알게), 아니면 false */
@@ -289,63 +393,248 @@
     return /ok\s*:\s*false|\bfail\(/.test(src);
   }
   /* 화면이 그 건을 마지막으로 받았을 때의 지문(서버가 그 사이 다른 화면이 바꿨는지 봄 — 바뀌었으면 409, 덮어쓰지 않음) */
+  var SEEN_COLLS = ['orders', 'members', 'nodata', 'depositReqs', 'refundReqs', 'posts'];
   function seenOf(args) {
     var out = {}, n = 0;
-    ['orders', 'members', 'nodata', 'depositReqs', 'refundReqs', 'posts'].forEach(function (c) {
+    SEEN_COLLS.forEach(function (c) {
       var b = S.base[c]; if (!b) return;
       args.forEach(function (v) { if (typeof v === 'string' && n < 10 && b[v] !== undefined) { out[c + ':' + v] = fnv(b[v]); n++; } });
     });
     return out;
   }
-  /* 사진·파일(data: 주소)은 자료 본문에 싣지 않고 파일 길(/api/files)로 올린 뒤 주소로 바꿈 */
-  var DATA_RE = /^data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,/i;
-  function lift(v, d) {
-    d = d || 0;
-    if (d > 8 || v == null) return v;
-    if (typeof v === 'string') {
-      if (v.length > 1500 && DATA_RE.test(v)) { var u = sx('POST', '/api/files', { data: v }); if (u.ok && u.url) return api._base() + u.url; }
-      return v;
-    }
-    if (typeof v === 'object' && !(root.Node && v instanceof root.Node)) { var ks = Object.keys(v); for (var i = 0; i < ks.length; i++) { var x = v[ks[i]], y = lift(x, d + 1); if (y !== x) v[ks[i]] = y; } }
+  /* 이 브라우저에서 새로 만든 건의 번호 → 서버 번호 */
+  function realId(id) { var seen = 0; while (S.idMap[id] !== undefined && seen++ < 20) id = S.idMap[id]; return id; }
+  api.srv.realId = realId;
+  function remap(v, d) {
+    d = d || 0; if (d > 8 || v == null) return v;
+    if (typeof v === 'string') return S.idMap[v] !== undefined ? realId(v) : v;
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = remap(v[i], d + 1); return v; }
+    if (typeof v === 'object') Object.keys(v).forEach(function (k) { v[k] = remap(v[k], d + 1); });
     return v;
   }
-  api.srv.lift = lift;
-  function rpc(name, args) {
-    var a = Array.prototype.slice.call(args), f = PW[name], body;
-    try { body = JSON.parse(JSON.stringify(a, function (k, v) { return typeof v === 'function' || (root.Node && v instanceof root.Node) ? undefined : v; })); } catch (e) { body = []; }
-    if (S.dirty) flush();
-    body = lift(body);
-    ['why', 'field', 'code'].forEach(function (k) { try { delete f[k]; } catch (e) { /* 지울 수 없음 */ } });
-    var req = { scope: SCOPE, fn: name, args: body, seen: seenOf(body) };
-    if (S.mode) req.mode = S.mode;
-    var j = sx('POST', '/api/pw/call', req);
+  /* 사진·파일(data: 주소)은 자료 본문에 싣지 않고 파일 길(/api/files)로 올린 뒤 주소로 바꿈 — 비동기. 바꾼 자리를 돌려줌 */
+  var DATA_RE = /^data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,/i;
+  function liftAsync(v) {
+    var jobs = [];
+    (function walk(x, d) {
+      if (d > 8 || !isObj(x) || (root.Node && x instanceof root.Node)) return;
+      Object.keys(x).forEach(function (k) {
+        var y = x[k];
+        if (typeof y === 'string' && y.length > 1500 && DATA_RE.test(y)) jobs.push(ax('POST', '/api/files', { data: y }).then(function (u) { if (u.ok && u.url) { var url = api._base() + u.url; x[k] = url; liftSeen[y.slice(0, 200) + y.length] = url; } }));
+        else if (isObj(y)) walk(y, d + 1);
+      });
+    })(v, 0);
+    return Promise.all(jobs).then(function () { return v; });
+  }
+  var liftSeen = {};
+  /* 올린 사진 주소를 화면 자료(먼저 보인 건)에도 넣음 */
+  function liftLocal(x, d) {
+    d = d || 0; if (d > 8 || !isObj(x)) return;
+    Object.keys(x).forEach(function (k) { var y = x[k]; if (typeof y === 'string' && y.length > 1500 && DATA_RE.test(y)) { var u = liftSeen[y.slice(0, 200) + y.length]; if (u) x[k] = u; } else if (isObj(y)) liftLocal(y, d + 1); });
+  }
+  api.srv.lift = liftAsync;
+
+  /* ---------- 서버로 보내는 줄(차례대로 하나씩) ---------- */
+  var idleWait = [];
+  function whenIdle() { return !S.busy && !S.q.length ? Promise.resolve() : new Promise(function (ok) { idleWait.push(ok); }); }
+  api.srv.idle = function () {   // 줄이 비고 마지막 답까지 넣은 뒤(시험·저장 단추가 기다릴 때)
+    return whenIdle().then(function () { return pulling || null; }).then(function () { return S.last; });
+  };
+  function pendingKeys() {   // 아직 서버 답을 못 받은 부르기가 건드린 건(화면 직접 저장에서 빼 둠)
+    var keys = {};
+    S.q.concat(S.cur ? [S.cur] : []).forEach(function (it) { if (it.kind === 'call') Object.keys(it.keys || {}).forEach(function (k) { keys[k] = 1; }); });
+    return keys;
+  }
+  function laterKeys() {   // 지금 답을 넣는 부르기 뒤에 줄 선 것들이 건드린 건
+    var keys = {}; S.q.forEach(function (it) { if (it.kind === 'call') Object.keys(it.keys || {}).forEach(function (k) { keys[k] = 1; }); else (it.items || []).forEach(function (x) { keys[x.coll + ':' + x.id] = 1; }); }); return keys;
+  }
+  function enqueue(it) { S.q.push(it); pump(); }
+  function pump() {
+    if (S.busy) return;
+    var it = S.q.shift();
+    if (!it) { var w = idleWait; idleWait = []; w.forEach(function (f) { f(); }); if (anyMarks(S.direct) && S.depth === 0) flush(); return; }
+    S.busy = true; S.cur = it;
+    var p = it.kind === 'call' ? sendCall(it) : sendSave(it);
+    p.catch(function (e) { if (root.console) console.error('[서버 줄] ', e); }).then(function () { S.busy = false; S.cur = null; S.answered++; pump(); });
+  }
+  /* 화면이 "부르기" 한 결과에 기댄 다음 동작(새로 그리기)은 store.js 의 PW.on 으로 */
+  function emitLocal() { PW.changeSource = 'local'; PW._emit(); }
+
+  /* 부른 결과로 바뀐 건 목록(rows: 건드린 건, created: 새로 생긴 id, removed: 빠진 id) */
+  function runFacts(m) {
+    var f = { rows: {}, created: {}, removed: {}, colls: {} }, keys = {}, pk = pendingKeys();   // 앞서 줄 선 부르기가 만든·뺀 건은 이 부르기 몫이 아님
+    Object.keys(m.rows).forEach(function (c) { f.rows[c] = m.rows[c].slice(); m.rows[c].forEach(function (r) { keys[c + ':' + r.id] = 1; }); });
+    Object.keys(m.colls).concat(Object.keys(m.repl)).forEach(function (c) {
+      var arr = RAW[c]; if (!Array.isArray(arr) || !S.base[c] && kindOf(c, arr) !== 'rows') return;
+      f.colls[c] = 1;
+      var b = S.base[c] || {}, have = {};
+      f.created[c] = []; arr.forEach(function (r) { if (!r) return; have[r.id] = 1; if (b[r.id] === undefined && !pk[c + ':' + r.id]) { f.created[c].push(String(r.id)); keys[c + ':' + r.id] = 1; } });
+      f.removed[c] = (S.order[c] || []).filter(function (id) { return !have[id] && !pk[c + ':' + id]; }); f.removed[c].forEach(function (id) { keys[c + ':' + id] = 1; });
+    });
+    f.keys = keys; return f;
+  }
+  /* 화면이 먼저 바꾼 건을 서버 기준으로 되돌림(서버 답에 없는 건). keepDirect: 그 뒤 화면이 직접 고친 칸(patch)은 다시 얹음 */
+  function restore(f, skip) {
+    var hold = laterKeys(); Object.keys(hold).forEach(function (k) { skip[k] = 1; });   // 뒤에 줄 선 부르기가 건드린 건은 그 답을 기다림
+    Object.keys(f.rows).forEach(function (c) {
+      var arr = RAW[c]; if (!Array.isArray(arr)) return;
+      f.rows[c].forEach(function (r) {
+        var id = String(r.id); if (skip[c + ':' + id]) return;
+        var b = (S.base[c] || {})[id];
+        if (b !== undefined) refill(r, JSON.parse(b));
+      });
+    });
+    Object.keys(f.colls).forEach(function (c) {
+      var arr = RAW[c]; if (!Array.isArray(arr)) return;
+      var b = S.base[c] || {}, by = {}, next = [], o = S.order[c] || [];
+      arr.forEach(function (r) { if (r) by['_' + r.id] = r; });
+      // 서버 기준에 없는 건: 서버 답에 든 것(skip)·다른 줄 선 부르기가 만든 것은 앞에 그대로, 이 부르기가 만들었는데 서버 답에 없는 것은 뺌
+      arr.forEach(function (r) { if (r && b[r.id] === undefined && (skip[c + ':' + r.id] || (f.created[c] || []).indexOf(String(r.id)) < 0)) next.push(r); });
+      o.forEach(function (id) { var r = by['_' + id]; if (r) next.push(r); else if (b[id] !== undefined) next.push(JSON.parse(b[id])); });
+      arr.length = 0; next.forEach(function (r) { arr.push(r); });
+    });
+  }
+  /* 화면이 이 부르기 뒤에 직접 고친 칸: 서버 답으로 갈아 끼운 뒤 다시 얹고 직접 저장할 것으로 적음 */
+  function patchesOf(it) {
+    var out = [];
+    Object.keys(S.direct.rows).forEach(function (c) {
+      S.direct.rows[c].forEach(function (r) {
+        var key = c + ':' + r.id, opt = it.opt[key]; if (opt === undefined) return;
+        var was = JSON.parse(opt), now = JSON.parse(JSON.stringify(r)), p = {}, any = false;
+        Object.keys(now).forEach(function (k) { if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) { p[k] = now[k]; any = true; } });
+        if (any) out.push({ coll: c, raw: r, patch: p });
+      });
+    });
+    return out;
+  }
+  function reapply(ps) { ps.forEach(function (x) { Object.keys(x.patch).forEach(function (k) { if (k !== 'id') x.raw[k] = x.patch[k]; }); markDirect(x.coll, x.raw); }); }
+  function markDirect(coll, raw) { var m = S.direct.rows[coll] || (S.direct.rows[coll] = []); if (m.indexOf(raw) < 0) m.push(raw); }
+
+  function sendCall(it) {
+    var body = remap(JSON.parse(JSON.stringify(it.args)));
+    var seen = {}; Object.keys(it.seen).forEach(function (k) { var c = k.slice(0, k.indexOf(':')), id = realId(k.slice(k.indexOf(':') + 1)), b = (S.base[c] || {})[id]; seen[c + ':' + id] = (S.baseGen[c + ':' + id] || 0) > it.gen && b !== undefined ? fnv(b) : it.seen[k]; });
+    return liftAsync(body).then(function () {
+      var req = { scope: SCOPE, fn: it.name, args: body, seen: seen }; if (it.mode) req.mode = it.mode;
+      S.sent++;
+      return ax('POST', '/api/pw/call', req);
+    }).then(function (j) { answer(it, j); });
+  }
+  function answer(it, j) {
+    var f = PW[it.name], ps = patchesOf(it);
+    S.ownGen++;
     if (!j.ok) {
-      f.why = j.why; say(j.why);
-      if (j.status === 401 || j.conflict) { pull(false); PW.changeSource = 'remote'; PW._emit(); }
-      return okShape(name) ? { ok: false, why: j.why, denied: true, conflict: !!j.conflict } : false;
+      try { f.why = j.why; } catch (e) { /* 없음 */ }
+      S.last = { fn: it.name, ok: false, why: j.why, status: j.status, conflict: !!j.conflict, denied: !!j.denied, offline: !!j.offline };
+      restore(it.facts, {}); reapply(ps);
+      say(j.why);
+      emitLocal();
+      if (j.status === 401 || j.conflict) pull('remote');
+      return;
     }
     Object.keys(j.props || {}).forEach(function (k) { var g = PW[k]; if (typeof g === 'function') Object.keys(j.props[k]).forEach(function (x) { g[x] = j.props[k][x]; }); });
-    after(j);
-    return resolve(j.result);
-  }
-  /* 화면이 직접 고친 건 보내기 */
-  function flush() {
-    S.dirty = false;
-    var items = [], kv = [];
-    Object.keys(PW.db).forEach(function (k) {
-      var v = PW.db[k];
-      if (isRows(k, v)) {
-        var b = S.base[k] || {}, seen = {};
-        v.forEach(function (r) { var id = String(r.id), s = JSON.stringify(r); seen[id] = 1; if (b[id] !== s) { lift(r); items.push({ coll: k, id: id, row: r, prev: b[id] === undefined ? undefined : fnv(b[id]) }); } });
-        Object.keys(b).forEach(function (id) { if (!seen[id]) items.push({ coll: k, id: id, row: null, prev: fnv(b[id]) }); });
-      } else if (k !== 'rev') { var s = JSON.stringify(v); if (s !== S.kvBase[k]) kv.push({ k: k, v: v, prev: S.kvBase[k] === undefined ? undefined : fnv(S.kvBase[k]) }); }
+    // 이 브라우저에서 새로 만든 건 ↔ 서버가 새로 만든 건(같은 배열, 같은 차례)을 짝지어 같은 객체에 서버 번호
+    var newOf = {}, got = {};
+    (j.changes || []).forEach(function (c) { if (c.coll && c.row) { got[c.coll + ':' + c.id] = 1; if ((S.base[c.coll] || {})[c.id] === undefined) (newOf[c.coll] = newOf[c.coll] || []).push(String(c.id)); } });
+    Object.keys(it.facts.created).forEach(function (c) {
+      var mine = it.facts.created[c].filter(function (id) { return idxOf(RAW[c] || [], id) >= 0; }), srv = (newOf[c] || []).slice();
+      mine.filter(function (id) { return srv.indexOf(id) >= 0; }).forEach(function (id) { srv.splice(srv.indexOf(id), 1); got[c + ':' + id] = 1; });
+      mine.filter(function (id) { return !got[c + ':' + id]; }).forEach(function (id) {
+        var sid = srv.shift(); if (sid === undefined) return;
+        S.idMap[id] = sid; var r = RAW[c][idxOf(RAW[c], id)]; r.id = sid; got[c + ':' + sid] = 1;
+      });
     });
-    if (!items.length && !kv.length) { PW.changeSource = 'local'; PW._emit(); return; }
-    var j = sx('POST', '/api/pw/save', { scope: SCOPE, items: items, kv: kv });
-    if (!j.ok) { say(j.why || '저장하지 못했습니다'); pull(false); PW.changeSource = j.conflict ? 'remote' : 'local'; PW._emit(); return; }
-    after(j);
+    var skip = {}; Object.keys(got).forEach(function (k) { skip[k] = 1; });
+    restore(it.facts, skip);   // 서버 답에 없는 건(서버에서는 안 바뀐 것)은 서버 기준으로
+    applyChanges(j.changes, true, laterKeys());
+    reapply(ps);
+    var n = (j.changes || []).length;
+    if (n && j.rev !== S.rev + 1) pull('local'); else if (n) S.rev = j.rev;
+    var v = j.result;
+    S.last = { fn: it.name, ok: true, result: v, local: it.localOk };
+    emitLocal();
+  }
+
+  /* 화면이 업무 함수를 부름(서버 권한 표에 있는 것): 먼저 이 화면에서 돌려 결과를 돌려주고, 서버로는 줄에 넣음 */
+  function rpc(name, args, orig, self) {
+    var f = PW[name];
+    var deny = S.who.denyWhy && S.who.denyWhy[name];
+    if (deny) { try { f.why = deny; } catch (e) { /* 없음 */ } S.last = { fn: name, ok: false, why: deny, denied: true }; say(deny); return okShape(name) ? { ok: false, why: deny, denied: true } : false; }
+    var a = Array.prototype.slice.call(args), copy;
+    try { copy = JSON.parse(JSON.stringify(a, function (k, v) { return typeof v === 'function' || (root.Node && v instanceof root.Node) ? undefined : v; })); } catch (e) { copy = []; }
+    if (anyMarks(S.direct)) flush();   // 그 전에 화면이 직접 고친 것을 먼저
+    var it = { kind: 'call', name: name, args: copy, seen: seenOf(copy), gen: S.ownGen, mode: S.mode || '' };
+    ['why', 'field', 'code'].forEach(function (k) { try { delete f[k]; } catch (e) { /* 지울 수 없음 */ } });
+    var m = blank(), prevSink = S.sink, prevDirty = S.dirty, res, threw = null;
+    S.sink = m; freshRun = new WeakSet(); S.depth++;
+    try { res = orig.apply(self, args); } catch (e) { threw = e; }
+    finally { S.depth--; S.sink = prevSink; freshRun = null; S.dirty = prevDirty; }
+    it.facts = runFacts(m); it.keys = it.facts.keys;
+    it.opt = {}; Object.keys(it.facts.rows).forEach(function (c) { it.facts.rows[c].forEach(function (r) { it.opt[c + ':' + r.id] = JSON.stringify(r); }); });
+    Object.keys(it.facts.created).forEach(function (c) { it.facts.created[c].forEach(function (id) { var r = RAW[c][idxOf(RAW[c], id)]; if (r) it.opt[c + ':' + id] = JSON.stringify(r); }); });
+    if (threw) {   // 이 화면 자료로는 못 돌림(받지 않은 자료 등) — 되돌리고 서버 답을 기다림
+      restore(it.facts, {}); S.localThrow.push(name + ': ' + (threw && threw.message));
+      if (root.console) console.warn('[서버 모드] ' + name + ' 을(를) 화면에서 먼저 돌리지 못해 서버 답을 기다립니다: ' + (threw && threw.message));
+      it.localOk = false; enqueue(it); emitLocal();
+      return okShape(name) ? { ok: false, pending: true, why: '서버에서 처리 중입니다' } : null;
+    }
+    it.localOk = !(res === false || res == null || (plain(res) && res.ok === false));
+    enqueue(it);
+    emitLocal();
+    return resolve(res);
+  }
+
+  /* ---------- 화면이 직접 고친 건 보내기(고친 건만) ---------- */
+  function flush() {
+    var m = S.direct, pk = pendingKeys(), keepBack = blank(), items = [], kv = [], restoreF = { rows: {}, created: {}, removed: {}, colls: {} };
+    S.direct = blank(); if (S.sink === m) S.sink = S.direct;
+    var colls = {}; Object.keys(m.rows).forEach(function (c) { colls[c] = 1; }); Object.keys(m.colls).forEach(function (c) { colls[c] = 1; });
+    Object.keys(m.repl).forEach(function (k) { if (S.base[k] || (Array.isArray(RAW[k]) && kindOf(k, RAW[k]) === 'rows')) colls[k] = 1; else m.kv[k] = 1; });
+    Object.keys(colls).forEach(function (c) {
+      var arr = RAW[c], b = S.base[c] || {}, done = {};
+      if (!Array.isArray(arr)) { Object.keys(b).forEach(function (id) { items.push({ coll: c, id: id, row: null, prev: fnv(b[id]) }); }); return; }
+      if (m.colls[c] || m.repl[c] || !S.base[c]) {
+        var have = {};
+        arr.forEach(function (r) { if (!r || r.id == null) return; var id = String(r.id); have[id] = 1; if (b[id] === undefined) { if (pk[c + ':' + id]) { (keepBack.colls[c] = 1); return; } done[id] = 1; items.push({ coll: c, id: id, row: r, prev: undefined }); } });
+        Object.keys(b).forEach(function (id) { if (!have[id]) { if (pk[c + ':' + id]) { keepBack.colls[c] = 1; return; } items.push({ coll: c, id: id, row: null, prev: fnv(b[id]) }); } });
+        restoreF.colls[c] = 1;
+      }
+      (m.rows[c] || []).forEach(function (r) {
+        var id = String(r.id); if (done[id] || idxOf(arr, id) < 0) return;
+        if (pk[c + ':' + id]) { (keepBack.rows[c] = keepBack.rows[c] || []).push(r); return; }
+        var s = JSON.stringify(r); if (b[id] !== s) { done[id] = 1; items.push({ coll: c, id: id, row: r, prev: b[id] === undefined ? undefined : fnv(b[id]) }); (restoreF.rows[c] = restoreF.rows[c] || []).push(r); }
+      });
+    });
+    Object.keys(m.kv).forEach(function (k) { if (k === 'rev' || k === '__win') return; var s = JSON.stringify(RAW[k]); if (s !== S.kvBase[k]) kv.push({ k: k, v: RAW[k] === undefined ? null : JSON.parse(s), del: RAW[k] === undefined, prev: S.kvBase[k] === undefined ? undefined : fnv(S.kvBase[k]) }); });
+    Object.keys(keepBack.rows).forEach(function (c) { keepBack.rows[c].forEach(function (r) { markDirect(c, r); }); }); Object.keys(keepBack.colls).forEach(function (c) { S.direct.colls[c] = 1; });
+    if (!items.length && !kv.length) { emitLocal(); return; }
+    // 보낼 꼴은 지금 값으로 굳혀 둠(줄에서 기다리는 동안 화면이 또 고쳐도 이 저장은 이 값)
+    items.forEach(function (x) { if (x.row) x.row = JSON.parse(JSON.stringify(x.row)); });
+    enqueue({ kind: 'save', items: items, kv: kv, facts: restoreF });
+    emitLocal();
   }
   api.srv.flush = flush;
+  function sendSave(it) {
+    return liftAsync(it.items).then(function () {
+      it.items.forEach(function (x) { x.id = realId(x.id); if (x.row) { x.row.id = realId(x.row.id); remap(x.row); } });
+      if (Object.keys(liftSeen).length) it.items.forEach(function (x) { var a = RAW[x.coll], i = Array.isArray(a) ? idxOf(a, x.id) : -1; if (i >= 0) liftLocal(a[i]); });
+      S.sent++;
+      return ax('POST', '/api/pw/save', { scope: SCOPE, items: it.items, kv: it.kv });
+    }).then(function (j) {
+      S.ownGen++;
+      if (!j.ok) {
+        S.last = { fn: 'save', ok: false, why: j.why || '저장하지 못했습니다', status: j.status, conflict: !!j.conflict };
+        say(j.why || '저장하지 못했습니다');
+        restore(it.facts, {});
+        it.kv.forEach(function (x) { var b = S.kvBase[x.k]; if (b === undefined) delete RAW[x.k]; else { var v = JSON.parse(b); if (plain(RAW[x.k]) && plain(v)) refill(RAW[x.k], v); else RAW[x.k] = v; } });
+        emitLocal(); if (j.conflict || j.status === 401) pull('remote'); return;
+      }
+      S.last = { fn: 'save', ok: true };
+      applyChanges(j.changes, true, laterKeys());
+      var n = (j.changes || []).length;
+      if (n && j.rev !== S.rev + 1) pull('local'); else if (n) S.rev = j.rev;
+      emitLocal();
+    });
+  }
 
   /* ---------- 켜기 ---------- */
   PW._fresh = false;   // store.js 가 만든 가짜 처음 자료를 이 브라우저 저장소에 쓰지 않게
@@ -356,13 +645,13 @@
     if (set0 && !SP.setItem._pw) { SP.setItem = function (k, v) { if (this === root.localStorage && k === 'pw_v2') return; return set0.call(this, k, v); }; SP.setItem._pw = 1; }
     root.localStorage.removeItem('pw_v2');
   } catch (e) { /* 저장소 없음 */ }
-  pull(true);
+  pullSync(true);
   var SKIP = { save: 1, load: 1, reset: 1, on: 1, ensure: 1, fresh: 1, _emit: 1, me: 1, login: 1, logout: 1, register: 1, registerWhy: 1, changePassword: 1, checkPassword: 1 };
   function wrap(name, orig) {
     var w = function () {
-      if (S.depth === 0 && S.calls[name]) return rpc(name, arguments);
+      if (S.depth === 0 && S.calls[name]) return rpc(name, arguments, orig, this);
       S.depth++;
-      try { return orig.apply(this, arguments); } finally { S.depth--; if (S.depth === 0 && S.dirty) flush(); }
+      try { return orig.apply(this, arguments); } finally { S.depth--; if (S.depth === 0 && S.dirty) { S.dirty = false; flush(); } }
     };
     Object.keys(orig).forEach(function (k) { w[k] = orig[k]; });
     w._local = orig; return w;
@@ -373,21 +662,21 @@
   /* 「SMS 발송안함」(PW.noSms(() => PW.addCharge(…))): 안쪽 업무 함수가 서버로 가면서 같은 틀(mode)을 싣게 */
   ['noSms', 'noNotify'].forEach(function (k) {
     var orig = PW[k] && (PW[k]._local || PW[k]); if (!orig) return;
-    PW[k] = function (fn) { if (S.depth > 0) return orig(fn); var m = S.mode; S.mode = k; try { return fn(); } finally { S.mode = m; } };
+    PW[k] = function (fn) { if (S.depth > 0) return orig(fn); var m = S.mode; S.mode = k; try { return orig(fn); } finally { S.mode = m; } };
   });
-  PW.load = function () { pull(false); return PW.db; };
-  PW.reset = function () { pull(false); PW.changeSource = 'local'; PW._emit(); };
+  PW.load = function () { pull('remote'); return PW.db; };
+  PW.reset = function () { pull('local'); };
 
-  /* 고객 가입·로그인: 1단계 길(비밀번호는 서버만 앎). 함수 꼴은 지금과 같음(동기) */
+  /* 고객 가입·로그인: 1단계 길(비밀번호는 서버만 앎). 함수 꼴은 지금과 같음(동기 — 화면이 결과를 바로 받음) */
   PW.login = function (loginId, pw) {
     PW.login.why = ''; PW.login.code = '';
     var me = PW.me && PW.me();
     if (pw === undefined) { if (me && (me.loginId === loginId || me.id === loginId)) return me; PW.login.why = '비밀번호를 입력해 주십시오'; return null; }
     var j = sx('POST', '/api/auth/login', { loginId: loginId, pw: pw });
     if (!j.ok) { PW.login.why = j.why; PW.login.code = j.code || (j.status === 429 ? 'LOCKED' : ''); return null; }
-    pull(false); return PW.me();
+    pullSync(false); return PW.me();
   };
-  PW.logout = function () { sx('POST', '/api/auth/logout', {}); try { sessionStorage.removeItem(SESSION); sessionStorage.removeItem('pw_api_me'); } catch (e) { /* 없음 */ } pull(false); };
+  PW.logout = function () { sx('POST', '/api/auth/logout', {}); try { sessionStorage.removeItem(SESSION); sessionStorage.removeItem('pw_api_me'); } catch (e) { /* 없음 */ } pullSync(false); };   // 다음 화면이 끊긴 로그인으로 열리게(동기)
   PW.registerWhy = function (f) {
     f = f || {}; var j = sx('POST', '/api/members/check', { loginId: f.loginId, phone: f.phone, email: f.email });
     return j.ok ? '' : (j.why || '확인하지 못했습니다');
@@ -398,7 +687,7 @@
     if (b.agreeTerms === undefined) b.agreeTerms = true; if (b.agreePrivacy === undefined) b.agreePrivacy = true;   // 가입 화면은 약관 두 칸을 검사한 뒤에만 부름
     var j = sx('POST', '/api/members/register', b);
     if (!j.ok) { PW.register.why = j.why; PW.register.field = j.field || ''; say(j.why); return null; }
-    pull(false); PW.changeSource = 'local'; PW._emit();
+    pullSync(false); emitLocal();
     return PW.member(j.member.id) || j.member;
   };
   PW.checkPassword = function () { return true; };   // 비밀번호는 로그인할 때 서버가 검사
@@ -431,6 +720,39 @@
     return (PW.db.nodata || []).filter(function (n) { return n.id === j.id; })[0] || null;
   };
 
+  /* ---------- 관리자: 첫 화면에 안 받은 옛 주문·기록(창 밖)을 서버에서 그 몫만 ----------
+     PW.api.srv.more({coll:'orders'|'*', from, to, q:[…], ids:[…], memberId, archived}) → Promise(받은 건 수). 받은 건은 PW.db 에 더하고 다시 그림 */
+  var moreDone = {};
+  function more(q) {
+    if (S.who.kind !== 'admin' || !S.win) return Promise.resolve(0);
+    var qs = [], key;
+    Object.keys(q).forEach(function (k) { var v = q[k]; (Array.isArray(v) ? v : [v]).forEach(function (x) { if (x !== undefined && x !== null && x !== '' && x !== false) qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(x === true ? '1' : x)); }); });
+    key = qs.sort().join('&');
+    if (moreDone[key]) return moreDone[key];
+    return (moreDone[key] = ax('GET', '/api/pw/rows?' + key).then(function (j) {
+      if (!j.ok) { delete moreDone[key]; say(j.why); return 0; }
+      return whenIdle().then(function () {
+        var n = 0;
+        Object.keys(j.rows || {}).forEach(function (c) {
+          var arr = Array.isArray(RAW[c]) ? RAW[c] : (RAW[c] = []), b = S.base[c] = S.base[c] || {}, o = S.order[c] = S.order[c] || [], ex = S.extra[c] = S.extra[c] || {};
+          j.rows[c].forEach(function (r) { var id = String(r.id); if (b[id] !== undefined || idxOf(arr, id) >= 0) return; arr.push(r); b[id] = JSON.stringify(r); o.push(id); ex[id] = 1; n++; });
+        });
+        S.moreTotal = j.total;
+        if (n) emitLocal();
+        return n;
+      });
+    }));
+  }
+  api.srv.more = more;
+  /* 상태판 건수: 첫 화면에 안 받은 주문(보관·오래된 끝난 주문)의 상태별 수 — pred(가짜 주문 꼴) 가 참인 것의 합 */
+  api.hiddenCount = function (pred) {
+    var w = S.win; if (!w || !w.buckets) return 0;
+    var ex = S.extra.orders || {}, n = 0;
+    w.buckets.forEach(function (b) { var o = { status: b.status, archived: b.archived, type: b.type, stockOrderId: b.stockOrderId ? 'x' : '', items: b.itemStock ? [{ stockOrderId: 'x' }] : [] }; try { if (pred(o)) n += b.n; } catch (e) { /* 꼴이 모자람 */ } });
+    // 검색으로 받아 이미 화면 자료에 든 옛 주문은 두 번 세지 않음
+    (RAW.orders || []).forEach(function (o) { if (ex[o.id]) { try { if (pred(o)) n--; } catch (e) { /* 없음 */ } } });
+    return Math.max(0, n);
+  };
   /* 서버 모드에 맞지 않는 화면 글(목업·가짜 자료 안내)을 바꿈 */
   var MOCK_TEXT = [['목업(가짜 자료, 이 브라우저에만 저장)', '서버 저장(시험 운영)'], ['시안: 가짜 자료로 움직입니다', '서버 연결 시험 운영 중입니다']];
   function fixText(rootEl) {
@@ -454,15 +776,18 @@
         var j = sx('POST', '/api/admin/login', { loginId: String(loginId || '').trim(), pw: pw || '' });
         if (!j.ok) return { ok: false, why: j.why };
         A.ME = j.admin.name; lsSet('pw_admin_name', j.admin.name); lsSet('pw_admin_out', null);
-        pull(false); return { ok: true, admin: j.admin };
+        pullSync(false); return { ok: true, admin: j.admin };
       }; });
-      hook(A, 'logout', function (orig) { return function () { sx('POST', '/api/admin/logout', {}); pull(false); return orig.apply(this, arguments); }; });
+      hook(A, 'logout', function (orig) { return function () { sx('POST', '/api/admin/logout', {}); pullSync(false); return orig.apply(this, arguments); }; });
+      /* b4: 화면을 그리기 전에 주소의 검색 조건을 보고, 첫 화면에 안 받은 옛 주문·기록이 필요하면 서버에서 그 몫만 받음(받으면 다시 그림) */
+      hook(A, 'render', function (orig) { return function () { try { autoMore(A); } catch (e) { /* 검색 조건 없음 */ } return orig.apply(this, arguments); }; });
       hook(A, 'canMenu', function () { return function (menu) { if (menu === '오늘 할 일') return true; var p = S.who.perms || []; return S.who.kind === 'admin' && (p[0] === '*' || p.indexOf(menu) >= 0); }; });
       hook(A, 'start', function (orig) { return function () {
         // 작업자 모바일에서 [로그아웃] 하고 넘어온 것(로그아웃 표시가 있는데 서버 로그인은 살아 있음) → 서버 로그인도 끊음
-        if (S.who.kind === 'admin' && lsGet('pw_admin_out') === '1') { sx('POST', '/api/admin/logout', {}); pull(false); }
+        if (S.who.kind === 'admin' && lsGet('pw_admin_out') === '1') { sx('POST', '/api/admin/logout', {}); pullSync(false); }
         if (S.who.kind === 'admin') { A.ME = S.who.name; lsSet('pw_admin_name', S.who.name); lsSet('pw_admin_out', null); } else lsSet('pw_admin_out', '1');   // 서버 모드는 로그인 없이 들어가는 길이 없음
         if (A.pop && A.pop.member && !A.pop.member._pw) A.pop.member = revealWrap(A, A.pop.member);
+        if (A.pop) Object.keys(A.pop).forEach(function (k) { if (typeof A.pop[k] === 'function' && !A.pop[k]._more) A.pop[k] = popMore(A, A.pop[k]); });
         return orig.apply(this, arguments);
       }; });
       /* 정보수정(내 이름·비밀번호): 서버 계정으로 */
@@ -475,10 +800,15 @@
         body.querySelector('[data-save]').onclick = function () {
           var nm = body.querySelector('#myNm').value.trim(), oldPw = body.querySelector('#myOld').value, pw = body.querySelector('#myPw').value;
           if (!nm) { A.toast('이름을 입력하십시오.', true); return; }
-          if (pw) { var j1 = sx('POST', '/api/admin/password', { oldPw: oldPw, newPw: pw }); if (!j1.ok) { A.toast(j1.why, true); return; } }
-          if (nm !== me.name) { var j2 = sx('PUT', '/api/admin/me', { name: nm }); if (!j2.ok) { A.toast(j2.why, true); return; } }
-          if (pw) { A.closeModal(body); A.toast('비밀번호를 바꿨습니다. 다시 로그인해 주십시오'); lsSet('pw_admin_out', '1'); pull(false); A.loginScreen && A.loginScreen(); return; }
-          pull(false); A.ME = S.who.name; lsSet('pw_admin_name', S.who.name); A.closeModal(body); if (A.topbar) A.topbar(); A.toast('저장했습니다');
+          var btn = this; btn.disabled = true;   // b4: 기다리는 동안 화면이 멈추지 않게(비동기)
+          (pw ? ax('POST', '/api/admin/password', { oldPw: oldPw, newPw: pw }) : Promise.resolve({ ok: true })).then(function (j1) {
+            if (!j1.ok) throw j1;
+            return nm !== me.name ? ax('PUT', '/api/admin/me', { name: nm }) : { ok: true };
+          }).then(function (j2) {
+            if (!j2.ok) throw j2;
+            if (pw) { A.closeModal(body); A.toast('비밀번호를 바꿨습니다. 다시 로그인해 주십시오'); lsSet('pw_admin_out', '1'); pullSync(false); if (A.loginScreen) A.loginScreen(); return; }
+            pullSync(false); A.ME = S.who.name; lsSet('pw_admin_name', S.who.name); A.closeModal(body); if (A.topbar) A.topbar(); A.toast('저장했습니다');
+          }).catch(function (j) { btn.disabled = false; A.toast((j && j.why) || OFF, true); });
         };
       }; });
     } });
@@ -493,16 +823,46 @@
         bar.innerHTML = '<button type="button" class="btn" data-pii-reveal>개인정보 보기</button> <span class="muted" data-pii-note>휴대폰·통관부호·주소는 가린 값입니다. 누르면 원래 값을 띄우고 열람 기록을 남깁니다.</span>';
         body.insertBefore(bar, body.firstChild);
         bar.querySelector('[data-pii-reveal]').onclick = function () {
-          var j = sx('GET', '/api/admin/members/' + encodeURIComponent(id) + '?reveal=1');
-          if (!j.ok) { A.toast(j.why, true); return; }
+          var btn = this; btn.disabled = true;
+          ax('GET', '/api/admin/members/' + encodeURIComponent(id) + '?reveal=1').then(function (j) {
+          if (!j.ok) { btn.disabled = false; A.toast(j.why, true); return; }
           var x = j.member, num = function (v) { return String(v || '').replace(/\D/g, ''); }, set = function (n, v) { body.querySelectorAll('[name=' + n + ']').forEach(function (el) { el.value = v; }); };
           set('phone', num(x.phone)); set('pccc', x.pccc || ''); set('addr', x.addr || ''); set('zip', x.zip || ''); set('managerPhone', num(x.managerPhone));
           bar.querySelector('[data-pii-note]').textContent = '원래 값을 띄웠습니다(열람 기록 남김). 창을 닫으면 다시 가린 값으로 보입니다.';
-          this.disabled = true;
+          });
         };
         return r;
       };
       w._pw = 1; return w;
+    };
+    /* b4: 주소 검색 조건 → 서버에서 그 몫(창 밖 옛 주문·기록)만. 일자 기본값은 주문전체와 같게 6개월 전부터 */
+    var FINAL_ST = { OUT_DONE: 1, CANCEL: 1, RET_DONE: 1, REFUND_DONE: 1, EXTRA_PAID: 1, BUY_FINAL: 1, OUT_OLD: 1 };
+    var TEXT_KEYS = ['no', 'ivc', 'trk', 'name', 'login', 'box', 'cons', 'prono', 'shop', 'en', 'pname', 'code', 'barcode', 'boxno', 'q', 'kw', 'keyword', 'word'];
+    var sixAgo = function () { var f = new Date(); f.setMonth(f.getMonth() - 6); return f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2); };
+    var autoMore = function (A) {
+      if (!S.win || S.who.kind !== 'admin' || !A.params) return;
+      var p = A.params() || {}, from = p.from === '-' ? '' : (p.from || ''), to = p.to === '-' ? '' : (p.to || ''), texts = TEXT_KEYS.map(function (k) { return p[k]; }).filter(Boolean);
+      if (texts.length) more({ coll: 'orders', q: texts });
+      if (p.state && (FINAL_ST[p.state] || /^STOCK_/.test(p.state))) more({ coll: 'orders', from: p.from === undefined ? sixAgo() : from, to: to, status: p.state === 'RET_DONE' ? ['RET_DONE', 'REFUND_DONE'] : /^STOCK_/.test(p.state) || p.state === 'OUT_OLD' ? '' : p.state, archived: p.state === 'OUT_OLD', stock: /^STOCK_/.test(p.state) });
+      else if (from && from < S.win.from) more({ coll: '*', from: from, to: to });
+    };
+    /* b4: 팝업 — 주문번호인데 첫 화면에 없는 주문이면 먼저 받고 엶. 회원이면 연 뒤 그 회원의 옛 기록을 받아, 새로 온 것이 있으면 다시 엶 */
+    var memberDone = {};
+    var popMore = function (A, orig) {
+      var w = function (id) {
+        var self = this, args = arguments;
+        if (typeof id === 'string' && S.win && S.who.kind === 'admin') {
+          if (/^PW\d/.test(id) && idxOf(RAW.orders || [], id) < 0) { more({ coll: 'orders', ids: [id] }).then(function () { orig.apply(self, args); }); return; }
+          if ((S.base.members || {})[id] !== undefined && !memberDone[id]) {
+            memberDone[id] = 1;
+            var r = orig.apply(self, args), bodies = root.document.querySelectorAll('.modal__body'), body = bodies[bodies.length - 1];
+            more({ coll: '*', memberId: id }).then(function (n) { if (n && body && body.isConnected && A.closeModal) { A.closeModal(body); orig.apply(self, args); } });
+            return r;
+          }
+        }
+        return orig.apply(self, args);
+      };
+      Object.keys(orig).forEach(function (k) { w[k] = orig[k]; }); w._more = 1; return w;
     };
     /* 관리자권한관리(관리자 계정): 서버 admins 표로(로그인·권한과 같은 자료) — 대표만 */
     var rs = PW.rowSave, rd = PW.rowDelete;
@@ -519,13 +879,13 @@
         j = sx('PUT', '/api/admin/admins/' + encodeURIComponent(row.id), body);
       }
       if (!j.ok) return { ok: false, why: j.why };
-      pull(false); PW.changeSource = 'local'; PW._emit(); return { ok: true };
+      pullSync(false); emitLocal(); return { ok: true };
     };
     if (rd) PW.rowDelete = function (coll, id) {
       if (coll !== 'admins') return rd.apply(this, arguments);
       var j = sx('DELETE', '/api/admin/admins/' + encodeURIComponent(id), {});
       if (!j.ok) return { ok: false, why: j.why };
-      pull(false); PW.changeSource = 'local'; PW._emit(); return { ok: true };
+      pullSync(false); emitLocal(); return { ok: true };
     };
     /* 작업자 모바일: 서버 로그인 화면을 그 자리에서(관리자 화면으로 보내지 않음). 로그인하면 작업자 이름·담당 센터를 그 계정으로 */
     if (/\/admin\/m\//.test(loc.pathname || '')) {
@@ -534,10 +894,10 @@
         // 모바일 [로그아웃]: 서버 로그인도 끊음
         root.document.addEventListener('click', function (e) {
           var b = e.target && e.target.closest && e.target.closest('[data-nav="_logout"]'); if (!b) return;
-          var c = root.confirm; root.confirm = function (q) { var ok = c.call(root, q); if (ok) sx('POST', '/api/admin/logout', {}); root.confirm = c; return ok; };
+          var c = root.confirm; root.confirm = function (q) { var ok = c.call(root, q); if (ok) ax('POST', '/api/admin/logout', {}, true); root.confirm = c; return ok; };
         }, true);
       } else {
-        var d0 = PW.db; d0.settings = d0.settings || {}; d0.settings.workers = d0.settings.workers || []; d0.settings.centers = d0.settings.centers || [];
+        var d0 = RAW; d0.settings = d0.settings || {}; d0.settings.workers = d0.settings.workers || []; d0.settings.centers = d0.settings.centers || [];
         ['packages', 'orders', 'nodata', 'racks', 'admins', 'members'].forEach(function (k) { if (!Array.isArray(d0[k])) d0[k] = []; });
         snapBase();
         onReady(function () {
@@ -550,25 +910,29 @@
           root.document.body.appendChild(ov);
           ov.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
-            var j = sx('POST', '/api/admin/login', { loginId: ov.querySelector('#mLoginId').value.trim(), pw: ov.querySelector('#mLoginPw').value });
-            if (!j.ok) { ov.querySelector('#mLoginErr').textContent = j.why || '로그인하지 못했습니다'; return; }
-            try { localStorage.removeItem('pw_admin_out'); localStorage.removeItem('pw_m_center'); } catch (x) { /* 없음 */ }
-            loc.reload();
+            ax('POST', '/api/admin/login', { loginId: ov.querySelector('#mLoginId').value.trim(), pw: ov.querySelector('#mLoginPw').value }).then(function (j) {
+              if (!j.ok) { ov.querySelector('#mLoginErr').textContent = j.why || '로그인하지 못했습니다'; return; }
+              try { localStorage.removeItem('pw_admin_out'); localStorage.removeItem('pw_m_center'); } catch (x) { /* 없음 */ }
+              loc.reload();
+            });
           };
         });
       }
     }
   }
 
-  /* 다른 사람이 바꾼 것 받기(3초마다 번호만 보고, 바뀌었으면 자료를 받음) */
+  /* 다른 사람이 바꾼 것 받기(b4: 3초마다 "그 뒤 바뀐 건"만. 서버가 기록을 못 주면 전체) — 이 화면이 서버 답을 기다리는 동안은 쉼 */
+  var polling = false;
   if (root.setInterval && root.fetch) root.setInterval(function () {
-    if (S.depth > 0 || (root.document && root.document.hidden)) return;
-    root.fetch(api._base() + '/api/pw/rev', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.ok || j.rev === S.rev) return null;
-      return root.fetch(api._base() + '/api/pw/state?scope=' + SCOPE, { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (s) {
-        if (!s || !s.ok || S.depth > 0 || s.rev === S.rev) return;
-        applyState(s, false); PW.changeSource = 'remote'; PW._emit();
-      });
-    }).catch(function () { /* 잠깐 끊김: 다음 차례에 다시 */ });
+    if (polling || S.depth > 0 || S.busy || S.q.length || pulling || (root.document && root.document.hidden)) return;
+    polling = true;
+    ax('GET', '/api/pw/changes?scope=' + SCOPE + '&since=' + S.rev).then(function (j) {
+      if (!j.ok || S.busy || S.q.length || S.depth > 0 || pulling) return null;
+      if (j.full || j.kind !== S.who.kind || (j.id || null) !== (S.who.id || null)) return pull('remote');
+      if (j.rev === S.rev) return null;
+      applyChanges(j.changes, false); S.rev = j.rev;
+      if ((j.changes || []).length) { PW.changeSource = 'remote'; PW._emit(); }
+      return null;
+    }).catch(function () { /* 잠깐 끊김: 다음 차례에 다시 */ }).then(function () { polling = false; });
   }, 3000);
 })(typeof window !== 'undefined' ? window : globalThis);

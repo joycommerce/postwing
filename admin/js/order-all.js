@@ -36,7 +36,7 @@
     if (key === 'STOCK_USE') return o.type !== 'stock' && (!!o.stockOrderId || (o.items || []).some(i => i.stockOrderId));
     return (WITH[key] || [key]).indexOf(o.status) >= 0 && (withArch || !isArch(o));
   }
-  const cnt = key => PW.db.orders.filter(o => inState(o, key)).length;
+  const cnt = key => PW.db.orders.filter(o => inState(o, key)).length + (PW.api && PW.api.hiddenCount ? PW.api.hiddenCount(o => inState(o, key)) : 0);   // 서버 모드: 첫 화면에 안 받은 옛 주문 수도(b4)
   /* 상태변경 select 선택지: 아름 전이표(next) 그대로, 우리에게만 있는 길(nextExtra)은 구분선 뒤 맨 끝 */
   function nextOpts(code, o, codes) {
     const t = PW.STATUS_TABLE[code] || {}, all = c => { const x = PW.STATUS_TABLE[c] || {}; return (x.next || []).concat(x.nextExtra || []); };
