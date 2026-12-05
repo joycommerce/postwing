@@ -883,5 +883,74 @@
   };
   PW.ensure(function (d) { try { PW.applyRateSet(d); } catch (e) { console.error(e); } });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
+  /* 7차 d2_web: 통관품목 기본 자료 확대(19개 → 아름 품목관리 수준 카테고리 15 · 품목 299).
+     품목 이름·영문·중문·목록통관 여부는 아름 품목관리 원본(기획/참고캡처/아름_3_설정랙/23_ctmsitem.json)의 공개 분류 이름, HS CODE 는 관세율표(HS 6단위) 기준으로 붙인 값.
+     기존 자료가 있는 브라우저에도 한 번만 더함(settings._ctms300). 같은 카테고리에 같은 이름 품목이 이미 있으면 건드리지 않고 건너뜀.
+     한 줄 = 카테고리|이름|영문|중문|HS|표시(N 일반통관 · A 항공 반입 금지) */
+  PW.CUSTOMS_BASE = [
+      '가구/조명|가구부품|furniture parts|家具配件|9403.90|~가구/조명|랜턴등|Lantern|灯具|9405.40|~가구/조명|램프|Lamp|灯具|9405.20|~가구/조명|매트리스|Mattresses|床垫|9404.29|~가구/조명|방석|Cushions|靠垫|9404.90|~가구/조명|베개|Pillow|枕头|9404.90|',
+      '가구/조명|보행기|baby walker|推车|9401.80|~가구/조명|블라인드|Blind|窗帘用品|6303.92|~가구/조명|선반|shelf|架子|9403.20|~가구/조명|쇼파|sofa|沙发|9401.61|~가구/조명|수납장|storage|收纳箱|9403.60|~가구/조명|슬리핑백(침낭)|Sleeping bag|睡袋|9404.30|',
+      '가구/조명|시계|clock|表|9105.21|~가구/조명|실내조명기구|Indoor Lighting Fixtures|照明灯具|9405.10|~가구/조명|아동용침대|Children’s bed|儿童床|9403.50|~가구/조명|액자|frame|相框|4414.00|~가구/조명|양탄자류|Carpet|地垫|5703.30|~가구/조명|유아용의자|Baby chair|儿童椅|9401.71|',
+      '가구/조명|의료용의자|Medical Chairs|医用椅子|9402.10|~가구/조명|의자|Chair|椅子|9401.79|~가구/조명|이불|Quilt|被子|9404.90|~가구/조명|인테리어 장식품|Interior decorations|装饰品|3926.40|~가구/조명|전기방석|Electric Cushion|电垫座垫|6301.10|~가구/조명|전기스탠드|Floor lamp|灯具|9405.20|',
+      '가구/조명|전기장판|Electric blanket|电热毯|6301.10|~가구/조명|정리함|utility box|收纳箱|3924.90|~가구/조명|책상|Desk|桌子|9403.30|~가구/조명|책장|Bookcase|书架|9403.60|~가구/조명|침대|Bed|床|9403.50|~가구/조명|침대커버|Bedcover|床罩|6304.19|',
+      '가구/조명|카시트|Car Seat|汽车垫|9401.20|~가구/조명|카펫|Carpet|地垫|5703.30|~가구/조명|커튼|Curtain|窗帘|6303.92|~가구/조명|쿠션|Cushion|靠垫|9404.90|~가구/조명|쿠션솜|Cushion Cotton|棉垫|5601.22|~가구/조명|테이블|Table|桌子|9403.60|',
+      '가구/조명|테이블보|Tablecloths|桌垫|6302.59|~가구/조명|행거|hanger|衣挂|9403.20|~가구/조명|형광등기구|Luminaire|灯具|9405.10|~가구/조명|화분|flowerpot|花盆|6914.90|~가구/조명|휴대용전등|Portable lights|移动光源|8513.10|~가구/조명|LED램프|LED Lamp|灯具|8539.50|',
+      '고무|밴드|rubber band|橡皮圈儿|4016.99|~고무|콘돔|condom|安全套|4014.10|~고무|튜브|rubber tube|橡皮圈|4009.11|~기타품목|기타|etc|기타|9999.99|~기타품목|통관품목선택필요|Select item|통관품목선택필요|9999.99|~디지털/공구|가습기|humidifier|加湿器|8509.80|',
+      '디지털/공구|가전제품|home appliances|家用电器|8509.80|~디지털/공구|건전지|battery|电池|8506.10|~디지털/공구|계산기|calculator|计算器|8470.10|~디지털/공구|고데기|straightener|矫直机|8516.32|~디지털/공구|공구/기계|tool|工具|8205.59|~디지털/공구|공기청정기|air cleaner|空气净化器|8421.39|',
+      '디지털/공구|공기청정기필터|air cleaner filter|空气滤清器|8421.99|~디지털/공구|그래픽카드|graphic card|显示卡|8473.30|~디지털/공구|네비게이션|navigation|导航仪|8526.91|~디지털/공구|네일아트용램프|nail lamp|美甲用品|8543.70|~디지털/공구|노트북 PC|notebook|笔记本电脑|8471.30|~디지털/공구|드라이어|hair dryer|吹风机|8516.31|',
+      '디지털/공구|디지털제품|Digital Products|数码产品|8543.70|~디지털/공구|라디오|radio|收音机|8527.19|~디지털/공구|라우터|router|路由器|8517.62|~디지털/공구|마이크|microphone|麦克风|8518.10|~디지털/공구|메인보드|mainboard|主板|8473.30|~디지털/공구|모니터|monitor|显示屏|8528.52|',
+      '디지털/공구|무선마우스|wireless mouse|无线鼠标|8471.60|~디지털/공구|무선키보드|wireless keyboard|无线键盘|8471.60|~디지털/공구|문구용품|stationery|文具用品|4820.10|~디지털/공구|믹서기|blender|榨汁机|8509.40|~디지털/공구|바코드스캐너|barcode scanner|条形码扫描机|8471.90|~디지털/공구|배터리케이스|battery case|电池盒|8507.60|A',
+      '디지털/공구|보조배터리|power bank|充电宝|8507.60|A~디지털/공구|보풀제거기|lint removal|数码产品|8509.80|~디지털/공구|블랙박스|black box|黑匣子|8525.89|~디지털/공구|블루투스스피커|bluetooth speaker|蓝牙音箱|8518.21|~디지털/공구|사무용품|office supplies|办公用品|3926.10|~디지털/공구|셀카봉|selfie stick|自拍杆|9620.00|',
+      '디지털/공구|스마트워치|smartwatch|智能手表|8517.62|~디지털/공구|스마트폰|smart phone|智能手机|8517.13|~디지털/공구|안마기|massager|按摩仪|9019.10|~디지털/공구|암밴드|armband|数码产品|4202.32|~디지털/공구|액정보호필름|phone film|手机用品|3919.90|~디지털/공구|어댑터|adapter|适配器|8504.40|',
+      '디지털/공구|유선마우스|mouse|鼠标|8471.60|~디지털/공구|유선스피커|speaker|扬声器|8518.22|~디지털/공구|유선키보드|keyboard|键盘|8471.60|~디지털/공구|이발기|hair-clipper|理发推子|8510.20|~디지털/공구|이어캡|earcap|耳套|8518.90|~디지털/공구|이어폰|earphone|耳机|8518.30|',
+      '디지털/공구|인두기|soldering iron|熨斗|8515.11|~디지털/공구|자동차부품|car parts|汽车配件|8708.99|~디지털/공구|전기면도기|electric shaver|电动剃须刀|8510.10|~디지털/공구|전자담배|Electronic cigarette|电子烟|8543.40|A~디지털/공구|전자사전|electronic dictionary|电子词典|8543.70|~디지털/공구|충전지|rechargeable battery|充电宝|8507.60|A',
+      '디지털/공구|카드리더기|card reader|读卡器|8471.90|~디지털/공구|카메라|camera|相机|8525.89|~디지털/공구|카메라렌즈|camera lens|摄影机镜头|9002.11|~디지털/공구|커넥터|connector|连接器|8536.69|~디지털/공구|커피머신|Coffee machine|咖啡机|8516.71|~디지털/공구|컴퓨터|computer|电脑|8471.41|',
+      '디지털/공구|컴퓨터부품|computer parts|电脑配件|8473.30|~디지털/공구|케이블|cable|数据线|8544.42|~디지털/공구|태블릿 PC|tablet pc|平板电脑|8471.30|~디지털/공구|프로젝터|projector|投影机|8528.62|~디지털/공구|프린터|printer|印相机|8443.32|~디지털/공구|핸드폰 케이스|phone case|手机壳|3926.90|',
+      '디지털/공구|핸드폰악세사리|phone accessory|手机配件|8517.79|~디지털/공구|헤드폰|headphone|头戴式受话机|8518.30|~디지털/공구|휴대폰|phone|手机|8517.13|~디지털/공구|CD플레이어|CD player|CD播放器|8519.81|~디지털/공구|CPU|CPU|处理器|8542.31|~디지털/공구|HDD|Hard Disk Drive|硬盘|8471.70|',
+      '디지털/공구|MP3|MP3|MP3|8519.81|~디지털/공구|ODD|ODD|数码产品|8471.70|~디지털/공구|RAM|RAM|存储器|8473.30|~디지털/공구|SD카드|sd card|存储卡|8523.51|~디지털/공구|SSD|Solid State Disk|硬盘|8523.51|~디지털/공구|TV|TV|电视|8528.72|',
+      '디지털/공구|USB메모리|usb memory|U盘|8523.51|~디지털/공구|USB허브|USB hub|USB集线器|8471.80|~생활/건강|지팡이|walking stick|拐杖|6602.00|~서적/인쇄물|기타 인쇄물|Other prints|其他印刷品|4911.99|~서적/인쇄물|신문|newspaper|报纸|4902.10|~서적/인쇄물|악보|score|乐谱|4904.00|',
+      '서적/인쇄물|잡지|magazine|杂志|4902.90|~서적/인쇄물|책|book|书|4901.99|~서적/인쇄물|캘린더|calendar|日历|4910.00|~서적/인쇄물|화보집|photo book|画报|4901.99|~스포츠/레저|골프용품|golf goods|高乐夫产品|9506.39|~스포츠/레저|낚시용품|fishing goods|渔具用品|9507.90|',
+      '스포츠/레저|등산용품|hiking goods|登山用品|9506.99|~스포츠/레저|보드용품|snowboard goods|滑雪板产品|9506.19|~스포츠/레저|스키용품|ski goods|滑雪产品|9506.11|~스포츠/레저|요가/기타|health goods|健身用品|9506.91|~스포츠/레저|자전거용품|bike goods|自行车产品|8714.99|~스포츠/레저|전기스쿠터|Electric scooter|电动滑板车|8711.60|A',
+      '스포츠/레저|캠핑용품|camping goods|户外用品|6306.22|~식품|음식|food|食品|2106.90|N~신발|구두|shoes|鞋|6403.99|~신발|부츠|boots|靴子|6403.91|~신발|샌들|sandal|凉鞋|6402.99|~신발|슈트리|Shoe tree|鞋撑|4417.00|',
+      '신발|스니커즈|sneakers|休闲鞋|6404.11|~신발|슬리퍼|slipper|拖鞋|6402.99|~신발|운동화|sneakers|运动鞋|6404.11|~신발|특수용 방화신발등|FIREPROOF SHOES|防火鞋|6401.10|~유아/생활/식품|교육완구|educational toy|益智玩具|9503.00|~유아/생활/식품|애완용품|pet items|宠物用品|4201.00|',
+      '유아/생활/식품|욕실용품|bath supplies|浴室用品|3924.90|~유아/생활/식품|유리/사기류|dishware|餐具|6911.10|~유아/생활/식품|유모차|baby carriage|婴儿推车|8715.00|~유아/생활/식품|인테리어|interior|装饰品|3926.40|~유아/생활/식품|인형|doll|玩具|9503.00|~유아/생활/식품|인형옷|dolls clothing|玩具服装|9503.00|',
+      '유아/생활/식품|장난감|toy|玩具|9503.00|~유아/생활/식품|주방용품|kitchen supplies|厨房用品|3924.10|~유아/생활/식품|컵|cup|水杯|3924.10|~유아/생활/식품|킥보드|kickboard|滑板车|9503.00|~유아/생활/식품|가공식품|processed food|加工食品|2106.90|N~유아/생활/식품|비타민|vitamin|维生素|2106.90|N',
+      '의류|가디건|cardigan|开身衫|6110.30|~의류|가죽류|leather clothes|皮衣|4203.10|~의류|가죽장갑|Leather gloves|皮手套|4203.29|~의류|가죽포함된의류|LEATHER CLOTHES|皮衣|4203.10|~의류|강아지옷|Dog clothes|宠物服装|4201.00|~의류|고무장갑|rubber gloves|橡胶手套|4015.19|',
+      '의류|넥타이|necktie|领带|6215.20|~의류|니트|knit wear|编织|6110.30|~의류|담요/모포|blanket|毯子|6301.40|~의류|드레스|Dress|连衣裙|6204.43|~의류|레깅스|leggings|打底裤|6104.63|~의류|면바지|Cotton trousers|棉质长裤|6203.42|',
+      '의류|면벨트|cotton belting|棉腰带|6217.10|~의류|면장갑|cotton gloves|棉手套|6116.92|~의류|모자류|hat|帽子|6505.00|~의류|모피류(목록불가)|fur clothes|毛皮衣服|4303.10|~의류|목도리/머플러|muffler|围巾|6117.10|~의류|바지|PANTS|裤子|6203.43|',
+      '의류|반바지|shorts|短裤|6203.43|~의류|베게커버|pillow cover|枕套|6302.31|~의류|셔츠|SHIRTS|衬衫|6205.20|~의류|속옷|underwear|内衣|6108.22|~의류|수영복|swimsuit|泳装|6112.41|~의류|스웨터|sweater|毛衣|6110.30|',
+      '의류|스카프|scarf|丝巾|6214.40|~의류|스커트|SKIRT|裙子|6204.53|~의류|스타킹|stocking|丝袜|6115.21|~의류|스포츠용구명복|life vest|救生衣|6307.20|~의류|스포츠용장갑|Sports gloves|运动手套|6116.93|~의류|양말|socks|袜子|6115.95|',
+      '의류|운동복|sportswear|运动服|6112.12|~의류|원피스|Dress|连衣裙|6204.43|~의류|유아용캐리어|child carrier|儿童行礼箱|6307.90|~의류|이불|Blanket|毯子|9404.90|~의류|인형옷|dolls clothing|娃娃衣服|9503.00|~의류|자켓/외투|JACKET|夹克|6201.40|',
+      '의류|잠수복|diving suit|潜水服|6113.00|~의류|잠옷|sleepwear|睡衣|6108.32|~의류|조끼|vest|马甲|6211.43|~의류|청바지|jeans|牛仔服|6203.42|~의류|침대커버|bed cover|床罩|6304.19|~의류|커튼|curtain|窗帘|6303.92|',
+      '의류|코스프레|costume play clothes|动漫服装|9505.90|~의류|코트|coat|大衣|6202.40|~의류|코팅된 기저귀커버|DIAPER COVER|尿布兜|6111.30|~의류|티셔츠|T shirt|T恤|6109.10|~의류|패딩점퍼|padded jumper|外套|6201.40|~의류|후드|hood|卫衣|6110.30|',
+      '잡화|가방(가죽류)|leather bag|皮包|4202.21|~잡화|거울|mirror|镜子|7009.92|~잡화|공예용비즈|beads|小珠子|7018.10|~잡화|광택제|polish|光泽剂|3405.10|~잡화|귀걸이|earrings|耳饰|7117.19|~잡화|금고|strongbox|金库|8303.00|',
+      '잡화|다이어리|schedule book|日记|4820.10|~잡화|렌즈|Lens|隐形眼镜|9001.30|~잡화|머리핀|hairpin|发饰|9615.90|~잡화|목걸이|necklace|项链|7117.19|~잡화|반지|ring|戒指|7117.19|~잡화|반지(진주)|ring|戒指|7116.10|',
+      '잡화|백팩|backpack|背包|4202.92|~잡화|보온병|thermos bottle|保温瓶|9617.00|~잡화|비누/삼퓨/기타|facial cleanser|洗刷用品|3401.30|~잡화|비누/세재/광택제/양초|candle|蜡烛|3406.00|~잡화|빗|comb|梳子|9615.11|~잡화|서류가방|briefcase|文件包|4202.12|',
+      '잡화|선글라스|sunglasses|太阳镜|9004.10|~잡화|손목시계|watch|手表|9102.11|~잡화|시계줄|watch band|手表带|9113.90|~잡화|안경|eyeglasses|眼镜|9004.90|~잡화|안경테|glasses frame|眼镜框|9003.11|~잡화|양산|parasol|阳伞|6601.99|',
+      '잡화|에코백|eco bag|环保袋|4202.22|~잡화|여권지갑|passport holder|护照夹|4202.31|~잡화|여행용가방|suitcase|手提箱|4202.12|~잡화|연필|pencil|铅笔|9609.10|~잡화|열쇠|key|钥匙|8301.70|~잡화|열쇠고리|key ring|钥匙环|7117.90|',
+      '잡화|우산|umbrella|雨伞|6601.91|~잡화|웨딩악세사리|wedding accessory|婚礼用饰品|7117.90|~잡화|웨딩쥬얼리|wedding|婚礼用饰品|7117.19|~잡화|자물쇠|lock|锁|8301.40|~잡화|지갑|wallet|钱包|4202.32|~잡화|지갑(가죽류)|leather wallet|钱包|4202.31|',
+      '잡화|치아미백제|teeth whitening kit|牙齿美白剂|3306.90|~잡화|케이블|cable|缆绳|8544.42|~잡화|클러치백|clutch bag|手拿包|4202.22|~잡화|팔찌|bracelet|手链|7117.19|~잡화|펜|pen|笔尖|9608.10|~잡화|평면상롤상 필름|Film|胶片|3920.20|',
+      '잡화|향수/방향제|perfume|香水|3303.00|~잡화|헤어밴드|hairband|发饰|9615.19|~잡화|헨드백/숄더백|handbag|手提包|4202.22|~잡화|화장품 파우치|pouch|小袋|4202.92|~주방|가위|scissors|可谓|8213.00|~주방|노트류|note|文具|4820.10|',
+      '주방|물휴지|wet wipes|湿巾|3307.90|~주방|밀폐용기|airtight container|密闭容器|3924.10|~주방|벽지|wallpaper|墙纸|4814.20|~주방|봉투|envelope|信封|4817.10|~주방|상자|basket|篮子|4819.10|~주방|스테인레스 도시락|stainless steel lunch box|不锈钢盒饭|7323.93|',
+      '주방|스테인레스 식판|stainless steel plate|不锈钢餐盘|7323.93|~주방|스푼|spoon|汤匙|8215.99|~주방|신문|newspaper|报纸|4902.10|~주방|엽서|postcard|明信片|4909.00|~주방|유리접시|glass plate|玻璃碟子|7013.49|~주방|유리컵|glass cup|玻璃杯|7013.37|',
+      '주방|일반화장지|toilet paper|卫生纸|4818.10|~주방|일회용기저귀|disposable diapers|一次性尿布|9619.00|~주방|젓가락|chopsticks|筷子|4419.90|~주방|종이쟁반|paper tray|纸盘|4823.69|~주방|종이접시|paper plate|纸盘|4823.69|~주방|종이컵|paper cup|纸杯|4823.69|',
+      '주방|종이타올|paper towel|纸巾|4818.20|~주방|칼|knife|厨房刀|8211.92|~주방|컵|cup|杯子|3924.10|~주방|편지지|letter|信纸|4820.10|~주방|포크|fork|餐叉|8215.99|~주방|플라스틱 식판|plastic food tray|塑料餐盘|3924.10|',
+      '패션/뷰티|가발|Wig|假发|6704.11|~패션/뷰티|네일글루|Nail glue|美甲用品|3506.10|~패션/뷰티|네일아트 툴|nail tool|美甲用品|8214.20|~패션/뷰티|네일아트용 스티커|nail sticker|美甲用品|3304.30|~패션/뷰티|네일아트용 파츠|stone for nail art|美甲用品|7018.10|~패션/뷰티|네일폴리시|Nail polish|美甲用品|3304.30|',
+      '패션/뷰티|로션/크림 류|facial cream|化妆品|3304.99|~패션/뷰티|립스틱|lipstick|口红|3304.10|~패션/뷰티|마스카라|mascara|睫毛膏|3304.20|~패션/뷰티|메이크업 브러쉬|cosmetic brushes|化妆刷|9603.30|~패션/뷰티|아이라이너|eyeliner pencil|眼线笔|3304.20|~패션/뷰티|아이쉐도우|eyeshadow|眼影|3304.20|',
+      '패션/뷰티|인조속눈썹|false eyelashes|假睫毛|6704.90|~패션/뷰티|파우더/팩트|compact powder|粉饼|3304.91|~CD/DVD|게임팩|game pack|游戏包|9504.50|~CD/DVD|영상|video cd|影音光碟|8523.49|~CD/DVD|음악|music cd|音乐CD|8523.49|'
+  ].join('~').split('~').map(function (l) { var c = l.split('|'); return { cat: c[0], name: c[1], nameEn: c[2], nameCn: c[3], hs: c[4], listOk: (c[5] || '').indexOf('N') < 0, airBan: (c[5] || '').indexOf('A') >= 0 }; });
+  PW.CUSTOMS_CAT_EN = {"가구/조명": "Furniture & Lighting", "고무": "Rubber", "기타품목": "Others", "디지털/공구": "Digital & Tools", "생활/건강": "Living & Health", "서적/인쇄물": "Books & Prints", "스포츠/레저": "Sports & Leisure", "식품": "Food", "신발": "Shoes", "유아/생활/식품": "Baby & Living", "의류": "Clothing", "잡화": "Accessories", "주방": "Kitchen", "패션/뷰티": "Fashion & Beauty", "CD/DVD": "CD/DVD"};
+  PW.ensure(function (d) {
+    var s = d.settings; if (!s || s._ctms300 || !s.customsItems || !s.customsCats) return;
+    var have = {}, no = Math.max.apply(null, [346].concat(s.customsItems.map(function (i) { return +i.no || 0; })));
+    s.customsItems.forEach(function (i) { have[i.cat + '|' + i.name] = 1; if (i.name === '통관품목선택필요') have['*|' + i.name] = 1; });
+    PW.CUSTOMS_BASE.forEach(function (b) {
+      if (have[b.cat + '|' + b.name] || have['*|' + b.name]) return;
+      if (!s.customsCats.some(function (c) { return c.name === b.cat; })) s.customsCats.push({ id: U.uid('cc'), name: b.cat, nameEn: PW.CUSTOMS_CAT_EN[b.cat] || b.cat, use: true });
+      s.customsItems.push({ id: U.uid('ci'), cat: b.cat, name: b.name, nameEn: b.nameEn, nameCn: b.nameCn, hs: b.hs, listOk: b.listOk, airBan: b.airBan, use: true, no: ++no });
+      have[b.cat + '|' + b.name] = 1;
+    });
+    s._ctms300 = 1; syncCats();
+  });
   PW.setMenu = function (key, on) { var s = PW.db.settings, l = (s.menuOff || []).filter(function (k) { return k !== key; }); if (!on) l.push(key); s.menuOff = l; PW.save(); return { ok: true }; };
 })(typeof window !== 'undefined' ? window : globalThis);
