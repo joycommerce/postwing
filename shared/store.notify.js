@@ -477,8 +477,8 @@
   };
   PW.removeSmsText = function (id) { PW.db.smsTexts = PW.db.smsTexts.filter(function (x) { return x.id !== id; }); PW.save(); return { ok: true }; };
   PW.addSmsPoint = function (point, where, by, memo) {
-    point = Math.round(+point || 0); if (!point) return { ok: false, why: '포인트를 숫자로 적어 주십시오' };
-    if (point < 0) return { ok: false, why: '충전 포인트는 1 이상으로 적어 주십시오' };
+    point = +String(point == null ? '' : point).replace(/,/g, ''); if (!isFinite(point) || String(point) === 'NaN') return { ok: false, why: '포인트를 숫자로 적어 주십시오' };
+    if (!Number.isInteger(point) || point < 1) return { ok: false, why: '충전 포인트는 1 이상 정수로 적어 주십시오' };   // 9차(s7): 1.5 를 말없이 올리지 않음
     PW.db.smsPoints.push({ id: uid('sp'), at: PW.now(), point: point, where: where || '관리자 등록', by: by || '관리자', memo: memo || '' });
     PW.db.settings.smsPoint = (PW.db.settings.smsPoint || 0) + point; PW.save(); return { ok: true };
   };

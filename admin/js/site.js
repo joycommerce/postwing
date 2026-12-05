@@ -160,14 +160,14 @@
     }
   });
   function boardForm(b) {
-    const isNew = !b.code, yes = v => (v ? 'Y' : 'N'), YN = [['N', '사용안함'], ['Y', '사용']];
+    const isNew = !b.code, yes = v => (v ? 'Y' : 'N'), YN = [['N', '사용안함'], ['Y', '사용']], YN2 = [['Y', '사용'], ['N', '사용안함']];   // 9차(s3): 글쓰기·덧글쓰기는 아름 순서 사용|사용안함
     const rows = [
       ['게시판이름', `<input class="st-in" name="name" value="${esc(b.name)}">`, '타입', `<select name="type">${ADM.opts(BTYPES, b.type || '', '= 선택')}</select><div class="note">1:1(본인글)은 본인만 보는 게시판입니다.</div>`],
       ['페이지수', `<input type="text" name="pageSize" value="${b.pageSize || ''}" style="width:70px"> 개`, '공지수', `<select name="noticeCnt">${ADM.opts([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], b.noticeCnt == null ? 0 : b.noticeCnt)}</select> 개`],
       ['머릿글 설정', `<select name="useClass">${ADM.opts(YN, yes(b.useClass))}</select> <input name="classes" value="${esc((b.classes || []).join('|'))}" style="width:60%"> <span class="note">ex) 배송대행|구매대행|결제|예치금|기타</span>`],
       ['상태 설정', `<select name="useState">${ADM.opts(YN, yes(b.useState))}</select> <input name="states" value="${esc((b.states || []).join('|'))}" style="width:60%"> <span class="note">ex) 문의중|문의취소|답변완료</span>`],
       ['파일사이즈', `<input type="text" name="fileMB" value="${b.fileMB == null ? '' : b.fileMB}" style="width:70px"> MB 까지 ( 0MB이면 업로드 불가 )`, '비밀글여부', `<select name="secret">${ADM.opts(YN, yes(b.secret))}</select>`],
-      ['보기 여부', `<select name="viewAuth">${ADM.opts([['ALL', '모두'], ['MEMBER', '회원만가능']], b.viewAuth || 'ALL')}</select>`, '글쓰기 / 덧글쓰기 여부', `쓰기 <select name="writeAuth">${ADM.opts(YN, isNew ? 'Y' : yes(b.writeAuth))}</select> 덧글 <select name="commentAuth">${ADM.opts([['Y', '사용'], ['N', '사용안함']], isNew ? 'Y' : yes(b.commentAuth))}</select>`],
+      ['보기 여부', `<select name="viewAuth">${ADM.opts([['ALL', '모두'], ['MEMBER', '회원만가능']], b.viewAuth || 'ALL')}</select>`, '글쓰기 / 덧글쓰기 여부', `쓰기 <select name="writeAuth">${ADM.opts(YN2, isNew ? 'Y' : yes(b.writeAuth))}</select> 덧글 <select name="commentAuth">${ADM.opts([['Y', '사용'], ['N', '사용안함']], isNew ? 'Y' : yes(b.commentAuth))}</select>`],
       ['기본내용사용여부', `<select name="defaultOn">${ADM.opts([['Y', '사용'], ['N', '사용안함']], isNew ? 'Y' : yes(b.defaultOn))}</select>`, '사용여부', `<select name="use">${ADM.opts([['Y', '사용'], ['N', '사용안함']], b.use === false ? 'N' : 'Y')}</select>`],
       ['기본 내용', `<textarea class="st-in" name="defaultText" rows="5">${esc(b.defaultText)}</textarea>`]
     ];
@@ -390,7 +390,8 @@
       const list = bySort(D().recoms.filter(r => r.kind === tab)).filter(r => (!p.country || r.country === p.country) && (!p.q || r.title.toLowerCase().includes(p.q.toLowerCase())));
       const pg = ADM.paginate(list, p.page, size);
       const radio = `<span style="display:flex;gap:8px;height:26px;align-items:center"><label style="display:inline-flex;gap:2px;flex-direction:row"><input type="radio" name="rcCountry" data-s="country" value="" ${!p.country ? 'checked' : ''}> 전체</label><label style="display:inline-flex;gap:2px;flex-direction:row"><input type="radio" name="rcCountry" data-s="country" value="CN" ${p.country === 'CN' ? 'checked' : ''}> 중국</label></span>`;
-      return `<div class="tabs"><button data-tab="MD" class="${tab === 'MD' ? 'on' : ''}">MD Choice</button><button data-tab="HOT" class="${tab === 'HOT' ? 'on' : ''}">Hot Deal</button></div>
+      const mallOff = (PW.db.settings.menuOff || ['mall']).indexOf('mall') >= 0;   // 9차(s7): 고객 첫 화면은 미니몰 메뉴가 꺼져 있으면 MD Choice·Hot Deal 칸을 숨김
+      return `${mallOff ? '<p class="note" style="color:#c0392b">※ 고객 사이트의 미니몰 메뉴가 꺼져 있어 첫 화면에 MD Choice·Hot Deal 칸이 나오지 않습니다. (환경설정에서 미니몰 메뉴를 켜면 보입니다)</p>' : ''}<div class="tabs"><button data-tab="MD" class="${tab === 'MD' ? 'on' : ''}">MD Choice</button><button data-tab="HOT" class="${tab === 'HOT' ? 'on' : ''}">Hot Deal</button></div>
       <div class="search">${sPage(p)}${sf('국가', radio)}${sf('상품이름', sIn('q', p.q))}<button class="btn fill js-search">검색</button><button class="btn" data-act="new">상품등록</button></div>
       <div class="tablewrap"><table class="list"><thead><tr><th>No</th><th>이미지</th><th>국가</th><th>상품이름</th><th>가격</th><th>-</th></tr></thead><tbody>${
         pg.rows.map((r, i) => `<tr class="${r.use ? '' : 'st-off'}"><td>${i + 1 + (pg.page - 1) * size}</td><td>${thumb(r.img)}</td><td>중국</td><td class="l"><a href="${esc(PW.safeUrl(r.url, 'rel'))}" target="_blank" rel="noopener">${esc(r.title)}</a></td><td class="r">${cny(r.price)}</td><td><button class="btn" data-act="edit" data-id="${r.id}">수정</button> <button class="btn red" data-act="del" data-id="${r.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 상품이 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;

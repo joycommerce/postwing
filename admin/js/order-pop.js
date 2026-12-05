@@ -479,7 +479,7 @@
     const form = type === 'BUY' ? sec('구매비용 견적') + `<table class="form op-addon">
           <tr><th>적용환율</th><td colspan="3" class="l">${rateIn}</td></tr>
           <tr><th>상품 구매비용</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-m op-must" data-pro readonly value="${lp ? lp.cny : r2(amtSum(o))}"></td>
-            <th>구매 수수료</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-n2 op-must" data-fee value="${lf ? lf.cny : 0}"> &nbsp; 구매수수료(%) : <input type="number" min="0" step="0.1" class="op-n2 op-must" data-pct value="${lf && lf.pct != null ? lf.pct : grade.buyFee}"> %</td></tr>
+            <th>구매 수수료</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-n2 op-must" data-fee value="${lf ? lf.cny : 0}"> &nbsp; 구매수수료(%) : <input type="number" min="0" step="0.1" class="op-n2 op-must" data-pct value="${lf && lf.pct != null ? lf.pct : (PW.buyFeeOf ? PW.buyFeeOf(m) : grade.buyFee)}">${PW.db.settings.buyFeePromo ? ' <small class="note">(오픈 특가 0% 적용 중 — 환경설정 회원등급)</small>' : ''} %</td></tr>
           ${pairRows(cells)}
           <tr>${totalCell}<th>현재 예치금</th><td class="l op-big">${won(m.balance)}</td></tr></table>`
       : type === 'RETURN' ? sec('부가서비스') + `<table class="form op-addon">${pairRows(cells)}</table>` + sec('비용정보') + `<table class="form op-addon">
@@ -506,6 +506,7 @@
       F.rows.forEach(x => { if (!$(`[data-f="${x.code}"]`, body).checked) return; const v = +$(`[data-fa="${x.code}"]`, body).value || 0;
         if (x.cur === 'Y') add(x.code, x.name, v); else { total += v; lines.push({ code: x.code, name: x.name, qty: 1, amount: Math.round(v) }); } });
       total = Math.ceil(total - 1e-9);
+      { const gap = total - lines.reduce((a, l) => a + l.amount, 0); if (gap && lines.length) lines[0].amount += gap; }   // 9차(s1): 줄마다 반올림한 합 = 청구 금액(1원 차이는 첫 줄에)
       const tEl = $('[data-total]', body); if (!manual) tEl.value = total;
       const fin = manual ? Math.round(+tEl.value || 0) : total, out = lines.filter(l => l.amount > 0 || l.code === 'BUY_PRO');
       if (fin !== total) out.push({ code: 'ADJ', name: '금액 조정', qty: 1, amount: fin - total });
@@ -555,7 +556,7 @@
     const due = c.state === 'WAIT' ? Math.max(0, c.amount - (c.paidPart || 0)) : 0;
     const req = due > 0 ? PW.db.depositReqs.filter(r => r.state === 'WAIT' && (r.orderIds || []).indexOf(o.id) >= 0 && (!(r.chargeIds || []).length || r.chargeIds.indexOf(c.id) >= 0))[0] : null;
     const waitBank = req ? Math.min(due, req.amount) : 0; if (req && !who) who = req.depositor || '';
-    return { id: c.id, type: c.type, orig: c.origAmount != null ? c.origAmount : c.amount, discount: +c.discount || 0, coupon: '', amount: c.amount, paidDeposit: sum.deposit, paidBank: sum.bank, paidCard: sum.card, paid: sum.deposit + sum.bank + sum.card,
+    return { id: c.id, type: c.type, orig: PW.grossOf ? PW.grossOf(c) : (c.origAmount != null ? c.origAmount : c.amount), discount: +c.discount || 0, coupon: '', amount: c.amount, paidDeposit: sum.deposit, paidBank: sum.bank, paidCard: sum.card, paid: sum.deposit + sum.bank + sum.card,
       due: due, waitBank: waitBank, depositor: sum.bank > 0 || waitBank > 0 ? who : '', state: c.state === 'PAID' ? 'PAID' : waitBank > 0 ? 'WAITBANK' : 'WAIT', methodText: '', paidAt: c.paidAt || '' };
   }
   /* 낸 길별 금액 글: "예치금 ₩5,000 + 무통장입금 ₩8,750 [김민지]" · 기다리는 입금 · 남은 돈 */

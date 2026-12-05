@@ -41,11 +41,12 @@
     render() {
       const rows = S().grades.map(g => `<tr><td>${g.no}</td><td class="l"><b>${esc(g.name)}</b></td><td>${g.from} ~ ${g.to}</td><td>${g.buyFee}％</td><td>￦${g.couponAmt} / ${g.couponCnt}개</td><td>${g.pointRate}％</td><td>${YN(g.use)}</td>
         <td><button class="btn" data-edit="${g.no}">수정</button> <button class="btn red" data-del="${g.no}">삭제</button></td></tr>`).join('');
-      return `<div class="btnrow"><button class="btn" id="add">회원등급 등록</button></div><br><table class="list">${head(['등급번호', '등급이름', '배송건수', '구매수수료(％)', '등업쿠폰', '포인트적립(％)', '사용여부', '-'])}${rows}</table>
+      return `<div class="btnrow"><button class="btn" id="add">회원등급 등록</button> <label style="margin-left:12px"><input type="checkbox" id="promo" ${S().buyFeePromo ? 'checked' : ''}> 결제대행 수수료 0% 오픈 특가 적용 중 (고객 화면 안내·구매 견적 기본값)</label></div><br><table class="list">${head(['등급번호', '등급이름', '배송건수', '구매수수료(％)', '등업쿠폰', '포인트적립(％)', '사용여부', '-'])}${rows}</table>
         <p class="note">배송건수 구간을 넘으면 회원이 자동으로 다음 등급이 됩니다. 구매수수료는 구매대행 견적에, 배송비요율의 등급별 줄은 배송비에 쓰입니다.</p>`;
     },
     after(p, r) {
       $('#add', r).onclick = () => gradePop();
+      $('#promo', r).onchange = e => { const on2 = e.target.checked; if (!confirm(on2 ? '오픈 특가(수수료 0%)를 켭니다' : '오픈 특가를 끄고 등급별 구매수수료를 적용합니다')) { e.target.checked = !on2; return; } S().buyFeePromo = on2; PW.save(); ADM.toast('저장했습니다'); };   // 9차(s7)
       on(r, '[data-edit]', b => gradePop(+b.dataset.edit));
       on(r, '[data-del]', b => ask('이 회원등급을 삭제하시겠습니까?', () => done(PW.deleteGrade(+b.dataset.del), '삭제했습니다')));
     } });
@@ -102,6 +103,7 @@
       if (v(b, 'from') === '' || v(b, 'to') === '') { toast('시작 ~ 종료무게를 적어 주십시오', true); return false; }
       const q = { centerId: c, methodId: m, grade: v(b, 'grade'), from: from, to: to, interval: iv, startAmt: v(b, 'startAmt'), amtInterval: v(b, 'amtInterval') };
       /* 6차 v2 표1-1: 회원등급을 고르지 않고 저장 = 안내문대로 모든 등급에 같은 요율. 등급별 요율이 따로 있으면 그 줄이 지워지므로 저장 전에 한 번 묻는다 */
+      if (!tiered && (!(+q.startAmt >= 0) || q.startAmt === '' || !(+q.amtInterval >= 0) || !(from >= 0) || !(to >= from))) { toast('금액을 확인해 주십시오', true); return false; }   // 9차(s7): 입력 검사를 확인창보다 먼저
       const gl = q.grade === '' ? S().rates.filter(x => x.centerId === c && x.methodId === m && x.grade != null).map(x => x.grade + '레벨') : [];
       if (gl.length && !confirm('이 센터/운송방식에는 등급별 요율이 따로 있습니다 (' + gl.join(', ') + ')\n회원등급을 고르지 않고 저장하면 등급별 요율을 지우고 모든 등급에 같은 요율을 적용합니다. 계속하시겠습니까?')) return false;
       const allNote = r => (r && r.clearedGrades ? ' · 등급별 요율 ' + r.clearedGrades + '개를 지우고 모든 등급에 적용했습니다' : '');

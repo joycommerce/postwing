@@ -369,6 +369,7 @@
       weight: +q.weight || 0, cod: +q.cod || 0, rack: q.rack || '', box: (q.box || '').toUpperCase(), memo: q.memo || '', photos: q.photos || [], worker: actor, orderId: null, memberId: null };
     var dupe = db.packages.filter(function (p) { return PW.norm(p.tracking) === PW.norm(q.tracking); })[0];
     if (dupe) return { kind: 'dup', package: dupe, order: dupe.orderId ? PW.order(dupe.orderId) : null };
+    if (hit && hit.order.status !== 'CANCEL' && hit.item && (hit.item.state === 'ARRIVED' || hit.item.state === 'DISCARD')) return { kind: 'dup', package: null, order: hit.order, item: hit.item };   // 9차(s5): 이미 입고완료(입고상태 변경·노데이터 매칭)된 상품을 다시 스캔해도 센터도착으로 되돌리지 않음
     if (hit && hit.order.status !== 'CANCEL') {
       rec.orderId = hit.order.id; rec.memberId = hit.order.memberId; db.packages.push(rec);
       receive(hit.order, hit.item, rec, actor, !!(rec.rack || q.confirm)); PW.save();
@@ -433,13 +434,14 @@
     if (c.type !== 'SHIP' && !(amount > 0)) return { ok: false, why: PW.CHARGE_TYPE[c.type] ? PW.CHARGE_TYPE[c.type] + ' 금액을 입력해 주십시오' : '없는 비용 종류입니다' };   // 0원·금액 없는 청구는 만들지 않음(4차 q8 참고)
     if (c.strict) { var cl = PW.checkChargeLines(c.type, c.lines); if (!cl.ok) return cl; }   // 화면의 비용 팝업: 항목 없이 금액만 넣은 추가·통관·반품비용은 거부(아름)
     if (c.type === 'SHIP') {
-      var blocked = PW.shipChargeBlock(o); if (blocked) return { ok: false, why: blocked }; // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
+      var blocked = PW.shipChargeBlock(o); if (blocked) return { ok: false, why: blocked };
+      if (['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED', 'ERR_IN', 'CANCEL'].indexOf(o.status) >= 0 && !c.force) return { ok: false, why: '입고완료 전 주문에는 배송비를 청구할 수 없습니다 (' + PW.STATUS(o.status) + ')' };   // 9차(s5) // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
       calc = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: (c.extras || []).concat(PW.codExtras(o)), applyBy: c.applyBy, applyW: c.applyW, multibox: c.multibox });
       amount = calc.total; o.boxes = clone(c.boxes);
       markBoxOver(o, actor);
       var gone = o.charges.filter(function (x) { return x.type === 'SHIP' && x.state === 'WAIT'; });
       o.charges = o.charges.filter(function (x) { return !(x.type === 'SHIP' && x.state === 'WAIT'); }); // 다시 재면 앞 청구를 바꿈
-      gone.forEach(function (x) { voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
+      gone.forEach(function (x) { x.state = 'VOID'; x.voidAt = PW.now(); (o.voidCharges = o.voidCharges || []).push(x); voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
     }
     var ch = { id: uid('c'), type: c.type, amount: Math.round(amount), state: 'WAIT', method: '', paidAt: '', created: PW.now(), memo: c.memo || '', calc: calc, lines: calc ? calc.lines : (c.lines || []) };
     o.charges.push(ch); if (PW.chargeNo) PW.chargeNo(ch); refreshFees(o);   // 8차: 번호는 만들 때(서버 모드에서는 서버가) 매김 — 화면이 그리다가 매기면 서버가 「청구 건 직접 수정」으로 거부
@@ -531,17 +533,19 @@
   PW.cancelCharge = function (orderId, chargeId, actor, memo) {
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0];
     if (!ch || ch.state !== 'WAIT') return { ok: false, why: '결제 전인 비용만 취소할 수 있습니다' };
-    o.charges = o.charges.filter(function (c) { return c !== ch; }); refreshFees(o);
+    o.charges = o.charges.filter(function (c) { return c !== ch; }); ch.state = 'VOID'; ch.voidAt = PW.now(); (o.voidCharges = o.voidCharges || []).push(ch); refreshFees(o);   // 9차(s4): 지운 청구도 남겨 결제번호(No)가 바뀌지 않게
     voidPayments(ch.id, actor, '청구 취소'); unlinkDeposit(o, ch, false);
     log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(ch.amount) + ' 청구 취소' + (memo ? ' · ' + memo : ''));
     if (!PW.openCharges(o).length) {
       var paidShip = o.charges.some(function (c) { return c.type === 'SHIP' && c.state === 'PAID'; });
-      var back = { PAY_WAIT: paidShip ? 'PAID' : 'IN_DONE', EXTRA_WAIT: 'OUT_DONE', BUY_PAY_WAIT: 'BUY_QUOTE', RET_PAY_WAIT: 'RET_REQ' }[o.status];
+      var back = { PAY_WAIT: paidShip ? 'PAID' : 'IN_DONE', EXTRA_WAIT: o.charges.some(function (c) { return (c.type === 'EXTRA' || c.type === 'CUSTOMS') && c.state === 'PAID'; }) ? 'EXTRA_PAID' : 'OUT_DONE', BUY_PAY_WAIT: 'BUY_QUOTE', RET_PAY_WAIT: 'RET_REQ' }[o.status];
       if (back) PW.setStatus(o.id, back, actor || '관리자', { system: true, noSave: true, notify: false });
     }
     PW.save(); return { ok: true };
   };
   /* 결제 취소: 받은 돈을 예치금으로 돌려주고 비용 건을 다시 결제 전으로 */
+  /* 9차(s3): 결제취소를 할 수 있는 비용인지(화면이 [결제취소]를 보일지) — cancelPay 의 거부 조건과 같음 */
+  PW.canCancelPay = function (o, ch) { if (typeof o === 'string') o = PW.order(o); if (!o || !ch || ch.state !== 'PAID') return false; return !(ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0); };
   PW.cancelPay = function (orderId, chargeId, actor, memo) {
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0], m = o && PW.member(o.memberId);
     if (!ch || ch.state !== 'PAID') return { ok: false, why: '결제된 비용만 취소할 수 있습니다' };
@@ -633,7 +637,7 @@
     m.balance += amount;
     PW.db.ledger.push({ id: uid('l'), at: PW.now(), memberId: m.id, kind: kind, amount: amount, balance: m.balance, orderId: orderId || null, memo: memo || '' });
   }
-  PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
+  PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; amount = +amount; if (!Number.isInteger(amount) || !amount) return { ok: false, why: '금액은 0 이 아닌 정수로 적어 주십시오' };   /* 9차(s2): 문자·소수 거부 */ if (amount < 0 && (+m.balance || 0) + amount < 0) return { ok: false, why: '예치금이 ' + PW.won(-((+m.balance || 0) + amount)) + ' 모자랍니다' };   /* 9차(s8): 동시에 빼도 0 아래로 내려가지 않게 */ ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
   /* 무통장 충전 신청 → 관리자가 입금 확인 */
   /* opt: {chargeIds[] 이 입금으로 낼 비용 건(없으면 걸린 주문의 미결제 전부), payDate 입금(예정)일, bankId 입금 계좌(settings.banks 의 id)} */
   /* 4차(GPT 치명): 걸 주문·비용 건이 신청 회원의 것이 아니면 만들지 않고 {ok:false, why} 를 돌려준다(신청 객체가 아님 — id 가 없음) */
@@ -661,6 +665,16 @@
     });
     if (back) r.refundedPart = back;
     PW.save(); return true;
+  };
+  /* 9차(s1): 관리자 예치금신청내역 [삭제] — 대기 신청이면 취소(먼저 낸 예치금 환급) 뒤 목록에서 지우고 고객에게 쪽지. 입금 확인이 끝난 신청은 지우지 않음(장부와 맞춤) */
+  PW.deleteDepositReq = function (reqId, actor) {
+    var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r) return { ok: false, why: '이미 지워진 신청입니다' };
+    if (r.state === 'DONE') return { ok: false, why: '입금 확인이 끝난 신청은 지울 수 없습니다' };
+    if (r.state === 'WAIT') PW.cancelDeposit(r.id, actor || '관리자');
+    PW.db.depositReqs = PW.db.depositReqs.filter(function (x) { return x.id !== reqId; });
+    var ods = r.orderIds || [];
+    if (PW.sendNote) PW.sendNote(r.memberId, '예치금 입금 신청이 삭제되었습니다', PW.won(r.amount) + ' 입금 신청을 삭제했습니다.' + (ods.length ? ' 걸린 주문 ' + ods.join(', ') + ' 은(는) 결제대기로 남아 있습니다. 다시 결제해 주십시오.' : ''), actor || '관리자');
+    PW.save(); return { ok: true, orders: ods.length };
   };
   /* 1:1 문의 답변 (회원 inquiries[{id,at,cat,title,text,answer,answeredAt}]) */
   PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); q.cmSeen = (q.comments || []).filter(function (c) { return c && c.from !== 'admin'; }).length; PW.save(); return true; };
@@ -1069,7 +1083,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12052327"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12060101"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -528,6 +528,7 @@
       restore(it.facts, {}); reapply(ps);
       say(j.why);
       emitLocal();
+      try { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('pw:denied', { detail: { fn: it.name, why: j.why || '' } })); } catch (e) { /* 없음 */ }   // 9차(s8): 화면이 먼저 띄운 성공 표시를 거둘 수 있게
       if (j.status === 401 || j.conflict) pull('remote');
       return;
     }
@@ -552,6 +553,10 @@
     var v = j.result;
     S.last = { fn: it.name, ok: true, result: v, local: it.localOk };
     emitLocal();
+    if (v && typeof v === 'object' && v.ok === false) {   // 9차(s8): 이 화면에서는 됐는데 서버에서는 업무상 거부(그 사이 잔액이 줄어든 등) → 알리고 화면이 성공 표시를 거두게
+      say(v.why || '서버에서 처리하지 못했습니다');
+      try { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('pw:denied', { detail: { fn: it.name, why: v.why || '' } })); } catch (e) { /* 없음 */ }
+    }
   }
 
   /* 화면이 업무 함수를 부름(서버 권한 표에 있는 것): 먼저 이 화면에서 돌려 결과를 돌려주고, 서버로는 줄에 넣음 */

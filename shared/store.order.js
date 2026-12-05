@@ -397,6 +397,7 @@
   PW.copyItem = function (orderId, idx, actor) {
     var o = PW.order(orderId), it = o && o.items[idx]; if (!it) return fail('상품 없음');
     var ce = PW.canEdit(o, 'items', roleOf(actor)); if (!ce.ok) return ce;
+    if (stockKey(it)) return fail('재고에서 불러온 상품은 복사할 수 없습니다. 재고불러오기로 수량을 정해 주십시오');   // 9차(s6): 복사하면 재고보다 많이 출고됨
     var c = U().clone(it); c.state = 'WAIT'; c.tracking = ''; c.subTrackings = []; c.arrivedSubs = []; c.arrivedAt = ''; c.inWeight = 0; c.cod = 0; c.rack = ''; c.photos = []; c.log = []; c.memo = ''; c.adminMemo = '';
     delete c.nodataId; delete c.ndTrk; delete c.ndNew; delete c.splitFrom; delete c.returnOrderId; c.prevProNo = it.proNo; c.proNo = nextPro();
     o.items.splice(idx + 1, 0, c); U().log(o, actor || '관리자', '상품 복사: ' + (it.name || it.nameEn)); recalc(o, actor || '관리자'); syncStock(o, actor); PW.save(); return { ok: true };
@@ -1488,6 +1489,10 @@
   PW.ensure(function (db) {
     db.stockUses = db.stockUses || []; db.deleted = db.deleted || [];
     db.orders.forEach(function (o) { o.items.forEach(function (it) { if (!it.subTrackings) it.subTrackings = []; }); });
+  });
+  /* 9차(s8): 새 주문 상품 줄에도 처음부터 subTrackings 를 둠(불러올 때 채우면 서버 재시작 뒤 자료 지문이 바뀌어 저장이 거부됨) */
+  (function () { var base = PW.createOrder; PW.createOrder = function () { var id = base.apply(PW, arguments), o = id && PW.order(id); if (o && o.items) o.items.forEach(function (it) { if (!it.subTrackings) it.subTrackings = []; }); return id; }; })();
+  PW.ensure(function (db) {
     // 상품 줄 일련번호: 번호 없는 줄에 주문 등록 순으로 매김(이미 있는 번호는 그대로)
     var maxPro = db.seq.pro || 0, miss = [];
     db.orders.concat(db.merged || [], db.deleted || []).forEach(function (o) { (o.items || []).forEach(function (it) { if (it.proNo > maxPro) maxPro = it.proNo; }); });

@@ -151,6 +151,8 @@
   /* ---------- 회원 정보 ---------- */
   PW.updateMember = function (memberId, patch, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    /* 9차(s2): 잔액·포인트·쿠폰은 장부가 남는 기능(예치금 적립/차감·포인트·쿠폰 발급)으로만, 아이디·id 는 바꾸지 않음(사서함은 아름처럼 관리자가 고침) — 넘어와도 버림 */
+    patch = Object.assign({}, patch || {}); ['id', 'balance', 'point', 'coupons', 'loginId', 'pwHash', 'created'].forEach(function (k) { delete patch[k]; });
     if (patch.phone !== undefined) {
       var ph = PW.norm(patch.phone);
       if (!ph) return { ok: false, why: '휴대폰 번호를 적어 주십시오' };
@@ -175,6 +177,7 @@
   PW.leaveMember = function (memberId, reason, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     if (m.left) return { ok: false, why: '이미 탈퇴한 회원입니다' };
+    if ((+m.balance || 0) > 0) return { ok: false, why: '예치금 잔액 ' + PW.won(m.balance) + '이 남아 있습니다. 예치금 환불(또는 차감) 뒤 탈퇴할 수 있습니다' };   // 9차(s7)
     m.left = true; m.leftAt = PW.now(); m.leftReason = reason || ''; m.leftBy = actor || '관리자'; PW.save(); return { ok: true };
   };
   PW.restoreMember = function (memberId, actor) {
@@ -337,6 +340,8 @@
   };
   /* 비용 건(charge)에 쿠폰 적용: charge.discount·couponId 를 남기고 charge.amount 를 줄임(원래 금액은 origAmount). 결제 전인 건만 */
   function findCoupon(memberId, couponId) { var m = PW.member(memberId); return m && (m.coupons || []).filter(function (x) { return x.id === couponId; })[0]; }
+  /* 비용 건의 할인 전 금액(쿠폰·포인트를 쓰기 전) */
+  PW.grossOf = function (c) { return c.origAmount != null ? +c.origAmount : (+c.amount || 0) + (+c.pointUsed > 0 ? +c.pointUsed : 0); };
   PW.useCoupon = function (memberId, couponId, orderId, chargeId) {
     var m = PW.member(memberId), c = findCoupon(memberId, couponId), o = PW.order(orderId);
     if (!m || !c) return { ok: false, why: '쿠폰 없음' };
@@ -349,7 +354,7 @@
     if (ch.paidPart > 0) return { ok: false, why: '일부 결제된 비용에는 쿠폰을 쓸 수 없습니다' };
     var st = PW.couponState(c); if (st !== 'OK') return { ok: false, why: '사용할 수 없는 쿠폰입니다 (' + PW.COUPON_STATE[st] + ')' };
     var d = Math.min(ch.amount, PW.couponValue(c, ch.amount));
-    ch.origAmount = ch.amount; ch.discount = d; ch.couponId = c.id; ch.amount = ch.amount - d;
+    ch.origAmount = ch.amount + (+ch.pointUsed || 0); ch.discount = d; ch.couponId = c.id; ch.amount = ch.amount - d;   // 9차(s4): origAmount 는 언제나 할인(쿠폰·포인트) 전 금액
     c.usedAt = PW.now(); c.orderId = o.id; c.chargeId = ch.id;
     U.refreshFees(o);
     U.log(o, '회원', PW.CHARGE_TYPE[ch.type] + ' 쿠폰 적용 (' + c.name + ' -' + PW.won(d) + ') ' + PW.won(ch.origAmount) + ' → ' + PW.won(ch.amount));
@@ -366,7 +371,7 @@
     if (ch.state !== 'WAIT') return { ok: false, why: '결제 전인 비용만 쿠폰을 되돌릴 수 있습니다' };
     if (ch.paidPart > 0) return { ok: false, why: '일부 결제된 비용은 쿠폰을 되돌릴 수 없습니다' };
     reviveCoupon(o, ch);
-    ch.amount = ch.origAmount; ch.discount = 0; ch.couponId = ''; delete ch.origAmount;
+    ch.amount = Math.max(0, ch.origAmount - (+ch.pointUsed || 0)); ch.discount = 0; ch.couponId = ''; delete ch.origAmount;   // 포인트는 남은 채로
     U.refreshFees(o); U.log(o, '회원', PW.CHARGE_TYPE[ch.type] + ' 쿠폰 적용 취소 → ' + PW.won(ch.amount)); PW.save(); return { ok: true, amount: ch.amount };
   };
   /* 청구 취소·다시 청구될 때 쿠폰 되살림, 부분 결제분은 예치금으로 돌려줌 */
@@ -556,9 +561,9 @@
     if (sum.card > 0) parts.push('카드');
     if (waitBank > 0) parts.push('무통장 입금대기' + who);
     var text = c.free ? '쿠폰 전액 할인' : parts.length === 1 && c.state === 'PAID' && sum.deposit > 0 ? '예치금 결제' : parts.length === 1 && c.state === 'PAID' && sum.card > 0 ? '카드 결제' : parts.join(' + ');
-    return { id: c.id, type: c.type, orig: c.origAmount != null ? c.origAmount : c.amount, discount: +c.discount || 0, coupon: cp ? cp.name : '', amount: c.amount,
+    return { id: c.id, type: c.type, orig: PW.grossOf(c), discount: +c.discount || 0, coupon: cp ? cp.name : '', amount: c.amount,
       paidDeposit: sum.deposit, paidBank: sum.bank, paidCard: sum.card, paid: paid, due: due, waitBank: waitBank, reqId: req ? req.id : '', payDate: req ? req.payDate || '' : '',
-      total: c.origAmount != null ? c.origAmount : c.amount, disc: +c.discount || 0, dep: sum.deposit, bank: sum.bank, card: sum.card,   // 짧은 이름(같은 값)
+      total: PW.grossOf(c), disc: +c.discount || 0, dep: sum.deposit, bank: sum.bank, card: sum.card,   // 짧은 이름(같은 값)
       depositor: sum.bank > 0 || waitBank > 0 ? depositor : '', state: c.state === 'PAID' ? 'PAID' : waitBank > 0 ? 'WAITBANK' : 'WAIT', methodText: text, paidAt: c.paidAt || '' };
   };
   /* 주문의 비용 건 전부(chargeView 의 배열)와 합계 */

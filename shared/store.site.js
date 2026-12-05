@@ -285,7 +285,9 @@
     return '';
   }
   /* 저장: 없는 칸은 새로 만들고, 있으면 바뀐 칸만 덮음. 돌려줌 {ok, rec} */
+  var SITE_COLLS = ['boards', 'posts', 'reviews', 'banners', 'recoms', 'shopCats', 'shopSites', 'events', 'popups', 'pages', 'mallCats', 'mall'];   // 9차(s2): 홈페이지·게시판·미니몰 자료만(회원·주문·장부는 못 씀)
   PW.siteSave = function (coll, rec) {
+    if (SITE_COLLS.indexOf(coll) < 0) return { ok: false, why: '알 수 없는 자료입니다' };
     var db = PW.db, strict = !!(rec && rec.__strict); db[coll] = db[coll] || [];
     if (strict) { rec = Object.assign({}, rec); delete rec.__strict; }   // 화면 입력창에서 부른 저장(필수 칸 검사)
     if ((coll === 'pages' || coll === 'popups') && rec && rec.body != null) { rec = Object.assign({}, rec); rec.body = PW.safeHtml(rec.body); }   // 본문 HTML 은 걸러서 저장
@@ -309,6 +311,7 @@
     db[arr].push(r); PW.save(); return { ok: true, rec: r };
   };
   PW.siteDelete = function (coll, id) {
+    if (SITE_COLLS.indexOf(coll) < 0) return { ok: false, why: '알 수 없는 자료입니다' };
     var db = PW.db, k = keyOf(coll), r = find(coll, id); if (!r) return { ok: false, why: '이미 지워졌습니다' };
     if (coll === 'boards') { if (r.system) return { ok: false, why: '기본 게시판은 지울 수 없습니다. 쓰지 않으려면 "사용안함"으로 바꿔 주십시오' }; db.posts = db.posts.filter(function (p) { return p.board !== id; }); db.reviews = (db.reviews || []).filter(function (p) { return p.board !== id; }); }
     if (coll === 'mallCats') {
@@ -578,7 +581,7 @@
     PW.livePayments().forEach(function (p) {
       var o = orderOf(p.orderId); if (!ok(o) && (opt.centerId || opt.methodId || opt.type)) return;
       var d = (p.at || '').slice(0, 10); if (!inRange(from, to, d) || !map[keyFor(d, unit)]) return;
-      var r = map[keyFor(d, unit)]; r.rev += p.amount; r.revBy[p.type] = (r.revBy[p.type] || 0) + p.amount;
+      var r = map[keyFor(d, unit)]; var net = PW.payNet ? PW.payNet(p) : p.amount; r.rev += net; r.revBy[p.type] = (r.revBy[p.type] || 0) + net;   // 9차(s7): 상품취소 환불분을 뺀 순결제액
     });
     var total = { key: '합계', recv: 0, ship: 0, realW: 0, applyW: 0, cbm: 0, rev: 0, revBy: {} }; COSTS.forEach(function (c) { total.revBy[c] = 0; });
     rows.forEach(function (r) { r.realW = r2(r.realW); r.applyW = r2(r.applyW); r.cbm = Math.round(r.cbm * 1000) / 1000; ['recv', 'ship', 'realW', 'applyW', 'cbm', 'rev'].forEach(function (f) { total[f] += r[f]; }); COSTS.forEach(function (c) { total.revBy[c] += r.revBy[c]; }); });
@@ -594,7 +597,7 @@
       if (o.status !== 'TEMP' && inRange(from, to, (o.created || '').slice(0, 10))) r.recv += 1;
       if (isShipped(o) && inRange(from, to, o.shippedAt.slice(0, 10))) { r.ship += 1; r.weight += sumBoxes(o); }
     });
-    PW.livePayments().forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += p.amount; });
+    PW.livePayments().forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += PW.payNet ? PW.payNet(p) : p.amount; });
     rows.forEach(function (r) { r.weight = r2(r.weight); });
     rows.sort(function (a, b) { return b.paid - a.paid || b.ship - a.ship || a.name.localeCompare(b.name); });
     rows.forEach(function (r, i) { r.rank = i + 1; });
@@ -622,7 +625,7 @@
       else if (isShipped(o)) dt = o.shippedAt.slice(0, 10);
       if (!dt) return; var i = idx(dt); if (i >= 0) res.ship[o.type][i] += 1;
     });
-    PW.livePayments().forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += p.amount; });
+    PW.livePayments().forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += PW.payNet ? PW.payNet(p) : p.amount; });
     return res;
   };
   PW.stats.memberMatrix = function (opt) {

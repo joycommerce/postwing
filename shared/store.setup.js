@@ -126,6 +126,7 @@
     }
     // 국내 운송장 대역
     if (s.autoIvc === undefined) s.autoIvc = { on: true, carrier: '' };
+    if (s.buyFeePromo === undefined) s.buyFeePromo = true;   // 9차(s7): 결제대행 수수료 0% 오픈 특가(고객 화면 안내와 같게) — 끄면 등급 수수료
     if (!d.ivcBands) {
       var b = function (no, c, m, car, ti, bg, en) { return { id: 'iv' + no, no: no, title: ti, centerId: c, methodId: m, carrier: car, begin: bg, end: en, used: 0, use: true, created: PW.today() }; };
       d.ivcBands = [b(1, 'WH', 'SEA', 'CJ대한통운', '위해 해운 기본 대역', '500000100001', '500000100500'), b(2, 'WH', 'AIR', 'CJ대한통운', '위해 항공 기본 대역', '500000200001', '500000200300'),
@@ -171,13 +172,13 @@
 
   /* ================= 목록 공통 저장·삭제 ================= */
   var HOST = { banks: 's', fxCustoms: 's', fxHist: 's', customsItems: 's', customsCats: 's', addons: 's', island: 's', parcelExtra: 's', coupangCenters: 's', naverCenters: 's', threePlCenters: 's', admins: 'd' };
-  function arr(name) { return (HOST[name] === 's' ? S() : db())[name]; }
+  function arr(name) { if (!Object.prototype.hasOwnProperty.call(HOST, name)) return null; return (HOST[name] === 's' ? S() : db())[name]; }   // 9차(s2): 정해 둔 목록만(회원·주문·장부 같은 자료는 못 씀)
   var PFX = { banks: 'bk', fxCustoms: 'fc', fxHist: 'fh', customsItems: 'ci', customsCats: 'cc', island: 'is', parcelExtra: 'pe', coupangCenters: 'cp', naverCenters: 'nv', threePlCenters: 'tp', admins: 'ad' };
   var VALID = {
-    banks: function (r) { if (!r.bank || !r.no || !r.holder) return '은행·계좌번호·예금주를 모두 적어 주십시오'; },
+    banks: function (r) { if (!r.bank || !r.no || !r.holder) return '은행·계좌번호·예금주를 모두 적어 주십시오'; var dn = String(r.no).replace(/\D/g, ''); if (S().banks.some(function (b) { return b.id !== r.id && b.bank === r.bank && String(b.no).replace(/\D/g, '') === dn; })) return '이미 등록된 계좌입니다'; },   // 9차(s7)
     fxCustoms: function (r) { if (!(+r.rate > 0)) return '환율을 적어 주십시오'; if (!r.date) return '기준일을 골라 주십시오'; },
     fxHist: function (r) { if (!(+r.rate > 0)) return '적용 환율을 적어 주십시오'; if (!r.from) return '적용 시작일을 골라 주십시오'; },
-    customsItems: function (r) { if (!r.name) return '품목 이름을 적어 주십시오'; if (!r.cat) return '카테고리를 골라 주십시오'; if (r.hs && !/^\d{4}(\.\d{2}(\.\d{2,4})?|\d{2,6})?$/.test(String(r.hs).trim())) return 'HS CODE 는 숫자와 점(예 6110.20)으로 적어 주십시오'; },
+    customsItems: function (r) { if (!r.name) return '품목 이름을 적어 주십시오'; if (S().customsItems.some(function (i) { return i.id !== r.id && i.cat === r.cat && String(i.name).trim() === String(r.name).trim(); })) return '같은 카테고리에 같은 이름의 품목이 있습니다';   /* 9차(s7) */ if (!r.cat) return '카테고리를 골라 주십시오'; if (r.hs && !/^\d{4}(\.\d{2}(\.\d{2,4})?|\d{2,6})?$/.test(String(r.hs).trim())) return 'HS CODE 는 숫자와 점(예 6110.20)으로 적어 주십시오'; },
     customsCats: function (r, old) { if (!r.name) return '카테고리 이름을 적어 주십시오'; if (S().customsCats.some(function (c) { return c.name === r.name && c.id !== r.id; })) return '같은 이름의 카테고리가 있습니다'; },
     addons: function (r, old) {
       if (!r.code || !/^[A-Z0-9_]+$/.test(r.code)) return '코드는 영문 대문자·숫자·밑줄로 적어 주십시오'; if (!r.name) return '이름을 적어 주십시오'; if (!(+r.price >= 0)) return '요금을 적어 주십시오';
@@ -197,7 +198,12 @@
   PW.rowSave = function (name, row) {
     var a = arr(name); if (!a) return fail('알 수 없는 목록');
     var idf = name === 'addons' ? 'code' : 'id', old = row[idf] ? a.filter(function (x) { return x[idf] === row[idf]; })[0] : null;
-    if (name === 'addons') { if (row._orig) old = PW.addon(row._orig); delete row._orig; }
+    if (name === 'addons') {   // 9차(s7): 새로 등록(_orig 빈칸)하거나 코드를 바꿀 때 이미 있는 코드면 덮어쓰지 않고 거부
+      var orig = row._orig || ''; delete row._orig;
+      if (!orig && old) return fail('이미 있는 코드입니다 (' + old.code + ' ' + (old.name || '') + ')');
+      if (orig && orig !== row.code && old) return fail('이미 있는 코드입니다 (' + old.code + ' ' + (old.name || '') + ')');
+      if (orig) old = PW.addon(orig);
+    }
     if (!old && !row[idf] && name !== 'addons') row[idf] = U.uid(PFX[name] || 'x');
     var why = VALID[name] && VALID[name](row, old); if (why) return fail(why);
     if (name === 'customsCats' && old && old.name !== row.name) S().customsItems.forEach(function (i) { if (i.cat === old.name) i.cat = row.name; });
@@ -255,6 +261,7 @@
   PW.saveGrade = function (g) {
     var s = S(), old = g.no ? s.grades.filter(function (x) { return x.no === +g.no; })[0] : null;
     if (!g.name) return fail('등급 이름을 적어 주십시오');
+    if (s.grades.some(function (x) { return x !== old && String(x.name).trim() === String(g.name).trim(); })) return fail('같은 이름의 등급이 있습니다');   // 9차(s7)
     if (!(+g.from >= 0) || !(+g.to >= +g.from)) return fail('배송건수 구간을 확인해 주십시오');
     if (!(+g.buyFee >= 0 && +g.buyFee <= 100) || !(+g.pointRate >= 0 && +g.pointRate <= 100)) return fail('수수료·적립률은 0~100 사이입니다');
     var clash = s.grades.filter(function (x) { return x !== old && x.use !== false && g.use !== false && !(+g.to < x.from || +g.from > x.to); })[0];
@@ -285,8 +292,11 @@
     if (isArrive) { Object.keys(body).forEach(function (k) { s.arrive[k] = body[k]; }); PW.save(); return { ok: true }; }
     var old = c.id ? PW.center(c.id) : null;
     if (!old && PW.center(code)) return fail('이미 있는 센터 코드입니다');
+    /* 9차(s7): 요율이 하나도 없는 센터는 고객 화면에 나오면 배송비가 0원 → 요율을 넣기 전에는 사용으로 둘 수 없음(새 센터는 미사용으로 저장) */
+    var hasRate = (S().rates || []).some(function (r) { return r.centerId === (old ? old.id : code); });
+    if (body.use && !hasRate) { if (old) return fail('이 센터에는 배송비요율이 없습니다. 배송비요율을 먼저 등록한 뒤 사용으로 바꾸십시오'); body.use = false; }
     if (old) Object.keys(body).forEach(function (k) { old[k] = body[k]; }); else { body.id = code; body.no = Math.max.apply(null, [20].concat(s.centers.map(function (x) { return x.no || 0; }))) + 1; s.centers.push(body); s.centerSort.splice(s.centerSort.length - 1, 0, code); }
-    PW.save(); return { ok: true, isNew: !old, warn: old ? '' : '새 센터에는 배송비요율·운송장 대역폭·랙이 아직 없습니다. 만들기 전에는 요금이 0원으로 계산됩니다' };
+    PW.save(); return { ok: true, isNew: !old, warn: old ? '' : (body.use ? '' : '요율이 없어 「미사용」으로 저장했습니다. 배송비요율을 등록한 뒤 사용으로 바꾸십시오. ') + '새 센터에는 배송비요율·운송장 대역폭·랙이 아직 없습니다. 만들기 전에는 요금이 0원으로 계산됩니다' };
   };
   /* 발송센터 목록. PW.centers() 전부 / PW.centers({all:false}) 사용 중인 것만 (고객 화면은 이쪽) */
   PW.centers = function (opt) { var l = S().centers.slice(); if (opt && opt.all === false) l = l.filter(function (c) { return c.use !== false; }); return l; };
@@ -300,6 +310,8 @@
     var s = S(); s.centerSort = ids.slice();
     s.centers.sort(function (a, b) { return ids.indexOf(a.id) - ids.indexOf(b.id); }); PW.save();
   };
+  /* 9차(s7): 회원에게 지금 적용할 구매대행 수수료(%) — 오픈 특가 중이면 0, 아니면 등급 수수료 */
+  PW.buyFeeOf = function (m) { var s = S(); if (s.buyFeePromo) return 0; var g = (s.grades || []).filter(function (x) { return m && x.no === m.grade; })[0]; return g ? +g.buyFee || 0 : 8; };
   PW.centerList = function () { var s = S(); return s.centerSort.map(function (id) { return id === s.arrive.id ? Object.assign({ kind: 'arrive' }, s.arrive) : Object.assign({ kind: 'send' }, PW.center(id)); }).filter(function (c) { return c.id; }); };
 
   /* ================= 배송비 요율 (식: base + per × 적용무게, 등급별 줄은 rates[].grade) ================= */
@@ -468,11 +480,11 @@
     (d.ivcMiss || []).forEach(function (m) { var k = m.centerId + '|' + m.methodId, hit = out.filter(function (a) { return a.centerId === m.centerId && a.methodId === m.methodId; })[0]; if (!hit) { hit = { centerId: m.centerId, methodId: m.methodId, left: (by[k] || { left: 0 }).left, total: (by[k] || { total: 0 }).total, level: 'zero', miss: 0 }; out.push(hit); } hit.miss++; });
     return out;
   };
-  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ') autoIvc(o); });
+  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ' || to === 'BUY_QUOTE') autoIvc(o); });   // 9차(s3): 아름처럼 구매대행도 구매견적부터 국내 운송장
   var _create = PW.createOrder;
   PW.createOrder = function (draft, submit) {
     var id = _create.apply(PW, arguments);
-    try { var o = PW.order(id); if (o && o.status === 'REQ' && autoIvc(o)) PW.save(); } catch (e) { console.error(e); }
+    try { var o = PW.order(id); if (o && (o.status === 'REQ' || o.status === 'BUY_QUOTE') && autoIvc(o)) PW.save(); } catch (e) { console.error(e); }
     return id;
   };
 

@@ -153,10 +153,11 @@
     let cur = memberId || '';
     picker($('#dpPick', body), { init: cur ? [cur] : [], nameEl: $('#dpName', body), onChange: ids => { cur = ids[0] || ''; } });
     $('#dpSave', body).onclick = () => {
-      const m = PW.member(cur), amt = Math.round(+$('#dpAmt', body).value || 0), memo = $('#dpMemo', body).value.trim(), sign = $('#dpSign', body).value === '1' ? 1 : -1;
+      const m = PW.member(cur), amt = +String($('#dpAmt', body).value || '').replace(/,/g, '') || 0, memo = $('#dpMemo', body).value.trim(), sign = $('#dpSign', body).value === '1' ? 1 : -1;
       if (!m) return ADM.toast('회원을 선택해 주십시오', true);
       if (!memo) return ADM.toast('내용을 입력해 주십시오', true);
       if (amt <= 0) return ADM.toast('금액은 0보다 커야 합니다', true);
+      if (!Number.isInteger(amt)) return ADM.toast('금액은 원 단위 정수로 입력해 주십시오', true);   // 9차(s4): 소수를 몰래 반올림하지 않음
       if (sign < 0 && m.balance < amt) return ADM.toast(`예치금이 ${won(amt - m.balance)} 모자랍니다`, true);
       PW.adjustDeposit(m.id, sign * amt, memo, 'ADJ');
       ADM.toast(`${m.name} 님 예치금 ${sign > 0 ? '+' : '-'}${won(amt)} → 잔액 ${won(PW.member(m.id).balance)}`); ADM.closeModal(body);
@@ -456,7 +457,7 @@
       $$('[data-ok]', root).forEach(b => (b.onclick = () => { if (confirm('해당 신청 건을 완료 하시겠습니까?')) okSay(b.dataset.ok); }));
       $$('[data-no]', root).forEach(b => (b.onclick = () => { if (!confirm('해당 신청 건을 취소 하시겠습니까?')) return; one(b.dataset.no, (t, id) => { if (t === 'R') { if (ADM.say(PW.rejectRefund(id, ADM.ME, '관리자 취소'))) ADM.toast('환불 신청을 취소하고 예치금을 되돌렸습니다'); return; } const r = PW.db.depositReqs.filter(x => x.id === id)[0], od = r ? (r.orderIds || []).length : 0; if (PW.cancelDeposit(id, ADM.ME)) ADM.toast('입금 신청을 취소했습니다' + (od ? ` · 걸린 주문 ${od}건은 결제대기로 남음` : '')); else ADM.toast('취소하지 못했습니다(이미 처리된 신청)', true); }); }));
       $('#allOk', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 완료 하시겠습니까?')) return; const n = ids.filter(v => one(v, done)).length; ADM.toast(`${n}건 완료 처리했습니다` + (ids.length > n ? ` · ${ids.length - n}건 처리하지 못했습니다` : ''), ids.length > n); };
-      $('#allDel', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 삭제하시겠습니까?\n※ 걸린 주문이 있으면 결제대기로 남고, 고객에게 삭제 알림이 갑니다.')) return; let n = 0, od = 0; ids.forEach(v => one(v, (t, id) => { if (t === 'R') return; const r = PW.db.depositReqs.filter(x => x.id === id)[0]; if (!r) return; od += (r.orderIds || []).length; PW.sendNote(r.memberId, '예치금 입금 신청이 삭제되었습니다', `${won(r.amount)} 입금 신청을 삭제했습니다.${(r.orderIds || []).length ? ' 걸린 주문 ' + r.orderIds.join(', ') + ' 은(는) 결제대기로 남아 있습니다. 다시 결제해 주십시오.' : ''}`, ADM.ME); PW.db.depositReqs = PW.db.depositReqs.filter(x => x.id !== id); n++; })); PW.save(); ADM.toast(`${n}건 삭제했습니다` + (od ? ` · 걸린 주문 ${od}건은 결제대기로 남음` : '') + (ids.length > n ? ' (환불 건은 [취소]로 처리해 주십시오)' : '')); };
+      $('#allDel', root).onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('신청 건을 선택해 주십시오', true); if (!confirm('선택 신청 건을 삭제하시겠습니까?\n※ 걸린 주문이 있으면 결제대기로 남고, 고객에게 삭제 알림이 갑니다.')) return; let n = 0, od = 0; ids.forEach(v => one(v, (t, id) => { if (t === 'R') return; const r = PW.deleteDepositReq(id, ADM.ME); if (!r || !r.ok) { if (r && r.why) ADM.toast(r.why, true); return; } od += r.orders || 0; n++; }));   /* 9차(s1): 공용 함수로(서버가 돈 기록 직접 고침을 거부해도 쪽지만 나가던 것) */ ADM.toast(`${n}건 삭제했습니다` + (od ? ` · 걸린 주문 ${od}건은 결제대기로 남음` : '') + (ids.length > n ? ' (환불 건은 [취소]로 처리해 주십시오)' : '')); };
     }
   });
 
