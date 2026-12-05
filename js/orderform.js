@@ -40,6 +40,7 @@
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad__qty{width:60px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
     '.of-memo{display:grid;gap:6px;margin-top:14px}' +
+    '.of-fav{font:inherit;font-size:12.5px;min-height:26px;padding:2px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;max-width:200px;background:#fff}' +
     '.of-warn{margin-top:20px;padding:14px 16px;background:#FDE8E8;color:#D8463F;font-size:13.5px;line-height:1.65}' +
     '.of-btns{display:flex;justify-content:center;gap:4px;margin-top:28px}body[data-page] .of-btns .btn{padding:12px 18px;font-size:17px;font-weight:700}' +
     '.of-pop .f{grid-column:auto}.of-pop__top{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.of-pop__top .f{flex:1 1 160px}.of-pop__list{display:grid;border-top:1px solid var(--line)}' +
@@ -178,7 +179,8 @@
         '<div class="of-sum2"><div><p class="of-star">세관에 신고되는 금액입니다 (쇼핑몰 결제 금액과 동일)</p><p class="of-star">총금액이 미화 <span data-limit></span>달러 이상인 경우, 통관수수료가 부과됩니다.</p>' +
         '<p class="of-star">목록통관이 불가한 식품, 액체, 분말은 간이통관으로 진행합니다(*세관 적발 시 책임지지 않습니다. 주의하시기 바랍니다)</p>' +
         '<p class="of-star" id="t_fxc" hidden></p></div><div class="of-ctmsbox" id="ctmsBox">목록통관</div></div>') +
-      sec('부가서비스', '<dl class="of-opt" id="opts"></dl><div class="of-memo"><label class="of-lbl" for="centerMemo">물류 요청사항</label><div class="f"><input type="text" id="centerMemo" maxlength="100"></div></div>') +
+      sec('부가서비스', '<dl class="of-opt" id="opts"></dl><div class="of-memo"><label class="of-lbl" for="centerMemo">물류 요청사항</label><div class="f"><input type="text" id="centerMemo" maxlength="100"></div></div>' +
+        (PW.senders ? '<div class="of-memo"><label class="of-lbl" for="senderSel">운송장 발송자</label><div class="of-row"><div class="f of-grow"><select id="senderSel"></select></div><button type="button" class="btn btn--sm of-gray" id="senderMng">발송자 관리</button></div><p class="of-star">운송장 「보내는 분」에 찍을 이름입니다. 등록한 상호가 없으면 센터 기본 발송자로 나갑니다.</p></div>' : '')) +
       (buy ? '<p class="of-warn">구매견적을 신청하신 후 견적이 완료되면 수정이 불가합니다.<br>(구매견적을 완료하신 후에 부득이한 사유로 요청서 수정이 필요한 경우에는 1:1문의를 주세요)</p>'
         : isTemp ? '<p class="of-warn">접수신청 뒤에도 상품이 입고되기 전까지는 주문 신청 현황에서 상품·받는 사람을 수정할 수 있습니다. 센터·운송방식은 접수대기에서만 바꿀 수 있습니다.<br>(입고 뒤에 부득이한 사유로 요청서 수정이 필요한 경우에는 1:1문의를 주세요)</p>'
           : '<p class="of-warn">' + esc(src.id) + ' 신청서는 ' + esc(UI.stName(src.status, src)) + ' 상태입니다. ' + (perm.waitItemsOnly ? '이미 입고된 상품과 센터·운송방식은 고칠 수 없습니다.' : '상품이 입고되기 전이라 고칠 수 있습니다. 센터·운송방식은 바꿀 수 없습니다.') + '</p>') +
@@ -221,7 +223,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -282,6 +284,21 @@
     }
 
     /* ---------- 상품 줄 ---------- */
+    /* 7차: 자주 쓰는 통관품목(회원별, PW.favHs) — 고르면 그 줄의 통관품목 칸을 채움 */
+    function favSelHtml() {
+      var l = PW.favHs ? PW.favHs(me.id) : [];
+      return '<select class="of-fav" data-fav aria-label="자주 쓰는 품목"><option value="">★ 자주 쓰는 품목' + (l.length ? ' (' + l.length + ')' : '') + '</option>' +
+        l.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.cat + '> ' + f.name) + ' [' + esc(f.hs) + ']</option>'; }).join('') + '<option value="__mng">+ 자주 쓰는 품목 관리</option></select>';
+    }
+    function refreshFavs() { $$('#items [data-fav]').forEach(function (x) { x.outerHTML = favSelHtml(); }); }
+    /* 7차: 운송장 발송자(회원별, PW.senders) — o.senderId. 비우면 상시 적용 → 센터 기본 */
+    var senderId = src && src.senderId ? src.senderId : '';
+    function drawSenders() {
+      var box = $('#senderSel'); if (!box || !PW.senders) return;
+      var l = PW.senders(me.id), al = l.filter(function (x) { return x.always; })[0];
+      if (senderId && !l.some(function (x) { return x.id === senderId; })) senderId = '';
+      box.innerHTML = '<option value="">' + (al ? '= 상시 적용 발송자 (' + esc(al.name) + ')' : '= 센터 기본 발송자') + '</option>' + l.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === senderId ? ' selected' : '') + '>' + esc(x.name + ' · ' + x.phone) + '</option>'; }).join('');
+    }
     function itemEl(it) {
       it = it || {}; var n = ++uidSeq, el = document.createElement('div'); el.className = 'it'; el._base = it;
       var stock = !!it.stockOrderId, arrived = !isTemp && perm.waitItemsOnly && !!it.state && it.state !== 'WAIT', ro = stock || arrived;   // 센터도착·입고완료·부분입고·오류입고 상품은 못 고침
@@ -302,7 +319,7 @@
         (buy ? cell('c2', 0, text('sellerMsg', '판매자에게 남길 말', 200)) + cell('of-pre c2', 0, pre('cnShip', '중국 내 배송비(¥)', it.cnShip == null ? 0 : it.cnShip, 'decimal')) : '') +
         cell('c2 only-rocket', 0, text('barcode', '쿠팡 상품 바코드', 40));
       el.innerHTML = '<div class="it__head"><span class="it__no"><b data-no></b> <span class="of-red">* 적색 테두리 필수항목</span></span>' +
-        (arrived ? '<span class="chip chip--done">입고된 상품 · 고칠 수 없음</span>' : '<span class="it__btns">' +
+        (arrived ? '<span class="chip chip--done">입고된 상품 · 고칠 수 없음</span>' : '<span class="it__btns">' + (stock || !PW.favHs ? '' : favSelHtml() + '<button type="button" class="btn btn--xs of-gray" data-act="favAdd" title="고른 통관품목을 자주 쓰는 품목에 저장"><i class="ph ph-star" aria-hidden="true"></i>품목 저장</button>') +
           '<button type="button" class="btn btn--xs of-dark" data-act="reg">등록상품 불러오기</button><button type="button" class="btn btn--xs of-dark" data-act="url">상품URL 가져오기</button>' +
           '<button type="button" class="btn btn--xs of-dark" data-act="basket">장바구니/오더내역 복사</button>' + (buy ? '' : '<button type="button" class="btn btn--xs of-dark" data-act="stock">재고불러오기</button>') +
           (stock ? '' : '<button type="button" class="btn btn--xs of-gray" data-act="copy"><i class="ph ph-copy" aria-hidden="true"></i>복사</button>') +
@@ -627,6 +644,7 @@
         var made = PW.order(id);
         if (made) { if (extra.dest && !made.dest) made.dest = extra.dest; if (extra.customs !== undefined) made.customs = extra.customs; if (extra.buyQuote) made.buyQuote = extra.buyQuote; PW.save(); }
       }
+      var so = PW.order(id); if (so && PW.senders && (so.senderId || '') !== senderId) { so.senderId = senderId; PW.save(); }   // 7차: 고른 운송장 발송자(공용 PW.senderFor 가 읽음)
       if (submit || how === 'keep' || how === '0') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }   // 아름: 접수대기도 저장 뒤 주문 상세로
       editId = id; src = PW.order(id); rows().forEach(function (el, i) { el._base = src.items[i] || {}; });
       history.replaceState(null, '', page + '?id=' + encodeURIComponent(id));
@@ -670,6 +688,17 @@
       else if (t.dataset.file) { var fk = t.dataset.file; if (t.files[0]) { dest[fk] = t.files[0].name; $('[data-file-name="' + fk + '"]').textContent = '올린 파일: ' + dest[fk]; } }
       else if (t.dataset.d) dest[t.dataset.d] = t.type === 'checkbox' ? t.checked : t.value;
       else if (t.dataset.imgFile != null) { uploadImg(t.closest('.it'), t.files[0]); t.value = ''; }
+      else if (t.dataset.fav != null) {
+        var fv = t.value, fel = t.closest('.it'); t.value = '';
+        if (fv === '__mng') { if (window.MYX) MYX.favModal(refreshFavs); return; }
+        var fc = cItem(fv), fsel = fel && $('[data-k="customsId"]', fel);
+        if (fc && fsel && !fsel.disabled) {
+          if (!$('option[value="' + fv + '"]', fsel)) fsel.insertAdjacentHTML('beforeend', '<option value="' + esc(fc.id) + '">' + esc(cName(fc)) + '</option>');
+          fsel.value = fv; var fq = $('[data-q]', fel); if (fq) fq.value = fc.name; fsel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return;
+      }
+      else if (t.id === 'senderSel') { senderId = t.value; return; }
       else if (t.dataset.k === 'customsId') { var c = cItem(t.value), en = $('[data-k="nameEn"]', t.closest('.it')); if (c && c.nameEn) { en.value = c.nameEn; UI.fieldError(en, ''); } }
       else if (t.dataset.k === 'qty') t.value = Math.max(0, Math.floor(num(t.value)));
       else if (t.dataset.k === 'price' || t.dataset.k === 'cnShip') t.value = (Math.round(Math.max(0, num(t.value)) * 100) / 100).toFixed(2);
@@ -712,6 +741,11 @@
       else if (a === 'url') openUrl(el);
       else if (a === 'basket') openBasket(el);
       else if (a === 'stock') openStock(el);
+      else if (a === 'favAdd') {
+        var fcid = ($('[data-k="customsId"]', el) || {}).value;
+        if (!fcid) { UI.toast('통관품목을 먼저 선택하십시오.'); return; }
+        var fr = PW.addFavHs(me.id, fcid); UI.toast(fr.ok ? '자주 쓰는 품목에 저장했습니다 (' + (cItem(fcid) || {}).name + ')' : fr.why); if (fr.ok) refreshFavs();
+      }
       else if (a === 'img') $('[data-img-file]', el).click();
       else if (a === 'add') { var n1 = addItem(null); if (n1) $('[data-k="shop"]', n1).focus(); }
       else if (a === 'copy') {
@@ -728,6 +762,7 @@
     $('#r_nameKo').addEventListener('blur', function () { var ko = $('#r_nameKo').value.trim(), en = $('#r_nameEn'); if (ko && /[가-힣]/.test(ko) && (!en.value.trim() || en.value === autoEn)) { autoEn = AddrKit.roman(ko); en.value = autoEn; UI.fieldError(en, ''); } });
     $('#btnZip').addEventListener('click', openZip);
     $('#btnBook').addEventListener('click', openBook);
+    drawSenders(); if ($('#senderMng')) $('#senderMng').addEventListener('click', function () { if (window.MYX) MYX.senderModal(function (newId) { if (newId) senderId = newId; drawSenders(); }); });
     $('#btnCtms').addEventListener('click', function () {
       if (!$('#r_nameKo').value.trim()) return say($('#r_nameKo'), '받는 사람 이름을 입력하십시오.');
       var no = $('#r_no').value.trim();

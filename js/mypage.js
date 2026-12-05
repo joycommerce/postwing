@@ -128,6 +128,7 @@
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
     if (hasErr(o) || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
     if (o.status !== 'TEMP') b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>');
+    if (MY.hasPack && MY.hasPack(o)) b.push('<button type="button" class="btn btn--xs" data-packinfo="' + id + '"><i class="ph ph-package" aria-hidden="true"></i> 포장정보</button><button type="button" class="btn btn--xs" data-packdown="' + id + '"><i class="ph ph-download-simple" aria-hidden="true"></i> 포장정보다운</button>');
     if (o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs is-copy" href="' + (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?copy=' + enc + '"><i class="ph ph-copy" aria-hidden="true"></i> 복사</a>');
     if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
     return b.join('');
@@ -308,6 +309,8 @@
     else if ((x = t.closest('[data-open]'))) { openRows[x.dataset.open] = !openRows[x.dataset.open]; render(); }
     else if ((x = t.closest('[data-charge]'))) { var p = x.dataset.charge.split('|'), o = PW.order(p[0]); var c = o && o.charges.filter(function (y) { return y.id === p[1]; })[0]; if (c) MY.chargeDetail(o, c); }
     else if ((x = t.closest('[data-photos]'))) MY.photos(PW.order(x.dataset.photos));
+    else if ((x = t.closest('[data-packinfo]'))) MY.packModal(PW.order(x.dataset.packinfo));
+    else if ((x = t.closest('[data-packdown]'))) MY.packDown(PW.order(x.dataset.packdown));
     else if ((x = t.closest('[data-del]'))) {
       var od = PW.order(x.dataset.del); if (!od) return;
       if (!window.confirm(od.id + ' 건을 삭제하시겠습니까? 삭제한 주문은 목록에서 사라집니다.')) return;

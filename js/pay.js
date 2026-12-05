@@ -18,7 +18,18 @@
     if (!c || !c.couponId || c.state !== 'WAIT' || c.paidPart || MY.waitMap(PW.me())[oid]) return false;
     return !!(PW.unuseCoupon && PW.unuseCoupon(oid, cid).ok);
   }
-  window.addEventListener('pagehide', function () { if (!PW.me()) return; Object.keys(pendingCp).forEach(dropCoupon); });
+  /* 7차: 포인트도 쿠폰처럼 — 이 화면에서 [사용]만 하고 결제하지 않은 채 체크를 풀거나 떠나면 돌려줌(PW.unusePoint) */
+  var pendingPt = {};   // {비용 id: 주문번호}
+  function dropPoint(cid) {
+    var oid = pendingPt[cid]; if (!oid) return false; delete pendingPt[cid];
+    var o = PW.order(oid), c = o && (o.charges || []).filter(function (x) { return x.id === cid; })[0];
+    if (!c || !(c.pointUsed > 0) || c.state !== 'WAIT' || c.paidPart || MY.waitMap(PW.me())[oid]) return false;
+    return !!(PW.unusePoint && PW.unusePoint(oid, cid, '회원').ok);
+  }
+  window.addEventListener('pagehide', function () { if (!PW.me()) return; Object.keys(pendingPt).forEach(dropPoint); Object.keys(pendingCp).forEach(dropCoupon); });
+  /* 할인(쿠폰·포인트) 전 금액 */
+  function grossOf(c) { return (c.origAmount != null ? c.origAmount : c.amount) + (c.pointUsed > 0 && !(c.origAmount != null && c.pointAfterCoupon) ? +c.pointUsed : 0); }
+  function myPoint() { var m = PW.me(); return Math.max(0, Math.floor(+(m && m.point) || 0)); }
 
   function rest(c) { return c.amount - (c.paidPart || 0); }
   /* 미결제 비용 건 전부: [{o, c, wait}] 오래된 주문부터 */
@@ -29,11 +40,11 @@
   }
   function sel(list) { return list.filter(function (x) { return picked[x.c.id] && !x.wait; }); }
   function sums(list) {
-    var s = sel(list), gross = 0, disc = 0;
-    s.forEach(function (x) { gross += rest(x.c) + (x.c.discount || 0); disc += x.c.discount || 0; });
-    var sum = gross - disc, me = PW.me(), max = Math.min(sum, Math.max(0, me.balance));
+    var s = sel(list), gross = 0, disc = 0, pt = 0;
+    s.forEach(function (x) { gross += rest(x.c) + (x.c.discount || 0) + (+x.c.pointUsed || 0); disc += x.c.discount || 0; pt += +x.c.pointUsed || 0; });
+    var sum = gross - disc - pt, me = PW.me(), max = Math.min(sum, Math.max(0, me.balance));
     if (dep > max) dep = max; if (dep < 0 || !dep) dep = 0;
-    return { n: s.length, gross: gross, disc: disc, sum: sum, dep: dep, total: sum - dep, max: max };
+    return { n: s.length, gross: gross, disc: disc, pt: pt, sum: sum, dep: dep, total: sum - dep, max: max };
   }
   function bankObjs() {
     var b = (PW.db.settings.banks || []).filter(function (x) { return x.use !== false && x.use !== 'N'; });
@@ -66,8 +77,25 @@
     if (c.type !== 'SHIP' || x.wait || c.paidPart) return '';
     return '<div class="crow__cp"><button type="button" class="btn btn--xs btn--red" data-coupon="' + E(x.o.id) + '|' + E(c.id) + '"><i class="ph ph-tag" aria-hidden="true"></i> 배송비용 쿠폰</button></div>';
   }
+  /* 7차: 줄마다 포인트 사용 — 쓸 수 있는 포인트가 0 이면 칸을 숨김(PW.pointUsable) */
+  function pointLine(x) {
+    var c = x.c, o = x.o;
+    if (c.pointUsed > 0) return '<div class="crow__cp"><span class="cp-chip pt-chip">포인트 사용 : ' + Math.round(c.pointUsed).toLocaleString('ko-KR') + 'P / 사용후 결제금액 : ' + UI.won(c.amount) + (x.wait || c.paidPart ? '' : ' <button type="button" data-unpoint="' + E(o.id) + '|' + E(c.id) + '" aria-label="포인트 사용 취소">×</button>') + '</span></div>';
+    if (x.wait || c.paidPart || !PW.pointUsable) return '';
+    var can = Math.floor(PW.pointUsable(PW.me().id, o.id, c.id));
+    if (!(can >= (PW.POINT_MIN || 1))) return '';
+    return '<div class="crow__cp pt-use"><label>포인트 <input type="number" min="' + (PW.POINT_MIN || 1) + '" max="' + can + '" step="1" inputmode="numeric" data-ptin="' + E(c.id) + '" placeholder="최대 ' + can.toLocaleString('ko-KR') + '" aria-label="' + E(o.id) + ' 사용할 포인트"></label>' +
+      '<button type="button" class="btn btn--xs btn--ink" data-ptgo="' + E(o.id) + '|' + E(c.id) + '">사용</button><button type="button" class="btn btn--xs btn--gray" data-ptall="' + E(o.id) + '|' + E(c.id) + '|' + can + '">전액 사용</button><small style="color:var(--mute)">보유 ' + myPoint().toLocaleString('ko-KR') + 'P</small></div>';
+  }
+  function applyPoint(oid, cid, v) {
+    var r = PW.usePoint(PW.me().id, oid, cid, v, '회원');
+    if (!r.ok) { UI.toast(r.why); return; }
+    pendingPt[cid] = oid; picked[cid] = true;
+    UI.toast('포인트 ' + r.used.toLocaleString('ko-KR') + 'P 를 썼습니다. 결제할 금액 ' + UI.won(r.amount) + (r.free ? ' — 결제하기를 누르면 바로 결제완료됩니다' : ''));
+    UI.refreshHeader();
+  }
   function summaryHtml(s) {
-    return '<div><span>결제금액</span><b>' + UI.won(s.gross) + '</b></div><div><span>쿠폰할인</span><b>' + UI.won(s.disc) + '</b></div><div><span>예치금 사용</span><b>' + UI.won(s.dep) + '</b></div><div class="is-total"><span>Total</span><b id="total">' + UI.won(s.total) + '</b></div>';
+    return '<div><span>결제금액</span><b>' + UI.won(s.gross) + '</b></div><div><span>쿠폰할인</span><b>' + UI.won(s.disc) + '</b></div>' + (s.pt || myPoint() ? '<div><span>포인트 사용</span><b>' + Math.round(s.pt).toLocaleString('ko-KR') + 'P</b></div>' : '') + '<div><span>예치금 사용</span><b>' + UI.won(s.dep) + '</b></div><div class="is-total"><span>Total</span><b id="total">' + UI.won(s.total) + '</b></div>';
   }
   function renderPay(me, list) {
     var box = $('#pay'), s = sums(list);
@@ -80,10 +108,10 @@
     var rows = list.map(function (x, i) {
       var c = x.c, o = x.o;
       return '<div class="crow"><label class="crow__ck"><input type="checkbox" data-pick="' + E(c.id) + '"' + (picked[c.id] && !x.wait ? ' checked' : '') + (x.wait ? ' disabled' : '') + ' aria-label="' + E(o.id) + ' ' + E(MY.chargeName(c)) + ' 고르기">' + (i + 1) + '</label>' +
-        '<div><div class="crow__t"><span>' + E(MY.chargeName(c)) + '</span><a href="order.html?id=' + encodeURIComponent(o.id) + '">주문번호 : ' + E(o.id) + '</a>' + (x.wait ? ' <span class="chip chip--wait" style="margin:0 0 0 6px">입금대기중</span>' : '') + '</div>' + weight(x) + couponLine(x) +
+        '<div><div class="crow__t"><span>' + E(MY.chargeName(c)) + '</span><a href="order.html?id=' + encodeURIComponent(o.id) + '">주문번호 : ' + E(o.id) + '</a>' + (x.wait ? ' <span class="chip chip--wait" style="margin:0 0 0 6px">입금대기중</span>' : '') + '</div>' + weight(x) + couponLine(x) + pointLine(x) +
         (c.paidPart ? '<div class="crow__cp">예치금으로 먼저 낸 금액 ' + UI.won(c.paidPart) + '</div>' : '') + '</div>' +
         '<div class="crow__date">' + E(String(c.created || o.updated || '').slice(0, 10).replace(/-/g, '.')) + '</div>' +
-        '<div class="crow__amt">' + (c.discount ? '<small>' + UI.won(c.origAmount) + '</small>' : '') + UI.won(rest(c)) + '</div>' +
+        '<div class="crow__amt">' + (c.discount || c.pointUsed > 0 ? '<small>' + UI.won(grossOf(c)) + '</small>' : '') + UI.won(rest(c)) + '</div>' +
         '<div><button type="button" class="btn btn--xs btn--gray" data-detail="' + E(o.id) + '|' + E(c.id) + '"><i class="ph ph-eye" aria-hidden="true"></i> 상세보기</button></div></div>';
     }).join('');
     var allOn = free.length && free.every(function (x) { return picked[x.c.id]; });
@@ -118,8 +146,8 @@
       var mt = v && v.methodText ? v.methodText : [dep > 0 ? '예치금' : '', g.bank > 0 ? '무통장입금' + (g.depositor ? ' [' + g.depositor + ']' : '') : '', g.card > 0 ? '카드' : ''].filter(Boolean).join(' + ');
       var part = !g.cancel && c.state && c.state !== 'PAID';
       return { chargeId: g.chargeId, no: PW.chargeNo && g.chargeId ? PW.chargeNo(g.chargeId) || '' : '', at: g.at, method: dep > 0 && !real ? 'deposit' : g.bank > 0 ? 'bank' : g.card > 0 ? 'card' : 'deposit', has: { deposit: dep > 0, bank: g.bank > 0, card: g.card > 0 }, orderId: g.orderId,
-        text: '주문번호: ' + g.orderId + ' (' + MY.chargeName({ type: g.type }) + ' : ' + UI.won(c.origAmount != null ? c.origAmount : total) + ')',
-        sub: (mt || '결제') + '  /  결제비용 : ' + UI.won(total) + '  /  사용예치금 : ' + UI.won(dep) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0),
+        text: '주문번호: ' + g.orderId + ' (' + MY.chargeName({ type: g.type }) + ' : ' + UI.won(c.id ? grossOf(c) : total) + ')',
+        sub: (mt || '결제') + '  /  결제비용 : ' + UI.won(total) + '  /  사용예치금 : ' + UI.won(dep) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0) + (c.pointUsed > 0 ? '  /  사용포인트 : ' + Math.round(c.pointUsed).toLocaleString('ko-KR') + 'P' : ''),
         amount: real, state: g.cancel ? '결제취소' : part ? '일부 결제' : '결제완료' };
     });
     /* 입금대기중 무통장 건: 한 번의 결제가 한 줄(아름) — 비용 종류·결제비용·먼저 쓴 예치금·쿠폰을 같이 적고, 예치금분 「일부 결제」 줄은 따로 내지 않는다 */
@@ -127,11 +155,18 @@
     var waits = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && r.state === 'WAIT' && (r.orderIds || []).length; }).map(function (r) {
       var cs = [], dp = 0, cost = 0, cpn = 0;
       r.orderIds.forEach(function (oid) { var o = PW.order(oid); if (!o) return; (o.charges || []).forEach(function (c) { if (c.state !== 'WAIT' || (r.chargeIds && r.chargeIds.length && r.chargeIds.indexOf(c.id) < 0)) return; cs.push({ o: o, c: c }); waitCh[c.id] = 1; dp += +c.paidPart || 0; cost += +c.amount || 0; cpn += +c.discount || 0; }); });
-      var names = cs.map(function (x) { return MY.chargeName(x.c) + ' : ' + UI.won(x.c.origAmount != null ? x.c.origAmount : x.c.amount); }).join(', ');
+      var names = cs.map(function (x) { return MY.chargeName(x.c) + ' : ' + UI.won(grossOf(x.c)); }).join(', ');
       return { no: PW.chargeNo ? cs.map(function (x) { return PW.chargeNo(x.c); }).filter(Boolean).join(', ') : '', at: r.at, method: 'bank', has: { bank: true, deposit: dp > 0 }, text: '주문번호: ' + r.orderIds.join(', ') + (names ? ' (' + names + ')' : ''), orderId: r.orderIds[0],
         sub: (dp > 0 ? '예치금 + ' : '') + '무통장입금 [' + r.depositor + ']  /  결제비용 : ' + UI.won(cost || r.amount) + '  /  사용예치금 : ' + UI.won(dp) + '  /  사용쿠폰금액 : ' + UI.won(cpn), amount: r.amount, state: '입금대기중', reqId: r.id, dep: dp };
     });
     pays = pays.filter(function (p) { return !(p.state === '일부 결제' && waitCh[p.chargeId]); });
+    /* 7차: 쿠폰·포인트로 0원이 되어 돈 없이 닫힌 비용(c.free)도 한 줄 — 결제 기록(payments)이 없어 위에서 빠짐 */
+    PW.myOrders(me.id).forEach(function (o) { (o.charges || []).forEach(function (c) {
+      if (!c.free || c.state !== 'PAID') return;
+      pays.push({ chargeId: c.id, no: PW.chargeNo ? PW.chargeNo(c.id) || '' : '', at: c.paidAt || o.updated || '', method: 'deposit', has: { deposit: false, bank: false, card: false }, orderId: o.id,
+        text: '주문번호: ' + o.id + ' (' + MY.chargeName(c) + ' : ' + UI.won(grossOf(c)) + ')',
+        sub: (c.pointUsed > 0 ? (c.discount ? '쿠폰 + 포인트' : '포인트') : '쿠폰') + ' 전액 할인  /  결제비용 : ' + UI.won(0) + '  /  사용쿠폰금액 : ' + UI.won(c.discount || 0) + (c.pointUsed > 0 ? '  /  사용포인트 : ' + Math.round(c.pointUsed).toLocaleString('ko-KR') + 'P' : ''), amount: 0, state: '결제완료' });
+    }); });
     var all = waits.concat(pays).sort(function (a, b) { return (b.reqId ? 1 : 0) - (a.reqId ? 1 : 0) || b.at.localeCompare(a.at); });
     var list = all.filter(function (x) { var d = x.at.slice(0, 10); return (!hCrit.method || (x.has ? x.has[hCrit.method] : x.method === hCrit.method)) && (!hCrit.from || d >= hCrit.from) && (!hCrit.to || d <= hCrit.to); });
     $('#history').innerHTML = '<form class="srch" id="hSearch" onsubmit="return false"><select id="hMethod" aria-label="결제수단"><option value="">= 결제수단</option><option value="bank">무통장입금</option><option value="card">신용카드</option><option value="deposit">예치금 결제</option></select>' +
@@ -185,6 +220,7 @@
         else fail.push(x.o.id + ' ' + (r.why || ''));
       });
     }
+    Object.keys(pendingPt).forEach(function (cid) { var po = PW.order(pendingPt[cid]), pc = po && (po.charges || []).filter(function (y) { return y.id === cid; })[0]; if (!pc || pc.state === 'PAID' || pc.paidPart || MY.waitMap(me)[pendingPt[cid]]) delete pendingPt[cid]; });
     Object.keys(pendingCp).forEach(function (cid) { if (!picked.hasOwnProperty(cid) || !picked[cid]) { var oo = PW.order(pendingCp[cid]), cc = oo && (oo.charges || []).filter(function (y) { return y.id === cid; })[0]; if (!cc || cc.state === 'PAID' || cc.paidPart || MY.waitMap(me)[pendingCp[cid]]) delete pendingCp[cid]; } });
     if (!fail.length && done) tab = 'list';   // 아름: 결제 뒤 결제내역으로
     result = { ok: !fail.length, mix: s.dep > 0 && s.dep < s.sum, method: m, paid: paid, wait: wait, done: done, fail: fail, ids: ids, depositor: depositor.trim() || me.name };
@@ -199,9 +235,9 @@
     if (!full && method === 'card' && s.dep > 0 && !PW.payMixed) { UI.toast('카드결제는 예치금과 함께 쓸 수 없습니다. 예치금 사용액을 0원 또는 전액으로 해 주십시오'); return; }
     if (!full && method === 'bank' && s.dep > 0 && !PW.payMixed) { UI.toast('예치금은 전액 또는 0원만 쓸 수 있습니다'); return; }
     if (!full && method === 'bank' && !depositor.trim()) { var d = $('#depositor'); UI.toast('입금자명을 적어 주십시오. 통장에 찍히는 이름과 같아야 확인됩니다'); d.focus(); return; }
-    var name = full ? '예치금 결제' : METHOD[method] + (s.dep > 0 ? ' + 예치금' : '');
+    var name = s.sum === 0 ? '쿠폰·포인트 할인 (0원)' : full ? '예치금 결제' : METHOD[method] + (s.dep > 0 ? ' + 예치금' : '');
     var m = UI.modal('결제하기', '<dl class="sum"><div><dt>결제할 비용</dt><dd>' + list.length + '건</dd></div><div><dt>결제 수단</dt><dd>' + E(name) + (!full && method === 'bank' ? ' · 입금자 ' + E(depositor.trim()) : '') + '</dd></div>' +
-      '<div><dt>결제금액</dt><dd>' + UI.won(s.sum) + '</dd></div>' + (s.dep > 0 ? '<div><dt>예치금 사용</dt><dd>' + UI.won(s.dep) + ' (결제 뒤 ' + UI.won(me.balance - s.dep) + ')</dd></div>' : '') +
+      '<div><dt>결제금액</dt><dd>' + UI.won(s.sum) + '</dd></div>' + (s.pt > 0 ? '<div><dt>포인트 사용</dt><dd>' + Math.round(s.pt).toLocaleString('ko-KR') + 'P</dd></div>' : '') + (s.dep > 0 ? '<div><dt>예치금 사용</dt><dd>' + UI.won(s.dep) + ' (결제 뒤 ' + UI.won(me.balance - s.dep) + ')</dd></div>' : '') +
       '<div class="sum__total"><dt>' + (full ? '결제할 금액' : method === 'bank' ? '입금할 금액' : '카드 결제 금액') + '</dt><dd>' + UI.won(full ? s.sum : s.total) + '</dd></div></dl>' +
       '<p style="margin-top:12px">결제하시겠습니까?</p>' +
       '<div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="payGo">결제하기</button></div>');
@@ -230,8 +266,8 @@
   var box = $('#pay');
   box.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset.pick) { picked[t.dataset.pick] = t.checked; if (!t.checked && dropCoupon(t.dataset.pick)) UI.toast('체크를 풀어 쿠폰 적용을 되돌렸습니다'); render(); }
-    else if (t.id === 'pickAll') { dues(PW.me()).forEach(function (x) { picked[x.c.id] = t.checked && !x.wait; if (!t.checked) dropCoupon(x.c.id); }); render(); }
+    if (t.dataset.pick) { picked[t.dataset.pick] = t.checked; if (!t.checked) { var bp = dropPoint(t.dataset.pick), bc = dropCoupon(t.dataset.pick); if (bp || bc) UI.toast('체크를 풀어 ' + [bc ? '쿠폰 적용' : '', bp ? '포인트 사용' : ''].filter(Boolean).join('·') + '을 되돌렸습니다'); } render(); }
+    else if (t.id === 'pickAll') { dues(PW.me()).forEach(function (x) { picked[x.c.id] = t.checked && !x.wait; if (!t.checked) { dropPoint(x.c.id); dropCoupon(x.c.id); } }); render(); }
     else if (t.name === 'method') { method = t.value; render(); }
     else if (t.id === 'depUse') {
       dep = Math.round(+t.value || 0);
@@ -251,6 +287,9 @@
     else if (t.closest('#payBtn')) confirmPay();
     else if ((x = t.closest('[data-detail]'))) { var p = x.dataset.detail.split('|'), o = PW.order(p[0]), c = o && o.charges.filter(function (y) { return y.id === p[1]; })[0]; if (c) MY.chargeDetail(o, c); }
     else if ((x = t.closest('[data-coupon]'))) { var q = x.dataset.coupon.split('|'); couponModal(q[0], q[1]); }
+    else if ((x = t.closest('[data-ptgo]'))) { var pg = x.dataset.ptgo.split('|'), pin = box.querySelector('[data-ptin="' + pg[1] + '"]'); var pv = Math.floor(+(pin && pin.value) || 0); if (!pv) { UI.toast('사용할 포인트를 적어 주십시오'); if (pin) pin.focus(); return; } applyPoint(pg[0], pg[1], pv); }
+    else if ((x = t.closest('[data-ptall]'))) { var pa = x.dataset.ptall.split('|'); applyPoint(pa[0], pa[1], +pa[2]); }
+    else if ((x = t.closest('[data-unpoint]'))) { var up = x.dataset.unpoint.split('|'), ur = PW.unusePoint(up[0], up[1], '회원'); delete pendingPt[up[1]]; UI.toast(ur.ok ? '포인트 사용을 취소했습니다 (' + Math.round(ur.back).toLocaleString('ko-KR') + 'P 돌려받음)' : '취소하지 못했습니다. ' + (ur.why || '')); UI.refreshHeader(); }
     else if ((x = t.closest('[data-uncoupon]'))) { var u = x.dataset.uncoupon.split('|'), r = PW.unuseCoupon(u[0], u[1]); delete pendingCp[u[1]]; UI.toast(r.ok ? '쿠폰 적용을 취소했습니다' : '취소하지 못했습니다. ' + (r.why || '')); }
   });
   $('#history').addEventListener('click', function (e) {
