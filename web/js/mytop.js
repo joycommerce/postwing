@@ -38,7 +38,16 @@
   function centerName(o) { return (PW.center(o.centerId) || {}).name || ''; }
   function methodName(o) { return (PW.METHODS[o.methodId] || {}).name || ''; }
 
+  /* [data-copytrk=번호] 를 누르면 어느 화면에서나 번호 복사 */
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-copytrk]'); if (b) MY.copyTrk(b.dataset.copytrk); });
   var MY = window.MY = {
+    /* 트래킹번호를 누르면 복사(아름: 「트래킹번호 복사되었습니다」) */
+    copyTrk: function (no) {
+      no = String(no || ''); if (!no) return;
+      function ok() { UI.toast('트래킹번호 복사되었습니다 (' + no + ')'); }
+      function old() { var ta = document.createElement('textarea'); ta.value = no; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } ta.remove(); if (done) ok(); else UI.toast('복사하지 못했습니다. 번호를 직접 골라 복사해 주십시오.'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(no).then(ok, old); else old();
+    },
     DEST: DEST, itemName: itemName, sumYuan: sumYuan, sumQty: sumQty, usd: usd, fix2: fix2, trkCount: trkCount, centerName: centerName, methodName: methodName,
     destType: function (o) { return (o.dest && o.dest.type) || 'HOME'; },
     /* 화면에 보이는 상태 이름: 관리자 상태판과 같은 공용 이름표(PW.statusLabel) + 덧글(포장중·미도착·환불) */

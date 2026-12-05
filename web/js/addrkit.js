@@ -145,13 +145,15 @@
       if (type === 'HOME' && !q('ak_det').value.trim()) return bad('ak_det', '상세주소(한글)를 입력해주십시오.');
       if (type !== 'HOME' && !q('ak_label').value.trim()) return bad('ak_label', '물류센터·창고 이름을 주소 이름 칸에 입력해주십시오.');
       if (!window.confirm('배송지 주소를 저장하시겠습니까?')) return;
-      var rec = a0 || { id: 'ab' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) };
+      /* 팝업을 연 뒤 다른 탭이 저장하면 a0 는 옛 객체다 — 지금 저장소의 같은 id 줄을 다시 찾아 고친다 */
+      var b = book(), rec = null, isNew = false;
+      if (a0 && a0.id) rec = b.filter(function (x) { return x.id === a0.id; })[0] || null;
+      if (!rec) { rec = { id: (a0 && a0.id) || 'ab' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }; isNew = true; }
       rec.type = type; rec.label = q('ak_label').value.trim(); rec.name = q('ak_name').value.trim(); rec.nameEn = q('ak_nameEn').value.trim().toUpperCase();
       rec.ctmsKind = q('ak_kind').value; rec.ctmsNo = q('ak_no').value.trim().toUpperCase(); rec.phone = ph; rec.zip = q('ak_zip').value.trim();
       rec.addr = q('ak_addr').value.trim(); rec.det = q('ak_det').value.trim(); rec.addrEn = q('ak_addrEn').value.trim(); rec.detEn = q('ak_detEn').value.trim(); rec.memo = q('ak_memo').value.trim(); rec.base = q('ak_base').checked;
-      var b = book();
       if (rec.base) b.forEach(function (x) { if (x !== rec) x.base = false; });
-      if (!a0) b.push(rec);
+      if (isNew) b.push(rec);
       PW.save(); m.close(); UI.toast(a0 ? '배송지를 수정했습니다.' : '배송지를 등록했습니다.'); if (done) done(rec);
     });
     return m;

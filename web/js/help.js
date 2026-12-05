@@ -154,7 +154,7 @@
       UI.fieldError($('#iFile'), '');
       if (!window.confirm('해당 내용을 등록 하시겠습니까?')) return;
       var fl = files.map(function (f) { return { name: f.name, size: f.size }; });
-      var r = PW.addInquiry ? PW.addInquiry(PW.me().id, { cat: cat, title: title, text: text, files: fl }) : null;
+      var r = PW.addInquiry ? PW.addInquiry(PW.me().id, { cat: cat, title: title, text: text, files: fl, orderId: oid || undefined }) : null;
       if (!r || !r.ok) { UI.toast((r && r.why) || '문의를 등록하지 못했습니다.'); return; }
       if (oid) { var mq = (PW.me().inquiries || []).filter(function (q) { return q.id === r.id; })[0]; if (mq) { mq.orderId = oid; PW.save(); } }
       $('#inqFm').reset();
@@ -213,8 +213,10 @@
         var ta = $('#iqC_' + c.dataset.iqc), v = ta.value.trim();
         if (!v) { UI.toast('내용을 입력하십시오.'); ta.focus(); return; }
         q = (me.inquiries || []).filter(function (x) { return x.id === c.dataset.iqc; })[0]; if (!q) return;
-        q.comments = q.comments || []; q.comments.push({ id: 'cm' + Date.now().toString(36), from: 'member', text: v, at: PW.now() });
-        PW.save(); UI.toast('댓글을 등록했습니다.'); renderInqList();
+        /* 공용 함수로 저장: 답변 뒤에 달린 고객 댓글이면 상태가 다시 「문의중」으로 돌아가 관리자 1:1문의에 뜬다 */
+        if (PW.addInquiryComment) { var cr = PW.addInquiryComment(PW.me().id, q.id, v); if (!cr.ok) { UI.toast(cr.why || '댓글을 등록하지 못했습니다.'); return; } }
+        else { q.comments = q.comments || []; q.comments.push({ id: 'cm' + Date.now().toString(36), from: 'member', text: v, at: PW.now() }); PW.save(); }
+        UI.toast('댓글을 등록했습니다.'); renderInqList();
       }
     });
   }

@@ -8,7 +8,8 @@
   var ST = { STOCK_REQ: ['REQ', '재고신청', 'wait'], STOCK_ERR: ['ERR', '오류입고', 'err'], STOCK_IN: ['IN', '입고완료', 'go'], STOCK_READY: ['READY', '사용가능', 'done'], STOCK_OUT: ['OUT', '재고소진', 'mute'] };
   var GOODS = { REQ: 'before', ERR: 'before', IN: 'before', READY: 'done', OUT: 'out' }, GOODS_NAME = { before: '검수전', done: '검수완료', out: '재고소진' };
   var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
-  var PER = 10, page = 1, flowSel = 'all', filt = {}, sel = {};      // sel['주문번호:줄'] = 보낼 수량
+  var PER = 10, page = 1, flowSel = 'all', filt = {}, sel = {};
+  (function () { var f0 = UI.qs('flow'); if (['all', 'REQ', 'ERR', 'IN', 'READY', 'OUT', 'USE'].indexOf(f0) >= 0) flowSel = f0; })();   // 마이페이지 건수판 재고관리 칸에서 넘어옴 (stock.html?flow=READY#list)      // sel['주문번호:줄'] = 보낼 수량
   var editId = '', centerId = (S.centers.filter(function (c) { return c.use !== false; })[0] || S.centers[0]).id, rows = [];
 
   /* ================= 탭 ================= */
@@ -43,6 +44,7 @@
     var t = function (k, ph, extra, type) { return '<input type="' + (type || 'text') + '" id="r' + i + k + '" data-k="' + k + '" placeholder="' + ph + '" value="' + esc(/^data:/.test(r[k] || '') ? '' : r[k]) + '" ' + (extra || '') + '>'; };
     return '<div class="srow" data-i="' + i + '"><div class="srow__bar"><b>상품정보 ' + (rows.length > 1 ? (i + 1) + ' ' : '') + '<small>* 적색 테두리 필수항목</small></b><span class="srow__tools">' +
       '<button type="button" class="btn btn--ink btn--xs" data-act="reg"><i class="ph ph-bookmarks-simple" aria-hidden="true"></i> 등록상품 불러오기</button>' +
+      '<button type="button" class="btn btn--ink btn--xs" data-act="basket"><i class="ph ph-clipboard-text" aria-hidden="true"></i> 오더내역복사</button>' +
       '<button type="button" class="btn btn--line btn--xs" data-act="copy" aria-label="복사" title="복사"><i class="ph ph-copy" aria-hidden="true"></i></button>' +
       '<button type="button" class="btn btn--line btn--xs" data-act="add" aria-label="추가" title="추가"><i class="ph ph-plus-square" aria-hidden="true"></i></button>' +
       '<button type="button" class="btn btn--line btn--xs" data-act="del" aria-label="삭제" title="삭제"><i class="ph ph-trash" aria-hidden="true"></i></button></span></div>' +
@@ -71,7 +73,7 @@
     UI.$$('.srow', $('#rows')).forEach(function (el) {
       var r = rows[+el.dataset.i]; if (!locked(r)) return;
       UI.$$('input,select', el).forEach(function (x) { x.disabled = true; });
-      UI.$$('[data-act=reg],[data-act=del]', el).forEach(function (x) { x.hidden = true; });
+      UI.$$('[data-act=reg],[data-act=basket],[data-act=del]', el).forEach(function (x) { x.hidden = true; });
       var lb = el.querySelector('label[for$=file]'); if (lb) lb.style.display = 'none';
       var bar = el.querySelector('.srow__bar b'); if (bar) bar.insertAdjacentHTML('beforeend', ' <span class="chip chip--done">입고됨 · 수정할 수 없습니다</span>');
     });
@@ -111,6 +113,16 @@
     if (b.dataset.act === 'add') { rows.splice(i + 1, 0, blank()); drawRows(); }
     if (b.dataset.act === 'copy') { var c = JSON.parse(JSON.stringify(rows[i])); delete c._i; delete c._lock; c.tracking = ''; rows.splice(i + 1, 0, c); drawRows(); UI.toast('상품 줄을 복사했습니다. 트래킹번호를 새로 적어 주십시오.'); }
     if (b.dataset.act === 'del') { if (locked(rows[i])) { UI.toast('입고된 상품은 지울 수 없습니다.'); return; } if (rows.length <= 1) { UI.toast('더 이상 삭제할 수 없습니다. 상품은 최소 1개는 있어야 합니다.'); return; } rows.splice(i, 1); drawRows(); }
+    if (b.dataset.act === 'basket') {      // 타오바오/1688 오더내역 붙여넣기(통관품목은 비워 둠 — 아름 재고 신청서)
+      PWBasket.open(function (list) {
+        sync();
+        list.forEach(function (p) {
+          var r = blank(); r.shop = p.shop || ''; r.brand = p.brand || ''; r.shopOrderNo = p.shopOrderNo || ''; r.nameEn = p.nameEn || ''; r.qty = p.qty || 1; r.price = p.price || ''; r.color = p.color || ''; r.size = p.size || ''; r.url = p.url || ''; r.img = p.img || '';
+          if (!rows.some(function (x) { return x.nameEn || x.tracking || x.img || x.url; })) rows[0] = r; else rows.push(r);
+        });
+        drawRows(); UI.toast('상품 ' + list.length + '줄을 넣었습니다. 통관품목과 트래킹번호를 적어 주십시오.');
+      });
+    }
     if (b.dataset.act === 'reg') {
       PWRegPro.pick(function (list) {
         sync();
@@ -175,7 +187,7 @@
       } else {
         var r = PW.requestStock({ memberId: me0.id, centerId: centerId, items: itemsOut(), memo: $('#memo').value.trim(), actor: '회원' });
         if (!r.ok) { UI.toast(r.why || '재고 신청을 하지 못했습니다.'); return; }
-        UI.toast('재고 신청을 했습니다. 재고번호 ' + r.id);
+        UI.toast('재고 신청을 했습니다. 재고번호 ' + ((PW.stockNo && PW.stockNo(r.id)) || r.id));
       }
       resetForm(); flowSel = 'all'; page = 1; tab('list'); history.replaceState(null, '', '#list');
     } finally { busy = false; }
@@ -190,7 +202,7 @@
     editId = id; centerId = o.centerId; $('#memo').value = o.centerMemo || '';
     rows = o.items.map(function (i, idx) { var r = blank(); ['shop', 'brand', 'shopOrderNo', 'tracking', 'category', 'hs', 'nameEn', 'qty', 'price', 'color', 'size', 'url', 'img', 'barcode'].forEach(function (k) { if (i[k] != null) r[k] = i[k]; }); if (!r.nameEn) r.nameEn = i.name || '';
       var c = customs().filter(function (x) { return x.cat === i.category && (x.hs === i.hs || !i.hs); })[0]; r.customsId = c ? c.id : ''; r._i = idx; r._lock = i.state !== 'WAIT'; return r; });
-    $('#editnote').innerHTML = '<div class="note" style="margin-bottom:12px"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>재고번호 ' + esc(id) + ' 를 수정하고 있습니다. 이미 입고된 상품 줄은 고칠 수 없고 입고 전 줄만 고칠 수 있습니다.</span></div>';
+    $('#editnote').innerHTML = '<div class="note" style="margin-bottom:12px"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>재고번호 ' + esc((PW.stockNo && PW.stockNo(o)) || id) + ' 를 수정하고 있습니다. 이미 입고된 상품 줄은 고칠 수 없고 입고 전 줄만 고칠 수 있습니다.</span></div>';
     $('#submit').textContent = '수정 저장'; $('#cancelEdit').hidden = false; drawCenters(); drawRows();
     var anyLock = rows.some(locked); UI.$$('input[name=center]', $('#centers')).forEach(function (x) { x.disabled = anyLock; }); tab('apply'); history.replaceState(null, '', '#apply');
   }
@@ -250,7 +262,7 @@
       $('#list').innerHTML = !flat.length ? '<div class="empty"><b>재고배송내역이 없습니다</b>사용가능 재고에서 수량을 골라 배송 신청하면 이곳에 쌓입니다.</div>' :
         '<div class="table-wrap"><table class="table table--cards"><thead><tr><th>등록일</th><th style="text-align:left">재고정보</th><th class="num">수량</th><th class="num">남은 수량</th><th>배송 주문</th></tr></thead><tbody>' + flat.map(function (x) {
           var so = x.u.stockOrderId, n = (PW.order(so) || { items: [] }).items.length;
-          return '<tr><td data-th="배송 신청일">' + esc(x.u.at) + '</td><td data-th="상품" style="text-align:left"><b>' + esc(so + (n > 1 ? '-' + (x.l.idx + 1) : '')) + '</b> ' + esc(x.l.name) + '</td><td class="num" data-th="수량">' + x.l.qty + '개</td><td class="num" data-th="남은 수량">' + x.l.remain + '개</td><td data-th="배송 주문"><a href="order.html?id=' + encodeURIComponent(x.u.orderId) + '">' + esc(x.u.orderId) + '</a></td></tr>';
+          return '<tr><td data-th="배송 신청일">' + esc(x.u.at) + '</td><td data-th="상품" style="text-align:left"><b>' + esc(((PW.stockNo && PW.stockNo(so)) || so) + (n > 1 ? '-' + (x.l.idx + 1) : '')) + '</b> ' + esc(x.l.name) + (x.u.kind === '반품' ? ' <span class="chip chip--err">반품</span>' : '') + '</td><td class="num" data-th="수량">' + x.l.qty + '개</td><td class="num" data-th="남은 수량">' + x.l.remain + '개</td><td data-th="배송 주문"><a href="order.html?id=' + encodeURIComponent(x.u.orderId) + '">' + esc(x.u.orderId) + '</a></td></tr>';
         }).join('') + '</tbody></table></div>';
       return;
     }

@@ -110,6 +110,11 @@
     });
   }
 
+  /* 관리자가 미니몰 메뉴를 꺼 두었으면(settings.menuOff) 주소로 직접 열어도 상품을 보이지 않고 닫힘 안내만 */
+  if (((PW.db.settings || {}).menuOff || []).indexOf('mall') >= 0) {
+    $('#view').innerHTML = '<div class="panel"><div class="empty" id="mallOff"><b>미니몰은 지금 운영하지 않습니다</b>상품 구매는 구매대행 신청을 이용해 주십시오.<br><a class="btn btn--sm" href="buy.html">구매대행 신청</a></div></div>';
+    return;
+  }
   var id = UI.qs('id'), it = id && items().filter(function (x) { return x.id === id; })[0];
   if (it && stateKey(it) !== 'off') { document.title = it.name + ' | 포스트윙'; renderDetail(it); } else { renderList(); bindList(); }
 })();

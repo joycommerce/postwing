@@ -384,33 +384,8 @@
         putRows([{ shop: site, url: u, qty: 1, price: 0 }], el); m.close();
       });
     }
-    /* 붙여넣은 글에서 줄마다 주소·이름·수량·단가를 뽑음(시안 수준) */
-    function parseBasket(text, shop) {
-      return String(text || '').split(/\r?\n/).map(function (line) {
-        line = line.trim(); if (!line) return null;
-        var url = (line.match(/https?:\/\/\S+/i) || [''])[0], rest = line.replace(url, ' ');
-        var price = 0, qty = 0;
-        var pm = rest.match(/[¥￥]\s*([\d,]+(?:\.\d+)?)/) || rest.match(/([\d,]+\.\d{1,2})/); if (pm) { price = num(pm[1]); rest = rest.replace(pm[0], ' '); }
-        var qm = rest.match(/(?:[x×*]\s*|수량\s*:?\s*)(\d+)/i) || rest.match(/(?:^|\s)(\d{1,5})\s*(?:개|件|pcs?)?(?=\s|$)/i); if (qm) { qty = parseInt(qm[1], 10); rest = rest.replace(qm[0], ' '); }
-        var name = rest.replace(/[\t|,]+/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!url && !name) return null;
-        return { shop: shop, url: clean(url), nameEn: /[^\x00-\x7F]/.test(name) ? '' : name, name: name, qty: qty || 1, price: price || 0 };
-      }).filter(Boolean);
-    }
-    function openBasket(el) {
-      var m = UI.modal('오더내역복사', '<div class="of-pop"><div class="f" style="margin-bottom:8px"><select id="bkSite" aria-label="사이트"><option value="taobao">타오바오(오더내역)</option><option value="taobao">타오바오(장바구니)</option><option value="1688">1688(오더내역)</option><option value="1688">1688(장바구니)</option></select></div>' +
-        '<p class="of-star">타오바오/1688 사이트의 오더내역을 복사하여 붙여넣기 하십시오.</p><p class="of-star"><b>오더내역에서 한국어 번역해서 복사하지 마십시오. 번역하지 않은 상태에서 하셔야 합니다.</b></p>' +
-        '<p class="of-star">시안: 붙여넣은 글의 한 줄을 상품 한 줄로 보고 주소·이름·수량·단가(¥)만 뽑습니다.</p>' +
-        '<textarea id="bkText" style="margin-top:8px" aria-label="주문 내역" placeholder="예) Storage basket ¥12.50 x 24 https://item.taobao.com/item.htm?id=000"></textarea>' +
-        '<div class="of-pop__btns"><button type="button" class="btn btn--sm" id="bkGo">등록</button><button type="button" class="btn btn--ink btn--sm" data-close>닫기</button></div></div>');
-      $('#bkGo', m).addEventListener('click', function () {
-        var t = $('#bkText', m).value;
-        if (!t.trim()) { UI.toast('주문 내역을 복사하여 붙여넣기 해주십시오.'); $('#bkText', m).focus(); return; }
-        var list = parseBasket(t, $('#bkSite', m).value);
-        if (!list.length) return UI.toast('장바구니 내역을 가져올 수 없습니다.');
-        putRows(list, el); m.close();
-      });
-    }
+    /* 오더내역복사: 붙여넣기 풀기는 js/regpro-pick.js 의 PWBasket (재고 신청서·주문 상세와 함께 씀) */
+    function openBasket(el) { PWBasket.open(function (list) { putRows(list, el); }); }
     /* 재고불러오기: 이 센터의 재고등록(사용가능) 재고에서 수량을 골라 줄로 넣음 */
     function stockList() {
       var out = [];
@@ -418,7 +393,7 @@
         if (o.status !== 'STOCK_READY' || o.centerId !== centerId) return;
         o.items.forEach(function (it, idx) {
           var used = 0; rows().forEach(function (el) { if (el._stock && el._base.stockOrderId === o.id && el._base.stockIdx === idx) used += readItem(el).qty || 0; });
-          var remain = (+it.remain || 0) - used; if (remain > 0) out.push({ o: o, it: it, idx: idx, remain: remain, no: o.id + '-' + (idx + 1) });
+          var remain = (+it.remain || 0) - used; if (remain > 0) out.push({ o: o, it: it, idx: idx, remain: remain, no: ((PW.stockNo && PW.stockNo(o)) || o.id) + (o.items.length > 1 ? '-' + (idx + 1) : '') });   // 재고 목록(stock.js)·관리자와 같은 번호
         });
       });
       return out;
@@ -646,8 +621,11 @@
         if (submit && isTemp) { var r = PW.setStatus(editId, 'REQ', '회원'); if (!r.ok) { busy = false; UI.toast(r.why); return; } }
         id = editId;
       } else {
+        /* 받을 곳은 만들 때 함께 넘기고, 통관·견적 칸은 기록 없이 붙인다 — 만든 직후 PW.updateOrder 를 부르면 고객이 고친 적 없는 「신청서 수정」 기록이 한 줄 더 찍힘 */
+        d.dest = extra.dest;
         id = PW.createOrder(d, submit);
-        PW.updateOrder(id, extra);
+        var made = PW.order(id);
+        if (made) { if (extra.dest && !made.dest) made.dest = extra.dest; if (extra.customs !== undefined) made.customs = extra.customs; if (extra.buyQuote) made.buyQuote = extra.buyQuote; PW.save(); }
       }
       if (submit || how === 'keep' || how === '0') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }   // 아름: 접수대기도 저장 뒤 주문 상세로
       editId = id; src = PW.order(id); rows().forEach(function (el, i) { el._base = src.items[i] || {}; });

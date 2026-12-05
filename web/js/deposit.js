@@ -7,7 +7,7 @@
   var KIND = { CHARGE: '예치금 충전', USE: '결제비용 사용', REFUND: '결제비용 취소', ADJ: '관리자 예치금 적립/차감', HOLD: '예치금 환불', WITHDRAW: '예치금 환불' };
   var REQ = { WAIT: '입금대기중', DONE: '적립완료', CANCEL: '신청취소' };
   var RET = { WAIT: '환불 대기', DONE: '환불 완료', REJECT: '거절' };
-  var tab = ({ ret: 'ret', use: 'use' })[UI.qs('tab')] || 'req';
+  var tab = ({ ret: 'ret', use: 'use', pt: 'pt' })[UI.qs('tab')] || 'req';
   var uCrit = { kind: '', from: '', to: '' };
 
   /* 입금 계좌: settings.banks 중 사용하는 것. 목록이 있는데 전부 사용안함이면 신청할 수 없음 */
@@ -35,7 +35,7 @@
   function render() {
     var me = PW.me(); if (!me) return;
     $$('#tabs [data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
-    ['req', 'ret', 'use'].forEach(function (t) { $('#tab-' + t).hidden = t !== tab; });
+    ['req', 'ret', 'use', 'pt'].forEach(function (t) { $('#tab-' + t).hidden = t !== tab; });
 
     var reqs = PW.db.depositReqs.filter(function (r) { return r.memberId === me.id && recent(r); }).sort(function (a, b) { return (a.state === 'WAIT' ? 0 : 1) - (b.state === 'WAIT' ? 0 : 1) || b.at.localeCompare(a.at); });
     $('#reqTotal').textContent = 'Total : ' + reqs.length;
@@ -61,6 +61,15 @@
       return '<div class="drow"><div>' + (rows.length - i) + '</div><div>' + E(PW.ledgerMemo ? PW.ledgerMemo(l) || l.memo || KIND[l.kind] || l.kind : l.memo || KIND[l.kind] || l.kind) + (l.orderId ? ' - 주문번호 : <a href="order.html?id=' + encodeURIComponent(l.orderId) + '">' + E(l.orderId) + '</a>' : '') + '</div>' +
         '<div>' + E(PW.ledgerKindName ? PW.ledgerKindName(l) : KIND[l.kind] || l.kind) + '</div><div>' + day(l.at) + '</div><div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '' : '-') + UI.won(Math.abs(l.amount)) + '</div><div data-th="잔액">' + UI.won(l.balance) + '</div></div>';
     }).join('') : '<div class="empty"><b>사용 내역이 없습니다</b>예치금을 적립하거나 결제에 쓰면 여기에 쌓입니다.</div>') + '</div>';
+
+    /* 포인트 내역(q3 표1-7): 결제 적립·관리자 적립/차감 장부(PW.db.points). 포인트를 결제에 쓰는 길은 공용 결제 함수가 생기면 붙임 */
+    var pts = (PW.db.points || []).filter(function (x) { return x.memberId === me.id; }).map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return String(b.x.at).localeCompare(String(a.x.at)) || b.i - a.i; });
+    $('#ptTotal').innerHTML = 'Total : ' + pts.length + ' · 보유 포인트 <b id="ptNow">' + Math.round(+me.point || 0).toLocaleString('ko-KR') + 'P</b>';
+    $('#points').innerHTML = '<div class="dlist is-use"><div class="dlist__h"><span>No</span><span>내용</span><span>구분</span><span>일자</span><span>포인트</span><span>잔액</span></div>' + (pts.length ? pts.map(function (r, i) {
+      var x = r.x, plus = x.amount >= 0;
+      return '<div class="drow"><div>' + (pts.length - i) + '</div><div>' + E(x.memo || (plus ? '포인트 적립' : '포인트 차감')) + '</div><div>' + (plus ? '적립' : '차감') + '</div><div>' + day(x.at) + '</div>' +
+        '<div class="' + (plus ? 'amt-plus' : 'amt-minus') + '">' + (plus ? '+' : '-') + Math.abs(Math.round(x.amount)).toLocaleString('ko-KR') + 'P</div><div data-th="잔액">' + Math.round(+x.balance || 0).toLocaleString('ko-KR') + 'P</div></div>';
+    }).join('') : '<div class="empty"><b>포인트 내역이 없습니다</b>결제하면 회원 등급의 적립률만큼 포인트가 쌓입니다.</div>') + '</div>';
   }
 
   $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });

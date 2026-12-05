@@ -9,6 +9,17 @@
     '경동화물': 'https://kdexp.com/',
     '대신화물': 'https://www.ds3211.co.kr/'
   };
+  /* 운송장번호를 넘겨 바로 조회 결과가 열리는 주소({no} 자리에 번호). 없는 택배사는 CARRIER_URL 첫 화면 */
+  var CARRIER_Q = {
+    'CJ대한통운': 'https://trace.cjlogistics.com/next/tracking.html?wblNo={no}',
+    '한진택배': 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}',
+    '경동화물': 'https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}',
+    '대신화물': 'https://www.ds3211.co.kr/freight/internalFreightSearch.ht?billno={no}'
+  };
+  function carrierLink(carrier, no) {
+    var n = String(no || '').replace(/[^0-9A-Za-z]/g, ''), q = CARRIER_Q[carrier];
+    return q && n ? q.replace('{no}', encodeURIComponent(n)) : CARRIER_URL[carrier] || '';
+  }
   /* 흐름 밖 상태가 진행 막대 어디에 서는지: 숫자 = FLOW 칸, null = 막대 없음 */
   var OFFFLOW = { ERR_IN: 'IN_PROG', NOT_ARRIVED: 'IN_PROG', ERR_IGN: 'IN_PROG', HOLD: 'PAID', EXTRA_WAIT: 'OUT_DONE', EXTRA_PAID: 'OUT_DONE', CANCEL: null };
 
@@ -82,10 +93,11 @@
     }
 
     if (o.krTracking) {
-      var url = CARRIER_URL[o.krCarrier];
-      h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><div class="tk-carrier"><span><b>' + esc(o.krCarrier) + '</b> ' + esc(o.krTracking) + '</span>' +
-        (url ? '<a class="btn btn--sm btn--line" href="' + esc(url) + '" target="_blank" rel="noopener">택배사 사이트에서 조회</a>' : '') + '</div>' +
-        '<p style="margin-top:10px;font-size:14px;color:var(--mute)">택배사 사이트에서 운송장번호를 붙여 넣으면 배달 위치를 볼 수 있습니다.</p></div>';
+      var url = carrierLink(o.krCarrier, o.krTracking), subs = mine ? (o.subTrackings || []).filter(Boolean) : [];
+      h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><div class="tk-carrier"><span><b>' + esc(PW.krCarrierName ? PW.krCarrierName(o.krCarrier) : o.krCarrier) + '</b> ' + esc(o.krTracking) + '</span>' +
+        (url ? '<a class="btn btn--sm btn--line" id="krGo" href="' + esc(url) + '" target="_blank" rel="noopener">택배사 사이트에서 조회</a>' : '') + '</div>' +
+        subs.map(function (t) { var u = carrierLink(o.krCarrier, t); return '<div class="tk-carrier" style="margin-top:8px"><span><b>서브운송장</b> ' + esc(t) + '</span>' + (u ? '<a class="btn btn--sm btn--line" data-subgo href="' + esc(u) + '" target="_blank" rel="noopener">택배사 사이트에서 조회</a>' : '') + '</div>'; }).join('') +
+        '<p style="margin-top:10px;font-size:14px;color:var(--mute)">단추를 누르면 이 운송장번호로 택배사 조회 화면이 새 창으로 열립니다.</p></div>';
     } else if (['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0) {
       h += '<div class="panel"><h2 class="panel__title">국내 택배</h2><p>출고했습니다. 국내 운송장번호는 등록되는 대로 여기에 나옵니다.</p></div>';
     }

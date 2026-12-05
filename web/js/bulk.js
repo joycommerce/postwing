@@ -13,7 +13,7 @@
   var COLS = [['group', '묶음번호', 0, 6], ['autoPay', '예치금 자동결제 여부(1.사용 2.미사용)', 0, 5], ['nameKo', '수취인(한글)', 1, 9], ['nameEn', '수취인(영문)', 0, 12], ['phone', '휴대폰', 1, 12], ['zip', '우편번호', 1, 6],
     ['addr', '주소(한글)', 1, 24], ['det', '상세주소(한글)', 0, 14], ['addrEn', '주소(영문)', 0, 22], ['detEn', '상세주소(영문)', 0, 12], ['ctmsKind', '통관구분(1.개인 2.사업자)', 1, 5], ['ctmsNo', '통관번호', 1, 14],
     ['centerMemo', '센터 요청사항', 0, 14], ['memo', '국내택배 요청사항', 0, 14], ['ctmsItem', '통관품목 번호', 1, 7], ['shop', '쇼핑몰 URL', 0, 12], ['shopOrderNo', '오더번호', 0, 14], ['name', '상품명', 1, 20],
-    ['brand', '브랜드', 0, 9], ['color', '색상', 0, 7], ['size', '사이즈', 0, 6], ['qty', '수량', 1, 5], ['price', '단가', 1, 6], ['img', '이미지 URL', 0, 14], ['url', '상품URL', 0, 18], ['tracking', '트래킹번호', 0, 15], ['dest', '받을곳', 0, 8]];
+    ['brand', '브랜드', 0, 9], ['color', '색상', 1, 7], ['size', '사이즈', 1, 6], ['qty', '수량', 1, 5], ['price', '단가', 1, 6], ['img', '이미지 URL', 1, 14], ['url', '상품URL', 0, 18], ['tracking', '트래킹번호', 0, 15], ['dest', '받을곳', 0, 8]];
   var IX = {}; COLS.forEach(function (c, i) { IX[c[0]] = i; });
   var RCV = ['nameKo', 'nameEn', 'phone', 'zip', 'addr', 'det', 'addrEn', 'detEn', 'ctmsKind', 'ctmsNo'];
   var OLD = ['dest', 'shop', 'shopOrderNo', 'tracking', 'name', 'ctmsItem', 'qty', 'price', 'color', 'size', 'url'];   // 예전 11열 양식
@@ -61,12 +61,14 @@
   /* ---------- 양식 ---------- */
   function ctmsList() { return (S.customsItems || []).filter(function (c) { return c.use !== false; }); }
   function fallbackCtms() { return ctmsList().filter(function (c) { return c.name === '통관품목선택필요' || /선택\s*필요/.test(c.name); })[0] || null; }
+  /* 신청서 접수신청이 이미지URL 을 꼭 받으므로(orderform.js) 샘플에도 예시 주소를 채워 둔다 */
+  var SAMPLE_IMG = /^https?:$/.test(location.protocol) ? new URL('img/buy-card.jpg', location.href).href : 'https://postwing.co.kr/img/buy-card.jpg';
   function sample() {
     var c = ctmsList(), a = c[0] || {}, b = c[Math.min(7, c.length - 1)] || {}, sp = splitAddr(me.addr), k = me.kind === 'biz' ? 2 : 1, no = me.kind === 'biz' ? me.bizNo : me.pccc;
     var rcv = [me.name, me.nameEn || AddrKit.roman(me.name), String(me.phone || '').replace(/\D/g, ''), me.zip, sp[0], sp[1], AddrKit.enAddr(sp[0]), AddrKit.enAddr(sp[1]), k, no];
     return [COLS.map(function (x) { return x[1]; }),
-      ['1', 2].concat(rcv, ['', '부재 시 경비실에 맡겨주세요', a.no || '', 'taobao.com', '3301122334455667788', 'Cotton T-shirt', '', 'white', 'M', 10, 35.5, '', 'https://item.taobao.com/item.htm?id=000', 'SF1234567890', DEST_WORD[dest.type]]),
-      ['1', 2].concat(rcv, ['', '부재 시 경비실에 맡겨주세요', b.no || '', '1688.com', '', 'Storage basket', '', '', '', 24, 12, '', '', '', DEST_WORD[dest.type]])];
+      ['1', 2].concat(rcv, ['', '부재 시 경비실에 맡겨주세요', a.no || '', 'taobao.com', '3301122334455667788', 'Cotton T-shirt', '', 'white', 'M', 10, 35.5, SAMPLE_IMG, 'https://item.taobao.com/item.htm?id=000', 'SF1234567890', DEST_WORD[dest.type]]),
+      ['1', 2].concat(rcv, ['', '부재 시 경비실에 맡겨주세요', b.no || '', '1688.com', '', 'Storage basket', '', 'beige', 'FREE', 24, 12, SAMPLE_IMG, '', '', DEST_WORD[dest.type]])];
   }
   function download() {
     XL.download('포스트윙_대량등록_엑셀업로드_샘플.xlsx', sample(), '대량등록');
@@ -111,16 +113,16 @@
     else if (head.indexOf('묶음번호') === 0) t.shift();
     else if (t.length && t[0].length <= OLD.length && t[0].length >= 8) old = true;   // 머리글 없이 붙여넣은 예전 양식
     var sp = splitAddr(me.addr), mine = { nameKo: me.name, nameEn: me.nameEn || '', phone: String(me.phone || '').replace(/\D/g, ''), zip: me.zip || '', addr: sp[0], det: sp[1], addrEn: '', detEn: '', ctmsKind: me.kind === 'biz' ? '2' : '1', ctmsNo: (me.kind === 'biz' ? me.bizNo : me.pccc) || '' };
-    var firstOf = {};
+    var firstOf = Object.create(null);   // 묶음번호가 __proto__·constructor 여도 상속 속성과 안 부딪히게
     rows = t.map(function (r) {
       var row = COLS.map(function () { return ''; }), extra = false;
       if (old) OLD.forEach(function (k, i) { row[IX[k]] = r[i] == null ? '' : r[i]; });
       else COLS.forEach(function (c, i) { row[i] = r[i] == null ? '' : r[i]; });
-      if (r.slice(old ? OLD.length : COLS.length).some(Boolean)) extra = true;
+      var over = r.slice(old ? OLD.length : COLS.length); if (over.some(Boolean)) extra = true;
       var g = row[IX.group], blank = RCV.every(function (k) { return !row[IX[k]]; });
       if (blank) { var src = firstOf[g]; RCV.forEach(function (k) { row[IX[k]] = src ? src[IX[k]] : mine[k]; }); }
       else if (!firstOf[g]) firstOf[g] = row;
-      row._extra = extra; return row;
+      row._extra = extra; row._over = extra ? over : []; row._old = old; return row;
     });
     validate();
   }
@@ -135,12 +137,13 @@
   function num(v) { return v === '' ? NaN : Number(String(v).replace(/[,¥\s]/g, '')); }
   function kindOf(v) { v = PW.norm(v); return v === '1' || v === '개인' ? 'person' : v === '2' || v === '사업자' ? 'biz' : ''; }
   function validate() {
-    var seen = {}, cnt = {}, home = dest.type === 'HOME';
+    var seen = Object.create(null), cnt = Object.create(null), home = dest.type === 'HOME';
     parsed = rows.map(function (r, i) {
       var it = {}, errs = [], warns = [], bad = {};
       function E(k, msg) { errs.push(msg); bad[k] = 1; }
       COLS.forEach(function (c, k) { it[c[0]] = r[k] == null ? '' : String(r[k]).trim(); });
-      if (r._extra) errs.push('칸이 양식보다 많습니다. 양식의 열 차례를 확인해 주십시오');
+      it.over = r._extra ? (r._over || []).filter(Boolean) : null;
+      if (r._extra) errs.push('칸이 양식보다 많습니다. 양식의 열 차례를 확인해 주십시오' + (it.over.length ? ' (넘친 값: ' + it.over.join(' / ').slice(0, 80) + ')' : ''));
       var d = destOf(it.dest);
       if (d === '?') E('dest', '받을곳 "' + it.dest + '"은 모르는 값입니다. ' + Object.keys(DEST_WORD).map(function (k) { return DEST_WORD[k]; }).join(', ') + ' 중에서 적어 주십시오');
       else if (d && d !== dest.type) E('dest', '받을곳이 위에서 고른 ' + DEST[dest.type] + '와 다릅니다. 파일 하나에는 받을 곳 하나만 담습니다');
@@ -163,6 +166,13 @@
       var q = num(it.qty), p = num(it.price);
       if (!(q >= 1) || q % 1 !== 0) E('qty', '수량은 1 이상의 숫자로 적어 주십시오');
       if (!(p >= 0.1)) E('price', '단가는 0.1위안 이상의 숫자로 적어 주십시오');
+      /* 색상·사이즈·이미지 URL: 신청서 접수신청(orderform.js)과 같은 기준(필수). 예전 11열 양식(이미지 칸 없음)은 알림만 하고 임시저장 */
+      var lack = [];
+      if (!it.color) { if (r._old) lack.push('색상'); else E('color', '색상이 비었습니다'); }
+      if (!it.size) { if (r._old) lack.push('사이즈'); else E('size', '사이즈가 비었습니다'); }
+      if (it.img && !/^https?:\/\//i.test(it.img)) E('img', '이미지 URL은 http:// 또는 https:// 로 시작하게 적어 주십시오');
+      else if (!it.img) { if (r._old) lack.push('이미지 URL'); else E('img', '이미지 URL이 비었습니다'); }
+      if (lack.length) warns.push(lack.join('·') + ' 칸이 비었습니다. 저장한 뒤 신청서에서 채워야 접수신청 됩니다');
       var key = PW.norm(it.tracking);
       if (key) { if (seen[key]) E('tracking', seen[key] + '째 줄과 트래킹번호가 같습니다'); else seen[key] = i + 1; }
       if (key && PW.findByTracking) { var dup = PW.findByTracking(it.tracking); if (dup) E('tracking', dup.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기로 신청해 주십시오' : '이미 등록된 트래킹번호입니다 (' + dup.order.id + ')'); }
@@ -173,7 +183,7 @@
     });
   }
   function groups() {
-    var g = [], at = {};
+    var g = [], at = Object.create(null);
     parsed.forEach(function (x) { if (at[x.group] == null) { at[x.group] = g.length; g.push({ no: x.group, list: [] }); } g[at[x.group]].list.push(x); });
     return g;
   }
@@ -186,8 +196,8 @@
     if (t === '3PL' && !(dest.addr || '').trim()) e.push([$('#d_addr'), '창고 주소를 적어 주십시오.']);
     return e;
   }
-  function statusHtml(x) {
-    return (x.errs.length ? '<span class="chip chip--err">고칠 곳 ' + x.errs.length + '</span>' + x.errs.map(function (e) { return '<span class="rowerr">' + esc(e) + '</span>'; }).join('') : '<span class="chip chip--done">정상</span>') +
+  function statusHtml(x, i) {
+    return (x.errs.length ? '<span class="chip chip--err">고칠 곳 ' + x.errs.length + '</span>' + x.errs.map(function (e) { return '<span class="rowerr">' + esc(e) + '</span>'; }).join('') + (x.over ? '<button type="button" class="btn btn--line btn--xs" data-dropx="' + i + '">넘친 칸 버리기</button>' : '') : '<span class="chip chip--done">정상</span>') +
       x.warns.map(function (e) { return '<span class="rowwarn">' + esc(e) + '</span>'; }).join('');
   }
   function drawSum() {
@@ -200,7 +210,7 @@
     parsed.forEach(function (x, i) {
       var tr = $('#pv tr[data-r="' + i + '"]'); if (!tr) return;
       tr.className = x.errs.length ? 'is-bad' : '';
-      $('[data-st]', tr).innerHTML = statusHtml(x);
+      $('[data-st]', tr).innerHTML = statusHtml(x, i);
       $$('input[data-c]', tr).forEach(function (inp) { var bad = !!x.bad[COLS[+inp.dataset.c][0]]; if (bad) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); });
     });
     drawSum();
@@ -272,8 +282,7 @@
       var id = PW.createOrder({ type: reqType, memberId: me.id, centerId: centerId, methodId: methodId,
         receiver: { kind: biz ? 'biz' : 'person', nameKo: f.nameKo, nameEn: (f.nameEn || AddrKit.roman(f.nameKo)).toUpperCase(), phone: String(f.phone).replace(/\D/g, ''), pccc: biz ? '' : f.ctmsNo.toUpperCase(), bizNo: biz ? f.ctmsNo : '',
           zip: f.zip, addr: [f.addr, f.det].filter(Boolean).join(', '), addrEn: [f.detEn || AddrKit.enAddr(f.det), f.addrEn || AddrKit.enAddr(f.addr)].filter(Boolean).join(', '), memo: f.memo },
-        items: items, addons: [], centerMemo: f.centerMemo, autoPay: f.autoPay === '1' }, false);   // 아름 실측: 대량 등록은 임시저장으로 만들고, 확인한 뒤 접수신청
-      PW.updateOrder(id, { dest: d });
+        items: items, addons: [], centerMemo: f.centerMemo, autoPay: f.autoPay === '1', dest: d }, false);   // 아름 실측: 대량 등록은 임시저장으로 만들고, 확인한 뒤 접수신청
       ids.push(id); n += items.length;
     });
     $('#body').innerHTML = '<div class="panel"><div class="done"><i class="ph ph-check-circle" aria-hidden="true"></i><b>신청서 ' + ids.length + '건을 ' + (reqType === 'buy' ? '구매견적으로 신청했습니다' : '임시저장으로 저장했습니다') + '</b>' +
@@ -317,10 +326,12 @@
   $('#paste').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(fromText, 250); });
   $('#pv').addEventListener('input', function (e) {
     var inp = e.target; if (inp.dataset.c == null) return;
-    var tr = inp.closest('tr'); rows[+tr.dataset.r][+inp.dataset.c] = inp.value; rows[+tr.dataset.r]._extra = false;
+    var tr = inp.closest('tr'); rows[+tr.dataset.r][+inp.dataset.c] = inp.value;   // 넘친 칸 오류는 [넘친 칸 버리기]를 눌러야 풀림(칸 하나 고쳤다고 사라지지 않음)
     clearTimeout(timer); timer = setTimeout(function () { validate(); drawStatus(); }, 200);
   });
   $('#pv').addEventListener('click', function (e) {
+    var dx = e.target.closest('[data-dropx]');
+    if (dx) { var rx = rows[+dx.dataset.dropx]; if (rx && window.confirm('양식보다 넘친 칸의 값을 버리시겠습니까?')) { rx._extra = false; rx._over = []; validate(); drawStatus(); } return; }
     var b = e.target.closest('[data-rm]'); if (!b) return;
     rows.splice(+b.dataset.rm, 1); validate(); render();
   });

@@ -142,7 +142,7 @@
       return '<tr><td data-th="번호">' + (i + 1) + '<br><small>' + E(MY.itemNo(o, i)) + '</small></td>' +
         '<td class="orow__pic" data-th="상품 이미지">' + (im ? '<a class="pw-zoom" href="' + E(im) + '"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
         '<td data-th="상품명">' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
-        '<td data-th="트래킹번호 / 오더번호">' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.tracking)) + subs +
+        '<td data-th="트래킹번호 / 오더번호">' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : it.tracking ? '<button type="button" class="trkcopy" data-copytrk="' + E(it.tracking) + '" title="누르면 트래킹번호를 복사합니다">' + E(it.tracking) + ' <i class="ph ph-copy" aria-hidden="true"></i></button>' : '') + subs +
         (can ? ' <a class="btn btn--xs btn--line" style="margin-top:4px" href="' + orderUrl(o) + '&sub=' + i + '#items">트래킹추가</a>' : '') + '<br>' +
         (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
         '<td data-th="색상 / 사이즈">' + E(it.color || '-') + '<br>' + E(it.size || '-') + '</td>' +
@@ -272,11 +272,14 @@
     UI.toast(r.ok ? (p[0] === 'trk' ? '트래킹번호를 저장했습니다' : '오더번호를 저장했습니다') + (r.linked ? ' · 먼저 도착한 화물과 연결했습니다' : '') : '저장하지 못했습니다. ' + (r.why || ''));
   }
 
+  var STOCK_FLOW = { STOCK_ALL: 'all', STOCK_REQ: 'REQ', STOCK_ERR: 'ERR', STOCK_IN: 'IN', STOCK_READY: 'READY', STOCK_OUT: 'OUT', STOCK_SHIP: 'USE' };
   /* ---------- 움직임 ---------- */
   $('#board').addEventListener('click', function (e) {
     var g = e.target.closest('[data-group]'), s = e.target.closest('[data-state]');
     if (g) { openGroup[g.dataset.group] = !g.parentNode.classList.contains('is-open'); g.parentNode.classList.toggle('is-open'); return; }
     if (!s) return;
+    /* 재고관리 칸은 재고 화면의 재고 카드 목록으로(재고번호·남은 수량·상품상태/재고상태·수정·삭제) — 아름 마이 2-16 */
+    if (STOCK_FLOW[s.dataset.state]) { location.href = 'stock.html?flow=' + STOCK_FLOW[s.dataset.state] + '#list'; return; }
     state = state === s.dataset.state ? '' : s.dataset.state; $('#sState').value = state; render();
   });
   $('#search').addEventListener('submit', function () { state = $('#sState').value; readCrit(); render(); });
