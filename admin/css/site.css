@@ -6,6 +6,7 @@
 .st-cmt{border-bottom:1px solid var(--line2);padding:8px 4px;display:flex;gap:10px;align-items:flex-start}
 .st-cmt p{margin:2px 0 0;white-space:pre-wrap}
 .st-cmt .st-x{margin-left:auto}
+.st-cmt--mem{background:#F5F9FF}
 .st-tabs{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .st-tabs button{border:1px solid var(--line);border-bottom:0;background:#F1F3F6;padding:6px 14px;cursor:pointer;font-size:12.5px;color:#333}
 .st-tabs button.on{background:#fff;color:var(--accent-dk);font-weight:700;border-top:2px solid var(--accent)}

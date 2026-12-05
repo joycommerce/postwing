@@ -662,8 +662,8 @@
     PW.save(); return true;
   };
   /* 1:1 문의 답변 (회원 inquiries[{id,at,cat,title,text,answer,answeredAt}]) */
-  PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); PW.save(); return true; };
-  PW.openInquiries = function () { var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (!q.answer) out.push({ member: m, q: q }); }); }); return out; };
+  PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); q.cmSeen = (q.comments || []).filter(function (c) { return c && c.from !== 'admin'; }).length; PW.save(); return true; };
+  PW.openInquiries = function () { var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { if (!q.answer || (PW.inquiryNewComments && PW.inquiryNewComments(q) > 0)) out.push({ member: m, q: q }); }); }); return out; };   // 6차: 답변 뒤 고객 댓글이 달린 문의도 열린 문의
   /* 입금 신청에 건 주문·비용 건이 모두 그 회원 것인지 → {ok, why, orderId}. 없는(지워진) 주문은 통과시키고 확인 때 충전으로만 처리된다 */
   PW.depositOwnerCheck = function (memberId, orderIds, chargeIds) {
     var list = (orderIds || []).map(PW.order).filter(Boolean), bad = list.filter(function (o) { return o.memberId !== memberId; })[0];
@@ -1068,7 +1068,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12021406"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12051628"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

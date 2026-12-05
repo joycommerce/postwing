@@ -305,7 +305,7 @@
     /* 아름에 없는 것 */
     const krOk = typeof PW.canKr === 'function' ? PW.canKr(o, 'no').ok : o.type !== 'stock' && o.type !== 'return';   // 재고·반품·신청취소 주문에는 국내 운송장 단추를 내지 않음
     if (s === 'NOT_ARRIVED') x.push(B('수취인수정', 'consignee', o));
-    if (s === 'ERR_IGN') x.push(B('배송비용', 'shipCharge', o, 'pink'));
+    /* 6차 v1 표2-1: 오류무시 줄에는 [배송비용] 단추를 내지 않는다(아름 q9 표1-5 — 주문복사·삭제·주문 문의·통관조회뿐). 배송비용은 주문보기 화면의 단추나 입고완료로 옮긴 뒤에 */
     if (on(['EXTRA_WAIT', 'EXTRA_PAID'])) x.push(B('추가비용', 'extraCharge', o, 'pink'));
     if (on(['EXTRA_WAIT', 'HOLD']) && krOk) x.push(B('운송장등록', 'ivcNo', o));
     if (o.type === 'return' && s === 'RET_PAID' && can(o, 'returnInfo').ok) x.push(B('반품정보', 'retInfo', o));
@@ -408,7 +408,7 @@
     const cargo = (o.cargoTrackings || []).map(x => esc(x.no || x)).join(', ');
     const ware = PW.wareState(o), stockLine = o.type !== 'stock' && (!!o.stockOrderId || o.items.some(i => i.stockOrderId));
     const cls = '';   // 아름: 입고완료 줄도 흰 바탕
-    const src = o.type === 'return' ? ['원 주문번호', o.prevOrderIds || []] : o.stockOrderId ? ['재고번호', [o.stockOrderId]] : null;
+    const src = o.type === 'return' ? ['원 주문번호', o.prevOrderIds || []] : o.stockOrderId ? ['재고번호', [(typeof PW.stockNo === 'function' && PW.stockNo(o.stockOrderId)) || o.stockOrderId]] : null;   // 6차 v3 표1-6: 재고 목록과 같은 번호(S…)
     const cons = r.nameKo || r.nameEn ? `${D(r.nameKo || r.nameEn || '')} (${ctms(o)}/${pcccHtml(v, r)})` : '';
     const book = d.type && d.type !== 'HOME' && d.bookingNo ? `<div class="muted" title="${esc([d.memo, d.labelReq ? '바코드 부착 요청' : ''].filter(Boolean).join(' · '))}">예약번호 <span data-noi18n>${esc(d.bookingNo)}</span></div>` : '';   // 입고예약일은 위 태그(PW.destText)에 이미 있음
     const why = reasonOf(o), over = typeof PW.boxOverText === 'function' ? PW.boxOverText(o) : '';

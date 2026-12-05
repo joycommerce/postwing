@@ -377,11 +377,34 @@
     var out = []; PW.db.members.forEach(function (m) { (m.inquiries || []).forEach(function (q) { out.push({ member: m, q: q, state: PW.inquiryState(q) }); }); });
     out.sort(function (a, b) { return a.q.at.localeCompare(b.q.at); }); out.forEach(function (x, i) { x.no = i + 1; }); return out;
   };
-  PW.inquiryState = function (q) { return q.answer ? '답변완료' : (q.state === '확인중' ? '확인중' : '문의중'); };
+  /* 6차 v3 표1-3: 고객이 답변 뒤에 단 댓글(q.comments[{id, from:'member', text, at}])이 있으면 다시 「문의중」 — 관리자가 답변을 달거나 상태를 답변완료로 바꾸면 풀린다(q.cmSeen = 그때까지 본 고객 댓글 수).
+     저장된 상태 칸은 건드리지 않고 읽을 때 계산한다(고객 화면이 q.comments 에 직접 넣어도 같은 결과). cmSeen 이 없는 옛 자료는 마지막 답변 시각보다 늦은 댓글만 새 댓글 */
+  function memberCmts(q) { return ((q && q.comments) || []).filter(function (c) { return c && c.from !== 'admin'; }); }
+  PW.inquiryNewComments = function (q) {
+    var cm = memberCmts(q); if (!cm.length) return 0;
+    if (q.cmSeen != null) return Math.max(0, cm.length - (+q.cmSeen || 0));
+    var t = String(q.answeredAt || ''); return cm.filter(function (c) { return String(c.at || '') > t; }).length;
+  };
+  PW.inquiryState = function (q) { return q.answer ? (PW.inquiryNewComments(q) > 0 ? '문의중' : '답변완료') : (q.state === '확인중' ? '확인중' : '문의중'); };
+  /* 고객 댓글 등록(5차 r5_web 요청): PW.addInquiryComment(memberId, id, text) → {ok, id} | {ok:false, why} */
+  PW.addInquiryComment = function (memberId, id, text) {
+    var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (!q) return { ok: false, why: '문의가 없습니다' };
+    var v = String(text == null ? '' : text).trim(); if (!v) return { ok: false, why: '내용을 입력하십시오.' };
+    if (q.cmSeen == null) q.cmSeen = memberCmts(q).length - PW.inquiryNewComments(q);
+    var c = { id: _().uid('cm'), from: 'member', text: v, at: PW.now() }; q.comments = q.comments || []; q.comments.push(c);
+    PW.save(); return { ok: true, id: c.id };
+  };
+  /* 관리자 글 보기용: 답변(관리자)과 고객 댓글을 시간순으로 한 줄로. [{id, author, text, at, from:'admin'|'member'}] */
+  PW.inquiryThread = function (q, memberName) {
+    var out = PW.inquiryAnswers(q).map(function (a, i) { return { id: a.id, author: a.author, text: a.text, at: a.at || '', from: 'admin', k: i }; });
+    memberCmts(q).forEach(function (c, i) { out.push({ id: c.id, author: memberName || '고객', text: c.text, at: c.at || '', from: 'member', k: 1000 + i }); });
+    return out.sort(function (a, b) { return String(a.at).localeCompare(String(b.at)) || a.k - b.k; });
+  };
   PW.addInquiry = function (memberId, f) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원을 골라 주십시오' };
     if (!String(f.title || '').trim() || !String(f.text || '').trim()) return { ok: false, why: '제목과 내용을 적어 주십시오' };
     var q = { id: _().uid('i'), at: PW.now(), cat: f.cat || '기타', title: f.title.trim(), text: f.text.trim(), answer: '', state: '문의중' };
+    if (f.orderId && PW.order(f.orderId)) q.orderId = String(f.orderId);   // 6차(5차 r5_web 요청): 문의 쓰기에서 고른 주문번호
     inqExtra(q, f); if (f.state === '확인중') q.state = '확인중';   // 5차: 꾸밈 글·첨부·상태를 한 번에(답변완료는 답변이 있어야 하므로 여기서 받지 않음)
     m.inquiries = m.inquiries || []; m.inquiries.push(q); PW.save(); return { ok: true, id: q.id };
   };
@@ -400,7 +423,8 @@
   PW.setInquiryState = function (memberId, id, state, sms) {
     var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === id; })[0]; if (!q) return { ok: false, why: '문의가 없습니다' };
     if (state === '답변완료' && !q.answer) return { ok: false, why: '답변을 먼저 달아 주십시오' };
-    if (state !== '답변완료') { q.answer = ''; q.answeredAt = ''; } q.state = state;
+    if (state !== '답변완료') { q.answer = ''; q.answeredAt = ''; } else q.cmSeen = memberCmts(q).length;
+    q.state = state;
     if (sms) tell(memberId, '[포스트윙] 1:1 문의 "' + q.title + '" 의 처리 상태가 "' + state + '"(으)로 바뀌었습니다.');
     PW.save(); return { ok: true };
   };
@@ -410,7 +434,7 @@
     if (!q0) return { ok: false, why: '문의가 없습니다' };
     if (!q0.answers) q0.answers = q0.answer ? [{ id: _().uid('an'), author: '포스트윙', text: q0.answer, at: q0.answeredAt || '' }] : [];   // 앞 답변은 덧글로 남김
     if (!PW.answerInquiry(memberId, id, String(text).trim())) return { ok: false, why: '문의가 없습니다' };
-    var q = q0; q.answers.push({ id: _().uid('an'), author: '포스트윙', text: String(text).trim(), at: q.answeredAt || PW.now() }); q.state = '답변완료';
+    var q = q0; q.answers.push({ id: _().uid('an'), author: '포스트윙', text: String(text).trim(), at: q.answeredAt || PW.now() }); q.state = '답변완료'; q.cmSeen = memberCmts(q).length;
     if (sms) tell(memberId, '[포스트윙] 1:1 문의 "' + q.title + '" 에 답변이 달렸습니다.');
     PW.save(); return { ok: true };
   };
