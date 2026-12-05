@@ -1065,7 +1065,7 @@
   PW._ = { uid: uid, log: log, ledger: ledger, receive: receive, refreshFees: refreshFees, notify: notify, ago: ago, clone: clone, linkNodata: linkNodata,
     voidPayments: voidPayments, unlinkDeposit: unlinkDeposit, closeDeposit: closeDeposit };
   /* 확장 파일: 브라우저에서는 store.js 한 줄만 넣으면 아래 파일들이 차례로 따라 불린다(같은 폴더). node 에서는 따로 require */
-  PW.EXT = ['order', 'member', 'notify', 'setup', 'site'];
+  PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
     PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js"><\/script>'); });

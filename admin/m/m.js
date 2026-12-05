@@ -34,6 +34,9 @@ Object.assign(L.zh, { packOne: '打包管理详情', codHead: '到付金 (元)',
   methodL: '运输方式', codFee: '到付费', addonSum: '增值服务合计', wInfo: '重量信息', lenL: '长', volSum: '三边之和', cjL: 'CJ附加费', applySel: '= 请选择', totalMny: '总金额', listB: '列表', needReal: '请输入实际重量', needApply: '请选择计费重量', negNo: '重量·尺寸·金额不能为负数', mbCnt: '箱数',
   oursL: 'POSTWING 附加', oursAddon: 'POSTWING 附加增值服务', applyBase: '计费重量标准', packChk: '装箱确认', chkAsk: '有未勾选的商品，仍要保存吗？', moveB: '移动', ivcPh: '运单号', movedOk: '已移动。', noIvcIn: '没有运单号。', boxW: '箱数 / 重量', w: '宽' });
 let lang = localStorage.getItem('pw_m_lang') || 'ko';
+/* 7차 d1: 박스별 담기·파렛트 · 실사 오류 8종 */
+Object.assign(L.ko, { packBox: '박스별 담기·파렛트', boxTab: '박스포장', palTab: '파렛트작업', putIn: '담기', bulkPut: '일괄 담기', fromBox: '시작 박스', boxN: '박스 수', perBox: '박스당 수량', packedQ: '포장수량', addPal: '+ 파렛트', inPal: '실은 박스', pal: '파렛트', packSave: '포장정보 저장', packSaveAsk: '포장 박스의 중량/부피 정보를 저장하시겠습니까?', packSaved: '포장정보를 저장했습니다', qtyNeed: '수량을 입력하십시오.', canPut: '담을 수 있는 수량', noBoxAdd: '배송비가 청구된 주문은 박스를 늘릴 수 없습니다', lockNote: '배송비가 청구된 주문 — 박스 수·무게·치수는 그대로, 담은 상품만 바꿉니다', emptyBox: '담은 상품이 없습니다', errKind: '오류 종류', staleNote: '배송비 박스 수가 달라 다시 담아야 합니다' });
+Object.assign(L.zh, { packBox: '按箱装货·托盘', boxTab: '装箱', palTab: '托盘作业', putIn: '装入', bulkPut: '批量装入', fromBox: '起始箱号', boxN: '箱数', perBox: '每箱数量', packedQ: '已装数量', addPal: '+ 托盘', inPal: '装载的箱子', pal: '托盘', packSave: '保存打包信息', packSaveAsk: '确定保存箱子的重量/体积信息吗？', packSaved: '已保存打包信息', qtyNeed: '请输入数量。', canPut: '可装数量', noBoxAdd: '已收运费的订单不能加箱', lockNote: '已收运费的订单 — 箱数·重量·尺寸不变，只改装箱商品', emptyBox: '没有装入商品', errKind: '异常类型', staleNote: '运费箱数不同，需重新装箱' });
 const ZH = { '해운': '海运', '항공': '空运', 'LCL 해운': 'LCL海运', 'LCL해운': 'LCL海运', '위해': '威海', '광저우': '广州', '이우': '义乌', '일반': '普通', '노데이터': '无主', '재고': '库存', '소': '小', '중': '中', '대': '大', '일반검수': '普通检验', '정밀검수': '精细检验', '실사 촬영': '实拍', '포장 보완(에어캡)': '加固包装', '신발·의류 박스 제거': '去除鞋/衣盒', '영수증·라벨 제거': '去除小票/标签', '멀티박스(박스 추가)': '多箱', '도서산간': '偏远地区', '사업자 통관': '企业清关', '간이통관': '简易清关', '간이통관(본인선택)': '简易清关(自选)', '입고완료': '已入库', '입고예정': '待入库', '센터도착': '已到仓', '오류입고': '异常入库', '부분입고(수량)': '部分入库', '밀크런·N배송 수거': '牛奶取货·N配送揽收', '택배': '快递', '트럭·용달': '货车·专车', '일회용 파렛트': '一次性托盘', '박스 교체': '更换箱子', '입고처리중': '入库处理中', '접수신청': '已申请', '포장준비중': '打包中', '결제대기': '待付款', '결제완료': '已付款', '출고대기': '待出库', '출고완료': '已出库', '쿠팡 로켓그로스': '쿠팡火箭成长', '입고예약': '入库预约', '검수옵션': '检验选项', '포장옵션': '包装选项', '제거옵션': '去除选项', '통관옵션': '清关选项', '기타옵션': '其他选项' };
 Object.assign(ZH, { '쿠팡 로켓그로스': '酷澎火箭仓', '네이버 N배송': 'NAVER N配送', '일반 배송지': '普通收货地址', '3PL 창고': '3PL仓库', '관리자': '管理员', '인천': '仁川', '동탄': '东滩', '센터': '中心', '직접 보내기 택배': '直发快递', '밀크런 택배': '牛奶取货快递',
   '무검수': '免检', '기본검수': '基本检验', '실사촬영': '实拍', '목록통관': '目录清关', '사업자통관': '企业清关', '바로포장': '直接打包', '포장보완': '加固包装', '묶음배송': '合箱配送', '뽁뽁이포장(소)': '气泡膜包装(小)', '뽁뽁이포장(대)': '气泡膜包装(大)',
@@ -114,7 +117,7 @@ function shrink(file) {
 }
 
 /* ---------- 틀 ---------- */
-const views = { home: vHome, in: vIn, pack: vPack, packOne: vPackOne, out: vOut, rack: vRack, nodata: vNodata };
+const views = { home: vHome, in: vIn, pack: vPack, packOne: vPackOne, packBox: (...a) => vPackBox(...a), out: vOut, rack: vRack, nodata: vNodata };
 let route = { name: 'in', arg: null };   // 아름: 들어오면 바로 입고스캔. 타일 홈(#home)은 메뉴 끝
 let depth = 0;
 function go(name, arg) { depth++; route = { name, arg }; history.pushState(route, '', '#' + name + (arg ? '/' + arg : '')); draw(); }
@@ -214,7 +217,7 @@ function vIn() {
     res += `<div class="card"><div class="fields">
         <label>${t('weight')}<input id="fW" type="number" inputmode="decimal" step="0.01"></label>
         <label>${t('cod')}<input id="fC" type="number" inputmode="decimal" step="0.1" value="${esc(p.cod || '')}"></label>
-        ${hit ? `<label>${t('errL')}<select id="fE"><option value="">${t('eOk')}</option>${['e1', 'e2', 'e3', 'e4'].map(k => `<option value="${L.ko[k]}">${t(k)}</option>`).join('')}</select></label>` : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label><label>${t('qty')}<input id="fQ" type="number" inputmode="numeric" min="1" value="1"></label>`}
+        ${hit ? `<label>${t('errL')}<select id="fE"><option value="">${t('eOk')}</option>${(PW.ERR_KINDS || []).length ? PW.ERR_KINDS.map(k => `<option value="${esc(k)}">${esc(lang === 'zh' ? (PW.ERR_KINDS_ZH || {})[k] || k : k)}</option>`).join('') : ['e1', 'e2', 'e3', 'e4'].map(k => `<option value="${L.ko[k]}">${t(k)}</option>`).join('')}</select></label>` : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label><label>${t('qty')}<input id="fQ" type="number" inputmode="numeric" min="1" value="1"></label>`}
         <label class="wide">${t('memo')}<input id="fM"></label></div>
         <div class="photos" id="ph">${S.photos.map(phImg).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="fP"></label></div>
         <button class="btn" id="fSave">${t('save')}</button></div>`;
@@ -302,7 +305,7 @@ function vIn() {
     $('#fW').focus();
     $('#fP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.photos.push(d); } $('#ph').insertAdjacentHTML('afterbegin', S.photos.slice(-e.target.files.length).map(phImg).join('')); };
     $('#fSave').onclick = () => { const er = $('#fE') ? $('#fE').value : '', hitRef = p.hit, memoV = $('#fM').value;
-      if (er && hitRef) setTimeout(() => { PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: [], worker }); S.rackFor = null; beep(false); flash(t('errSaved'), true); vIn(); }, 0);
+      if (er && hitRef) setTimeout(() => { if (PW.markItemError && PW.errKindOf && PW.errKindOf(er)) PW.markItemError(hitRef.order.id, hitRef.index, { kind: er, memo: memoV, photos: [], worker }); else PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: [], worker }); S.rackFor = null; beep(false); flash(t('errSaved'), true); vIn(); }, 0);
       if (+$('#fW').value < 0 || +$('#fC').value < 0) { beep(false); return flash(lang === 'zh' ? '重量·到付不能为负数' : '무게·착불비는 0 이상으로 적어 주십시오', true); }
       commit({ tracking: p.tracking, weight: $('#fW').value, cod: $('#fC').value, box: $('#fB') ? $('#fB').value : '', qty: $('#fQ') ? $('#fQ').value : '', memo: $('#fM').value, photos: S.photos.slice() }); };
   }
@@ -356,7 +359,8 @@ function vPackOne(id) {
   const cod0 = r2(o.items.reduce((s, i) => s + (+i.cod || 0), 0));
   const blank = () => ({ w: '', l: '', wd: '', h: '', add: '', auto: true });
   const D = packDraft[id] || (packDraft[id] = (() => { const pick = {}; (o.addons || []).forEach(a => { const d = PW.addon(a.code); if (d && a.code !== 'MULTIBOX') pick[a.code] = { on: true, amt: d.price * (d.perQty ? Math.max(1, +a.qty || 1) : 1) }; });
-    return { boxes: [blank()], checked: {}, pick, cod: { on: cod0 > 0, amt: cod0 }, mb: { manual: false, on: false, amt: '' }, memo: o.adminMemo || '', applyBy: '', applyManual: '', sms: 'Y' }; })());
+    const pb = o.packing && (o.packing.boxes || []).length ? o.packing.boxes.map(b => Object.assign(blank(), { w: b.w || '', l: b.l || '', wd: b.wd || '', h: b.h || '' })) : null;   // 7차: 박스별 담기에서 나눈 박스·잰 값으로 시작
+    return { boxes: pb || [blank()], checked: {}, pick, cod: { on: cod0 > 0, amt: cod0 }, mb: { manual: false, on: false, amt: '' }, memo: o.adminMemo || '', applyBy: '', applyManual: '', sms: 'Y' }; })());
   const dom = o.dest && o.dest.type && o.dest.type !== 'HOME' && PW.domesticLabel ? PW.domesticLabel(o.dest.domestic) : '';
   const adds = PW.db.settings.addons.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
   const arum = adds.filter(a => svcRank(a) < 99), ours = adds.filter(a => svcRank(a) >= 99), mbA = PW.addon('MULTIBOX'), mbPrice = mbA ? mbA.price : 0;
@@ -371,6 +375,7 @@ function vPackOne(id) {
     <table class="ptab"><thead><tr><th>${t('img')}</th><th>${t('qty')}</th><th>${t('trk')}</th></tr></thead><tbody>${o.items.map((i, x) => `<tr class="pno"><td colspan="3">${t('proNo')} : <b>${esc(i.proNo || x + 1)}</b></td></tr>
       <tr><td>${i.img ? `<img src="${esc(i.img)}" alt="">` : ''}</td><td><b>${+i.qty || 0}</b> ${t('each')}</td><td><b>${esc(i.nameEn || i.name || '')}</b><br><span class="trkno mono">${esc(i.tracking || i.srcTracking || '')}</span><br>${esc([i.color, i.size].filter(Boolean).join(' / '))}<br>${esc(tr(PW.ITEM_STATE[i.state] || i.state || ''))}<br><button type="button" class="lnk" data-shot="${x}">${t('shot')}</button></td></tr>`).join('')}</tbody></table>
     <p class="psum">${t('itemsTotal')} : <b>${o.items.reduce((a, i) => a + (+i.qty || 0), 0)}</b>, ${t('trkCnt')} : <b>${o.items.filter(i => i.tracking).length}</b></p>
+    ${PW.savePacking ? `<button class="btn sub" id="toBox">${t('packBox')}${o.packing && (o.packing.boxes || []).length ? ' (' + o.packing.boxes.length + ' Box' + ((o.packing.pallets || []).length ? ' · ' + o.packing.pallets.length + ' PLT' : '') + ')' : ''}</button>` : ''}
     <input id="am" value="${esc(D.memo)}" placeholder="${t('memoPh')}"><button class="btn" id="amSave">${t('memoReg')}</button>
     <h2 class="dot">${t('cost')}</h2>
     <table class="kv"><tr><th>${t('center')}</th><td>${esc(tr((PW.center(o.centerId) || {}).name || ''))}</td></tr><tr><th>${t('methodL')}</th><td>${mnN(o.methodId)}</td></tr><tr><th>${t('goodsAmt')}</th><td><b>¥ ${goods.toFixed(2)}</b></td></tr><tr><th>${t('goodsAmt')}(USD)</th><td><b>$ ${(goods / ((PW.db.settings.customs || {}).usdCny || 6.85)).toFixed(2)}</b></td></tr></table>
@@ -399,6 +404,7 @@ function vPackOne(id) {
       <div class="sum" id="sum"></div>
       <p class="sub"><b>${t('packChk')}</b></p><ul class="items">${o.items.map((i, x) => `<li><input type="checkbox" data-i="${x}" ${D.checked[x] ? 'checked' : ''}><span>${esc(i.name)}</span><b>× ${i.qty}</b></li>`).join('')}</ul>
       ${o.status === 'IN_DONE' ? `<button class="btn sub" id="start">${t('startPack')}</button>` : ''}</div>`;
+  if ($('#toBox')) $('#toBox').onclick = () => go('packBox', id);
   $('#amSave').onclick = () => { D.memo = $('#am').value.trim(); const r = PW.setAdminMemo ? PW.setAdminMemo(id, D.memo, worker) : null; if (r && r.ok === false) { beep(false); return flash(r.why || t('noOrder'), true); } beep(true); flash(t('memoSaved')); };
   $('#am').oninput = e => { D.memo = e.target.value; };
   if ($('#start')) $('#start').onclick = () => { PW.startPack(id, worker); beep(true); vPackOne(id); };
@@ -469,6 +475,58 @@ function vPackOne(id) {
     leave();
   };
   upd();
+}
+
+/* ---------- 7차: 박스별 담기 · 파렛트 (네오티 OrderPack_W1·파렛트 구성을 우리 화면으로) — 자료는 PW.savePacking ---------- */
+const boxDraft = {};
+function vPackBox(id) {
+  const o = PW.order(id); if (!o || !PW.savePacking) return go('pack');
+  const charged = (o.charges || []).some(c => c.type === 'SHIP' && (c.state === 'WAIT' || c.state === 'PAID'));
+  const S = boxDraft[id] || (boxDraft[id] = Object.assign(JSON.parse(JSON.stringify(PW.packOf(o))), { tab: 'box' }));
+  if (!S.boxes.length) S.boxes.push({ no: 1, items: [], w: '', l: '', wd: '', h: '' });
+  const nextNo = () => S.boxes.reduce((a, b) => Math.max(a, +b.no || 0), 0) + 1, packed = i => PW.packedQty(S, i), sum = PW.packSum(S);
+  const iname = it => esc(it.nameEn || it.name || ''), pno = (i) => esc(o.items[i] && o.items[i].proNo ? o.items[i].proNo : i + 1);
+  const dims = (k, x, key) => `<div class="dim3 dim4">${[['w', 'real', 'kg'], ['l', 'w', 'cm'], ['wd', 'lenL', 'cm'], ['h', 'h', 'cm']].map(f => `<label>${t(f[1])}<span class="unit"><input type="number" inputmode="decimal" step="0.1" min="0" data-${key}="${k}" data-k="${f[0]}" value="${esc(x[f[0]])}" ${key === 'bd' && charged ? 'disabled' : ''}><i>${f[2]}</i></span></label>`).join('')}</div><p class="sub">CBM <b data-c${key}="${k}">${PW.cbm(x).toFixed(3)}</b></p>`;
+  let body = `<div class="ohead">${t('orderNo')} : <b class="num">${esc(o.id)}</b> (${esc(mem(o).box)})</div>
+    ${charged ? `<p class="sub" style="color:var(--warn)">${t('lockNote')}</p>` : ''}${S.stale ? `<p class="sub" style="color:var(--bad);font-weight:700">${t('staleNote')}</p>` : ''}
+    <div class="seg"><button type="button" data-tab="box" class="${S.tab === 'box' ? 'on' : ''}">${t('boxTab')}</button><button type="button" data-tab="pal" class="${S.tab === 'pal' ? 'on' : ''}">${t('palTab')}</button></div>
+    <p class="psum" id="pbSum">Box <b>${sum.boxN}</b> · ${t('qty')} <b>${sum.qty}</b> · <b>${sum.w.toFixed(2)}</b>kg · <b>${sum.cbm.toFixed(3)}</b> CBM${sum.palletN ? ` · ${t('pal')} <b>${sum.palletN}</b>` : ''}</p>`;
+  if (S.tab === 'box') {
+    body += `<ul class="ocards">${o.items.map((it, i) => { const p = packed(i), q = +it.qty || 0; return `<li><h3><span>${t('proNo')} <b>${pno(i)}</b> · ${iname(it)}</span><b style="color:${p === q ? 'var(--ok)' : 'var(--bad)'}">${p}/${q}</b></h3>
+      <div class="putrow"><select data-pb="${i}">${S.boxes.map(b => `<option value="${b.no}">Box ${b.no}</option>`).join('')}${charged ? '' : `<option value="${nextNo()}">+ Box ${nextNo()}</option>`}</select><input type="number" inputmode="numeric" min="1" data-pq="${i}" value="${Math.max(0, q - p) || ''}"><button type="button" class="btn sm" data-put="${i}">${t('putIn')}</button></div></li>`; }).join('')}</ul>
+      <details class="card"><summary><b>${t('bulkPut')}</b></summary><div class="fields"><label class="wide">${t('proNo')}<select id="bkI">${o.items.map((it, i) => `<option value="${i}">${pno(i)} ${iname(it)}</option>`).join('')}</select></label><label>${t('fromBox')}<input id="bkF" type="number" inputmode="numeric" min="1" value="${nextNo()}"></label><label>${t('boxN')}<input id="bkN" type="number" inputmode="numeric" min="1" value="1"></label><label class="wide">${t('perBox')}<input id="bkP" type="number" inputmode="numeric" min="1"></label></div><button type="button" class="btn sub" id="bkGo">${t('bulkPut')}</button></details>
+      ${S.boxes.map((b, k) => `<div class="card"><h2>Box ${esc(b.no)} <small class="mono">${esc(PW.boxMark(o, b.no))}</small></h2><ul class="items">${(b.items || []).filter(x => +x.qty > 0).map((x, j) => `<li><span>${pno(x.idx)} ${iname(o.items[x.idx] || {})}</span><b>× ${esc(x.qty)}</b><button type="button" class="lnk" data-out="${k}:${j}">${t('del')}</button></li>`).join('') || `<li class="sub">${t('emptyBox')}</li>`}</ul>${dims(k, b, 'bd')}${charged || S.boxes.length < 2 ? '' : `<button type="button" class="btn sm sub" data-bdel="${k}">${t('del')} Box ${esc(b.no)}</button>`}</div>`).join('')}
+      ${charged ? '' : `<button type="button" class="btn sub" id="addB">${t('addBox')}</button>`}`;
+  } else {
+    const inPal = {}; S.pallets.forEach(p => (p.boxes || []).forEach(n => (inPal[n] = p.no)));
+    body += S.pallets.map((p, k) => `<div class="card"><h2>${t('pal')} ${esc(p.no)} <small class="mono">${esc(PW.palletMark(o, p.no))}</small></h2><p class="sub">${t('inPal')}</p><div class="boxpick">${S.boxes.map(b => `<label><input type="checkbox" data-pk="${k}" value="${b.no}" ${(p.boxes || []).indexOf(+b.no) >= 0 ? 'checked' : ''} ${inPal[b.no] && inPal[b.no] !== p.no ? 'disabled' : ''}> ${b.no}</label>`).join('')}</div>${dims(k, p, 'pd')}<button type="button" class="btn sm sub" data-pdel="${k}">${t('del')}</button></div>`).join('') + `<button type="button" class="btn sub" id="addP">${t('addPal')}</button>`;
+  }
+  body += `<div class="cbtn"><button class="btn sm" id="pkSave">${t('packSave')}</button><button class="btn sm sub" id="pkBack">${t('listB')}</button></div>`;
+  $('#view').innerHTML = body;
+  const redraw = () => { const y = window.scrollY; vPackBox(id); window.scrollTo(0, y); };
+  const put = (i, no, q) => { q = Math.floor(+q || 0); const it = o.items[i]; if (!(q > 0)) { beep(false); flash(t('qtyNeed'), true); return false; }
+    if (packed(i) + q > (+it.qty || 0)) { beep(false); flash(t('canPut') + ' ' + ((+it.qty || 0) - packed(i)), true); return false; }
+    let b = S.boxes.find(x => +x.no === +no); if (!b) { if (charged) { beep(false); flash(t('noBoxAdd'), true); return false; } b = { no: +no, items: [], w: '', l: '', wd: '', h: '' }; S.boxes.push(b); S.boxes.sort((a, c) => a.no - c.no); }
+    const ex = b.items.find(x => +x.idx === +i); if (ex) ex.qty = +ex.qty + q; else b.items.push({ idx: +i, qty: q }); return true; };
+  $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; redraw(); });
+  $$('[data-put]').forEach(b => b.onclick = () => { const i = +b.dataset.put; if (put(i, $(`[data-pb="${i}"]`).value, $(`[data-pq="${i}"]`).value)) { beep(true); redraw(); } });
+  if ($('#bkGo')) $('#bkGo').onclick = () => { const i = +$('#bkI').value, f = Math.floor(+$('#bkF').value), n = Math.floor(+$('#bkN').value), per = Math.floor(+$('#bkP').value);
+    if (!(f > 0) || !(n > 0) || !(per > 0)) { beep(false); return flash(t('qtyNeed'), true); }
+    if (packed(i) + per * n > (+o.items[i].qty || 0)) { beep(false); return flash(t('canPut') + ' ' + ((+o.items[i].qty || 0) - packed(i)), true); }
+    for (let k = 0; k < n; k++) if (!put(i, f + k, per)) break; beep(true); redraw(); };
+  $$('[data-out]').forEach(b => b.onclick = () => { const [k, j] = b.dataset.out.split(':').map(Number), bx = S.boxes[k], live = bx.items.filter(x => +x.qty > 0); bx.items = bx.items.filter(x => x !== live[j]); redraw(); });
+  $$('[data-bdel]').forEach(b => b.onclick = () => { const bx = S.boxes[+b.dataset.bdel]; S.boxes.splice(+b.dataset.bdel, 1); S.pallets.forEach(p => (p.boxes = (p.boxes || []).filter(n => +n !== +bx.no))); redraw(); });
+  $$('[data-bd]').forEach(i => { i.onfocus = () => i.select(); i.oninput = () => { const b = S.boxes[+i.dataset.bd]; b[i.dataset.k] = i.value; $(`[data-cbd="${i.dataset.bd}"]`).textContent = PW.cbm(b).toFixed(3); const u = PW.packSum(S), ps = $('#pbSum'), bs = ps && ps.querySelectorAll('b'); if (bs && bs.length >= 4) { bs[2].textContent = u.w.toFixed(2); bs[3].textContent = u.cbm.toFixed(3); } }; });
+  $$('[data-pd]').forEach(i => { i.onfocus = () => i.select(); i.oninput = () => { const p = S.pallets[+i.dataset.pd]; p[i.dataset.k] = i.value; $(`[data-cpd="${i.dataset.pd}"]`).textContent = PW.cbm(p).toFixed(3); }; });
+  $$('[data-pk]').forEach(c => c.onchange = () => { const p = S.pallets[+c.dataset.pk], n = +c.value; p.boxes = (p.boxes || []).filter(x => +x !== n); if (c.checked) p.boxes.push(n); p.boxes.sort((a, b) => a - b); redraw(); });
+  $$('[data-pdel]').forEach(b => b.onclick = () => { S.pallets.splice(+b.dataset.pdel, 1); redraw(); });
+  if ($('#addB')) $('#addB').onclick = () => { S.boxes.push({ no: nextNo(), items: [], w: '', l: '', wd: '', h: '' }); redraw(); };
+  if ($('#addP')) $('#addP').onclick = () => { const taken = {}; S.pallets.forEach(p => (p.boxes || []).forEach(n => (taken[n] = 1))); S.pallets.push({ no: S.pallets.reduce((x, p) => Math.max(x, +p.no || 0), 0) + 1, boxes: S.boxes.map(b => +b.no).filter(n => !taken[n]), l: 110, wd: 110, h: '', w: '', label: '' }); redraw(); };
+  const leave = () => { if (depth > 0) { depth--; history.back(); } else go('packOne', id); };
+  $('#pkBack').onclick = leave;
+  $('#pkSave').onclick = () => { if (!confirm(t('packSaveAsk'))) return; const r = PW.savePacking(id, { boxes: S.boxes, pallets: S.pallets }, worker);
+    if (!r || r.ok === false) { beep(false); return flash((r && r.why) || t('noOrder'), true); }
+    delete boxDraft[id]; delete packDraft[id]; beep(true); flash(t('packSaved') + (r.warn && r.warn.length ? ' · ' + r.warn[0] : ''), !!(r.warn && r.warn.length)); leave(); };
 }
 
 /* ---------- 출고 스캔 (아름 OutScan_L: 검색 → 탭 → 총 수량/총 무게 → 운송장번호 [이동] → 카드) ---------- */
