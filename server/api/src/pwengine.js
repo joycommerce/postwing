@@ -311,7 +311,7 @@ function makeEngine(pool, sec, M, log, opts) {
         ON DUPLICATE KEY UPDATE type=VALUES(type), member_id=VALUES(member_id), center_id=VALUES(center_id), method_id=VALUES(method_id), status=VALUES(status), kr_tracking=VALUES(kr_tracking), updated_at=VALUES(updated_at), shipped_at=VALUES(shipped_at), deleted_at=NULL`,
         [s(o.id, 20), s(o.type || 'delivery', 10), s(o.memberId, 40), s(o.centerId, 20), s(o.methodId, 10), s(o.status, 20), s(o.krTracking, 60), dt(o.created) || dt(new Date().toISOString()), dt(o.updated || o.created) || dt(new Date().toISOString()), dt(o.shippedAt || o.outAt)]);
       await run('DELETE FROM charges WHERE order_id = ?', [ch.id]);
-      for (const c of o.charges || []) {
+      for (const c of (o.charges || []).concat(o.voidCharges || [])) {   // 9차(GPT2): 취소한 청구도 VOID 로 보고 표에 남김
         if (!c || !c.id) continue;
         await run('INSERT INTO charges (id, order_id, type, amount, state, method, memo, created_at, paid_at) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE order_id=VALUES(order_id), type=VALUES(type), amount=VALUES(amount), state=VALUES(state), method=VALUES(method), memo=VALUES(memo), paid_at=VALUES(paid_at)',
           [s(c.id, 40), s(o.id, 20), s(c.type, 10), n0(c.amount), s(c.state || 'WAIT', 10), s(c.method, 20), s(c.memo, 500), dt(c.created) || dt(o.created) || dt(new Date().toISOString()), dt(c.paidAt)]);

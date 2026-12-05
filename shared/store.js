@@ -435,7 +435,8 @@
     if (c.strict) { var cl = PW.checkChargeLines(c.type, c.lines); if (!cl.ok) return cl; }   // 화면의 비용 팝업: 항목 없이 금액만 넣은 추가·통관·반품비용은 거부(아름)
     if (c.type === 'SHIP') {
       var blocked = PW.shipChargeBlock(o); if (blocked) return { ok: false, why: blocked };
-      if (['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED', 'ERR_IN', 'CANCEL'].indexOf(o.status) >= 0 && !c.force) return { ok: false, why: '입고완료 전 주문에는 배송비를 청구할 수 없습니다 (' + PW.STATUS(o.status) + ')' };   // 9차(s5) // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
+      var anyIn = (o.items || []).some(function (it) { return it.state === 'ARRIVED' || it.state === 'CENTER'; });
+      if (!c.force && (['TEMP', 'REQ', 'CANCEL'].indexOf(o.status) >= 0 || (!anyIn && ['IN_PROG', 'NOT_ARRIVED', 'ERR_IN', 'ERR_IGN'].indexOf(o.status) >= 0))) return { ok: false, why: '입고된 상품이 없어 배송비를 청구할 수 없습니다 (' + PW.STATUS(o.status) + ')' };   // 9차(s5·s9): 아름처럼 입고처리중(일부 입고)은 측정 가능 // 결제된 배송비가 있으면 재청구하지 않음(실패 때만 {ok:false, why})
       calc = PW.calcFee({ centerId: o.centerId, methodId: o.methodId, boxes: c.boxes, addons: c.addons || o.addons, extras: (c.extras || []).concat(PW.codExtras(o)), applyBy: c.applyBy, applyW: c.applyW, multibox: c.multibox });
       amount = calc.total; o.boxes = clone(c.boxes);
       markBoxOver(o, actor);
@@ -545,11 +546,18 @@
   };
   /* 결제 취소: 받은 돈을 예치금으로 돌려주고 비용 건을 다시 결제 전으로 */
   /* 9차(s3): 결제취소를 할 수 있는 비용인지(화면이 [결제취소]를 보일지) — cancelPay 의 거부 조건과 같음 */
-  PW.canCancelPay = function (o, ch) { if (typeof o === 'string') o = PW.order(o); if (!o || !ch || ch.state !== 'PAID') return false; return !(ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0); };
+  PW.canCancelPay = function (o, ch) { if (typeof o === 'string') o = PW.order(o); if (!o || !ch || ch.state !== 'PAID') return false; return !PW.payCancelBlock(o, ch); };
+  /* 9차(s9): 일이 이미 진행된 결제는 취소하지 않음 — 출고대기 뒤 배송비, 상품을 산 뒤 구매비, 반품을 보낸 뒤 반품비 */
+  PW.payCancelBlock = function (o, ch) {
+    if (ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0) return '출고대기 뒤에는 배송비 결제를 취소할 수 없습니다';
+    if (ch.type === 'BUY' && ['BUY_DONE', 'BUY_FINAL'].indexOf(o.status) >= 0) return '구매완료 뒤에는 구매비 결제를 취소할 수 없습니다 (상품취소 환불을 쓰십시오)';
+    if (ch.type === 'RETURN' && o.status === 'RET_DONE') return '반품완료 뒤에는 반품비 결제를 취소할 수 없습니다';
+    return '';
+  };
   PW.cancelPay = function (orderId, chargeId, actor, memo) {
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0], m = o && PW.member(o.memberId);
     if (!ch || ch.state !== 'PAID') return { ok: false, why: '결제된 비용만 취소할 수 있습니다' };
-    if (ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0) return { ok: false, why: '출고대기 뒤에는 배송비 결제를 취소할 수 없습니다' };
+    var blk = PW.payCancelBlock(o, ch); if (blk) return { ok: false, why: blk };
     var back0 = Math.max(0, ch.amount - (ch.refunded || 0));   // 구매대행 상품취소로 이미 돌려준 몫(refunded)은 빼고 돌려줌
     if (back0 > 0) ledger(m, 'REFUND', back0, o.id, '결제 취소 · ' + PW.CHARGE_TYPE[ch.type]);
     voidPayments(ch.id, actor, memo || '결제 취소');
@@ -561,7 +569,7 @@
       PW.save(); return { ok: true, amount: back0, removed: true };
     }
     log(o, actor || '관리자', PW.CHARGE_TYPE[ch.type] + ' ' + PW.won(back0) + ' 결제 취소 → 예치금으로 돌려줌' + (memo ? ' · ' + memo : ''));
-    var back = { PAID: 'PAY_WAIT', EXTRA_PAID: 'EXTRA_WAIT', BUY_PAID: 'BUY_PAY_WAIT', RET_PAID: 'RET_PAY_WAIT' }[o.status];
+    var back = { PAID: 'PAY_WAIT', HOLD: ch.type === 'SHIP' ? 'PAY_WAIT' : '', EXTRA_PAID: 'EXTRA_WAIT', BUY_PAID: 'BUY_PAY_WAIT', RET_PAID: 'RET_PAY_WAIT' }[o.status];
     if (back) PW.setStatus(o.id, back, actor || '관리자', { system: true, noSave: true, notify: false });
     PW.save(); return { ok: true };
   };

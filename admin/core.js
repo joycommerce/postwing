@@ -99,7 +99,7 @@
     window.confirm = function (m) { const r = conf(m); if (r) lastOk = Date.now(); return r; };
     document.addEventListener('click', e => {
       const b = e.target && e.target.closest && e.target.closest('button, .btn'); if (!b) return;
-      if (e.detail > 1 || (lastOk && Date.now() - lastOk < 700 && !b.closest('.modal, [role=dialog]'))) { e.stopImmediatePropagation(); e.preventDefault(); }
+      if (e.detail > 1 || (lastOk && Date.now() - lastOk < 700 && b.closest('table') && !b.closest('.modal, [role=dialog]'))) { /* GPT2: 목록 줄 단추만(메뉴·다른 단추는 그대로) */ e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
   }
   ADM.MENUS = ['대행종합관리', '미니몰', '회원관리', '게시판관리', '홈페이지관리', '쿠폰관리', 'SMS관리', '환경설정', '랙관리', '통계관리', '오늘 할 일', '개발관리'];   // 9차(s3): 아름에 없는 메뉴는 맨 끝(규약 ★)

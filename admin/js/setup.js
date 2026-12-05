@@ -86,7 +86,7 @@
     } });
 
   /* ================= 3. 배송비요율 ================= */
-  const combos = () => { const o = []; S().centers.forEach(c => { if (c.use === false) return; c.methods.forEach(m => o.push([c.id + '|' + m, short(c.name) + ' / ' + mname(m)])); }); return o; };
+  const combos = () => { const o = []; S().centers.forEach(c => { c.methods.forEach(m => o.push([c.id + '|' + m, short(c.name) + ' / ' + mname(m) + (c.use === false ? ' (미사용)' : '')])); }); /* 9차(GPT2): 미사용 센터도 요율을 넣을 수 있어야 사용으로 바꿈 */ return o; };
   /* 배송비요율 등록 팝업 (아름: 센터/운송방식 = 선택, 무게 빈 칸, 금액 0 으로 열림).
      센터/운송방식(과 회원등급)을 고르면 지금 요율을 불러온다. 구간 요율(rates[].tiers)이 있으면 구간별 줄(어디까지 / 시작금액 / 금액간격)로 보여 주고, 저장하면 고친 구간만 바뀐다. */
   const r2 = x => Math.round(x * 100) / 100;

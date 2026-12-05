@@ -381,7 +381,7 @@
       // 조정 줄이 있으면(박스 1개에 멀티박스를 넣은 경우) 저장 뒤 금액 줄을 정리한 다음에 알림 한 건을 보냄
       const ch = special && send ? PW.noNotify(() => PW.addCharge(cur.id, req)) : withSms(send, () => PW.addCharge(cur.id, req));
       if (!ch || ch.ok === false) { cur.items.forEach((it, i) => { it.cod = codBak[i]; }); if (cur.log) cur.log.length = Math.min(cur.log.length, logN); }
-      if (!ch || ch.ok === false) return ADM.toast(((ch && ch.why) || '저장하지 못했습니다') + (ch && ch.why ? ' — [비용 리셋]으로 결제를 취소한 뒤 다시 측정해 주십시오' : ''), true);
+      if (!ch || ch.ok === false) return ADM.toast(((ch && ch.why) || '저장하지 못했습니다') + (ch && ch.why && /이미 결제된 배송비/.test(ch.why) ? ' — [비용 리셋]으로 결제를 취소한 뒤 다시 측정해 주십시오' : ''), true);
       if (special) {
         tidyShip(cur, ch, r.shipAdj ? r.applyW : null);
         if (send) { const now = PW.order(id), code = now.status === 'PAID' ? 'PAID' : 'PAY_WAIT'; if (PW.sendNotice) PW.sendNotice(now.memberId, code, { amount: ch.amount }, { orderId: now.id, tpl: code, by: ADM.ME }); }
