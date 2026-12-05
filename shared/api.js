@@ -213,7 +213,7 @@
     });
   }
   function setMe() { try { if (S.who.kind === 'member') sessionStorage.setItem(SESSION, S.who.id); else sessionStorage.removeItem(SESSION); } catch (e) { /* 저장소 없음 */ } }
-  function takeWho(w) { S.who = w || { kind: 'guest', calls: [] }; S.calls = {}; (S.who.calls || []).forEach(function (n) { S.calls[n] = 1; }); setMe(); }
+  function takeWho(w) { S.who = w || { kind: 'guest', calls: [] }; S.calls = {}; (S.who.calls || []).forEach(function (n) { S.calls[n] = 1; }); (S.who.deny || []).forEach(function (n) { S.calls[n] = 1; }); /* 못 하는 업무도 서버로(서버가 까닭과 함께 거부) */ setMe(); }
   /* 서버 자료 전체를 넣음: 처음이면 통째로, 아니면 건마다 제자리에서 */
   function applyState(j, first) {
     takeWho(j.who); S.rev = j.rev;
@@ -282,13 +282,48 @@
     Object.keys(v).forEach(function (k) { var x = v[k]; if (plain(x) && x.id != null) { var y = findById(x.id); if (y) v[k] = y; } });
     return v;
   }
+  /* 서버가 거부했을 때 돌려줄 값: {ok,…} 를 돌려주는 함수면 {ok:false, why}(화면의 ADM.say·r.ok 검사가 실패로 알게), 아니면 false */
+  function okShape(name) {
+    var f = PW[name] && (PW[name]._local || PW[name]), src = '';
+    try { src = String(f); } catch (e) { /* 없음 */ }
+    return /ok\s*:\s*false|\bfail\(/.test(src);
+  }
+  /* 화면이 그 건을 마지막으로 받았을 때의 지문(서버가 그 사이 다른 화면이 바꿨는지 봄 — 바뀌었으면 409, 덮어쓰지 않음) */
+  function seenOf(args) {
+    var out = {}, n = 0;
+    ['orders', 'members', 'nodata', 'depositReqs', 'refundReqs', 'posts'].forEach(function (c) {
+      var b = S.base[c]; if (!b) return;
+      args.forEach(function (v) { if (typeof v === 'string' && n < 10 && b[v] !== undefined) { out[c + ':' + v] = fnv(b[v]); n++; } });
+    });
+    return out;
+  }
+  /* 사진·파일(data: 주소)은 자료 본문에 싣지 않고 파일 길(/api/files)로 올린 뒤 주소로 바꿈 */
+  var DATA_RE = /^data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,/i;
+  function lift(v, d) {
+    d = d || 0;
+    if (d > 8 || v == null) return v;
+    if (typeof v === 'string') {
+      if (v.length > 1500 && DATA_RE.test(v)) { var u = sx('POST', '/api/files', { data: v }); if (u.ok && u.url) return api._base() + u.url; }
+      return v;
+    }
+    if (typeof v === 'object' && !(root.Node && v instanceof root.Node)) { var ks = Object.keys(v); for (var i = 0; i < ks.length; i++) { var x = v[ks[i]], y = lift(x, d + 1); if (y !== x) v[ks[i]] = y; } }
+    return v;
+  }
+  api.srv.lift = lift;
   function rpc(name, args) {
     var a = Array.prototype.slice.call(args), f = PW[name], body;
     try { body = JSON.parse(JSON.stringify(a, function (k, v) { return typeof v === 'function' || (root.Node && v instanceof root.Node) ? undefined : v; })); } catch (e) { body = []; }
     if (S.dirty) flush();
+    body = lift(body);
     ['why', 'field', 'code'].forEach(function (k) { try { delete f[k]; } catch (e) { /* 지울 수 없음 */ } });
-    var j = sx('POST', '/api/pw/call', { scope: SCOPE, fn: name, args: body });
-    if (!j.ok) { f.why = j.why; say(j.why); if (j.status === 401) pull(false); return false; }
+    var req = { scope: SCOPE, fn: name, args: body, seen: seenOf(body) };
+    if (S.mode) req.mode = S.mode;
+    var j = sx('POST', '/api/pw/call', req);
+    if (!j.ok) {
+      f.why = j.why; say(j.why);
+      if (j.status === 401 || j.conflict) { pull(false); PW.changeSource = 'remote'; PW._emit(); }
+      return okShape(name) ? { ok: false, why: j.why, denied: true, conflict: !!j.conflict } : false;
+    }
     Object.keys(j.props || {}).forEach(function (k) { var g = PW[k]; if (typeof g === 'function') Object.keys(j.props[k]).forEach(function (x) { g[x] = j.props[k][x]; }); });
     after(j);
     return resolve(j.result);
@@ -301,13 +336,13 @@
       var v = PW.db[k];
       if (isRows(k, v)) {
         var b = S.base[k] || {}, seen = {};
-        v.forEach(function (r) { var id = String(r.id), s = JSON.stringify(r); seen[id] = 1; if (b[id] !== s) items.push({ coll: k, id: id, row: r, prev: b[id] === undefined ? undefined : fnv(b[id]) }); });
+        v.forEach(function (r) { var id = String(r.id), s = JSON.stringify(r); seen[id] = 1; if (b[id] !== s) { lift(r); items.push({ coll: k, id: id, row: r, prev: b[id] === undefined ? undefined : fnv(b[id]) }); } });
         Object.keys(b).forEach(function (id) { if (!seen[id]) items.push({ coll: k, id: id, row: null, prev: fnv(b[id]) }); });
       } else if (k !== 'rev') { var s = JSON.stringify(v); if (s !== S.kvBase[k]) kv.push({ k: k, v: v, prev: S.kvBase[k] === undefined ? undefined : fnv(S.kvBase[k]) }); }
     });
     if (!items.length && !kv.length) { PW.changeSource = 'local'; PW._emit(); return; }
     var j = sx('POST', '/api/pw/save', { scope: SCOPE, items: items, kv: kv });
-    if (!j.ok) { say(j.why || '저장하지 못했습니다'); pull(false); PW.changeSource = 'local'; PW._emit(); return; }
+    if (!j.ok) { say(j.why || '저장하지 못했습니다'); pull(false); PW.changeSource = j.conflict ? 'remote' : 'local'; PW._emit(); return; }
     after(j);
   }
   api.srv.flush = flush;
@@ -334,6 +369,12 @@
   }
   Object.keys(PW).forEach(function (k) { if (typeof PW[k] === 'function' && !SKIP[k] && k.charAt(0) !== '_') PW[k] = wrap(k, PW[k]); });
   PW.save = function () { if (S.depth > 0) { S.dirty = true; return; } flush(); };
+  function onReady(fn) { if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  /* 「SMS 발송안함」(PW.noSms(() => PW.addCharge(…))): 안쪽 업무 함수가 서버로 가면서 같은 틀(mode)을 싣게 */
+  ['noSms', 'noNotify'].forEach(function (k) {
+    var orig = PW[k] && (PW[k]._local || PW[k]); if (!orig) return;
+    PW[k] = function (fn) { if (S.depth > 0) return orig(fn); var m = S.mode; S.mode = k; try { return fn(); } finally { S.mode = m; } };
+  });
   PW.load = function () { pull(false); return PW.db; };
   PW.reset = function () { pull(false); PW.changeSource = 'local'; PW._emit(); };
 
@@ -362,7 +403,45 @@
   };
   PW.checkPassword = function () { return true; };   // 비밀번호는 로그인할 때 서버가 검사
   PW.changePassword = function (memberId, oldPw, newPw) { var j = sx('POST', '/api/me/password', { oldPw: oldPw, newPw: newPw }); return j.ok ? { ok: true } : { ok: false, why: j.why }; };
-  ['findId', 'requestPwReset', 'applyPwReset', 'sendAuthCode'].forEach(function (k) { if (PW[k]) PW[k] = function () { return { ok: false, why: '서버 연결 준비 중인 기능입니다. 고객센터로 문의해 주십시오' }; }; });
+  /* 아이디·비밀번호 찾기 · 본인 확인 번호: 서버 길. 문자는 운영 연결 전엔 보내지 않고 서버 기록(모의)에만 — 다시 설정 주소(토큰)는 화면에 주지 않음 */
+  var plainRes = function (j) { return j.ok ? j : { ok: false, why: j.why || '일치하는 회원이 없습니다' }; };
+  PW.findId = function (name, phone) { return plainRes(sx('POST', '/api/auth/find-id', { name: name, phone: phone })); };
+  PW.requestPwReset = function (loginId, phone) { return plainRes(sx('POST', '/api/auth/pw-reset', { loginId: loginId, phone: phone })); };
+  PW.applyPwReset = function (token, newPw) { return plainRes(sx('POST', '/api/auth/pw-reset/apply', { token: token, newPw: newPw })); };
+  PW.sendAuthCode = function (phone) { return plainRes(sx('POST', '/api/auth/code', { phone: phone })); };
+  PW.checkAuthCode = function (phone, code) { return plainRes(sx('POST', '/api/auth/code/check', { phone: phone, code: code })); };
+
+  /* 공개 배송 조회(로그아웃 상태·남의 송장): 서버가 단계만 돌려줌. web/js/track.js 가 자기 자료에서 못 찾았을 때 부름 */
+  var lk = {};
+  function lookupRaw(q) {
+    var k = String(q || '').trim(); if (!k) return null;
+    var c = lk[k]; if (c && Date.now() - c.at < 3000) return c.v;
+    var j = sx('GET', '/api/pw/lookup?q=' + encodeURIComponent(k)), v = j.ok ? j.hit : null;
+    lk[k] = { at: Date.now(), v: v }; return v;
+  }
+  api.lookup = function (q) {
+    var h = lookupRaw(q); if (!h || h.kind !== 'order' || !h.order) return null;
+    return { order: h.order, item: h.itemIndex >= 0 ? h.order.items[h.itemIndex] : null, byKr: !!h.byKr };
+  };
+  api.lookupNodata = function (q) { var h = lookupRaw(q); return h && h.kind === 'nodata' ? h.nodata : null; };
+  /* 고객 노데이터 찾기: 목록의 송장은 끝 4자리만 오므로 전체 번호 비교는 서버가 — 맞는 줄(이 화면 자료 안의 같은 줄)을 돌려줌 */
+  api.nodataFind = function (trk) {
+    var j = sx('GET', '/api/pw/nodata-find?trk=' + encodeURIComponent(String(trk || '')));
+    if (!j.ok || !j.id) return null;
+    return (PW.db.nodata || []).filter(function (n) { return n.id === j.id; })[0] || null;
+  };
+
+  /* 서버 모드에 맞지 않는 화면 글(목업·가짜 자료 안내)을 바꿈 */
+  var MOCK_TEXT = [['목업(가짜 자료, 이 브라우저에만 저장)', '서버 저장(시험 운영)'], ['시안: 가짜 자료로 움직입니다', '서버 연결 시험 운영 중입니다']];
+  function fixText(rootEl) {
+    if (!rootEl || !root.document.createTreeWalker) return;
+    var w = root.document.createTreeWalker(rootEl, 4), n;
+    while ((n = w.nextNode())) { var t = n.nodeValue; if (!t || t.length < 6) continue; MOCK_TEXT.forEach(function (p) { if (t.indexOf(p[0]) >= 0) { t = t.split(p[0]).join(p[1]); n.nodeValue = t; } }); }
+  }
+  onReady(function () {
+    fixText(root.document.body);
+    if (root.MutationObserver) new root.MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes || [], function (x) { var t = x.textContent || ''; if ((x.nodeType === 1 || x.nodeType === 3) && (t.indexOf('가짜') >= 0 || t.indexOf('목업') >= 0)) fixText(x.nodeType === 3 ? x.parentNode : x); }); }); }).observe(root.document.body, { childList: true, subtree: true });
+  });
 
   /* 관리자 화면: ADM.login·logout·canMenu·start 를 서버 계정·권한으로 (admin/core.js 는 그대로 두고 여기서 덧씌움) */
   if (SCOPE === 'admin') {
@@ -380,11 +459,105 @@
       hook(A, 'logout', function (orig) { return function () { sx('POST', '/api/admin/logout', {}); pull(false); return orig.apply(this, arguments); }; });
       hook(A, 'canMenu', function () { return function (menu) { if (menu === '오늘 할 일') return true; var p = S.who.perms || []; return S.who.kind === 'admin' && (p[0] === '*' || p.indexOf(menu) >= 0); }; });
       hook(A, 'start', function (orig) { return function () {
+        // 작업자 모바일에서 [로그아웃] 하고 넘어온 것(로그아웃 표시가 있는데 서버 로그인은 살아 있음) → 서버 로그인도 끊음
+        if (S.who.kind === 'admin' && lsGet('pw_admin_out') === '1') { sx('POST', '/api/admin/logout', {}); pull(false); }
         if (S.who.kind === 'admin') { A.ME = S.who.name; lsSet('pw_admin_name', S.who.name); lsSet('pw_admin_out', null); } else lsSet('pw_admin_out', '1');   // 서버 모드는 로그인 없이 들어가는 길이 없음
+        if (A.pop && A.pop.member && !A.pop.member._pw) A.pop.member = revealWrap(A, A.pop.member);
         return orig.apply(this, arguments);
       }; });
+      /* 정보수정(내 이름·비밀번호): 서버 계정으로 */
+      hook(A, 'myInfo', function () { return function () {
+        var me = S.who, esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+        var body = A.modal('회원정보 수정', '<table class="form myadm"><tr><th>아이디</th><td data-noi18n>' + esc(me.loginId || '') + '</td><th>등급</th><td>' + esc(me.role === '대표' ? '마스터관리자' : me.role) + '</td></tr>' +
+          '<tr><th><label for="myNm">이름</label></th><td><input id="myNm" type="text" value="' + esc(me.name) + '"></td><th><label for="myOld">현재 비밀번호</label></th><td><input id="myOld" type="password" autocomplete="current-password"></td></tr>' +
+          '<tr><th></th><td></td><th><label for="myPw">새 비밀번호</label></th><td><input id="myPw" type="password" autocomplete="new-password" placeholder="바꿀 때만(10자 이상)"></td></tr></table>' +
+          '<div class="modal__foot"><button class="btn fill lg" data-save>저 장</button><button class="btn gray lg" data-close>닫 기</button></div>', { width: 700 });
+        body.querySelector('[data-save]').onclick = function () {
+          var nm = body.querySelector('#myNm').value.trim(), oldPw = body.querySelector('#myOld').value, pw = body.querySelector('#myPw').value;
+          if (!nm) { A.toast('이름을 입력하십시오.', true); return; }
+          if (pw) { var j1 = sx('POST', '/api/admin/password', { oldPw: oldPw, newPw: pw }); if (!j1.ok) { A.toast(j1.why, true); return; } }
+          if (nm !== me.name) { var j2 = sx('PUT', '/api/admin/me', { name: nm }); if (!j2.ok) { A.toast(j2.why, true); return; } }
+          if (pw) { A.closeModal(body); A.toast('비밀번호를 바꿨습니다. 다시 로그인해 주십시오'); lsSet('pw_admin_out', '1'); pull(false); A.loginScreen && A.loginScreen(); return; }
+          pull(false); A.ME = S.who.name; lsSet('pw_admin_name', S.who.name); A.closeModal(body); if (A.topbar) A.topbar(); A.toast('저장했습니다');
+        };
+      }; });
     } });
-    if (/\/admin\/m\//.test(loc.pathname || '') && S.who.kind !== 'admin') { lsSet('pw_admin_out', '1'); loc.replace('../'); }
+    var lsGet = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    /* 회원정보 수정 팝업에 [개인정보 보기](대표만, 서버 감사 기록) — 누르면 가린 칸(휴대폰·통관부호·주소·담당자 휴대폰)에 원래 값을 채움 */
+    var revealWrap = function (A, orig) {
+      var w = function (id) {
+        var r = orig.apply(this, arguments), m = PW.member(id);
+        if (!m || !m.piiMasked || S.who.role !== '대표') return r;
+        var bodies = root.document.querySelectorAll('.modal__body'), body = bodies[bodies.length - 1]; if (!body || body.querySelector('[data-pii-reveal]')) return r;
+        var bar = root.document.createElement('div'); bar.className = 'btnrow'; bar.style.margin = '0 0 8px';
+        bar.innerHTML = '<button type="button" class="btn" data-pii-reveal>개인정보 보기</button> <span class="muted" data-pii-note>휴대폰·통관부호·주소는 가린 값입니다. 누르면 원래 값을 띄우고 열람 기록을 남깁니다.</span>';
+        body.insertBefore(bar, body.firstChild);
+        bar.querySelector('[data-pii-reveal]').onclick = function () {
+          var j = sx('GET', '/api/admin/members/' + encodeURIComponent(id) + '?reveal=1');
+          if (!j.ok) { A.toast(j.why, true); return; }
+          var x = j.member, num = function (v) { return String(v || '').replace(/\D/g, ''); }, set = function (n, v) { body.querySelectorAll('[name=' + n + ']').forEach(function (el) { el.value = v; }); };
+          set('phone', num(x.phone)); set('pccc', x.pccc || ''); set('addr', x.addr || ''); set('zip', x.zip || ''); set('managerPhone', num(x.managerPhone));
+          bar.querySelector('[data-pii-note]').textContent = '원래 값을 띄웠습니다(열람 기록 남김). 창을 닫으면 다시 가린 값으로 보입니다.';
+          this.disabled = true;
+        };
+        return r;
+      };
+      w._pw = 1; return w;
+    };
+    /* 관리자권한관리(관리자 계정): 서버 admins 표로(로그인·권한과 같은 자료) — 대표만 */
+    var rs = PW.rowSave, rd = PW.rowDelete;
+    if (rs) PW.rowSave = function (coll, row) {
+      if (coll !== 'admins') return rs.apply(this, arguments);
+      row = row || {};
+      var j, body = { loginId: row.loginId, name: row.name, role: row.role, centerIds: row.centerIds || [], use: row.use !== false };
+      if (!row.id) {
+        var pw = root.prompt ? root.prompt('새 관리자 「' + (row.loginId || '') + '」의 첫 비밀번호를 적어 주십시오(빈칸 없이 10자 이상)') : '';
+        if (!pw) return { ok: false, why: '첫 비밀번호를 적어야 관리자를 만들 수 있습니다' };
+        body.pw = pw; j = sx('POST', '/api/admin/admins', body);
+      } else {
+        if (row.pwh !== undefined) return { ok: false, why: '비밀번호는 정보수정에서 현재 비밀번호와 함께 바꿉니다' };
+        j = sx('PUT', '/api/admin/admins/' + encodeURIComponent(row.id), body);
+      }
+      if (!j.ok) return { ok: false, why: j.why };
+      pull(false); PW.changeSource = 'local'; PW._emit(); return { ok: true };
+    };
+    if (rd) PW.rowDelete = function (coll, id) {
+      if (coll !== 'admins') return rd.apply(this, arguments);
+      var j = sx('DELETE', '/api/admin/admins/' + encodeURIComponent(id), {});
+      if (!j.ok) return { ok: false, why: j.why };
+      pull(false); PW.changeSource = 'local'; PW._emit(); return { ok: true };
+    };
+    /* 작업자 모바일: 서버 로그인 화면을 그 자리에서(관리자 화면으로 보내지 않음). 로그인하면 작업자 이름·담당 센터를 그 계정으로 */
+    if (/\/admin\/m\//.test(loc.pathname || '')) {
+      if (S.who.kind === 'admin') {
+        try { localStorage.setItem('pw_m_worker', S.who.name); if (!localStorage.getItem('pw_m_center') && (S.who.centerIds || []).length) localStorage.setItem('pw_m_center', S.who.centerIds[0]); } catch (e) { /* 없음 */ }
+        // 모바일 [로그아웃]: 서버 로그인도 끊음
+        root.document.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest && e.target.closest('[data-nav="_logout"]'); if (!b) return;
+          var c = root.confirm; root.confirm = function (q) { var ok = c.call(root, q); if (ok) sx('POST', '/api/admin/logout', {}); root.confirm = c; return ok; };
+        }, true);
+      } else {
+        var d0 = PW.db; d0.settings = d0.settings || {}; d0.settings.workers = d0.settings.workers || []; d0.settings.centers = d0.settings.centers || [];
+        ['packages', 'orders', 'nodata', 'racks', 'admins', 'members'].forEach(function (k) { if (!Array.isArray(d0[k])) d0[k] = []; });
+        snapBase();
+        onReady(function () {
+          var ov = root.document.createElement('div'); ov.id = 'pwLogin';
+          ov.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#f4f5f7;display:flex;align-items:center;justify-content:center;padding:16px');
+          ov.innerHTML = '<form style="background:#fff;border-radius:12px;padding:24px;width:100%;max-width:360px;box-shadow:0 4px 18px rgba(0,0,0,.08)"><h1 style="font-size:20px;margin:0 0 16px">포스트윙 작업자 로그인 · 仓库登录</h1>' +
+            '<label style="display:block;margin:0 0 6px">아이디 · 账号</label><input id="mLoginId" autocomplete="username" style="width:100%;font-size:18px;padding:10px;margin:0 0 12px;box-sizing:border-box">' +
+            '<label style="display:block;margin:0 0 6px">비밀번호 · 密码</label><input id="mLoginPw" type="password" autocomplete="current-password" style="width:100%;font-size:18px;padding:10px;margin:0 0 12px;box-sizing:border-box">' +
+            '<p id="mLoginErr" style="color:#c62828;min-height:20px;margin:0 0 8px"></p><button type="submit" id="mLoginGo" style="width:100%;font-size:18px;padding:12px;background:#1a56db;color:#fff;border:0;border-radius:8px">로그인 · 登录</button></form>';
+          root.document.body.appendChild(ov);
+          ov.querySelector('form').onsubmit = function (e) {
+            e.preventDefault();
+            var j = sx('POST', '/api/admin/login', { loginId: ov.querySelector('#mLoginId').value.trim(), pw: ov.querySelector('#mLoginPw').value });
+            if (!j.ok) { ov.querySelector('#mLoginErr').textContent = j.why || '로그인하지 못했습니다'; return; }
+            try { localStorage.removeItem('pw_admin_out'); localStorage.removeItem('pw_m_center'); } catch (x) { /* 없음 */ }
+            loc.reload();
+          };
+        });
+      }
+    }
   }
 
   /* 다른 사람이 바꾼 것 받기(3초마다 번호만 보고, 바뀌었으면 자료를 받음) */
