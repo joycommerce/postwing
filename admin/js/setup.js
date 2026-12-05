@@ -101,11 +101,15 @@
       const [c, m] = combo.split('|'), from = +v(b, 'from'), to = +v(b, 'to'), iv = +v(b, 'interval');
       if (v(b, 'from') === '' || v(b, 'to') === '') { toast('시작 ~ 종료무게를 적어 주십시오', true); return false; }
       const q = { centerId: c, methodId: m, grade: v(b, 'grade'), from: from, to: to, interval: iv, startAmt: v(b, 'startAmt'), amtInterval: v(b, 'amtInterval') };
-      if (!tiered) return done(PW.saveRateRange(q), '요율을 저장했습니다');
+      /* 6차 v2 표1-1: 회원등급을 고르지 않고 저장 = 안내문대로 모든 등급에 같은 요율. 등급별 요율이 따로 있으면 그 줄이 지워지므로 저장 전에 한 번 묻는다 */
+      const gl = q.grade === '' ? S().rates.filter(x => x.centerId === c && x.methodId === m && x.grade != null).map(x => x.grade + '레벨') : [];
+      if (gl.length && !confirm('이 센터/운송방식에는 등급별 요율이 따로 있습니다 (' + gl.join(', ') + ')\n회원등급을 고르지 않고 저장하면 등급별 요율을 지우고 모든 등급에 같은 요율을 적용합니다. 계속하시겠습니까?')) return false;
+      const allNote = r => (r && r.clearedGrades ? ' · 등급별 요율 ' + r.clearedGrades + '개를 지우고 모든 등급에 적용했습니다' : '');
+      if (!tiered) { const r0 = PW.saveRateRange(q); return done(r0, '요율을 저장했습니다' + allNote(r0)); }
       /* 구간 요율: 줄마다 {어디까지, 시작금액, 금액간격}을 공용에 한 번에 넘김(5차 — 검사·저장은 PW.saveRateRange 가 함). 맨 아래 칸(시작금액·금액간격)은 마지막 구간 다음 무게부터의 값 */
       const tiers = $$('#tiers tr[data-t]', b).map(tr => ({ upto: $('[data-up]', tr).value, startAmt: $('[data-sa]', tr).value, amtInterval: $('[data-gap]', tr).value }));
       const res = PW.saveRateRange(Object.assign({}, q, { tiers })); if (!say(res)) return false;
-      toast('요율을 저장했습니다 (구간 ' + (res.tiers != null ? res.tiers : tiers.length) + '개 + 그 뒤 구간)');
+      toast('요율을 저장했습니다 (구간 ' + (res.tiers != null ? res.tiers : tiers.length) + '개 + 그 뒤 구간)' + allNote(res));
     });
     const unit = () => ((v(b, 'combo').split('|')[1] || '') === 'LCL' ? 'cbm' : 'kg');
     const drawTiers = r => {
@@ -136,7 +140,7 @@
       const el = $('#pv', b); if (!el) return; const f = +v(b, 'from'), iv = +v(b, 'interval'), sa = +v(b, 'startAmt'), ai = +v(b, 'amtInterval'), to = +v(b, 'to');
       if (!v(b, 'combo') || !(iv > 0) || !(to > 0)) { el.textContent = '회원등급을 고르지 않으면 모든 등급에 같은 요율이 적용됩니다.'; return; }
       const lines = Math.max(0, Math.floor((to - (f > 0 ? f : iv)) / iv + 1e-9) + 1);
-      el.textContent = tiered ? `구간 요율입니다. 고친 구간의 금액만 바뀝니다 · ${num(lines)}줄` : `회원등급을 고르지 않으면 모든 등급에 같은 요율이 적용됩니다. 저장되는 식: 금액 = ${num(sa - (ai / iv) * f)} + ${num(ai / iv)} × 적용무게 · ${num(lines)}줄 자동 생성`;
+      el.textContent = tiered ? `구간 요율입니다. 고친 구간의 금액만 바뀝니다 · ${num(lines)}줄` : `회원등급을 고르지 않으면 모든 등급에 같은 요율이 적용됩니다. 저장되는 식: 금액 = ${num(sa - (ai / iv) * (f > 0 ? f : iv))} + ${num(ai / iv)} × 적용무게 · ${num(lines)}줄 자동 생성`;
     }
     $$('input,select', b).forEach(e => (e.oninput = e.onchange = pv));
     $('[name=combo]', b).onchange = load; $('[name=grade]', b).onchange = load; pv();

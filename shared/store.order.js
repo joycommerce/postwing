@@ -353,12 +353,13 @@
     var from = it.state; it.state = state;
     if (state === 'ARRIVED' && !it.rack && o.rack) it.rack = o.rack;
     if (state === 'ARRIVED') { it.arrivedAt = it.arrivedAt || PW.now(); if (o.type === 'stock') { it.inAt = it.inAt || it.arrivedAt; if (it.remain == null) it.remain = +it.qty || 0; } }
-    if (state === 'WAIT') { it.arrivedAt = ''; }
+    if (state === 'WAIT') { it.arrivedAt = ''; it.rack = ''; }   // 6차 v1 표1-2: 입고예정으로 되돌린 상품에 랙이 남지 않게
     if (state === 'PART') { if (pq != null) it.partQty = pq; } else if (it.partQty != null) delete it.partQty;
     var text = '상품 입고상태 ' + PW.ITEM_STATE[from] + ' → ' + PW.ITEM_STATE[state] + (state === 'PART' && pq != null ? ' ' + pq + '개' : '') + ' (' + (it.name || it.nameEn || '') + ')';
     U().log(o, actor || '관리자', text); itemLog(it, actor, text);
     recalc(o, actor || '관리자');
-    PW.save(); return { ok: true, ware: PW.wareState(o), status: o.status };
+    var freed = ['ARRIVED', 'PART', 'CENTER', 'ERR'].indexOf(state) < 0 ? freeRackIfEmpty(o, actor || '관리자') : '';   // 들어와 있는 상품이 하나도 안 남으면 주문 랙을 빈 랙으로(입고스캔 삭제와 같은 규칙)
+    PW.save(); return { ok: true, ware: PW.wareState(o), status: o.status, rackFreed: freed };
   };
   /* 상품 메모는 한 칸(item.memo). 예전에 상품전체 화면이 따로 쓰던 item.adminMemo 는 같은 값으로 맞춰 둔다(읽을 때는 PW.itemMemo) */
   PW.itemMemo = function (it) { return it ? String(it.memo != null && it.memo !== '' ? it.memo : it.adminMemo || '') : ''; };
@@ -473,6 +474,7 @@
     o.addons = out; U().log(o, actor || '관리자', '부가서비스 변경: ' + changed.join(', ')); PW.save(); return { ok: true, changed: changed };
   };
   /* 고객에게 보여도 되는 진행 기록만(관리자 메모·랙·화물 운송장·나눔/묶음 같은 내부 기록은 뺌). 고객 배송 조회·주문 상세가 o.log 대신 이것을 쓴다 */
+  function PUB_PACK() { var a = PW.statusLabel ? PW.statusLabel('PACK') : '입고완료', b = PW.STATUS_SUB && PW.STATUS_SUB.PACK; return a + (b ? '(' + b + ')' : ''); }
   PW.publicLog = function (o) {
     var names = Object.keys(S).map(function (k) { return S[k].name; });
     return ((o && o.log) || []).filter(function (l) {
@@ -481,7 +483,11 @@
       if (/^(신청서 작성|신청서 수정|입고스캔 [^삭]|결제 |반품 신청|재고 신청|재고 배송 신청|합배송 신청|상품 추가|상품 삭제|상품 수정|송장번호 )/.test(t)) return true;
       return names.some(function (n) { return t.indexOf(n + ' → ') === 0; });   // 상태가 바뀐 기록
     }).map(function (l) {   // 입고스캔 줄의 창고 내부 글(랙번호·랙 지정 전·착불비)은 빼고 보여 줌(4차 q4 표1-16). 원본 기록은 그대로
-      var t = String(l.text || ''); if (t.indexOf('입고스캔 ') !== 0) return l;
+      var t = String(l.text || '');
+      if (t.indexOf('입고스캔 ') !== 0) {   // 6차 v3 표1-5: 상태가 바뀐 줄의 안쪽 이름(포장준비중)은 고객 화면 이름(입고완료(포장중))으로. 원본 기록은 그대로
+        var pk = S.PACK && S.PACK.name; if (!pk || t.indexOf(pk) < 0) return l;
+        var c = {}; Object.keys(l).forEach(function (k) { c[k] = l[k]; }); c.text = t.split(pk).join(PUB_PACK()); return c;
+      }
       return { at: l.at, actor: l.actor, text: t.replace(/ · 랙 [^·]+/g, '').replace(/ \(랙 지정 전\)/g, '').replace(/ · 착불 ¥[\d.]+/g, '') };
     });
   };
@@ -712,6 +718,7 @@
     var rcv = info.receiver || {};
     if (!String(rcv.name || '').trim() || !String(rcv.phone || '').trim() || !String(rcv.addr || '').trim()) return fail('반품처 이름·연락처·주소를 적어 주십시오');
     if (info.way && PW.RETURN_WAYS.indexOf(info.way) < 0) return fail('없는 반품 방법입니다');
+    if (PW.openCharges(o).length) return fail('결제 안 된 비용 ' + PW.won(PW.due(o)) + ' 이 있어 반품을 신청할 수 없습니다. 결제하거나 청구를 취소한 뒤 신청해 주십시오');   // 6차 v4: 전량 반품(PW.requestReturn)과 같은 검사
     if (n === have && have === Math.floor(+it.qty || 0)) {   // 줄 전부: 예전 길 그대로(줄이 반품 주문으로 옮겨 감)
       var whole = PW.requestReturn(o.id, [+idx], info, actor); if (whole && whole.ok) { whole.qty = n; whole.remain = 0; whole.moved = true; } return whole;
     }
@@ -727,8 +734,9 @@
     U().log(o, actor, text); itemLog(it, actor, text);
     PW.db.stockUses = PW.db.stockUses || [];
     PW.db.stockUses.push({ id: U().uid('su'), at: PW.now(), stockOrderId: o.id, orderId: id, memberId: o.memberId, lines: [{ idx: +idx, name: it.name || it.nameEn || '', barcode: it.barcode || '', qty: n, remain: it.remain }], actor: actor, kind: '반품' });
-    if (o.status === 'STOCK_READY' && PW.stockRemain(o) <= 0) PW.setStatus(o.id, 'STOCK_OUT', actor, { system: true, noSave: true, notify: false });
-    PW.save(); return { ok: true, id: id, qty: n, remain: it.remain };
+    /* 6차 v4: 반품을 받는 재고 상태는 입고완료(STOCK_IN)·오류입고(STOCK_ERR)뿐이라 예전 조건(STOCK_READY)은 걸리지 않았다. 남은 수량이 0 이면 재고소진으로(전이표에 없는 길이라 force) */
+    if (PW.stockRemain(o) <= 0 && o.status !== 'STOCK_OUT') PW.setStatus(o.id, 'STOCK_OUT', actor, { system: true, force: true, noSave: true, notify: false, memo: '재고 반품으로 남은 수량 0' });
+    PW.save(); return { ok: true, id: id, qty: n, remain: it.remain, status: o.status };
   };
   /* 반품 정보(방법·반품처) 고치기 */
   PW.setReturnInfo = function (orderId, patch, actor) {
@@ -750,7 +758,10 @@
     var o = PW.order(orderId); if (!o || o.type !== 'return') return fail('반품 주문이 아닙니다');
     if (o.status !== 'RET_PAID') return fail('반품 결제완료 주문만 반품완료로 넘길 수 있습니다');
     if (!(o.returnInfo || {}).tracking) return fail('반품 송장번호를 먼저 등록해 주십시오');
-    return PW.setStatus(o.id, 'RET_DONE', actor || '관리자');
+    var done = PW.setStatus(o.id, 'RET_DONE', actor || '관리자');
+    /* 6차 v1 표1-5: 재고에서 일부만 떼어 낸 반품 주문은 재고 랙번호를 빌려 달고 있다(랙은 재고 주문 것) → 화물이 나간 뒤에는 번호를 비운다. 재고 주문·랙 사용은 건드리지 않음 */
+    if (done && done.ok && (o.returnInfo || {}).fromStock && o.rack) { var rk = o.rack; o.rack = ''; o.items.forEach(function (i) { if (i.rack === rk) i.rack = ''; }); PW.save(); }
+    return done;
   };
   /* 환불완료: amount 가 있으면 그만큼 회원 예치금으로 돌려줌 */
   PW.refundReturn = function (orderId, amount, actor) {
@@ -885,7 +896,7 @@
     if (['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'PACK', 'NOT_ARRIVED', 'PAY_WAIT'].indexOf(o.status) < 0) return fail(PW.STATUS(o.status) + ' 주문은 재고 배송 신청을 취소할 수 없습니다');
     if ((o.charges || []).some(function (c) { return c.state === 'PAID' || c.paidPart > 0; })) return fail('결제된 비용이 있어 취소할 수 없습니다. 결제를 취소한 뒤 다시 해 주십시오');
     var restored = Object.keys(o.stockTaken || {}).map(function (k) { var p = k.split('|'); return { stockOrderId: p[0], idx: +p[1], qty: o.stockTaken[k] }; });
-    var r = PW.setStatus(o.id, 'CANCEL', actor, { force: true, notify: false, memo: '재고 배송 신청 취소' + (memo ? ' · ' + memo : '') });
+    var r = PW.setStatus(o.id, 'CANCEL', actor, { force: true, notify: roleOf(actor) === 'member' ? false : undefined, memo: '재고 배송 신청 취소' + (memo ? ' · ' + memo : '') });   // 6차 v1 표1-4: 관리자가 취소하면 고객에게 상태 알림(고객이 스스로 취소한 것은 알림 없음)
     if (!r || !r.ok) return r || fail('취소하지 못했습니다');
     return { ok: true, restored: restored };
   };
@@ -1286,7 +1297,7 @@
      어느 상품에 붙였는지는 상품의 nodataId 로 찾는다(송장이 다른 상품에 매칭한 건도 되돌림). 예전 자료는 송장 → 입고 시각 순으로 찾는다 */
   PW.unmatchNodata = function (id, actor) {
     var n = ndGet(id); if (!n || n.state !== 'MATCHED' || n.finalAt) return fail('매칭완료 상태만 해제할 수 있습니다');
-    var o = PW.order(n.orderId);
+    var o = PW.order(n.orderId), ndFreed = '';
     if (o) {
       if (REOPEN.indexOf(o.status) < 0 || (o.charges || []).length) return fail('포장·결제가 진행된 주문은 매칭을 풀 수 없습니다');
       var hits = o.items.filter(function (x) { return x.nodataId === n.id; });
@@ -1301,11 +1312,12 @@
       });
       if (o.rack && o.rack === n.rack && !o.items.some(function (y) { return y.state === 'ARRIVED' || y.state === 'PART'; })) o.rack = '';
       U().log(o, actor || '관리자', '노데이터 ' + n.tracking + ' 매칭 해제 (상품은 입고예정으로)'); recalcIn(o, actor || '관리자');
+      ndFreed = freeRackIfEmpty(o, actor || '관리자');   // 6차 v1 표1-1: 매칭 뒤 랙지정한 주문은 o.rack 이 노데이터 랙과 달라 위 줄에 안 걸렸음 → 입고된 상품이 안 남으면 랙을 빈 랙으로
     }
     var backTo = n.ownerChangedFrom || '';   // 소유 회원을 바꿔 연결했던 화물은 원래 사서함 주인에게 되돌림(4차 q5 F4)
     if (backTo) { n.memberId = backTo; delete n.ownerChangedFrom; }
     PW.db.packages.forEach(function (p) { if (PW.norm(p.tracking) === PW.norm(n.tracking)) { p.orderId = null; if (backTo) p.memberId = backTo; } });
-    n.state = 'OPEN'; n.orderId = null; PW.save(); return { ok: true, ownerBack: backTo };
+    n.state = 'OPEN'; n.orderId = null; PW.save(); return { ok: true, ownerBack: backTo, rackFreed: ndFreed || '' };
   };
   /* [신청대로 매칭] — 고객이 「내 화물입니다」로 신청했거나 자동 매칭이 남긴 신청(n.claim {memberId, orderId})대로 붙인다(4차 q5 F3·F9).
      PW.acceptNodataClaim(nodataId, actor, opt) → {ok, orderId, index, ownerChanged} | 거부 {ok:false, why, …}

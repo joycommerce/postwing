@@ -192,7 +192,7 @@
   PW.on(syncBoards); syncBoards();
 
   function rowsOf(b) {
-    if (INQ(b.code)) return PW.inquiries().map(x => ({ key: x.member.id + '~' + x.q.id, no: x.no, cls: x.q.cat, title: x.q.title, body: x.q.text, state: x.state, author: x.member.name, views: x.q.views || 0, created: x.q.at, pinned: false, use: true, cmt: PW.inquiryAnswers(x.q).length }));
+    if (INQ(b.code)) return PW.inquiries().map(x => ({ key: x.member.id + '~' + x.q.id, no: x.no, cls: x.q.cat, title: x.q.title, body: x.q.text, state: x.state, author: x.member.name, views: x.q.views || 0, created: x.q.at, pinned: false, use: true, cmt: PW.inquiryThread(x.q).length }));
     return PW.boardPosts(b.code).map(q => ({ key: q.id, no: q.no, cls: q.cls, title: q.title, body: q.body, state: q.state, author: q.author, views: q.views || 0, created: q.created, pinned: q.pinned, use: q.use !== false, cmt: (q.comments || []).length }));
   }
   function boardList(code, p) {
@@ -307,7 +307,7 @@
       if (INQ(b.code)) {
         const [mid, qid] = String(p.id || '').split('~'), m = PW.member(mid), q = m && (m.inquiries || []).filter(x => x.id === qid)[0];
         if (!q) return `<p class="empty">글이 없습니다 (지워졌습니다)</p><div class="btnrow right">${list}</div>`;
-        r = { no: PW.inquiries().filter(x => x.q.id === q.id)[0].no, cls: q.cat, title: q.title, body: q.text, rich: q.html || '', state: PW.inquiryState(q), author: m.name, authorId: m.id, views: q.views || 0, created: q.at, files: q.files || [], orderId: q.orderId, cmts: PW.inquiryAnswers(q) };
+        r = { no: PW.inquiries().filter(x => x.q.id === q.id)[0].no, cls: q.cat, title: q.title, body: q.text, rich: q.html || '', state: PW.inquiryState(q), author: m.name, authorId: m.id, views: q.views || 0, created: q.at, files: q.files || [], orderId: q.orderId, cmts: PW.inquiryThread(q, m.name), newCm: PW.inquiryNewComments(q) };   // 6차 v3 표1-3: 고객 댓글(q.comments)도 시간순으로 함께
       } else {
         const x = PW.siteFind('posts', p.id); if (!x) return `<p class="empty">글이 없습니다 (지워졌습니다)</p><div class="btnrow right">${list}</div>`;
         r = { no: x.no, cls: x.cls, title: x.title, body: x.body, rich: x.html ? x.body : x.bodyHtml || '', state: x.state, author: x.author, authorId: x.authorId, views: x.views || 0, created: x.created, files: x.files || [], cmts: x.comments || [], pinned: x.pinned, use: x.use !== false, orderId: x.orderId, img: x.img };
@@ -325,8 +325,8 @@
           ${b.useState ? `<span style="margin-left:20px"></span><select id="stSms"><option value="">SMS 발송안함</option><option value="1">SMS 발송</option></select> <select id="stSel">${ADM.opts(b.states, r.state || b.states[0])}</select> <button class="btn" data-act="state">상태변경</button>` : ''}
           ${!INQ(b.code) && b.noticeCnt > 0 ? `<span style="margin-left:20px"></span><button class="btn" data-act="pin">${r.pinned ? '상단 고정 해제' : '상단 고정'}</button>` : ''}${!INQ(b.code) ? ` <button class="btn" data-act="show">${r.use === false ? '고객에게 보이기' : '숨기기'}</button>` : ''}</div>
         <div class="box"><p class="note" style="margin-top:0">욕설, 도배, 비방, 루머 등 운영정책에 어긋나는 게시물 등록 시에는 글쓰기 제한 등 불이익을 받으실 수 있습니다</p><div style="display:flex;gap:6px;align-items:flex-start"><textarea class="st-in" id="cmtText" rows="3" aria-label="덧글 내용"></textarea><div><button class="btn st-cmtbtn" data-act="cmt">덧글쓰기</button><select id="cmtSms" style="display:block;margin-top:4px" aria-label="덧글 SMS 발송 여부"><option value="">SMS 발송안함</option><option value="1">SMS 발송</option></select></div></div></div>
-        <p class="note">전체 ${r.cmts.length}개의 덧글이 있습니다</p>
-        <div>${r.cmts.map(c => `<div class="st-cmt"><div data-noi18n><b>${esc(c.author)}</b> &nbsp; <span class="muted">${esc(c.at)}</span><p>${esc(c.text)}</p></div><button class="btn red st-x" data-act="dcm" data-id="${esc(c.id)}">X</button></div>`).join('')}</div>
+        <p class="note">전체 ${r.cmts.length}개의 덧글이 있습니다${r.newCm ? ` <span class="tag warn">고객 새 댓글 ${r.newCm}</span>` : ''}</p>
+        <div>${r.cmts.map(c => `<div class="st-cmt${c.from === 'member' ? ' st-cmt--mem' : ''}"><div>${c.from === 'member' ? '<span class="tag blue">고객</span> ' : ''}<span data-noi18n><b>${esc(c.author)}</b> &nbsp; <span class="muted">${esc(c.at)}</span></span><p data-noi18n>${esc(c.text)}</p></div>${c.from === 'member' ? '' : `<button class="btn red st-x" data-act="dcm" data-id="${esc(c.id)}">X</button>`}</div>`).join('')}</div>
         <div class="btnrow" style="margin-top:12px"><a class="btn" href="#/board/l-${esc(b.code)}">목 록</a></div>`;
     },
     after(p, root) {

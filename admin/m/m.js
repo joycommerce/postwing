@@ -200,7 +200,7 @@ function vIn() {
         <div class="card"><div class="fields">
           <label>${t('sizeL')}<select id="rkSize" ${join ? 'disabled' : ''}>${['소', '중', '대'].map(s => `<option value="${s}" ${s === S.size ? 'selected' : ''}>${esc(tr(s))}</option>`).join('')}</select></label>
           <label>${t('directL')}<select id="rkCode"><option value="">${join ? esc(I.o.rack) : t('autoRack')}</option>${choices.filter(r => !join || r.code !== I.o.rack).map(r => `<option value="${esc(r.code)}">${esc(r.code)} (${esc(tr(r.size))})</option>`).join('')}</select></label></div>
-          <div class="photos" id="rph">${(pk.photos || []).concat(S.rackPhotos).map(x => `<img src="${x}" alt="">`).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="rkP"></label></div>
+          <div class="photos" id="rph">${(pk.photos || []).concat(S.rackPhotos).map(phImg).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="rkP"></label></div>
           <button class="btn" id="rkSave">${I.wait && I.o ? t('rackSaveIn') : t('rackSave')}</button><div class="btn2"><button class="btn sub" id="rkFind">${t('reFind')}</button><button class="btn sub" id="rkInit">${t('rackInit')}</button></div><button class="btn sub" id="rkLater" style="margin-top:8px">${t('later')}</button></div>`;
       S._rk = { pk, I, tgt, join };
     }
@@ -216,7 +216,7 @@ function vIn() {
         <label>${t('cod')}<input id="fC" type="number" inputmode="decimal" step="0.1" value="${esc(p.cod || '')}"></label>
         ${hit ? `<label>${t('errL')}<select id="fE"><option value="">${t('eOk')}</option>${['e1', 'e2', 'e3', 'e4'].map(k => `<option value="${L.ko[k]}">${t(k)}</option>`).join('')}</select></label>` : `<label>${t('boxNo')}<input id="fB" placeholder="PW1001"></label><label>${t('qty')}<input id="fQ" type="number" inputmode="numeric" min="1" value="1"></label>`}
         <label class="wide">${t('memo')}<input id="fM"></label></div>
-        <div class="photos" id="ph">${S.photos.map(x => `<img src="${x}" alt="">`).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="fP"></label></div>
+        <div class="photos" id="ph">${S.photos.map(phImg).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="fP"></label></div>
         <button class="btn" id="fSave">${t('save')}</button></div>`;
   } else if (!S.rackFor && S.last) {
     const r = S.last;
@@ -280,7 +280,7 @@ function vIn() {
   if (S.rackFor && S._rk) {
     const K = S._rk;
     $('#rkSize').onchange = e => { S.size = e.target.value; };
-    $('#rkP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.rackPhotos.push(d); } $('#rph').insertAdjacentHTML('afterbegin', S.rackPhotos.slice(-e.target.files.length).map(x => `<img src="${x}" alt="">`).join('')); };
+    $('#rkP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.rackPhotos.push(d); } $('#rph').insertAdjacentHTML('afterbegin', S.rackPhotos.slice(-e.target.files.length).map(phImg).join('')); };
     $('#rkLater').onclick = () => { S.rackFor = null; S.rackPhotos = []; vIn(); };
     $('#rkFind').onclick = () => { const cid = K.I.o ? K.I.o.centerId : K.pk.centerId || center || PW.db.settings.centers[0].id, kind = K.I.o ? '일반' : '노데이터', sz = $('#rkSize').value, r = PW.freeRack ? PW.freeRack(cid, sz, kind) : null; beep(!!r); flash(r ? t('freeRack') + ' : ' + r.code : kind + '용 빈 랙이 없습니다 (크기 ' + sz + ')', !r); };
     $('#rkInit').onclick = () => { if (!K.tgt) return; const r = PW.clearRack(K.tgt, worker); if (!r || r.ok === false) { beep(false); return flash((r && r.why) || t('rackFail'), true); } beep(true); flash(t('rackInitDone')); vIn(); };
@@ -300,7 +300,7 @@ function vIn() {
   }
   if (!S.rackFor && p) {
     $('#fW').focus();
-    $('#fP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.photos.push(d); } $('#ph').insertAdjacentHTML('afterbegin', S.photos.slice(-e.target.files.length).map(x => `<img src="${x}" alt="">`).join('')); };
+    $('#fP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.photos.push(d); } $('#ph').insertAdjacentHTML('afterbegin', S.photos.slice(-e.target.files.length).map(phImg).join('')); };
     $('#fSave').onclick = () => { const er = $('#fE') ? $('#fE').value : '', hitRef = p.hit, memoV = $('#fM').value;
       if (er && hitRef) setTimeout(() => { PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: [], worker }); S.rackFor = null; beep(false); flash(t('errSaved'), true); vIn(); }, 0);
       if (+$('#fW').value < 0 || +$('#fC').value < 0) { beep(false); return flash(lang === 'zh' ? '重量·到付不能为负数' : '무게·착불비는 0 이상으로 적어 주십시오', true); }
@@ -338,13 +338,15 @@ function vPack() {
   $$('[data-o]').forEach(b => b.onclick = () => go('packOne', b.dataset.o));
   $$('[data-pg]').forEach(b => b.onclick = () => { S.page = +b.dataset.pg; vPack(); window.scrollTo(0, 0); });
 }
+/* 6차 v4: 저장된 사진 값은 허용 주소(http·https·data:image)만, 속성값은 esc 로 — 따옴표가 든 값이 화면 속성으로 읽히지 않게 */
+function phImg(x) { const u = PW.safeUrl ? PW.safeUrl(x, 'img') : ''; return u ? `<img src="${esc(u)}" alt="">` : ''; }
 /* 실사 보기: 그 트래킹(재고에서 불러온 상품은 원래 화물)의 입고 사진 + 상품에 붙은 사진 */
 function shotPop(o, it) {
   const k = norm(it.tracking || it.srcTracking || ''), list = [];
   if (k) PW.db.packages.forEach(p => { if (norm(p.tracking) === k) (p.photos || []).forEach(x => list.push(x)); });
   (it.photos || []).concat(it.errPhotos || []).forEach(x => { if (list.indexOf(x) < 0) list.push(x); });
   const box = document.createElement('div'); box.className = 'layer';
-  box.innerHTML = `<div class="layer__in"><h3>${t('shot')} <small class="mono">${esc(it.tracking || it.srcTracking || '')}</small></h3>${list.length ? `<div class="photos big">${list.map(x => `<img src="${x}" alt="">`).join('')}</div>` : `<p class="empty">${t('noPhoto')}</p>`}<button class="btn sub" data-x>${t('close')}</button></div>`;
+  box.innerHTML = `<div class="layer__in"><h3>${t('shot')} <small class="mono">${esc(it.tracking || it.srcTracking || '')}</small></h3>${list.some(x => phImg(x)) ? `<div class="photos big">${list.map(phImg).join('')}</div>` : `<p class="empty">${t('noPhoto')}</p>`}<button class="btn sub" data-x>${t('close')}</button></div>`;
   document.body.appendChild(box); $('[data-x]', box).onclick = () => box.remove();
 }
 const packDraft = {};

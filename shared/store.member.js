@@ -276,6 +276,8 @@
     db.orders.forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) todo = true; else if (c.no > (db.seq.charge || 0)) db.seq.charge = c.no; }); });
     if (!todo) return;
     db.orders.slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }).forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) c.no = db.seq.charge = (db.seq.charge || 0) + 1; }); });
+    /* 6차 v4: 매긴 번호를 바로 저장한다(화면을 그리는 중에 불리므로 다시 그리기를 일으키는 PW.save 대신 조용히 적음). 처음 만든 자료의 첫 저장을 기다리는 중이면 그 저장에 함께 실림 */
+    if (!PW._fresh) { try { localStorage.setItem('pw_v2', JSON.stringify(db)); } catch (e) { console.error(e); } }
   }
   PW.chargeNo = function (ch) {
     if (typeof ch === 'string') { var id = ch; ch = null; PW.db.orders.some(function (o) { ch = (o.charges || []).concat(o.voidCharges || []).filter(function (c) { return c.id === id; })[0] || null; return !!ch; }); }
@@ -652,6 +654,7 @@
     // 이메일 수신: 따로 받으면 그 값, 안 받았으면 문자 수신 동의를 따름(문자 수신을 끄고 가입했는데 이메일만 동의로 남던 것)
     m.emailOk = f.emailOk !== undefined ? f.emailOk !== false && f.emailOk !== 'N' : m.smsOk;
     if (f.managerPhone) m.managerPhone = String(f.managerPhone);
+    ['ceo', 'bizName', 'bizType', 'bizItem'].forEach(function (k) { if (f[k] != null && String(f[k]).trim() !== '') m[k] = String(f[k]).trim(); });   // 6차 v3 표1-1: 사업자 가입의 대표자명·상호·업태·종목
     var today = PW.today();
     PW.db.coupons.forEach(function (d) {
       if (d.src !== 'SIGNUP' || d.use !== 'Y') return;

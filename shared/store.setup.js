@@ -337,7 +337,9 @@
     if (!(iv > 0)) return fail('무게 간격을 골라 주십시오');
     if (!(from >= 0) || !(to > from)) return fail('종료 무게는 시작 무게보다 커야 합니다');
     if (!(sa >= 0) || !(ai >= 0)) return fail('금액을 확인해 주십시오');
-    var per = ai / iv, base = sa - per * from, grade = q.grade === '' || q.grade == null ? null : +q.grade, minW = from > 0 ? from : iv, tiers = null;
+    if (q.amtInterval === '' || q.amtInterval == null || q.startAmt === '' || q.startAmt == null) return fail('시작금액과 금액간격을 적어 주십시오');   // 6차 v4: 빈 칸을 0원으로 받지 않음
+    /* 6차 v4: 시작 무게 0 이면 첫 실제 줄은 무게 간격(minW)이고 그 줄의 금액이 시작금액이다(예전에는 0kg 을 기준으로 삼아 첫 줄에 금액 간격이 한 번 더 붙었음) */
+    var per = ai / iv, grade = q.grade === '' || q.grade == null ? null : +q.grade, minW = from > 0 ? from : iv, base = sa - per * minW, tiers = null;
     var r2 = function (x) { return Math.round(x * 100) / 100; };
     /* 5차: 구간 요율을 한 번에. q.tiers = [{upto 구간 끝 무게, startAmt 구간 첫 무게의 금액, amtInterval 무게 간격마다 더할 금액}] (끝 무게 오름차순). {upto, base, per} 꼴도 받음.
        구간이 있으면 q.startAmt·q.amtInterval 은 「마지막 구간 다음 무게부터」의 시작금액·금액간격이다(등록 팝업의 맨 아래 줄). 구간이 없으면(안 주거나 빈 배열) 예전처럼 한 식으로 저장하고 옛 구간은 지움 */
@@ -346,8 +348,11 @@
       tiers = q.tiers.map(function (t, i) {
         var up = +t.upto, st = prev == null ? minW : r2(prev + iv), b, p;
         if (!(up > 0) || (prev != null && !(up > prev))) bad = bad || (i + 1) + '번째 구간의 끝 무게를 확인해 주십시오 (앞 구간보다 커야 합니다)';
+        /* 6차 v4: 구간 끝은 요율 줄의 무게여야 한다(구간 첫 줄 이상 · 시작 무게에서 무게 간격으로 떨어지는 값). 줄이 하나도 없는 구간·간격 사이에 걸친 끝은 다음 구간 금액을 어긋나게 함 */
+        var kk = (up - minW) / iv;
+        if (!bad && (up < st - 1e-9 || Math.abs(kk - Math.round(kk)) > 1e-6)) bad = (i + 1) + '번째 구간의 끝 무게(' + up + ')는 ' + st + ' 이상이고 무게 간격(' + iv + ')에 맞는 값이어야 합니다';
         if (t.startAmt == null && t.base != null) { b = +t.base; p = +t.per || 0; if (isNaN(b) || !(p >= 0) || !(b + p * st >= 0)) bad = bad || (i + 1) + '번째 구간의 금액을 확인해 주십시오'; }
-        else { var s1 = +t.startAmt, g1 = +t.amtInterval; if (t.startAmt === '' || t.startAmt == null || !(s1 >= 0) || !(g1 >= 0)) bad = bad || (i + 1) + '번째 구간의 금액을 확인해 주십시오 (0 이상)'; p = g1 / iv; b = s1 - p * st; }
+        else { var s1 = +t.startAmt, g1 = +t.amtInterval; if (t.startAmt === '' || t.startAmt == null || t.amtInterval === '' || t.amtInterval == null || !(s1 >= 0) || !(g1 >= 0)) bad = bad || (i + 1) + '번째 구간의 금액을 확인해 주십시오 (0 이상)'; p = g1 / iv; b = s1 - p * st; }
         prev = up; return { upto: up, base: r2(b), per: r2(p) };
       });
       if (bad) return fail(bad);
@@ -360,7 +365,10 @@
     if (tiers && tiers.length) row.tiers = tiers;
     var list = S().rates, old = list.filter(function (r) { return r.centerId === row.centerId && r.methodId === row.methodId && (r.grade == null ? null : r.grade) === grade; })[0];
     if (old) { delete old.tiers; Object.keys(row).forEach(function (k) { old[k] = row[k]; }); } else list.push(row);
-    PW.save(); return { ok: true, rate: old || row, tiers: (tiers || []).length, lines: Math.floor((to - row.min) / iv + 1e-9) + 1 };
+    /* 6차 v2 표1-1: 등급을 고르지 않고 저장하면 안내문대로 모든 등급에 같은 요율 — 그 센터·운송방식의 등급별 줄을 지워 공통 줄이 전 등급에 쓰이게 한다. q.keepGrades:true 면 등급별 줄을 그대로 둠 */
+    var cleared = 0;
+    if (grade == null && !q.keepGrades) { var keep = list.filter(function (r) { return !(r.centerId === row.centerId && r.methodId === row.methodId && r.grade != null); }); cleared = list.length - keep.length; if (cleared) S().rates = keep; }
+    PW.save(); return { ok: true, rate: old || row, tiers: (tiers || []).length, lines: Math.floor((to - row.min) / iv + 1e-9) + 1, clearedGrades: cleared };
   };
   PW.deleteRates = function (centerId, methodId, grade) {
     var before = S().rates.length;
@@ -374,7 +382,12 @@
     var hit = (S().island || []).filter(function (r) { return z >= r.zip && z <= (r.zipTo || r.zip); })[0];
     return hit ? { fee: +hit.fee, region: hit.region } : null;
   };
-  function lookup(kind, v) { var r = (S().parcelExtra || []).filter(function (x) { return x.kind === kind && v >= x.from && v < x.to; })[0]; return r ? +r.fee : 0; }
+  /* 6차 v2 표1-5: 표의 끝 구간을 넘는 값(예: 경동 무게 표가 100kg 까지인데 200kg)은 0원이 아니라 마지막 구간 값 */
+  function lookup(kind, v) {
+    var rows = (S().parcelExtra || []).filter(function (x) { return x.kind === kind; }), r = rows.filter(function (x) { return v >= x.from && v < x.to; })[0];
+    if (!r && rows.length) { var last = rows.slice().sort(function (a, b) { return b.to - a.to; })[0]; if (v >= last.to) r = last; }
+    return r ? +r.fee : 0;
+  }
   /* 박스 하나의 택배 추가비용. 경동(화물) 조건: 3변 합 160 초과 또는 20kg 초과 또는 한 변 100 이상 */
   PW.parcelExtra = function (b) {
     var w = +b.w || 0, sum = (+b.l || 0) + (+b.wd || 0) + (+b.h || 0), side = Math.max(+b.l || 0, +b.wd || 0, +b.h || 0);
