@@ -8,12 +8,15 @@ const sec0 = require('./secure');
 const { makeAuth } = require('./auth');
 const { makeMembers } = require('./members');
 const V = require('./validate');
+const { makeEngine } = require('./pwengine');
+const { mountPw } = require('./pwroutes');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
   const sec = sec0.makeCipher(cfg);
   const auth = makeAuth(cfg, pool, sec);
   const M = makeMembers(pool, sec);
+  const engine = makeEngine(pool, sec, M);   // 2단계: shared/store*.js 업무 함수를 서버에서 실행
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', cfg.trustProxy ? 1 : false);
@@ -41,7 +44,9 @@ function createApp(cfg, poolArg) {
     }
     next();
   });
-  app.use(express.json({ limit: '32kb', strict: true }));
+  // 업무 함수 길(/api/pw/)은 주문 상품 줄·사진 이름 등이 실려 4MB 까지, 나머지는 32KB
+  const jsonSmall = express.json({ limit: '32kb', strict: true }), jsonPw = express.json({ limit: '4mb', strict: true });
+  app.use((req, res, next) => (req.path.startsWith('/api/pw/') ? jsonPw : jsonSmall)(req, res, next));
 
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const fail = (res, code, why, extra) => res.status(code).json(Object.assign({ ok: false, why }, extra || {}));
@@ -126,6 +131,7 @@ function createApp(cfg, poolArg) {
     // 승인제가 아니면 가입 직후 자동 로그인(지금 화면: PW.register 뒤 PW.login(id))
     if (!joinApprove) { await auth.startSession(res, req, 'member', out.id); await pool.execute('UPDATE members SET last_login = NOW() WHERE id = ?', [out.id]); }
     // 가입 알림(JOIN)은 2단계에서 notify 서버로 — 지금은 보내지 않음
+    await engine.touch();   // 업무 엔진·열려 있는 관리자 화면이 새 회원을 읽게
     res.status(201).json({ ok: true, member: m, loggedIn: !joinApprove });
   }));
 
@@ -271,6 +277,7 @@ function createApp(cfg, poolArg) {
     if (!on) await auth.endAllSessions('member', id);   // 미승인으로 돌리면 들어와 있던 로그인도 끊음
     await auth.audit('admin', req.admin.id, on ? 'admin.member.approve' : 'admin.member.unapprove', id, req);
     // 승인 알림(문자)은 2단계에서 notify 서버로 — 지금은 보내지 않음
+    await engine.touch();
     res.json({ ok: true, approved: on });
   }));
   /* 가입 승인제 켜기·끄기 (PW.setJoinApprove) */
@@ -279,8 +286,12 @@ function createApp(cfg, poolArg) {
     const on = (req.body || {}).on === true;
     await setSetting('joinApprove', on, req.admin.name);
     await auth.audit('admin', req.admin.id, 'admin.setting.joinApprove', 'joinApprove', req, { on });
+    await engine.touch();
     res.json({ ok: true, on });
   }));
+
+  /* ---------- 2단계: 업무 함수(주문·돈·상태) ---------- */
+  mountPw(app, { pool, auth, engine, wrap, fail });
 
   /* ---------- 끝 ---------- */
   app.use((req, res) => fail(res, 404, '없는 주소입니다'));
@@ -293,6 +304,7 @@ function createApp(cfg, poolArg) {
   });
 
   app.locals.pool = pool;
+  app.locals.engine = engine;
   return app;
 }
 

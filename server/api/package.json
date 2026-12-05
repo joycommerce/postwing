@@ -2,7 +2,7 @@
   "name": "postwing-api",
   "version": "0.1.0",
   "private": true,
-  "description": "포스트윙 API 서버 (1단계: 회원·인증)",
+  "description": "포스트윙 API 서버 (1단계: 회원·인증 · 2단계: 업무 엔진 — shared/store*.js 를 서버에서 실행)",
   "main": "src/server.js",
   "type": "commonjs",
   "engines": {
@@ -12,7 +12,8 @@
     "start": "node src/server.js",
     "migrate": "node scripts/migrate.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node test/run.js"
+    "test": "node test/run.js && node test/flow.js",
+    "test:flow": "node test/flow.js"
   },
   "dependencies": {
     "express": "^5.3.0",
