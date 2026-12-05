@@ -480,7 +480,8 @@
     (d.ivcMiss || []).forEach(function (m) { var k = m.centerId + '|' + m.methodId, hit = out.filter(function (a) { return a.centerId === m.centerId && a.methodId === m.methodId; })[0]; if (!hit) { hit = { centerId: m.centerId, methodId: m.methodId, left: (by[k] || { left: 0 }).left, total: (by[k] || { total: 0 }).total, level: 'zero', miss: 0 }; out.push(hit); } hit.miss++; });
     return out;
   };
-  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ' || to === 'BUY_QUOTE') autoIvc(o); });   // 9차(s3): 아름처럼 구매대행도 구매견적부터 국내 운송장
+  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ' || to === 'BUY_QUOTE') autoIvc(o); });
+  PW.hooks.status.push(function (o, from, to) { if (to === 'CANCEL' && o.krTracking && !o.shippedAt) { U._log_(o, '시스템', '신청취소 — 배정했던 국내 운송장 ' + o.krTracking + ' 비움'); o.krTracking = ''; } });   // 9차(s9): 취소 주문에 [통관조회]·운송장이 남지 않게   // 9차(s3): 아름처럼 구매대행도 구매견적부터 국내 운송장
   var _create = PW.createOrder;
   PW.createOrder = function (draft, submit) {
     var id = _create.apply(PW, arguments);

@@ -99,7 +99,7 @@
     window.confirm = function (m) { const r = conf(m); if (r) lastOk = Date.now(); return r; };
     document.addEventListener('click', e => {
       const b = e.target && e.target.closest && e.target.closest('button, .btn'); if (!b) return;
-      if (e.detail > 1 || (lastOk && Date.now() - lastOk < 700 && !b.closest('.modal, [role=dialog]'))) { e.stopImmediatePropagation(); e.preventDefault(); }
+      if (e.detail > 1 || (lastOk && Date.now() - lastOk < 700 && b.closest('table') && !b.closest('.modal, [role=dialog]'))) { /* GPT2: 목록 줄 단추만(메뉴·다른 단추는 그대로) */ e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
   }
   ADM.MENUS = ['대행종합관리', '미니몰', '회원관리', '게시판관리', '홈페이지관리', '쿠폰관리', 'SMS관리', '환경설정', '랙관리', '통계관리', '오늘 할 일', '개발관리'];   // 9차(s3): 아름에 없는 메뉴는 맨 끝(규약 ★)
@@ -109,7 +109,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12060101'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12060126'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */

@@ -340,6 +340,8 @@
   };
   /* 비용 건(charge)에 쿠폰 적용: charge.discount·couponId 를 남기고 charge.amount 를 줄임(원래 금액은 origAmount). 결제 전인 건만 */
   function findCoupon(memberId, couponId) { var m = PW.member(memberId); return m && (m.coupons || []).filter(function (x) { return x.id === couponId; })[0]; }
+  /* 9차(GPT2): 옛 자료 — 포인트를 먼저 쓰고 쿠폰을 쓴 청구는 origAmount 가 포인트를 뺀 값이었음 → 한 번만 할인 전 금액으로 바로잡음(grossV2 표시) */
+  PW.ensure(function (db) { (db.orders || []).forEach(function (o) { (o.charges || []).forEach(function (c) { if (c.origAmount == null || c.grossV2) return; if (c.pointUsed > 0 && !c.pointAfterCoupon) c.origAmount = +c.origAmount + (+c.pointUsed); c.grossV2 = 1; }); }); });
   /* 비용 건의 할인 전 금액(쿠폰·포인트를 쓰기 전) */
   PW.grossOf = function (c) { return c.origAmount != null ? +c.origAmount : (+c.amount || 0) + (+c.pointUsed > 0 ? +c.pointUsed : 0); };
   PW.useCoupon = function (memberId, couponId, orderId, chargeId) {
@@ -354,7 +356,7 @@
     if (ch.paidPart > 0) return { ok: false, why: '일부 결제된 비용에는 쿠폰을 쓸 수 없습니다' };
     var st = PW.couponState(c); if (st !== 'OK') return { ok: false, why: '사용할 수 없는 쿠폰입니다 (' + PW.COUPON_STATE[st] + ')' };
     var d = Math.min(ch.amount, PW.couponValue(c, ch.amount));
-    ch.origAmount = ch.amount + (+ch.pointUsed || 0); ch.discount = d; ch.couponId = c.id; ch.amount = ch.amount - d;   // 9차(s4): origAmount 는 언제나 할인(쿠폰·포인트) 전 금액
+    ch.origAmount = ch.amount + (+ch.pointUsed || 0); ch.grossV2 = 1; ch.discount = d; ch.couponId = c.id; ch.amount = ch.amount - d;   // 9차(s4): origAmount 는 언제나 할인(쿠폰·포인트) 전 금액
     c.usedAt = PW.now(); c.orderId = o.id; c.chargeId = ch.id;
     U.refreshFees(o);
     U.log(o, '회원', PW.CHARGE_TYPE[ch.type] + ' 쿠폰 적용 (' + c.name + ' -' + PW.won(d) + ') ' + PW.won(ch.origAmount) + ' → ' + PW.won(ch.amount));

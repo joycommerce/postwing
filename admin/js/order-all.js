@@ -560,6 +560,7 @@
     if (act === 'trkSave') {
       const v = val(`[data-trk="${idx}"]`); if (!v.trim()) return toast('트래킹번호를 적어 주십시오', true);
       if (!trkOk(o)) return toast('수정할 수 없는 상태입니다. 확인 후 다시 시도해주십시오. (' + stName(o.status, o) + ' 주문은 트래킹번호를 바꿀 수 없습니다)', true);
+      if (PW.norm(v) === PW.norm((o.items[idx] || {}).tracking || '')) return toast('바뀐 내용이 없습니다', true);   // 9차(s9)
       dropDraft('trk:' + o.id + ':' + idx);
       const r = PW.setItemTracking(o.id, idx, v, me()); if (ADM.say(r)) toast('트래킹번호를 저장했습니다' + (r.linked ? ' · 먼저 와 있던 화물과 연결해 입고 처리했습니다' : '')); return true;
     }
@@ -702,7 +703,7 @@
           const r = PW.cancelStockShip(o.id, me(), memo.trim()); if (ADM.say(r)) toast(o.id + ' 신청취소 · 재고 ' + (r.restored || []).reduce((a, x) => a + (+x.qty || 0), 0) + '개를 되돌렸습니다'); return;
         }
         case 'retTrk': return returnTracking(o);
-        case 'retDone': { if (ADM.say(PW.completeReturn(o.id, me()))) toast(o.id + ' 반품완료'); return; }
+        case 'retDone': { if (!confirm(o.id + ' 주문을 반품완료로 바꾸시겠습니까? (고객에게 알림이 나갑니다)')) return; if (ADM.say(PW.completeReturn(o.id, me()))) toast(o.id + ' 반품완료'); return; }
         case 'refundDone': return refundDone(o);
         case 'stockShip': return ADM.pop.stockShip(o.id);
         case 'goReturn': return ADM.go('order/view', { id: o.id, ret: 1 });
@@ -823,7 +824,7 @@
     const chargeBtns = arch ? '' : [['IN_PROG,IN_DONE,PACK,ERR_IGN', 'shipCharge', '배송비용'], ['BUY_QUOTE,BUY_PAY_WAIT', 'buyCharge', '구매비용'], ['OUT_DONE,EXTRA_WAIT,EXTRA_PAID', 'extraCharge', '추가비용'], ['OUT_DONE,EXTRA_WAIT,EXTRA_PAID', 'customsCharge', '통관비용'], ['RET_REQ,RET_PAY_WAIT', 'returnCharge', '반품비용']]
       .filter(x => x[0].split(',').indexOf(o.status) >= 0).map(x => `<button class="btn pink" data-act="${x[1]}">${x[2]}</button>`).join('');
     const chRows = (o.charges || []).map(ch => { const paid = ch.state === 'PAID';
-      return `<tr><th>${esc(chName(ch.type))} 처리</th><td colspan="3"><b>${W(ch.amount)}</b> (${paid ? '결제완료' : '입금대기중'}) &nbsp; <button class="btn" data-act="payDetail">결제 상세</button> ${paid ? `<button class="btn red" data-act="payCancel" data-ch="${ch.id}">결제취소</button>` : `<button class="btn red" data-act="chReset" data-ch="${ch.id}">리셋</button> <button class="btn green" data-act="chBank" data-ch="${ch.id}">무통장 처리</button> <button class="btn" data-act="chDeposit" data-ch="${ch.id}">예치금 결제</button>`}</td></tr>`; }).join('');
+      return `<tr><th>${esc(chName(ch.type))} 처리</th><td colspan="3"><b>${W(ch.amount)}</b> (${paid ? '결제완료' : '입금대기중'}) &nbsp; <button class="btn" data-act="payDetail">결제 상세</button> ${paid && (!PW.canCancelPay || PW.canCancelPay(o, ch)) ? `<button class="btn red" data-act="payCancel" data-ch="${ch.id}">결제취소</button>` : `<button class="btn red" data-act="chReset" data-ch="${ch.id}">리셋</button> <button class="btn green" data-act="chBank" data-ch="${ch.id}">무통장 처리</button> <button class="btn" data-act="chDeposit" data-ch="${ch.id}">예치금 결제</button>`}</td></tr>`; }).join('');
     const cu = o.customs, tx = o.taxInvoice;
     const cuRow = cu ? tr2('통관 판정(신청 때)', `<b class="${cu.list === false ? 'red' : 'blue'}">${cu.list === false ? '일반통관' : '목록통관'}</b> <span class="muted">· 총 ${num(cu.totalQty)}개 · ¥${num(cu.totalCny)} · $${num(cu.totalUsd)} (환율 ${esc(cu.usdCny == null ? '' : cu.usdCny)} · 목록통관 한도 $${esc(cu.limitUsd == null ? '' : cu.limitUsd)})</span>`) : '';
     const txRow = tx && (tx.req || tx.done) ? tr2('세금계산서', `${tx.req ? '<span class="tag warn">세금계산서 요청</span>' : ''} ${esc(tx.email || '이메일 없음')}${tx.done ? ` <span class="tag ok">발행 ${esc(tx.doneAt || '')}</span>` : ' <span class="muted">미발행</span>'}`) : '';
@@ -885,7 +886,7 @@
         }
         case 'coupangDocs': return pop('coupangDocs', '쿠팡 문서', o.id);
         case 'ctms': { const to = isGeneral(o) ? 'list' : 'general'; if (!confirm((to === 'list' ? '목록통관' : '일반통관') + ' 으로 바꾸시겠습니까?')) return; if (ADM.say(PW.setCustomsType(o.id, to, me()))) toast((to === 'list' ? '목록통관' : '일반통관') + ' 으로 바꿨습니다'); return; }
-        case 'proCopy': { if (lock('items')) return; if (ADM.say(PW.copyItem(o.id, idx, me()))) toast('상품을 한 줄 복사했습니다'); return; }
+        case 'proCopy': { if (lock('items')) return; if (!confirm('선택 상품을 복사하시겠습니까?')) return; if (ADM.say(PW.copyItem(o.id, idx, me()))) toast('상품을 한 줄 복사했습니다'); return; }
         case 'proDel': { if (lock('items')) return; if (!confirm('이 상품 줄을 삭제하시겠습니까?')) return; if (ADM.say(PW.removeItem(o.id, idx, me()))) toast('상품을 삭제했습니다'); return; }
         case 'proAdd': {
           if (lock('items')) return;
