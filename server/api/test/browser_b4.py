@@ -216,13 +216,19 @@ try:
         # 장바구니: 미니몰 담기(mall 28) · 1688 담기(s1688 48) · 수량(cart 47) · 지우기(cart 56) · 선택 지우기(cart 59)
         def mall_add():
             cu.goto(WEB + '/web/mall.html'); cu.wait_for_timeout(700)
-            b = cu.locator('[data-cart], button:has-text("장바구니")');
+            mid0 = cu.evaluate("(() => { const x = (PW.db.mall || []).find(m => m.use !== false && (+m.stock || 0) > 0); return x ? x.id : ''; })()")
+            if mid0: cu.goto(WEB + '/web/mall.html?id=' + mid0); cu.wait_for_timeout(700)
+            cu.evaluate("document.querySelectorAll('.vopt select, select').forEach(x => { if (!x.value && x.options.length > 1) { x.selectedIndex = 1; x.dispatchEvent(new Event('change', { bubbles: true })); } })")
+            b = cu.locator('#toCart, [data-cart]');
             if b.count(): b.first.click(); cu.wait_for_timeout(400)
             return cu.evaluate("(PW.me().cart || []).length")
         step('미니몰 장바구니 담기', mall_add)
         def s1688_add():
             cu.goto(WEB + '/web/s1688.html'); cu.wait_for_timeout(700)
-            b = cu.locator('[data-cart], button:has-text("장바구니")')
+            h = cu.locator('a[href*="s1688.html?id="]')
+            if h.count(): cu.goto(WEB + '/web/' + h.first.get_attribute('href').split('/')[-1]); cu.wait_for_timeout(700)
+            cu.evaluate("document.querySelectorAll('select').forEach(x => { if (!x.value && x.options.length > 1) { x.selectedIndex = 1; x.dispatchEvent(new Event('change', { bubbles: true })); } })")
+            b = cu.locator('#toCart, [data-cart]')
             if b.count(): b.first.click(); cu.wait_for_timeout(400)
             return cu.evaluate("(PW.me().cart || []).length")
         step('1688 장바구니 담기', s1688_add)
@@ -261,6 +267,21 @@ try:
             if b.count(): b.first.click(); cu.wait_for_timeout(500)
             return cu.evaluate("PW.me().nameEn")
         step('회원정보 수정', member_edit)
+        # 8차: 운송장 발송자 — 내 발송자를 내 주문에 직접 저장(서버가 받음) · 없는 발송자는 서버가 거부하고 화면이 되돌아감
+        def sender_pick():
+            cu.goto(WEB + '/web/mypage.html'); cu.wait_for_timeout(600)
+            return cu.evaluate("""async () => { const me = PW.me(); const r = PW.saveSender(me.id, { name: 'b4 상호', phone: '010-2222-3333', zip: '04001', addr: '서울' });
+              await PW.api.srv.idle(); const sid = (PW.senders(me.id).find(x => x.name === 'b4 상호') || {}).id;
+              const o = PW.db.orders.find(x => x.memberId === me.id && ['REQ', 'IN_DONE', 'PACK', 'PAY_WAIT'].includes(x.status)); if (!o || !sid) return 'none ' + !!o + !!sid;
+              o.senderId = sid; PW.save(); await PW.api.srv.idle(); await new Promise(r => setTimeout(r, 200));
+              const s = await (await fetch(PW.API_BASE + '/api/pw/state?full=1&scope=member', { credentials: 'include' })).json();
+              const so = s.db.orders.find(x => x.id === o.id); return so && so.senderId === sid ? 'saved' : 'not saved'; }""")
+        step('발송자 고름(직접 저장)', sender_pick)
+        def sender_bad():
+            return cu.evaluate("""async () => { const me = PW.me(); const o = PW.db.orders.find(x => x.memberId === me.id && x.senderId);
+              if (!o) return 'none'; const keep = o.senderId; o.senderId = 'snd-not-mine'; PW.save(); await PW.api.srv.idle(); await new Promise(r => setTimeout(r, 300));
+              return (PW.order(o.id).senderId === keep ? 'reverted' : 'kept ' + PW.order(o.id).senderId) + ' / ' + ((PW.api.srv.last || {}).why || ''); }""")
+        step('남의 발송자(거부·되돌림)', sender_bad)
         # 알림함 읽음(inbox 42·45) · 쪽지 읽음(note 32·37)
         def inbox():
             cu.goto(WEB + '/web/inbox.html'); cu.wait_for_timeout(700)
@@ -313,6 +334,8 @@ try:
         step('배송대행 신청서 접수', apply)
         json.dump(steps, open(os.path.join(OUT, 'b_customer_saves.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         bad_b = {k: v for k, v in steps.items() if isinstance(v, list) and v[1]}
+        sp, sb = (steps.get('발송자 고름(직접 저장)') or [''])[0], (steps.get('남의 발송자(거부·되돌림)') or [''])[0]
+        ok('B. 발송자: 내 발송자는 서버에 저장 · 남의 발송자는 거부되고 화면이 되돌아감', sp == 'saved' and str(sb).startswith('reverted'), [sp, sb])
         ok('B. 고객 직접 저장 %d가지 해 봄 — 매번 서버 답 뒤 화면 자료 = 서버 자료' % len(steps), not bad_b, bad_b if bad_b else steps)
 
         # ── C. 직접 저장 곳 전수 집계

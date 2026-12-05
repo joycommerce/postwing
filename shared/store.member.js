@@ -273,12 +273,15 @@
   /* 5차: 비용 건의 바뀌지 않는 번호(결제내역의 No · 예치금 장부 글의 결제번호). 처음 부를 때 번호 없는 건에 주문 등록 순서대로 매긴다(db.seq.charge) — 지금 결제내역 화면의 줄 번호와 같은 순서 */
   function numberCharges() {
     var db = PW.db, todo = false; db.seq = db.seq || {};
+    if (PW.api && PW.api.enabled && PW.api.enabled() && PW.api.srv) return;   // 8차: 서버 모드 화면은 매기지 않음(서버가 청구를 만들 때 매김 · 화면이 매기면 저장이 거부되어 화면만 달라짐)
     db.orders.forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) todo = true; else if (c.no > (db.seq.charge || 0)) db.seq.charge = c.no; }); });
     if (!todo) return;
     db.orders.slice().sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); }).forEach(function (o) { (o.charges || []).concat(o.voidCharges || []).forEach(function (c) { if (!c.no) c.no = db.seq.charge = (db.seq.charge || 0) + 1; }); });
     /* 6차 v4: 매긴 번호를 바로 저장한다(화면을 그리는 중에 불리므로 다시 그리기를 일으키는 PW.save 대신 조용히 적음). 처음 만든 자료의 첫 저장을 기다리는 중이면 그 저장에 함께 실림 */
     if (!PW._fresh) { try { localStorage.setItem('pw_v2', JSON.stringify(db)); } catch (e) { console.error(e); } }
   }
+  /* 8차: 서버(화면이 아닌 곳)에서는 자료를 불러올 때 번호 없는 옛 청구에 번호를 매김 — 서버 reload 가 ensure 가 바꾼 것을 곧바로 저장한다 */
+  PW.ensure(function (db) { if (typeof document === 'undefined' && (db.orders || []).some(function (o) { return (o.charges || []).concat(o.voidCharges || []).some(function (c) { return !c.no; }); })) numberCharges(); });
   PW.chargeNo = function (ch) {
     if (typeof ch === 'string') { var id = ch; ch = null; PW.db.orders.some(function (o) { ch = (o.charges || []).concat(o.voidCharges || []).filter(function (c) { return c.id === id; })[0] || null; return !!ch; }); }
     if (!ch) return 0; if (!ch.no) numberCharges(); return ch.no || 0;

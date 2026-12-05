@@ -633,6 +633,7 @@
       if (buy) { var t = totals(); extra.buyQuote = { goodsYuan: t.cny, cnShipYuan: t.cn, fx: S.fx.CNY, estimateKrw: t.krw, feeRate: 0 }; }
       if (editId) {
         var patch = { receiver: d.receiver, items: d.items, addons: d.addons, centerMemo: d.centerMemo, autoPay: d.autoPay, dest: extra.dest, customs: extra.customs };
+        if (PW.senders) patch.senderId = senderId;   // 7차: 운송장 발송자(공용 검사: 그 회원 것·수취인과 같은 잠금)
         if (!headLock) { patch.centerId = d.centerId; patch.methodId = d.methodId; }
         if (!PW.updateOrder(editId, patch, '회원')) { busy = false; UI.toast(PW.updateOrder.why || '저장하지 못했습니다. 주문 상태를 확인해 주십시오.'); return; }
         if (submit && isTemp) { var r = PW.setStatus(editId, 'REQ', '회원'); if (!r.ok) { busy = false; UI.toast(r.why); return; } }
@@ -642,9 +643,8 @@
         d.dest = extra.dest;
         id = PW.createOrder(d, submit);
         var made = PW.order(id);
-        if (made) { if (extra.dest && !made.dest) made.dest = extra.dest; if (extra.customs !== undefined) made.customs = extra.customs; if (extra.buyQuote) made.buyQuote = extra.buyQuote; PW.save(); }
+        if (made) { if (extra.dest && !made.dest) made.dest = extra.dest; if (extra.customs !== undefined) made.customs = extra.customs; if (extra.buyQuote) made.buyQuote = extra.buyQuote; if (PW.senders && senderId) made.senderId = senderId; PW.save(); }
       }
-      var so = PW.order(id); if (so && PW.senders && (so.senderId || '') !== senderId) { so.senderId = senderId; PW.save(); }   // 7차: 고른 운송장 발송자(공용 PW.senderFor 가 읽음)
       if (submit || how === 'keep' || how === '0') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }   // 아름: 접수대기도 저장 뒤 주문 상세로
       editId = id; src = PW.order(id); rows().forEach(function (el, i) { el._base = src.items[i] || {}; });
       history.replaceState(null, '', page + '?id=' + encodeURIComponent(id));

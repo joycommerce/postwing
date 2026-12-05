@@ -235,7 +235,7 @@
         : `<button class="btn" data-act="bank" ${da}>입금확인</button>`;
     const more = st === 'UNPAID' ? `<button class="btn green" data-act="dep" ${da}>예치금 결제</button><button class="btn gray" data-act="cancelchg" ${da}>청구취소</button>` : st === 'WAITBANK' ? `<button class="btn gray" data-act="cancelchg" ${da}>청구취소</button>` : '';
     return `<tr class="${st === 'WAITBANK' ? 'oe-wait' : ''}"><td>${r.no}</td><td><b class="blue">${E(m.name)}</b></td><td>${E(d10(ch.created))}</td><td class="r"><b>${ADM.won(v.orig != null ? v.orig : v.total)}</b>${rf ? `<br><small class="red" title="구매 상품취소로 예치금에 돌려준 금액">상품취소 환불 -${ADM.won(rf)}</small><br><small>환불 뒤 <b>${ADM.won(netOf(ch))}</b></small>` : ''}</td>
-      <td class="r">예치금 : <b>${ADM.won(v.paidDeposit)}</b><br>쿠폰할인 : <b>${ADM.won(v.discount != null ? v.discount : v.disc)}</b></td>
+      <td class="r">예치금 : <b>${ADM.won(v.paidDeposit)}</b><br>쿠폰할인 : <b>${ADM.won(v.discount != null ? v.discount : v.disc)}</b>${ch.pointUsed > 0 ? `<br>포인트 : <b>${ADM.won(ch.pointUsed)}</b>` : ''}</td>
       <td class="r"><b class="oe-or">${ADM.won(st === 'WAITBANK' ? v.waitBank : v.paidBank + v.paidCard)}</b><br>${stTxt}</td>
       <td>${E(meth)}<br><small>${meth === '-' ? '' : E(payNo(ch))}</small></td>
       <td>${E(d10(ch.paidAt))}</td>

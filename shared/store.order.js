@@ -225,7 +225,7 @@
   /* 고객(actor '회원')의 통째 저장 검사 → {ok, why, patch}. 바뀐 칸마다 PW.canEdit(주문, 칸, 'member') 를 본다(값이 그대로면 잠긴 칸이 들어 있어도 통과).
      · 고객이 넘길 수 있는 칸: receiver·items·addons·centerId·methodId·centerMemo·autoPay·dest·customs·taxInvoice·buyQuote·coupon·customerMemo (status·charges·rack 같은 칸은 거부)
      · 상품을 고칠 수 있는 상태여도 이미 도착한(입고예정이 아닌) 상품은 지우거나 고칠 수 없고, 입고·기록 칸(LOCKED)은 저장돼 있던 값으로 되돌려 넣는다. 재고에서 불러온 줄은 수량 변경·삭제 가능 */
-  var MEMBER_KEYS = ['receiver', 'items', 'addons', 'centerId', 'methodId', 'centerMemo', 'autoPay', 'dest', 'customs', 'taxInvoice', 'buyQuote', 'coupon', 'customerMemo'];
+  var MEMBER_KEYS = ['receiver', 'items', 'addons', 'centerId', 'methodId', 'centerMemo', 'autoPay', 'dest', 'customs', 'taxInvoice', 'buyQuote', 'coupon', 'customerMemo', 'senderId'];
   function canon(v) {
     if (v == null || v === '' || v === false) return '';
     if (Array.isArray(v)) { var a = v.map(canon); return a.length ? '[' + a.join(',') + ']' : ''; }
@@ -242,6 +242,10 @@
     if (patch.receiver !== undefined && rcvKeyOf(patch.receiver) !== rcvKeyOf(o.receiver)) { ce = PW.canEdit(o, 'receiver', 'member'); if (!ce.ok) return ce; }
     if (patch.addons !== undefined && addonKeyOf(patch.addons) !== addonKeyOf(o.addons)) { ce = PW.canEdit(o, 'addons', 'member'); if (!ce.ok) return ce; }
     if ((patch.centerId !== undefined && patch.centerId !== o.centerId) || (patch.methodId !== undefined && patch.methodId !== o.methodId)) { ce = PW.canEdit(o, 'center', 'member'); if (!ce.ok) return ce; }
+    if (patch.senderId !== undefined && String(patch.senderId || '') !== String(o.senderId || '')) {   // 운송장 발송자: 수취인과 같은 잠금 · 그 회원의 발송자만
+      ce = PW.canEdit(o, 'receiver', 'member'); if (!ce.ok) return ce;
+      if (patch.senderId && !(PW.senders ? PW.senders(o.memberId) : []).some(function (x) { return x.id === patch.senderId; })) return fail('발송자 정보를 찾지 못했습니다');
+    }
     if (patch.autoPay !== undefined && !!patch.autoPay !== !!o.autoPay && ENDED.indexOf(o.status) >= 0) return fail('수정할 수 없는 상태입니다 (' + PW.STATUS(o.status) + ')');
     if (patch.items === undefined) return { ok: true, patch: patch };
     if (!Array.isArray(patch.items)) return fail('상품 정보가 올바르지 않습니다');

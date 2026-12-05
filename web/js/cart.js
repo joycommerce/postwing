@@ -8,7 +8,7 @@
   var tab = location.hash === '#1688' ? '1688' : 'mall';
   var on = {};   // 선택한 줄 (아름처럼 처음엔 선택 안 됨)
 
-  function cart() { me = PW.me() || me; me.cart = me.cart || []; return me.cart; }
+  function cart() { me = PW.me() || me; return me.cart || []; }   // 8차: 읽기만(빈 장바구니를 화면에서 만들어 두면 서버 자료와 달라짐)
   function key(c) { return c.src + '|' + c.id + '|' + c.option; }
   function rows() { return cart().filter(function (c) { return c.src === tab; }); }
   function unit(c) { if (!c.tiers) return c.price; var p = c.tiers[0][1]; c.tiers.forEach(function (t) { if (c.qty >= t[0]) p = t[1]; }); return p; }

@@ -442,7 +442,7 @@
       gone.forEach(function (x) { voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
     }
     var ch = { id: uid('c'), type: c.type, amount: Math.round(amount), state: 'WAIT', method: '', paidAt: '', created: PW.now(), memo: c.memo || '', calc: calc, lines: calc ? calc.lines : (c.lines || []) };
-    o.charges.push(ch); refreshFees(o);
+    o.charges.push(ch); if (PW.chargeNo) PW.chargeNo(ch); refreshFees(o);   // 8차: 번호는 만들 때(서버 모드에서는 서버가) 매김 — 화면이 그리다가 매기면 서버가 「청구 건 직접 수정」으로 거부
     log(o, actor, PW.CHARGE_TYPE[c.type] + ' ' + PW.won(ch.amount) + ' 청구' + (calc ? ' (적용 ' + calc.applyW + calc.unit + ({ real: ' · 실무게 선택', vol: ' · 부피무게 선택', manual: ' · 직접 입력' }[calc.applyBy] || '') + ')' : ''));
     var m = PW.member(o.memberId), auto = !!(o.autoPay && m && m.balance >= ch.amount);
     ch.fx = PW.db.settings.fx.CNY;

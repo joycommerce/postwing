@@ -56,7 +56,7 @@ function adminCan(perms, fn, role) {
 
 /* ---------------- 고객: 함수별 인자 규칙 ----------------
    own: 주문 id 자리(그 주문이 내 것이어야 함) · me: 회원 id 자리(나로 바꿔 넣음) · actor: 담당자 자리('회원'으로) · fix(args, c): 그 밖의 검사·정리 */
-const ORDER_PATCH_OK = ['items', 'centerId', 'methodId', 'centerMemo', 'addons', 'autoPay', 'dest', 'receiver', 'taxInvoice', 'customs', 'buyQuote', 'memo', 'type', 'customsType', 'boxCount'];
+const ORDER_PATCH_OK = ['items', 'centerId', 'methodId', 'centerMemo', 'addons', 'autoPay', 'dest', 'receiver', 'taxInvoice', 'customs', 'buyQuote', 'memo', 'type', 'customsType', 'boxCount', 'senderId'];
 const ITEM_FIELD_OK = ['shopOrderNo', 'tracking', 'carrier', 'shop', 'name', 'nameEn', 'category', 'hs', 'qty', 'price', 'color', 'size', 'url', 'img', 'option', 'memo', 'customsId', 'barcode', 'proNo'];
 const ITEM_DENY = ['state', 'rack', 'arrived', 'arrivedAt', 'weight', 'photos', 'err', 'errKind', 'errAt', 'inQty', 'scan', 'scanAt', 'discard', 'stockTaken', 'log'];
 const MEMBER_PATCH_OK = ['name', 'nameEn', 'phone', 'email', 'zip', 'addr', 'pccc', 'bizNo', 'manager', 'managerPhone', 'ceo', 'bizName', 'bizType', 'bizItem', 'bizNameEn', 'bizAddrEn',
@@ -174,7 +174,11 @@ function checkSaveRow(who, coll, cur, next, c) {
     return;
   }
   if (coll === 'notices') { if (!cur || cur.memberId !== me || !next) throw new Deny('내 알림만 고칠 수 있습니다'); const bad = ks.filter(k => !['read', 'readAt', 'hidden'].includes(k)); if (bad.length) throw new Deny('알림에서 바꿀 수 없는 칸입니다: ' + bad.join(', ')); return; }
-  if (coll === 'orders') { if (!cur || cur.memberId !== me || !next) throw new Deny('내 주문만 고칠 수 있습니다'); const bad = ks.filter(k => !['dest', 'customs', 'buyQuote', 'centerMemo', 'taxInvoice'].includes(k)); if (bad.length) throw new Deny('주문에서 바꿀 수 없는 칸입니다: ' + bad.join(', ')); return; }
+  if (coll === 'orders') { if (!cur || cur.memberId !== me || !next) throw new Deny('내 주문만 고칠 수 있습니다'); const bad = ks.filter(k => !['dest', 'customs', 'buyQuote', 'centerMemo', 'taxInvoice', 'senderId'].includes(k));
+    if (ks.includes('senderId') && next.senderId) {   // 8차: 운송장 발송자 — 내 발송자만, 출고 뒤에는 못 바꿈
+      if (!((c.member && c.member.senders) || []).some(x => x.id === next.senderId)) throw new Deny('발송자 정보를 찾지 못했습니다');
+      if (['OUT_DONE', 'CANCEL', 'RET_DONE', 'REFUND_DONE', 'EXTRA_PAID'].includes(cur.status)) throw new Deny('출고된 주문은 발송자를 바꿀 수 없습니다');
+    } if (bad.length) throw new Deny('주문에서 바꿀 수 없는 칸입니다: ' + bad.join(', ')); return; }
   if (coll === 'nodata') {
     if (!cur || cur.claim || !next || ks.join() !== 'claim') throw new Deny('노데이터는 "내 화물입니다" 신청만 할 수 있습니다');
     const cl = next.claim || {}; if (cl.memberId !== me) throw new Deny('다른 회원 이름으로 신청할 수 없습니다'); if (cl.orderId) c.ownOrder(cl.orderId);
