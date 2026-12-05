@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12051704">
-<link rel="stylesheet" href="app.css?v=12051704">
+<link rel="stylesheet" href="styles.css?v=12051748">
+<link rel="stylesheet" href="app.css?v=12051748">
 <style>
 [hidden]{display:none!important}
 .bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
@@ -49,6 +49,8 @@
 .hlist .clist__h,.hlist .crow{grid-template-columns:70px minmax(0,1fr) 120px 130px 110px}
 .hrow__sub{font-size:13px;margin-top:4px;color:var(--mute)}
 .result{align-items:flex-start;margin-bottom:14px}.result b{display:block}
+.pt-use label{display:inline-flex;gap:6px;align-items:center;font-weight:700}.pt-use input{width:120px;font:inherit;font-size:13px;padding:3px 8px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;min-height:28px}
+.pt-chip{background:#EAF2FF;color:#1D4ED8}
 @media (max-width:760px){
   .clist__h{display:none}
   .clist .crow,.hlist .crow{grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px}
@@ -70,9 +72,10 @@
   <div id="pay"></div>
   <div id="history" hidden></div>
 </div></main>
-<script src="../shared/store.js?v=12051704"></script>
-<script src="shell.js?v=12051704"></script>
-<script src="js/mytop.js?v=12051704"></script>
-<script src="js/pay.js?v=12051704"></script>
+<script src="../shared/store.js?v=12051748"></script>
+<script src="../shared/api.js?v=12051748"></script>
+<script src="shell.js?v=12051748"></script>
+<script src="js/mytop.js?v=12051748"></script>
+<script src="js/pay.js?v=12051748"></script>
 </body>
 </html>

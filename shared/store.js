@@ -80,6 +80,7 @@
   PW.ensure = function (fn) { ensures.push(fn); if (PW.db) fn(PW.db); };
   var listeners = [];
   PW.on = function (fn) { listeners.push(fn); };
+  PW._emit = function () { emit(); };   // 서버 모드(shared/api.js): 서버에서 받은 자료를 넣은 뒤 화면을 다시 그리게
   function emit() { listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
   /* PW.changeSource : 방금 자료가 바뀐 까닭 — 'local'(이 화면이 저장·되돌림) | 'remote'(다른 탭이 저장해서 다시 읽음). PW.on 으로 등록한 함수가 불릴 때 읽는다
      PW.gen          : 자료를 다시 읽을 때마다 +1. 다시 읽으면 PW.db 가 통째로 새 객체가 되므로, 열어 둔 팝업이 쥐고 있던 옛 주문 객체는 버려진 것이다

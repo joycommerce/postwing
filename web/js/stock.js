@@ -14,12 +14,14 @@
 
   /* ================= 탭 ================= */
   function tab(name) {
-    ['apply', 'list'].forEach(function (k) { $('#pane_' + k).hidden = k !== name; $('#tab_' + k).setAttribute('aria-selected', String(k === name)); });
-    $('#ptitle').textContent = name === 'list' ? '재고 관리' : '재고 신청';
+    if (name === 'bulk' && !$('#pane_bulk')) name = 'apply';
+    ['apply', 'list', 'bulk'].forEach(function (k) { if (!$('#pane_' + k)) return; $('#pane_' + k).hidden = k !== name; $('#tab_' + k).setAttribute('aria-selected', String(k === name)); });
+    $('#ptitle').textContent = name === 'list' ? '재고 관리' : name === 'bulk' ? '재고 엑셀 대량등록' : '재고 신청';
     if (name === 'list') renderList();
   }
   UI.$$('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); }); });
-  window.addEventListener('hashchange', function () { tab(location.hash === '#list' ? 'list' : 'apply'); });
+  function hashTab() { return location.hash === '#list' ? 'list' : location.hash === '#bulk' ? 'bulk' : 'apply'; }   // 7차: #bulk = 엑셀 대량등록(stockxls.js)
+  window.addEventListener('hashchange', function () { tab(hashTab()); });
 
   /* ================= 재고 신청 ================= */
   function blank() { return { shop: '', brand: '', shopOrderNo: '', tracking: '', category: '', customsId: '', hs: '', nameEn: '', qty: 1, price: '', color: '', size: '', url: '', img: '', barcode: '', q: '' }; }
@@ -341,5 +343,5 @@
 
   /* ================= 시작 ================= */
   resetForm(); PW.on(renderList);
-  tab(location.hash === '#list' ? 'list' : 'apply');
+  tab(hashTab());
 })();

@@ -98,8 +98,10 @@
         });
       }
       (c.lines || []).forEach(function (l) { rows.push([E(l.name) + (l.qty > 1 ? ' × ' + E(l.qty) : ''), UI.won(l.amount)]); });
-      if (!rows.length) rows.push([E(MY.chargeName(c)), UI.won(c.origAmount || c.amount)]);
+      var gross = (c.origAmount != null ? c.origAmount : c.amount) + (c.pointUsed > 0 && !(c.origAmount != null && c.pointAfterCoupon) ? +c.pointUsed : 0);
+      if (!rows.length) rows.push([E(MY.chargeName(c)), UI.won(gross)]);
       if (c.discount) rows.push(['쿠폰 할인', '-' + UI.won(c.discount)]);
+      if (c.pointUsed > 0) rows.push(['포인트 사용', '-' + Math.round(c.pointUsed).toLocaleString('ko-KR') + 'P']);   // 7차: 결제에 쓴 포인트(PW.usePoint)
       if (c.memo) rows.push(['메모', E(c.memo)]);
       return rows;
     },
@@ -109,6 +111,32 @@
         rows.map(function (r) { return '<tr><th>' + r[0] + '</th><td class="num">' + r[1] + '</td></tr>'; }).join('') +
         '<tr class="is-total"><th>총 결제비용</th><td class="num">' + UI.won(c.amount) + '</td></tr></tbody></table>' +
         '<div class="actions" style="margin-top:14px;justify-content:center"><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
+    },
+
+    /* 7차: 포장정보(박스별 상품·수량·치수·CBM·파렛트) — 센터가 포장을 저장했거나 배송비를 잰 박스가 있을 때만 */
+    hasPack: function (o) { return !!(o && PW.packOf && PW.packingRows && o.type !== 'stock' && ((o.packing && (o.packing.boxes || []).length) || (o.boxes || []).length)); },
+    packDown: function (o) {
+      if (!MY.hasPack(o)) { UI.toast('센터에서 포장을 마친 뒤 내려받을 수 있습니다'); return; }
+      if (!window.XL) { UI.toast('엑셀 도구를 불러오지 못했습니다. 새로고침해 주십시오'); return; }
+      var rows = PW.packingRows([o.id]), d = PW.today().replace(/-/g, '');
+      XL.download('PackingList_' + o.id + '_' + d + '.xlsx', rows, '포장명세');
+      UI.toast('포장정보 엑셀을 내려받았습니다 (' + (rows.length - 1) + '줄)');
+    },
+    packHtml: function (o) {
+      var pk = PW.packOf(o), sum = PW.packSum ? PW.packSum(pk) : null, f3 = function (n) { return Math.round((+n || 0) * 1000) / 1000; };
+      var palOf = function (no) { return (pk.pallets || []).filter(function (p) { return (p.boxes || []).indexOf(+no) >= 0; })[0]; };
+      return '<p class="pop-cap">박스 <b>' + pk.boxes.length + '</b>개' + ((pk.pallets || []).length ? ' · 파렛트 <b>' + pk.pallets.length + '</b>개' : '') + (sum ? ' · 총 ' + f3(sum.cbm) + ' CBM · ' + (Math.round(sum.w * 100) / 100) + ' kg' : '') + (pk.at ? ' <small style="color:var(--mute)">(' + E(String(pk.at).slice(0, 16)) + ' 포장)</small>' : '') + '</p>' +
+        '<div class="pop-scroll"><table class="pop-tbl"><thead><tr><th>박스번호</th><th>담은 상품 · 수량</th><th>부피(cm)</th><th>CBM</th><th>중량</th>' + ((pk.pallets || []).length ? '<th>파렛트</th>' : '') + '</tr></thead><tbody>' +
+        pk.boxes.map(function (b) {
+          var p = palOf(b.no), items = (b.items || []).map(function (x) { var it = o.items[x.idx] || {}; return E(itemName(it)) + ([it.color, it.size].filter(Boolean).length ? ' <small>(' + E([it.color, it.size].filter(Boolean).join(' / ')) + ')</small>' : '') + ' × <b>' + E(x.qty) + '</b>'; });
+          return '<tr><td><b>' + E(PW.boxMark(o, b.no)) + '</b></td><td>' + (items.length ? items.join('<br>') : '<span style="color:var(--mute)">담은 상품 기록 없음</span>') + '</td><td>' + E((+b.l || 0) + '×' + (+b.wd || 0) + '×' + (+b.h || 0)) + '</td><td class="num">' + f3(PW.cbm(b)) + '</td><td class="num">' + E(+b.w || 0) + ' kg</td>' +
+            ((pk.pallets || []).length ? '<td>' + (p ? E(PW.palletMark(o, p.no)) : '-') + '</td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    },
+    packModal: function (o) {
+      var m = UI.modal('포장정보', '<p class="pop-h">주문번호 : ' + E(o.id) + '</p>' + MY.packHtml(o) + '<div class="actions" style="margin-top:14px;justify-content:center"><button type="button" class="btn btn--sm" data-packdl>포장정보 다운</button><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>');
+      m.querySelector('[data-packdl]').addEventListener('click', function () { MY.packDown(o); });
+      return m;
     },
 
     /* 실사보기 */

@@ -239,6 +239,11 @@
     var list = u <= lim && o.items.every(function (it) { return it.listOk !== false; });
     return sec('금액정보', kv([['트래킹수', MY.trkCount(o) + '개'], ['총 수량', String(MY.sumQty(o))], ['총금액', '¥' + MY.fix2(y) + ' ( USD ' + MY.fix2(u) + ' )'], ['통관구분', list ? '목록통관' : '일반통관']]));
   }
+  /* 7차: 포장정보 — 센터가 박스별로 담은 상품·치수·파렛트, 엑셀(중·한 병기) 내려받기 */
+  function secPack(o) {
+    if (!MY.hasPack || !MY.hasPack(o)) return '';
+    return '<section class="panel" id="pack"><h2 class="panel__title"><span>포장정보</span><button type="button" class="btn btn--xs" data-act="packDown"><i class="ph ph-download-simple" aria-hidden="true"></i> 포장정보 다운</button></h2>' + MY.packHtml(o) + '</section>';
+  }
   function secPay(o) {
     var list = (o.charges || []).filter(function (c) { return c.state === 'WAIT' || c.state === 'PAID'; }), due = PW.due(o), wm = MY.waitMap(PW.me());
     if (!list.length && o.type !== 'buy') return '';
@@ -324,7 +329,7 @@
     $$('[data-keep]', view).forEach(function (i) { keep[i.dataset.keep] = i.value; });
     document.title = o.id + ' 주문 상세 | 포스트윙';
     view.innerHTML = '<div class="my-title"><h1>주문 신청 현황</h1></div>' + progress(o) + '<div style="height:14px"></div>' + secError(o) +
-      secInfo(o) + secDest(o) + secReceiver(o) + secItems(o) + secMoney(o) + secPay(o) + secAddons(o) + secChat(o) + secLog(o) + footButtons(o);
+      secInfo(o) + secDest(o) + secReceiver(o) + secItems(o) + secMoney(o) + secPack(o) + secPay(o) + secAddons(o) + secChat(o) + secLog(o) + footButtons(o);
     Object.keys(keep).forEach(function (k) { var i = $('[data-keep="' + k + '"]', view); if (i && keep[k]) i.value = keep[k]; });
     if (act) { var f = $('[data-keep="' + act + '"]', view); if (f) f.focus(); }
   }
@@ -669,6 +674,7 @@
     return '';
   }
   var ACT = {
+    packDown: function (o) { MY.packDown(o); },
     center: popCenter, receiver: popReceiver, retAddr: popRetAddr, addons: popAddons, addItem: function (o) { popItemsAdd(o); },
     errIgnoreSel: function (o) {
       var idxs = errItems(o).map(function (it) { return o.items.indexOf(it); }).filter(function (i) { return errSel[o.id + ':' + i]; });

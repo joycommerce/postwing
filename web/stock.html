@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12051704">
-<link rel="stylesheet" href="app.css?v=12051704">
+<link rel="stylesheet" href="styles.css?v=12051748">
+<link rel="stylesheet" href="app.css?v=12051748">
 <style>
 .side-layout>*{min-width:0}
 .srow{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:12px;padding:0 12px 12px}
@@ -43,7 +43,7 @@
     <div id="side"></div>
     <div>
       <div class="page__head"><div><h1 class="page__title" id="ptitle">재고 신청</h1></div></div>
-      <div class="tabs" role="tablist"><button role="tab" id="tab_apply" aria-selected="true" data-tab="apply">재고 신청</button><button role="tab" id="tab_list" aria-selected="false" data-tab="list">재고 관리</button></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tab_apply" aria-selected="true" data-tab="apply">재고 신청</button><button role="tab" id="tab_list" aria-selected="false" data-tab="list">재고 관리</button><button role="tab" id="tab_bulk" aria-selected="false" data-tab="bulk">엑셀 대량등록</button></div>
 
       <section id="pane_apply">
         <div id="editnote"></div>
@@ -53,6 +53,8 @@
           <div class="f f--12"><label for="memo" class="sr">요청사항</label><textarea id="memo" maxlength="200" placeholder="센터에 전할 말을 적어 주십시오. 예: 박스 개봉 없이 보관"></textarea></div></section>
         <div class="actions" style="justify-content:center"><button type="button" class="btn" id="submit" style="min-width:160px">재고신청</button><button type="button" class="btn btn--ink" id="cancelEdit" hidden style="min-width:120px">수정 취소</button></div>
       </section>
+
+      <section id="pane_bulk" hidden></section>
 
       <section id="pane_list" hidden>
         <div id="flow" class="flow" role="group" aria-label="재고 상태"></div>
@@ -74,10 +76,13 @@
     </div>
   </div>
 </div></main>
-<script src="../shared/store.js?v=12051704"></script>
-<script src="shell.js?v=12051704"></script>
-<script src="js/regpro-pick.js?v=12051704"></script>
-<script src="js/addrkit.js?v=12051704"></script>
-<script src="js/stock.js?v=12051704"></script>
+<script src="../shared/store.js?v=12051748"></script>
+<script src="../shared/api.js?v=12051748"></script>
+<script src="shell.js?v=12051748"></script>
+<script src="js/regpro-pick.js?v=12051748"></script>
+<script src="js/addrkit.js?v=12051748"></script>
+<script src="js/xlsx-lite.js?v=12051748"></script>
+<script src="js/stock.js?v=12051748"></script>
+<script src="js/stockxls.js?v=12051748"></script>
 </body>
 </html>
