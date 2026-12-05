@@ -29,6 +29,7 @@
       '<li>같은 센터·같은 「묶음번호」 줄은 재고 신청 한 건으로 묶입니다. 묶음번호를 비우면 센터별로 한 건입니다.</li>' +
       '<li>[엑셀 올리기] 또는 엑셀에서 복사해 아래 칸에 붙여넣은 뒤 [상품정보 확인]을 누르고, 빨간 줄이 없으면 [재고신청]을 누릅니다.</li></ol>' +
       '<div class="sx-bar"><button type="button" class="btn btn--sm btn--line" id="sxTpl"><i class="ph ph-download-simple" aria-hidden="true"></i> 엑셀 양식 내려받기</button>' +
+      '<button type="button" class="btn btn--sm btn--line" id="sxItems"><i class="ph ph-list-bullets" aria-hidden="true"></i> 통관품목 목록 내려받기</button>' +
       '<label class="btn btn--sm btn--ink" for="sxFile" style="cursor:pointer"><i class="ph ph-upload-simple" aria-hidden="true"></i> 엑셀 올리기</label><input type="file" id="sxFile" accept=".xlsx" hidden>' +
       (fileName ? '<small>올린 파일 : ' + E(fileName) + '</small>' : '') + '</div>' +
       '<textarea class="sx-paste" id="sxPaste" placeholder="엑셀에서 머리글 없이 줄을 복사해 붙여넣어도 됩니다 (칸 순서: ' + E(PW.STOCK_XLS_HEAD.join(' · ')) + ')" aria-label="엑셀 붙여넣기"></textarea>' +
@@ -45,6 +46,13 @@
   function parsePaste(t) { return String(t || '').split(/\r?\n/).map(function (l) { return l.split('\t'); }); }
   box.addEventListener('click', function (e) {
     var t = e.target;
+    if (t.closest('#sxItems')) {   // 통관품목 칸에 적을 이름·HS CODE 목록(쓰는 품목만)
+      if (!window.XL) { UI.toast('엑셀 도구를 불러오지 못했습니다. 새로고침해 주십시오'); return; }
+      var il = (S.customsItems || []).filter(function (x) { return x.use !== false; });
+      XL.download('통관품목_목록.xlsx', [['분류', '품목 이름', '영문', 'HS CODE', '목록통관', '항공 불가']].concat(il.map(function (x) { return [x.cat || '', x.name || '', x.nameEn || '', x.hs || '', x.listOk ? '가능' : '', x.airBan ? '불가' : '']; })), '통관품목');
+      UI.toast('통관품목 ' + il.length + '개를 내려받았습니다');
+      return;
+    }
     if (t.closest('#sxTpl')) {
       if (!window.XL) { UI.toast('엑셀 도구를 불러오지 못했습니다. 새로고침해 주십시오'); return; }
       var c0 = S.centers.filter(function (c) { return c.use !== false; })[0], ci = (S.customsItems || []).filter(function (x) { return x.use !== false && x.listOk; })[0];
