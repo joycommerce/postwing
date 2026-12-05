@@ -1,0 +1,56 @@
+/* 설정: 환경변수(운영) 또는 server/api/.env(개발). 비밀값은 이 파일·저장소에 적지 않는다 */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+function loadDotEnv(file) {
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m || line.trim().startsWith('#')) continue;
+    let v = m[2];
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (process.env[m[1]] === undefined) process.env[m[1]] = v;   // 이미 들어온 환경변수가 이김
+  }
+}
+loadDotEnv(path.join(__dirname, '..', '.env'));
+
+const env = process.env;
+function key32(name) {
+  const v = env[name] || '';
+  const b = Buffer.from(v, 'base64');
+  if (b.length !== 32) throw new Error(name + ' 가 비었거나 32바이트(base64)가 아닙니다. .env.example 을 보십시오');
+  return b;
+}
+const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
+
+function load() {
+  return {
+    port: +(env.PORT || 8788),
+    trustProxy: bool(env.TRUST_PROXY, false),
+    db: {
+      host: env.DB_HOST || '127.0.0.1',
+      port: +(env.DB_PORT || 3306),
+      user: env.DB_USER || '',
+      password: env.DB_PASSWORD || '',
+      database: env.DB_NAME || 'postwing',
+      connectionLimit: +(env.DB_POOL || 10),
+      ssl: bool(env.DB_SSL, false) ? { rejectUnauthorized: true } : undefined
+    },
+    encKey: key32('PW_ENC_KEY'),          // 개인정보 AES-256-GCM
+    hmacKey: key32('PW_HMAC_KEY'),        // 휴대폰 중복 확인용 HMAC
+    sessionKey: key32('PW_SESSION_KEY'),  // 세션 토큰을 DB 에 둘 때 HMAC
+    cookieSecure: bool(env.COOKIE_SECURE, true),
+    cookieDomain: env.COOKIE_DOMAIN || '',              // 운영: .postwing.co.kr (api. 와 www. 가 함께 씀)
+    origins: (env.CORS_ORIGINS || 'https://postwing.co.kr,https://www.postwing.co.kr').split(',').map(s => s.trim()).filter(Boolean),
+    allowLocalhost: bool(env.CORS_LOCALHOST, false),    // http://localhost:* · http://127.0.0.1:* (개발 PC 에서만 1)
+    memberHours: +(env.SESSION_HOURS_MEMBER || 12),
+    adminHours: +(env.SESSION_HOURS_ADMIN || 8),
+    loginMaxFail: +(env.LOGIN_MAX_FAIL || 5),            // 아이디별 15분 안 실패 허용 횟수
+    loginIpMaxFail: +(env.LOGIN_IP_MAX_FAIL || 30),      // IP 별 15분 안 실패 허용 횟수
+    loginWindowMin: +(env.LOGIN_WINDOW_MIN || 15),
+    checkPerMin: +(env.CHECK_PER_MIN || 30),             // 아이디·휴대폰 중복 확인: IP 당 1분
+    registerPerMin: +(env.REGISTER_PER_MIN || 10)        // 가입: IP 당 1분
+  };
+}
+module.exports = { load };

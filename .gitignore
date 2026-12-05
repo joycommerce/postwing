@@ -5,3 +5,8 @@ node_modules/
 기획/
 tools/out/
 __pycache__/
+.claude/
+
+# 포스트윙 API 서버 비밀값·패키지 (server/api)
+server/api/.env
+server/api/node_modules/
