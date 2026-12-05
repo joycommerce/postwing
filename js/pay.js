@@ -6,6 +6,8 @@
   MY.head('#top', '결제 관리');
 
   var METHOD = { deposit: '예치금 결제', bank: '무통장입금', card: '카드결제' };
+  /* 9차(GPT): 서버 모드(실제 운영)는 PG 계약 전이라 카드 결제를 막음 — 화면만 결제완료로 보였다가 서버가 거부하는 일을 없앰 */
+  function noCard() { return !!(PW.api && PW.api.enabled && PW.api.enabled()); }
   var only = UI.qs('id') || '';
   var tab = UI.qs('tab') === 'list' ? 'list' : 'pay';
   var picked = null, method = 'bank', dep = 0, depositor = '', busy = false, result = null, onlyNote = false;
@@ -121,7 +123,7 @@
       '<div class="clist"><div class="clist__h"><label class="crow__ck"><input type="checkbox" id="pickAll"' + (allOn ? ' checked' : '') + '> 전체</label><span>비용결제</span><span>등록일</span><span>결제금액</span><span>상세</span></div>' + rows + '</div>' +
       '<div class="notes"><span>여러 건을 한꺼번에 결제하실 경우에는 해당 건을 모두 클릭해 주시면 됩니다.</span><span>결제대기 건은 모든 포장, 배송비 계측이 마무리된 것이므로 재포장이나 합배송/묶음배송이 불가능합니다.</span></div>' +
       '<div class="paybox"><div class="paybox__l">' +
-      '<div class="seg" role="radiogroup" aria-label="결제 수단"><label><input type="radio" name="method" value="bank"' + (method === 'bank' ? ' checked' : '') + '><span>무통장입금</span></label><label><input type="radio" name="method" value="card"' + (method === 'card' ? ' checked' : '') + '><span>카드결제</span></label></div>' +
+      '<div class="seg" role="radiogroup" aria-label="결제 수단"><label><input type="radio" name="method" value="bank"' + (method === 'bank' ? ' checked' : '') + '><span>무통장입금</span></label><label' + (noCard() ? ' title="카드 결제는 PG 계약 뒤 열립니다"' : '') + '><input type="radio" name="method" value="card"' + (noCard() ? ' disabled' : method === 'card' ? ' checked' : '') + '><span>카드결제' + (noCard() ? '(준비 중)' : '') + '</span></label></div>' +
       '<div class="bank">입금계좌 : ' + banks().map(function (b) { return '<span>' + E(b) + '</span>'; }).join('') + '</div>' +
       '<div class="pay2"><div class="with-btn"><input type="number" id="depUse" min="0" step="100" inputmode="numeric" value="' + s.dep + '" aria-label="예치금 사용액"><button type="button" class="btn btn--sm btn--ink" id="useAll">예치금 전액 사용</button></div>' +
       '<div class="with-btn"><input type="text" id="depositor" value="' + E(depositor) + '" placeholder="입금자명" aria-label="입금자명" autocomplete="off"><button type="button" class="btn btn--sm btn--ink" id="useName">회원명으로 사용</button></div></div>' +
