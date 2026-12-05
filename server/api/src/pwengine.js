@@ -11,19 +11,22 @@ process.env.TZ = process.env.TZ || 'Asia/Seoul';   // PW.now() 가 한국 시각
 const vm = require('vm');
 const fs = require('fs');
 const path = require('path');
-const { tx } = require('./db');
+const { tx, t16 } = require('./db');
 const P = require('./pwperms');
+const Pii = require('./pii');
 
 const SHARED = path.join(__dirname, '..', '..', '..', 'shared');
 const SESSION_KEY = 'pw_v2_me';
 // 처음 켤 때 store.js 의 가짜 시험 자료(seed)에서 지울 것: 사람·주문·돈·기록. 설정·요율·게시판 틀·페이지·배너·랙 틀은 남김
 const DEMO_EMPTY = ['members', 'orders', 'packages', 'nodata', 'payments', 'ledger', 'depositReqs', 'chats', 'notices', 'merged', 'stockUses', 'deleted', 'points', 'bankIn',
   'refundReqs', 'taxDocs', 'smsPoints', 'ivcLog', 'rackLog', 'ivcMiss', 'reviews'];
-const PRIVATE_KEYS = ['pw', 'pwh', 'masked'];   // 서버에 두지도, 화면에 주지도 않는 칸(평문 비밀번호·목업 해시)
+const PRIVATE_KEYS = ['pw', 'pwh', 'masked', 'pwReset'];   // 서버에 두지도, 화면에 주지도 않는 칸(평문 비밀번호·목업 해시)
 // 고객(손님)에게도 주는 배열(공개 자료)
 const PUBLIC_ROWS = ['banners', 'recoms', 'shopCats', 'shopSites', 'events', 'popups', 'pages', 'mallCats', 'mall', 'coupons', 'reviews'];
 const PUBLIC_KV = ['boards', 'v', 'rev', 'seq'];
 const SETTINGS_HIDE = ['notifyApi', 'rolePerms', 'workerIds', 'workers', 'smsPoint', 'lmsFrom', 'notifyCost', 'menuOff'];
+const KV_HIDE = ['authCodes'];   // 본인 확인 번호(혹시 엔진에 생겨도) — 누구에게도 주지 않음
+const SYSTEM = { kind: 'admin', id: 'system', name: '시스템', role: '대표', perms: ['*'] };
 
 /* 화면과 서버가 같은 값을 내는 짧은 지문(FNV-1a 32bit) — 화면이 들고 있던 자료가 서버와 같은지(다른 화면이 먼저 바꾸지 않았는지) 견줄 때 */
 function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
@@ -77,10 +80,48 @@ function diff(a, b) {
   return out;
 }
 
-function makeEngine(pool, sec, M, log) {
-  log = log || (() => {});
+function makeEngine(pool, sec, M, log, opts) {
+  log = log || (() => {}); opts = opts || {};
   const V = makeVM(), PW = V.PW;
   let rev = -1, snap = null, dirty = true, queue = Promise.resolve();
+  const stats = { projErr: 0, notifySent: 0, notifyFail: 0 };
+
+  /* 바깥 발송 연결 자리: 업무 함수가 만든 알림('대기')을 server/notify 로(outbox.send). 연결이 없으면 지금처럼 '모의'로만 남음 */
+  const ob = opts.outbox || null, sendResults = new Map();
+  let inflight = [], flushTimer = null;
+  if (ob) {
+    PW.notifyReady = () => ob.ready();
+    PW.notifyTransport = p => { const pr = ob.send(p).then(r => { sendResults.set(p.ref, r || { ok: false }); return r; }, () => { const r = { ok: false, why: '발송 서버에 닿지 못했습니다' }; sendResults.set(p.ref, r); return r; }); inflight.push(pr); return pr; };
+  }
+  function scheduleNotify() {
+    if (!ob || !ob.ready() || flushTimer) return;
+    flushTimer = setImmediate(async () => {
+      flushTimer = null;
+      try {
+        await lock(() => { PW.flushNotices(); });
+        const wait = inflight; inflight = [];
+        await Promise.allSettled(wait);
+        if (sendResults.size) await mutate(SYSTEM, PW => { applySent(PW); return { value: null, props: {} }; }, { quiet: true });
+      } catch (e) { log('알림 발송 처리 실패: ' + (e && e.message)); }
+    });
+  }
+  /* store.notify.js 의 done() 과 같은 반영(엔진이 다시 읽혀 done 이 사라졌어도 결과가 남게 — 이미 반영된 건은 건너뜀) */
+  function applySent(PW) {
+    for (const [id, r] of sendResults) {
+      const n = (PW.db.notices || []).filter(x => x.id === id)[0];
+      if (n && n.state === '대기') {
+        if (r.ok) {
+          n.state = '발송'; n.msgId = r.msgId || '';
+          if (r.channel === '문자' && n.channel === '알림톡') { n.result = r.fallback ? '알림톡 실패 → 문자로 대신 보냄' : '승인 코드 없음 → 문자로 보냄'; n.kind = r.kind || PW.smsKind(n.sms || n.text); }
+          else { n.result = '보냄'; if (r.kind) n.kind = r.kind; }
+          n.cost = PW.noticeCost(n.kind); PW.db.settings.smsPoint = (PW.db.settings.smsPoint || 0) - n.cost;
+        } else { n.state = '실패'; n.result = r.why || '보내지 못했습니다'; n.cost = 0; }
+        n.sentAt = PW.now();
+      }
+      if (r.ok) stats.notifySent++; else stats.notifyFail++;
+    }
+    sendResults.clear();
+  }
   const encB = (j, aad) => sec.enc(j, aad), decB = (b, aad) => sec.dec(b, aad);
   function lock(fn) { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; }
 
@@ -92,6 +133,7 @@ function makeEngine(pool, sec, M, log) {
     const [cps] = await conn.query('SELECT member_id, id, def_id, name, kind, value, src, issued_at, expires, used_at, order_id, cancelled FROM member_coupons ORDER BY issued_at');
     const [st] = await conn.query("SELECT k, v FROM settings WHERE k = 'joinApprove'");
     const [rp] = await conn.query('SELECT role, menu FROM admin_role_perms');
+    const [ads] = await conn.query('SELECT id, login_id, name, role, center_ids, use_yn, created_at FROM admins ORDER BY created_at, id');
     const kv = {}, order = {};
     for (const r of kvRows) { const j = JSON.parse(decB(r.body, 'pw:kv:' + r.k)); if (r.k.startsWith('@order:')) order[r.k.slice(7)] = j; else kv[r.k] = j; }
     const colls = {};
@@ -117,6 +159,8 @@ function makeEngine(pool, sec, M, log) {
       for (const id of m.keys()) if (!seen.has(id)) ids.push(id);
       db[c] = ids.map(id => m.get(id));
     });
+    // 관리자 계정은 서버 admins 표가 기준(로그인·권한과 같은 자료). 엔진 쪽 사본은 화면 표시용
+    db.admins = ads.map(a => ({ id: a.id, loginId: a.login_id, name: a.name, role: a.role, centerIds: Array.isArray(a.center_ids) ? a.center_ids : [], use: !!a.use_yn, created: t16(a.created_at).slice(0, 10) }));
     if (db.settings) {
       if (st[0]) db.settings.joinApprove = st[0].v === true;
       if (rp.length) { const by = {}; rp.forEach(x => (by[x.role] = by[x.role] || []).push(x.menu)); db.settings.rolePerms = Object.assign({}, db.settings.rolePerms || {}, by); }
@@ -127,8 +171,10 @@ function makeEngine(pool, sec, M, log) {
   /* MySQL 에 쓰기: 바뀐 건만 */
   async function write(conn, changes, now) {
     for (const ch of changes) {
+      if (ch.coll === 'admins' || (ch.t === 'kv' && ch.k === 'admins')) continue;   // 관리자 계정은 admins 표(서버 계정 관리 길)로만
       if (ch.t === 'row' && ch.coll === 'members') { if (ch.json) await writeMember(conn, JSON.parse(ch.json)); continue; }   // 회원 삭제는 하지 않음(탈퇴는 칸으로)
       if (ch.t === 'row') {
+        await project(conn, ch);
         if (ch.json === null) { await conn.execute('DELETE FROM pw_rows WHERE coll = ? AND id = ?', [ch.coll, ch.id]); continue; }
         const o = JSON.parse(ch.json), mid = o.memberId || o.authorId || null;
         await conn.execute('INSERT INTO pw_rows (coll, id, member_id, body) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE member_id = VALUES(member_id), body = VALUES(body)',
@@ -149,6 +195,60 @@ function makeEngine(pool, sec, M, log) {
       for (const role of Object.keys(s.rolePerms)) { if (role === '대표') continue; for (const menu of s.rolePerms[role] || []) await conn.execute('INSERT IGNORE INTO admin_role_perms (role, menu) VALUES (?, ?)', [String(role).slice(0, 20), String(menu).slice(0, 40)]); }
     }
   }
+  /* 001 의 보고서용 표 채우기(매출·정산 SQL): 주문·청구·결제·장부·쿠폰 정의. 본문(pw_rows)이 기준이고 이 표는 사본.
+     한 줄이 실패해도 업무 저장은 막지 않음(MySQL 은 실패한 문장만 되돌림) — 실패 수는 stats.projErr, 다시 채우기: npm run project */
+  const dt = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?/.exec(String(v || '')); return m ? m[1] + ' ' + (m[2] || '00:00') : null; };
+  const dd = v => { const m = /^\d{4}-\d{2}-\d{2}/.exec(String(v || '')); return m ? m[0] : null; };
+  const n0 = v => Math.round(+v || 0);
+  async function project(conn, ch) {
+    const run = async (sql, args) => { try { await conn.execute(sql, args); } catch (e) { stats.projErr++; log('보고서 표 채우기 실패(' + ch.coll + ' ' + ch.id + '): ' + e.code); } };
+    const o = ch.json ? JSON.parse(ch.json) : null;
+    if (ch.coll === 'ledger') {
+      if (!o) return run('DELETE FROM ledger WHERE id = ?', [ch.id]);
+      return run(`INSERT INTO ledger (id, at, member_id, kind, amount, balance, order_id, memo) VALUES (?,?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE at=VALUES(at), member_id=VALUES(member_id), kind=VALUES(kind), amount=VALUES(amount), balance=VALUES(balance), order_id=VALUES(order_id), memo=VALUES(memo)`,
+        [s(o.id, 40), dt(o.at) || dt(new Date().toISOString()), s(o.memberId, 40), s(o.kind, 10), n0(o.amount), n0(o.balance), o.orderId ? s(o.orderId, 20) : null, s(o.memo, 500)]);
+    }
+    if (ch.coll === 'payments') {
+      if (!o) return run('DELETE FROM payments WHERE id = ?', [ch.id]);
+      return run(`INSERT INTO payments (id, at, member_id, order_id, charge_id, type, method, amount, cancel_at) VALUES (?,?,?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE at=VALUES(at), member_id=VALUES(member_id), order_id=VALUES(order_id), charge_id=VALUES(charge_id), type=VALUES(type), method=VALUES(method), amount=VALUES(amount), cancel_at=VALUES(cancel_at)`,
+        [s(o.id, 40), dt(o.at) || dt(new Date().toISOString()), s(o.memberId, 40), o.orderId ? s(o.orderId, 20) : null, o.chargeId ? s(o.chargeId, 40) : (Array.isArray(o.chargeIds) && o.chargeIds[0] ? s(o.chargeIds[0], 40) : null),
+          s(o.type || '', 10), s(o.method || '', 20), n0(o.amount), o.state === 'CANCEL' ? dt(o.cancelAt || o.canceledAt || o.at) : null]);
+    }
+    if (ch.coll === 'orders') {
+      if (!o) { await run('DELETE FROM charges WHERE order_id = ?', [ch.id]); return run('UPDATE orders SET deleted_at = NOW() WHERE id = ?', [ch.id]); }
+      await run(`INSERT INTO orders (id, type, member_id, center_id, method_id, status, kr_tracking, created_at, updated_at, shipped_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE type=VALUES(type), member_id=VALUES(member_id), center_id=VALUES(center_id), method_id=VALUES(method_id), status=VALUES(status), kr_tracking=VALUES(kr_tracking), updated_at=VALUES(updated_at), shipped_at=VALUES(shipped_at), deleted_at=NULL`,
+        [s(o.id, 20), s(o.type || 'delivery', 10), s(o.memberId, 40), s(o.centerId, 20), s(o.methodId, 10), s(o.status, 20), s(o.krTracking, 60), dt(o.created) || dt(new Date().toISOString()), dt(o.updated || o.created) || dt(new Date().toISOString()), dt(o.shippedAt || o.outAt)]);
+      await run('DELETE FROM charges WHERE order_id = ?', [ch.id]);
+      for (const c of o.charges || []) {
+        if (!c || !c.id) continue;
+        await run('INSERT INTO charges (id, order_id, type, amount, state, method, memo, created_at, paid_at) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE order_id=VALUES(order_id), type=VALUES(type), amount=VALUES(amount), state=VALUES(state), method=VALUES(method), memo=VALUES(memo), paid_at=VALUES(paid_at)',
+          [s(c.id, 40), s(o.id, 20), s(c.type, 10), n0(c.amount), s(c.state || 'WAIT', 10), s(c.method, 20), s(c.memo, 500), dt(c.created) || dt(o.created) || dt(new Date().toISOString()), dt(c.paidAt)]);
+      }
+      return;
+    }
+    if (ch.coll === 'coupons') {   // 쿠폰 정의 → coupon_defs (1단계 가입 길이 이 표로 가입 쿠폰을 줌 — 관리자 쿠폰관리와 같은 자료가 되게)
+      if (!o) return run("UPDATE coupon_defs SET use_yn = 'N' WHERE id = ?", [ch.id]);
+      return run(`INSERT INTO coupon_defs (id, code, name, src, kind, value, qty, limit_cnt, reg_count, issued_count, from_date, to_date, days, use_yn, target, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON),?) ON DUPLICATE KEY UPDATE code=VALUES(code), name=VALUES(name), src=VALUES(src), kind=VALUES(kind), value=VALUES(value), qty=VALUES(qty),
+        limit_cnt=VALUES(limit_cnt), reg_count=VALUES(reg_count), issued_count=VALUES(issued_count), from_date=VALUES(from_date), to_date=VALUES(to_date), days=VALUES(days), use_yn=VALUES(use_yn), target=VALUES(target)`,
+        [s(o.id, 40), o.code ? s(o.code, 40) : null, s(o.name || '-', 200), s(o.src || 'EVENT', 10), o.kind === 'RATE' ? 'RATE' : 'FIXED', n0(o.value), Math.max(1, n0(o.qty) || 1), n0(o.limit), n0(o.regCount), n0(o.issuedCount),
+          dd(o.from), dd(o.to), o.days == null ? 30 : n0(o.days), o.use === 'N' ? 'N' : 'Y', JSON.stringify(o.target || null), dt(o.created) || dt(new Date().toISOString())]);
+    }
+  }
+  /* 회원의 쿠폰(엔진 member.coupons) → member_coupons 표(1단계 /api/me 가 읽는 곳) */
+  async function syncMemberCoupons(conn, m) {
+    for (const c of m.coupons || []) {
+      if (!c || !c.id) continue;
+      try {
+        await conn.execute(`INSERT INTO member_coupons (id, member_id, def_id, name, kind, value, src, issued_at, expires, used_at, order_id, cancelled, issued_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+          ON DUPLICATE KEY UPDATE name=VALUES(name), kind=VALUES(kind), value=VALUES(value), expires=VALUES(expires), used_at=VALUES(used_at), order_id=VALUES(order_id), cancelled=VALUES(cancelled)`,
+          [s(c.id, 40), m.id, s(c.defId, 40), s(c.name || '쿠폰', 200), c.kind === 'RATE' ? 'RATE' : 'FIXED', n0(c.value), s(c.src || 'ADMIN', 10), dt(c.issuedAt) || dt(new Date().toISOString()), dd(c.expires), dt(c.usedAt), s(c.orderId, 20), c.cancelled ? 1 : 0, s(c.by, 64)]);
+      } catch (e) { stats.projErr++; log('회원 쿠폰 표 채우기 실패: ' + e.code); }
+    }
+  }
   const s = (v, n) => String(v == null ? '' : v).slice(0, n);
   const digits = v => String(v || '').replace(/\D/g, '');
   async function writeMember(conn, m) {
@@ -165,6 +265,7 @@ function makeEngine(pool, sec, M, log) {
       await conn.execute(`UPDATE members SET name=?, name_en=?, email=?, kind=?, biz_no=?, ceo=?, biz_name=?, biz_type=?, biz_item=?, manager=?, manager_phone_enc=?, phone_enc=?, phone_hmac=?,
         pccc_enc=?, zip=?, addr_enc=?, grade=?, balance=?, point=?, approved=?, sms_ok=?, kakao_ok=?, email_ok=?, memo=?, left_yn=?, final_left=?, pw_body=? WHERE id = ?`, vals.concat([m.id]));
     }
+    await syncMemberCoupons(conn, m);
   }
 
   /* MySQL 에서 다시 읽어 PW.db 를 만들고, 확장 파일의 칸 채우기(ensure)가 바꾼 것은 곧바로 저장 */
@@ -179,7 +280,7 @@ function makeEngine(pool, sec, M, log) {
       d.posts = (d.posts || []).filter(p => !p.memberId && !p.authorId);
       (d.coupons || []).forEach(c => { c.issuedCount = 0; c.issuedTo = {}; c.regCount = 0; });
       (d.racks || []).forEach(r => { Object.keys(r).forEach(k => { if (!['code', 'centerId', 'kind', 'size', 'use', 'created', 'group', 'label', 'memo'].includes(k)) delete r[k]; }); });
-      (d.admins || []).forEach(strip);
+      d.admins = db.admins || [];   // 관리자 계정은 admins 표 그대로(store.js 의 가짜 관리자는 쓰지 않음)
       d.members = db.members || [];
       if (db.settings && d.settings) { d.settings.joinApprove = db.settings.joinApprove; }
       fromDb = { rows: {}, kv: {}, order: {} };   // DB 는 비어 있음 → 전부 씀
@@ -204,7 +305,7 @@ function makeEngine(pool, sec, M, log) {
   }
 
   /* 바꾸는 일 하나: work() 는 PW.db 를 바꾸고 결과를 돌려줌(동기). 거부(Deny)면 아무것도 쓰지 않음 */
-  function mutate(who, work) {
+  function mutate(who, work, opt) {   // eslint-disable-line no-unused-vars
     return lock(() => tx(pool, async conn => {
       const [[r]] = await conn.query('SELECT rev FROM pw_rev WHERE id = 1 FOR UPDATE');
       const dbRev = Number(r.rev);
@@ -217,7 +318,8 @@ function makeEngine(pool, sec, M, log) {
       let newRev = dbRev;
       if (ch.length) { await write(conn, ch, now); newRev = dbRev + 1; await conn.execute('UPDATE pw_rev SET rev = ? WHERE id = 1', [newRev]); }
       snap = now; rev = newRev;
-      return { result: sanitize(result), changes: viewChanges(who, ch), raw: ch.length, rev: newRev };
+      if (ch.some(c => c.t === 'row' && c.coll === 'notices' && c.json && JSON.parse(c.json).state === '대기')) scheduleNotify();
+      return { result: maskResult(who, sanitize(result)), changes: viewChanges(who, ch), raw: ch.length, rev: newRev };
     }).catch(e => { if (!(e && e.deny)) dirty = true; throw e; }));
   }
   /* 읽기: 최신이면 그대로, 아니면 다시 읽음 */
@@ -243,7 +345,7 @@ function makeEngine(pool, sec, M, log) {
   /* who: {kind:'admin'|'member'|'guest', id} → 한 건을 그 사람에게 보일 꼴로(안 보이면 null) */
   function viewRow(who, coll, row) {
     if (!row) return null;
-    if (who.kind === 'admin') { const c = clone(row); strip(c); return c; }
+    if (who.kind === 'admin') { const c = clone(row); strip(c); return Pii.maskRow(coll, c, polOf(who)); }
     const me = who.kind === 'member' ? who.id : null;
     if (coll === 'members') return me && row.id === me ? strip(clone(row)) : null;
     if (coll === 'admins') return null;
@@ -254,14 +356,35 @@ function makeEngine(pool, sec, M, log) {
     }
     if (coll === 'nodata') {
       if (row.orderId || row.state === 'DONE' || row.state === 'DISCARD') return row.memberId === me && me ? clone(row) : null;
-      const c = clone(row); delete c.memo; delete c.box; delete c.photos; if (c.claim && c.claim.memberId !== me) c.claim = { other: true }; return c;
+      const c = clone(row); delete c.memo; delete c.box; delete c.photos; if (c.claim && c.claim.memberId !== me) c.claim = { other: true };
+      if (!(c.claim && c.claim.memberId === me)) c.tracking = trkMask(c.tracking);   // 남의 화물일 수 있는 송장은 끝 4자리만 — 전체 번호로 찾기는 /api/pw/nodata-find
+      return c;
     }
     if (coll === 'coupons') { const c = clone(row); delete c.issuedTo; return c; }
     if (PUBLIC_ROWS.includes(coll)) return clone(row);
     return me && row.memberId === me ? clone(row) : null;
   }
   function snapBoards() { return PW.db && PW.db.boards; }
+  const trkMask = t => { const v = String(t || ''); return v.length > 4 ? '****' + v.slice(-4) : v; };
+  function polOf(who) { if (who.kind !== 'admin') return null; if (!who.pii) who.pii = Pii.policyOf(who); return who.pii; }
+  /* 함수가 돌려준 값 안의 자료 건(회원·주문 …)도 그 사람이 볼 꼴로 */
+  const MASK_COLLS = ['members', 'orders', 'refundReqs', 'notices'];
+  function maskResult(who, v, d) {
+    d = d || 0;
+    if (who.kind !== 'admin' || v == null || typeof v !== 'object' || d > 3) return v;
+    if (Array.isArray(v)) return v.map(x => maskResult(who, x, d + 1));
+    if (v.id != null) {
+      for (const coll of MASK_COLLS) if ((PW.db[coll] || []).some(x => x && String(x.id) === String(v.id))) return Pii.maskRow(coll, v, polOf(who));
+    }
+    Object.keys(v).forEach(k => { v[k] = maskResult(who, v[k], d + 1); });
+    return v;
+  }
   function viewKv(who, k, v) {
+    if (KV_HIDE.includes(k)) return undefined;
+    if (k === 'taxDocs' && who.kind !== 'admin') {   // 세금계산서 발행 기록: 고객은 자기 결제 건만
+      const mine = new Set((PW.db.payments || []).filter(p => who.kind === 'member' && p.memberId === who.id).map(p => String(p.id)));
+      return (v || []).filter(x => x && mine.has(String(x.payId))).map(clone);
+    }
     if (who.kind === 'admin') return k === 'admins' ? (v || []).map(a => strip(Object.assign({}, a))) : clone(v);
     if (k === 'settings') { const c = clone(v); SETTINGS_HIDE.forEach(x => delete c[x]); return c; }
     if (Array.isArray(v)) {
@@ -319,20 +442,57 @@ function makeEngine(pool, sec, M, log) {
     };
   }
 
-  /* 함수 실행(권한 검사 포함). 함수 객체에 남은 까닭 글(PW.updateOrder.why 같은 것)도 함께 돌려줌 */
-  function call(who, fn, args) {
+  /* 함수 실행(권한 검사 포함). 함수 객체에 남은 까닭 글(PW.updateOrder.why 같은 것)도 함께 돌려줌
+     opt.seen: {'orders:PW260001': 지문} — 화면이 그 건을 마지막으로 받았을 때의 지문. 고치는 함수(P.CONFLICT_FNS)인데 그 사이 다른 화면이 먼저 바꿨으면
+               덮어쓰지 않고 거부(code CONFLICT → 409). 두 관리자가 같은 주문을 동시에 고칠 때
+     opt.mode: 'noSms' | 'noNotify' — 화면의 「SMS 발송안함」(PW.noSms(() => PW.addCharge(…)))을 서버에서도 같은 틀로 */
+  function call(who, fn, args, opt) {
+    opt = opt || {};
     return mutate(who, PW => {
       if (typeof PW[fn] !== 'function') throw new P.Deny('없는 기능입니다 (' + fn + ')');
       args = Array.isArray(args) ? clone(args) : [];
       if (who.kind === 'member') P.checkCustomer(fn, args, custCtx(who));
       else if (who.kind === 'guest') { if (!P.GUEST[fn]) throw new P.Deny('로그인이 필요합니다'); }
       else if (who.kind !== 'admin') throw new P.Deny('로그인이 필요합니다');
+      if (P.CONFLICT_FNS[fn] && opt.seen && typeof opt.seen === 'object') checkSeen(who, opt.seen);
+      if (who.kind === 'admin' && polOf(who)) args = Pii.unmaskDeep(args, maskPairs(who, args));   // 화면이 가린 값을 그대로 돌려보낸 칸 → 원래 값
       const before = whyProps();
-      const res = PW[fn].apply(PW, args);
+      const run = () => PW[fn].apply(PW, args);
+      const res = opt.mode === 'noSms' && PW.noSms ? PW.noSms(run) : opt.mode === 'noNotify' && PW.noNotify ? PW.noNotify(run) : run();
       const after = whyProps(), props = {};
       Object.keys(after).forEach(k => { if (JSON.stringify(after[k]) !== JSON.stringify(before[k]) || k === fn) props[k] = after[k]; });
       return { value: res, props };
     });
+  }
+  function checkSeen(who, seen) {
+    Object.keys(seen).slice(0, 20).forEach(key => {
+      const i = key.indexOf(':'), coll = key.slice(0, i), id = key.slice(i + 1);
+      if (!['orders', 'members', 'nodata', 'depositReqs', 'refundReqs', 'posts'].includes(coll)) return;
+      const row = (PW.db[coll] || []).filter(x => x && String(x.id) === id)[0];
+      if (!row) return;
+      if (fnv(JSON.stringify(viewRow(who, coll, row))) !== String(seen[key])) {
+        const e = new P.Deny('다른 화면에서 이 ' + (coll === 'orders' ? '주문(' + id + ')' : coll === 'members' ? '회원' : '자료') + '이 먼저 바뀌었습니다. 덮어쓰지 않았습니다 — 바뀐 내용을 확인한 뒤 다시 해 주십시오');
+        e.code = 'CONFLICT'; throw e;
+      }
+    });
+  }
+  /* 인자에 나오는 회원·주문(과 그 주문의 회원)·환불 신청의 "가린 값 → 원래 값" 짝 */
+  function maskPairs(who, args) {
+    const map = new Map(), seen = new Set(), pol = polOf(who);
+    const add = (coll, id) => {
+      const key = coll + ':' + id; if (seen.has(key)) return; seen.add(key);
+      const row = (PW.db[coll] || []).filter(x => x && String(x.id) === String(id))[0]; if (!row) return;
+      Pii.pairs(row, Pii.maskRow(coll, clone(row), pol), map);
+      if (coll === 'orders' && row.memberId) add('members', row.memberId);
+      if (coll === 'refundReqs' && row.memberId) add('members', row.memberId);
+    };
+    const ids = { members: new Set((PW.db.members || []).map(m => String(m.id))), orders: new Set((PW.db.orders || []).map(o => String(o.id))), refundReqs: new Set((PW.db.refundReqs || []).map(o => String(o.id))) };
+    (function scan(v, d) {
+      if (v == null || d > 5) return;
+      if (typeof v === 'string') { Object.keys(ids).forEach(c => { if (ids[c].has(v)) add(c, v); }); return; }
+      if (typeof v === 'object') (Array.isArray(v) ? v : Object.values(v)).forEach(x => scan(x, d + 1));
+    })(args, 0);
+    return map;
   }
   function whyProps() {
     const o = {};
@@ -340,7 +500,8 @@ function makeEngine(pool, sec, M, log) {
     return o;
   }
 
-  /* 화면이 직접 고친 건 받기(PW.save). items: [{coll,id,row|null,prev}] · kv: [{k,v,prev}] — prev 는 화면이 받았던 자료의 지문(fnv) */
+  /* 화면이 직접 고친 건 받기(PW.save). items: [{coll,id,row|null,prev}] · kv: [{k,v,prev}] — prev 는 화면이 받았던 자료의 지문(fnv)
+     화면이 받은 꼴(가린 값·뺀 칸 포함)과 견줘 "화면이 바꾼 칸만" 서버 자료에 얹음(Pii.threeWay) — 가린 값·화면에 안 준 칸이 덮어쓰이지 않음 */
   function save(who, items, kvs) {
     return mutate(who, PW => {
       const d = PW.db, c = who.kind === 'member' ? custCtx(who) : null;
@@ -349,22 +510,23 @@ function makeEngine(pool, sec, M, log) {
         if (!coll || !id || /^(__|@)/.test(coll)) throw new P.Deny('자료 이름이 맞지 않습니다');
         const arr = d[coll] = Array.isArray(d[coll]) ? d[coll] : [];
         const idx = arr.findIndex(x => x && String(x.id) === id), cur = idx >= 0 ? arr[idx] : null;
-        const seen = cur ? JSON.stringify(viewRow(who, coll, cur)) : 'null';
-        if (it.prev !== undefined && fnv(seen) !== it.prev) throw new P.Deny('다른 화면에서 먼저 바뀐 자료입니다. 새로 고친 뒤 다시 해 주십시오');
-        const next = it.row ? Object.assign({}, it.row) : null;
-        if (next) { strip(next); next.id = cur ? cur.id : next.id; }
-        if (who.kind === 'member' && coll === 'members' && cur) {   // 고객 화면은 자기 줄만 받았으니 서버만 아는 칸은 서버 값 유지
-          Object.keys(cur).forEach(k => { if (!(k in next)) next[k] = cur[k]; });
-        }
-        if (cur && next && !P.changedKeys(viewRow(who, coll, cur), next).length) continue;   // 칸 순서만 다른 것은 건너뜀
+        const view = cur ? viewRow(who, coll, cur) : null, seen = cur ? JSON.stringify(view) : 'null';
+        if (it.prev !== undefined && fnv(seen) !== it.prev) { const e = new P.Deny('다른 화면에서 먼저 바뀐 자료입니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }
+        let next = it.row ? Object.assign({}, it.row) : null;
+        if (next) { strip(next); delete next.piiMasked; next.id = cur ? cur.id : next.id; }
+        if (cur && next && !P.changedKeys(view, next).length) continue;   // 칸 순서만 다른 것은 건너뜀
+        if (cur && next) { if (!view) throw new P.Deny('볼 수 없는 자료입니다'); next = Pii.threeWay(clone(cur), view, next); next.id = cur.id; strip(next); }
+        else if (next && who.kind === 'admin' && polOf(who)) next = Pii.unmaskDeep(next, maskPairs(who, [next.memberId, next.orderId]));
+        if (cur && next && !P.changedKeys(cur, next).length) continue;
         P.checkSaveRow(who, coll, cur, next, c);
         if (!next) { if (idx >= 0) arr.splice(idx, 1); }
-        else if (idx >= 0) arr[idx] = Object.assign(cur, next);
+        else if (idx >= 0) { Object.keys(cur).forEach(k => { delete cur[k]; }); Object.assign(cur, next); }
         else arr.unshift(next);
       }
       for (const x of kvs || []) {
-        const k = String(x.k || ''); P.checkSaveKv(who, k);
-        if (x.prev !== undefined && fnv(JSON.stringify(viewKv(who, k, d[k]) === undefined ? null : viewKv(who, k, d[k]))) !== x.prev) throw new P.Deny('다른 화면에서 먼저 바뀐 설정입니다. 새로 고친 뒤 다시 해 주십시오');
+        const k = String(x.k || '');
+        if (x.prev !== undefined && fnv(JSON.stringify(viewKv(who, k, d[k]) === undefined ? null : viewKv(who, k, d[k]))) !== x.prev) { const e = new P.Deny('다른 화면에서 먼저 바뀐 설정입니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }
+        P.checkSaveKv(who, k, d[k], x.del ? undefined : x.v);
         if (Array.isArray(d[k]) && isRows(k, d[k])) throw new P.Deny('자료 이름이 맞지 않습니다');
         if (x.del) delete d[k]; else d[k] = x.v;
       }
@@ -373,7 +535,38 @@ function makeEngine(pool, sec, M, log) {
     });
   }
 
-  return { call, save, read, touch, currentRev, viewDb, viewChanges, viewRow, PW: () => PW, fnv, _internal: { serialize, diff, isRows } };
+  /* 서버가 스스로 하는 일(가입 뒤 쿠폰 정의 셈·가입 알림 등) */
+  function system(work) { return mutate(SYSTEM, PW => ({ value: work(PW), props: {} })); }
+
+  /* 공개 배송 조회(로그인 없이도): 중국 송장·국내 운송장으로 단계만. 이름·상품·금액·주소·기록은 주지 않음.
+     주문번호로는 본인(로그인한 회원) 주문만. → {kind:'order', order, item, byKr} | {kind:'nodata', nodata} | null */
+  function lookup(who, q) {
+    return read(PW => {
+      const norm = v => String(v || '').replace(/[\s-]/g, '').toUpperCase(), n = norm(q);
+      if (n.length < 5) return null;
+      const stub = (o, hitItem) => ({
+        id: who.kind === 'member' && o.memberId === who.id ? o.id : '', memberId: who.kind === 'member' && o.memberId === who.id ? o.memberId : '',
+        type: o.type, status: o.status, updated: String(o.updated || '').slice(0, 10), krTracking: o.krTracking || '', krCarrier: o.krCarrier || '',
+        items: (o.items || []).map(it => ({ state: it.state, arrivedAt: String(it.arrivedAt || '').slice(0, 16), tracking: it === hitItem ? it.tracking : trkMask(it.tracking) })), log: [], charges: [], receiver: {}
+      });
+      for (const o of PW.db.orders || []) {
+        if (o.status === 'TEMP') continue;
+        const it = (o.items || []).filter(x => norm(x.tracking) === n)[0];
+        if (it) { const s1 = stub(o, it); return { kind: 'order', order: s1, itemIndex: o.items.indexOf(it) }; }
+      }
+      for (const o of PW.db.orders || []) {
+        const l = [o.krTracking].concat(o.subTrackings || [], o.cargoTrackings || []).map(t => norm(t && t.no ? t.no : t || ''));
+        if (l.indexOf(n) >= 0) return { kind: 'order', order: stub(o, null), itemIndex: -1, byKr: true };
+      }
+      const byId = (PW.db.orders || []).filter(o => norm(o.id) === n)[0];
+      if (byId) return { kind: 'order', order: who.kind === 'member' && byId.memberId === who.id ? null : { id: '', memberId: '', status: '', items: [] }, itemIndex: -1, own: who.kind === 'member' && byId.memberId === who.id };
+      const nd = (PW.db.nodata || []).filter(x => x.state === 'OPEN' && norm(x.tracking) === n)[0];
+      if (nd) return { kind: 'nodata', nodata: { id: who.kind === 'member' ? nd.id : '', state: nd.state, tracking: nd.tracking, carrier: nd.carrier || '', centerId: nd.centerId || '', at: nd.at || '', assigned: !!nd.memberId } };
+      return null;
+    });
+  }
+
+  return { call, save, read, touch, currentRev, viewDb, viewChanges, viewRow, system, lookup, stats, PW: () => PW, fnv, _internal: { serialize, diff, isRows } };
 }
 
 module.exports = { makeEngine, fnv, makeVM };

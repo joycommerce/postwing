@@ -10,13 +10,16 @@ const { makeMembers } = require('./members');
 const V = require('./validate');
 const { makeEngine } = require('./pwengine');
 const { mountPw } = require('./pwroutes');
+const { makeOutbox } = require('./outbox');
+const { mountExtra } = require('./extra');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
   const sec = sec0.makeCipher(cfg);
   const auth = makeAuth(cfg, pool, sec);
   const M = makeMembers(pool, sec);
-  const engine = makeEngine(pool, sec, M);   // 2단계: shared/store*.js 업무 함수를 서버에서 실행
+  const outbox = makeOutbox(cfg, pool, sec, m => console.warn('[outbox] ' + m));   // 바깥 발송 연결 자리(운영 연결 필요 — 없으면 모의 기록)
+  const engine = makeEngine(pool, sec, M, m => console.warn('[engine] ' + m), { outbox });   // 2단계: shared/store*.js 업무 함수를 서버에서 실행
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', cfg.trustProxy ? 1 : false);
@@ -45,8 +48,8 @@ function createApp(cfg, poolArg) {
     next();
   });
   // 업무 함수 길(/api/pw/)은 주문 상품 줄·사진 이름 등이 실려 4MB 까지, 나머지는 32KB
-  const jsonSmall = express.json({ limit: '32kb', strict: true }), jsonPw = express.json({ limit: '4mb', strict: true });
-  app.use((req, res, next) => (req.path.startsWith('/api/pw/') ? jsonPw : jsonSmall)(req, res, next));
+  const jsonSmall = express.json({ limit: '32kb', strict: true }), jsonPw = express.json({ limit: '4mb', strict: true }), jsonFile = express.json({ limit: '9mb', strict: true });
+  app.use((req, res, next) => (req.path.startsWith('/api/pw/') ? jsonPw : req.path === '/api/files' ? jsonFile : jsonSmall)(req, res, next));
 
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const fail = (res, code, why, extra) => res.status(code).json(Object.assign({ ok: false, why }, extra || {}));
@@ -130,8 +133,16 @@ function createApp(cfg, poolArg) {
     m.coupons = await M.coupons(out.id);
     // 승인제가 아니면 가입 직후 자동 로그인(지금 화면: PW.register 뒤 PW.login(id))
     if (!joinApprove) { await auth.startSession(res, req, 'member', out.id); await pool.execute('UPDATE members SET last_login = NOW() WHERE id = ?', [out.id]); }
-    // 가입 알림(JOIN)은 2단계에서 notify 서버로 — 지금은 보내지 않음
     await engine.touch();   // 업무 엔진·열려 있는 관리자 화면이 새 회원을 읽게
+    // 가입 뒤 엔진 쪽 일: 쿠폰 정의의 발급 수·명단(관리자 쿠폰관리와 같은 자료) + 가입 알림(JOIN — 발송 연결이 있으면 나가고, 없으면 '모의'로 남음)
+    try {
+      const [iss] = await pool.execute("SELECT def_id, COUNT(*) n FROM member_coupons WHERE member_id = ? AND src = 'SIGNUP' GROUP BY def_id", [out.id]);
+      await engine.system(PW => {
+        iss.forEach(x => { const d = (PW.db.coupons || []).filter(c => c.id === x.def_id)[0]; if (d) { d.issuedCount = (+d.issuedCount || 0) + Number(x.n); d.issuedTo = d.issuedTo || {}; d.issuedTo[out.id] = PW.now(); } });
+        if (PW.sendNotice && PW.member(out.id)) PW.sendNotice(out.id, 'JOIN', {}, { key: 'join:' + out.id });
+        return true;
+      });
+    } catch (e) { console.warn('[register] 가입 뒤 엔진 처리 실패:', e && e.message); }
     res.status(201).json({ ok: true, member: m, loggedIn: !joinApprove });
   }));
 
@@ -291,7 +302,9 @@ function createApp(cfg, poolArg) {
   }));
 
   /* ---------- 2단계: 업무 함수(주문·돈·상태) ---------- */
-  mountPw(app, { pool, auth, engine, wrap, fail });
+  mountPw(app, { pool, auth, engine, wrap, fail, slow, cfg });
+  /* ---------- 3단계(b3): 찾기·본인 확인·관리자 계정·사진 파일·카드 결제 자리·보고서 ---------- */
+  mountExtra(app, { cfg, pool, sec, auth, engine, outbox, wrap, fail, slow, needAdmin, M });
 
   /* ---------- 끝 ---------- */
   app.use((req, res) => fail(res, 404, '없는 주소입니다'));
@@ -305,6 +318,7 @@ function createApp(cfg, poolArg) {
 
   app.locals.pool = pool;
   app.locals.engine = engine;
+  app.locals.outbox = outbox;
   return app;
 }
 

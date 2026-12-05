@@ -50,7 +50,20 @@ function load() {
     loginIpMaxFail: +(env.LOGIN_IP_MAX_FAIL || 30),      // IP 별 15분 안 실패 허용 횟수
     loginWindowMin: +(env.LOGIN_WINDOW_MIN || 15),
     checkPerMin: +(env.CHECK_PER_MIN || 30),             // 아이디·휴대폰 중복 확인: IP 당 1분
-    registerPerMin: +(env.REGISTER_PER_MIN || 10)        // 가입: IP 당 1분
+    registerPerMin: +(env.REGISTER_PER_MIN || 10),       // 가입: IP 당 1분
+    findPerMin: +(env.FIND_PER_MIN || 10),               // 아이디·비밀번호 찾기·본인 확인 번호·공개 배송 조회: IP 당 1분
+    pwPerMin: +(env.PW_PER_MIN || 300),                  // 업무 길(/api/pw/*): IP 당 1분(자료 번호 3초 확인 = 20번/분/창)
+    // 바깥 발송(운영 연결 필요): server/notify 주소와 접속 토큰. 비우면 보내지 않고 서버 기록(outbox MOCK·알림 '모의')만
+    notifyUrl: (env.NOTIFY_URL || '').replace(/\/+$/, ''),
+    notifyToken: env.NOTIFY_TOKEN || '',
+    siteUrl: (env.SITE_URL || 'https://postwing.co.kr').replace(/\/+$/, ''),
+    // 사진·파일: 기본은 이 서버 디스크(암호화). 운영에서 객체 저장소를 쓰면 FILES_S3_BUCKET(연결 자리 — src/files.js)
+    filesDir: env.FILES_DIR || require('path').join(__dirname, '..', 'data', 'files'),
+    filesS3Bucket: env.FILES_S3_BUCKET || '',
+    // 카드 결제(운영 연결 필요): PG 계약 뒤 PG_PROVIDER·PG_MID·PG_API_KEY 를 넣고 src/pg.js 어댑터를 채움
+    pgProvider: env.PG_PROVIDER || '',
+    pgMid: env.PG_MID || '',
+    pgApiKey: env.PG_API_KEY || ''
   };
 }
 module.exports = { load };

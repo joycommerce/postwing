@@ -35,7 +35,8 @@
       var l = [x.krTracking].concat(x.subTrackings || [], x.cargoTrackings || []).map(function (t) { return PW.norm(t && t.no ? t.no : t || ''); });
       return n && l.indexOf(n) >= 0;
     })[0];
-    return kr ? { order: kr, item: null, byKr: true } : null;
+    if (kr) return { order: kr, item: null, byKr: true };
+    return PW.api && PW.api.lookup ? PW.api.lookup(q) : null;   // 서버 모드: 내 자료에 없으면 공개 조회(단계만)
   }
 
   function stepIndex(o) {
@@ -50,7 +51,7 @@
     if (!q) { box.innerHTML = ''; return; }
     var r = find(q), me = PW.me();
     if (!r) {
-      var nd = PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && PW.norm(n.tracking) === PW.norm(q); })[0];
+      var nd = PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && PW.norm(n.tracking) === PW.norm(q); })[0] || (PW.api && PW.api.lookupNodata ? PW.api.lookupNodata(q) : null);
       box.innerHTML = nd
         ? '<div class="panel panel--tint"><h2 class="panel__title">창고에 도착한 노데이터 화물입니다</h2><p>이 송장번호는 신청서에 연결되지 않은 채 창고에 도착해 있습니다. 내 화물이라면 신청서의 중국 송장번호를 이 번호로 맞춰 주십시오.</p><div class="actions" style="justify-content:flex-start"><a class="btn" href="nodata.html">노데이터 화면으로</a></div></div>'
         : '<div class="panel"><div class="empty" style="padding:28px 8px"><b>신청서에 없는 송장번호입니다</b>번호를 다시 확인하시거나, 배송대행 신청서에 이 송장번호를 적어 주십시오.<br><a class="btn btn--line" href="apply.html">배송대행 신청</a></div></div>';

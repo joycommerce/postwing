@@ -26,7 +26,7 @@ const ADMIN_MENU = {
   SMS관리: ['sendNotice', 'sendSms', 'resendNotice', 'saveNotifyTpl', 'addNotifyTpl', 'removeNotifyTpl', 'saveSmsText', 'removeSmsText', 'addSmsPoint', 'saveNotifyApi', 'sendNote', 'sendNoteToGroup'],
   환경설정: ['rowSave', 'rowDelete', 'syncFx', 'saveGrade', 'deleteGrade', 'saveCenter', 'deleteCenter', 'sortCenters', 'saveRateRange', 'deleteRates', 'addBand', 'addBandsPaste',
     'toggleBand', 'deleteBand', 'applyAddonSet', 'applyRateSet', 'setMenu', 'setJoinApprove', 'scheduleSave', 'scheduleDelete', 'scheduleClose'],
-  랙관리: ['rackLogAdd', 'setRack', 'moveRack', 'clearRack', 'assignRackAuto', 'addRacks', 'addRackMore', 'updateRackGroup', 'deleteRackGroup', 'resetRackGroup', 'freeRack', 'freeRackIfEmpty'],
+  랙관리: ['rackLogAdd', 'rackBySize', 'setRack', 'moveRack', 'clearRack', 'assignRackAuto', 'addRacks', 'addRackMore', 'updateRackGroup', 'deleteRackGroup', 'resetRackGroup', 'freeRack', 'freeRackIfEmpty'],
   게시판관리: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'addComment', 'delComment', 'setPostState', 'setInquiryState', 'replyInquiry', 'delInquiryAnswer', 'deleteInquiry',
     'addInquiryComment', 'viewPost', 'viewInquiry'],
   홈페이지관리: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'scheduleSave', 'scheduleDelete', 'scheduleClose'],
@@ -38,9 +38,18 @@ Object.keys(ADMIN_MENU).forEach(menu => ADMIN_MENU[menu].forEach(fn => { (ADMIN_
 // 돈을 만들거나 돌려주는 함수(고객 표에 절대 넣지 않음 — 시험이 이를 확인)
 const MONEY_FNS = ['adjustDeposit', 'confirmDeposit', 'linkBankIn', 'addBankIn', 'completeRefund', 'addPoint', 'issueCoupon', 'issueCouponDef', 'addCharge', 'cancelPay', 'refundReturn', 'refundBuy'];
 
-function adminCan(perms, fn) {
+// 작업자(창고 모바일) 등급은 돈을 만들거나 되돌리는 함수를 못 부름 — 포장 화면의 배송비용 저장(addCharge)만 허용
+const WORKER_MONEY_OK = ['addCharge'];
+// 고치는 함수: 화면이 그 건을 받은 뒤 다른 화면이 먼저 바꿨으면 덮어쓰지 않고 거부(엔진 checkSeen)
+const CONFLICT_FNS = {};
+['updateOrder', 'setReceiver', 'setItemField', 'updateItem', 'setItemMemo', 'setAdminMemo', 'setDestInfo', 'setDestDoc', 'setCustomsType', 'setStatus', 'setCenter', 'setAddons',
+  'setBoxCount', 'setCod', 'updateMember', 'setItemState', 'setKrTracking', 'setReturnInfo', 'setSubTrackings', 'removeItem', 'addItem', 'deleteOrder', 'cancelCharge', 'savePacking',
+  'setItemTracking', 'setItemBarcode', 'setAutoPay', 'setDestWork', 'setReleaseDate'].forEach(f => { CONFLICT_FNS[f] = 1; });
+
+function adminCan(perms, fn, role) {
   const menus = ADMIN_FN[fn];
   if (!menus) return { ok: false, why: '서버에서 부를 수 없는 기능입니다 (' + fn + ')' };
+  if (role === '작업자' && MONEY_FNS.includes(fn) && !WORKER_MONEY_OK.includes(fn)) return { ok: false, why: '작업자 계정은 돈을 넣거나 돌려주는 일을 할 수 없습니다 (' + fn + ')' };
   if (perms[0] === '*' || menus.some(m => perms.includes(m))) return { ok: true };
   return { ok: false, why: '이 일을 할 메뉴 권한이 없습니다 (' + menus.join('·') + ')' };
 }
@@ -177,9 +186,18 @@ function checkSaveRow(who, coll, cur, next, c) {
   }
   throw new Deny('이 자료(' + coll + ')는 고객 화면에서 고칠 수 없습니다');
 }
-function checkSaveKv(who, k) {
+/* 설정 직접 저장: 관리자만. 등급별 메뉴 권한(rolePerms)은 대표만, 발송 연동·가입 승인제·메뉴 끄기는 대표·환경설정 권한만(권한을 스스로 넓히지 못하게) */
+const SETTING_GUARD = { rolePerms: 'boss', notifyApi: '환경설정', joinApprove: '환경설정', menuOff: '환경설정', workers: '환경설정', workerIds: '환경설정' };
+function checkSaveKv(who, k, before, after) {
   if (who.kind !== 'admin') throw new Deny('설정은 관리자만 바꿀 수 있습니다');
   if (k === 'admins') throw new Deny('관리자 계정은 서버 계정 관리로만 바꿉니다');
+  if (k !== 'settings') return;
+  const all = (who.perms || [])[0] === '*';
+  changedKeys(before || {}, after || {}).forEach(sk => {
+    const g = SETTING_GUARD[sk]; if (!g) return;
+    if (g === 'boss' && who.role !== '대표') throw new Deny('등급별 메뉴 권한은 대표 계정만 바꿀 수 있습니다');
+    if (g !== 'boss' && !all && !(who.perms || []).includes(g)) throw new Deny('이 설정(' + sk + ')을 바꿀 메뉴 권한이 없습니다 (' + g + ')');
+  });
 }
 
-module.exports = { changedKeys, Deny, ADMIN_MENU, ADMIN_FN, MONEY_FNS, CUSTOMER, GUEST, adminCan, checkCustomer, checkSaveRow, checkSaveKv };
+module.exports = { CONFLICT_FNS, WORKER_MONEY_OK, changedKeys, Deny, ADMIN_MENU, ADMIN_FN, MONEY_FNS, CUSTOMER, GUEST, adminCan, checkCustomer, checkSaveRow, checkSaveKv };

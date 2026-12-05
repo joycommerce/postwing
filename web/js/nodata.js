@@ -48,7 +48,7 @@
     box.innerHTML = '';
     if (v.length < 5) { UI.fieldError(inp, '송장번호 전체를 적어 주십시오'); return; }
     UI.fieldError(inp, '');
-    var hit = PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && !n.memberId && PW.norm(n.tracking) === v; })[0];
+    var hit = PW.api && PW.api.nodataFind ? PW.api.nodataFind(v) : PW.db.nodata.filter(function (n) { return n.state === 'OPEN' && !n.memberId && PW.norm(n.tracking) === v; })[0];   // 서버 모드: 목록의 송장은 끝 4자리라 전체 번호 비교는 서버가
     if (!hit) {
       box.innerHTML = '<div class="note note--warn" style="margin-top:16px"><i class="ph ph-warning" aria-hidden="true"></i><span>입력하신 송장번호와 같은 화물을 찾지 못했습니다. 숫자와 영문을 다시 확인해 주십시오. 신청서에 이미 적은 송장이라면 별도로 처리하지 않아도 됩니다.</span></div>';
       return;

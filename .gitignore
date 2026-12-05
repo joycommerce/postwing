@@ -10,3 +10,6 @@ __pycache__/
 # 포스트윙 API 서버 비밀값·패키지 (server/api)
 server/api/.env
 server/api/node_modules/
+
+# 사진·파일 저장(server/api — 개발 PC 기본 FILES_DIR)
+server/api/data/

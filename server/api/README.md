@@ -169,3 +169,50 @@ npm test                         # 시험(MySQL 을 임시로 내려받아 띄�
 - 화면 쪽(`shared/api.js` 아래쪽): 서버 모드일 때 모든 `PW.*` 함수를 감싸, 맨 바깥 호출이 서버 권한 표에 있으면 서버로, 아니면 화면에서 돌리고 `PW.save` 를 위 방식으로 보냅니다. 화면 코드가 값을 바로 돌려받는(동기) 꼴이라 동기 XHR 을 씁니다(다음 단계에서 비동기로). 관리자 `ADM.login`·`logout`·`canMenu`·`start` 는 `admin/core.js` 를 고치지 않고 덧씌워 서버 계정·권한으로 바꿉니다(서버 모드는 로그인 없이 들어가는 길 없음).
 - 켜는 법: 화면 `<head>` 에 `<meta name="pw-api" content="https://api.postwing.co.kr">`(또는 `PW.API_BASE`). 개발 PC: `.env` 에 `CORS_LOCALHOST=1`, `COOKIE_SECURE=0`, 화면은 `http://localhost:8787`, API 는 `http://localhost:8788`(둘 다 localhost 로 — 127.0.0.1 과 섞으면 쿠키가 안 감).
 
+
+## 10. 3단계(b3): 서버에 남아 있던 길 채움
+
+### 10-1. 관리자 화면 개인정보 — 등급별로 내려 줌
+관리자 브라우저로 가는 자료(`/api/pw/state`·업무 함수 답)는 아래 표대로 가린 뒤 보냅니다. 가린 값을 화면이 그대로 돌려보내면(회원정보 수정·직접 저장) 서버가 원래 값을 유지합니다(`src/pii.js` threeWay·unmask).
+
+| 값 | 대표 | CS | 센터장 | 작업자 |
+|---|---|---|---|---|
+| 회원 휴대폰·담당자 휴대폰·통관부호·주소·주소록 | 가림, [개인정보 보기]로 원래 값(감사 기록) | 가림 | 가림 | 가림 |
+| 주문 수취인 이름·연락처·주소(운송장·라벨) | 원래 값 | 원래 값 | 원래 값 | 원래 값 |
+| 주문 수취인 통관부호(통관 서류) | 원래 값 | 원래 값 | 원래 값 | 가림 |
+| 환불 계좌 | 원래 값 | 원래 값 | 원래 값 | `****1234` |
+| 알림 기록의 받는 번호 · 주문 기록 글 속 번호 | 가림 | 가림 | 가림 | 가림 |
+
+- 규칙: 수취인 연락처 = 「대행종합관리」 권한, 수취인 통관부호 = 「대행종합관리」+「회원관리」이고 작업자가 아님, 환불 계좌 = 「회원관리」, 회원 [보기] = 대표만. 등급별 권한을 바꾸면 따라 바뀝니다.
+- 고객은 자기 자료를 원래 값으로 받습니다(자기 양식 채우기). 노데이터 목록의 남의 송장은 끝 4자리만.
+
+### 10-2. 새 길
+| 길 | 누가 | 하는 일 |
+|---|---|---|
+| `GET /api/pw/lookup?q=` | 누구나(1분 제한) | 송장·주문번호로 단계만(이름·연락처·주소·상품명 없음) |
+| `GET /api/pw/nodata-find?trk=` | 회원 | 노데이터 송장 전체 번호 → 그 줄 |
+| `POST /api/auth/find-id` · `/pw-reset` · `/pw-reset/apply` · `/code` · `/code/check` | 누구나(1분 제한) | 아이디 찾기·비밀번호 다시 설정(10분 주소)·본인 확인 번호(3분). 문자는 outbox 로만 |
+| `GET/POST /api/admin/admins` · `PUT/DELETE /api/admin/admins/:id` | 대표 | 관리자 계정(서버 admins 표). 화면 `rowSave('admins')` 는 이 길로 |
+| `PUT /api/admin/me` | 관리자 | 내 이름 |
+| `GET /api/admin/reports/money` | 회원관리 | 결제·장부 합계(001 보고서 표) |
+| `GET /api/admin/engine` | 대표 | 엔진 상태(보고서 표 반영 오류 수·발송 수) |
+| `POST /api/files` · `GET /api/files/:id` | 로그인 | 사진·PDF(형식·내용 확인, 6MB, 디스크 암호화). 화면의 data: 사진은 `shared/api.js` 가 자동으로 올림 |
+| `POST /api/pay/card/ready` | 회원 | 501 — PG 계약 뒤 연결 |
+
+- 두 관리자 동시 수정: 화면이 마지막으로 받은 건의 지문(`seen`)을 함께 보내고, 그 사이 다른 화면이 바꿨으면 409(덮어쓰지 않음·감사 `pw.call.conflict`).
+- 관리자 화면에서 회원 비밀번호 바꾸기(`updateMember` 의 pw) → 서버 비밀번호 해시 · 그 회원 로그인 끊음 · 감사 기록.
+- 등급별 메뉴 권한(settings.rolePerms)은 대표만, 알림 설정·가입 승인·작업자 목록은 「환경설정」 권한만 저장.
+- 엔진 변경분은 001 보고서 표(payments·ledger·orders·charges·coupon_defs·member_coupons)에도 같은 트랜잭션으로 적습니다.
+
+### 10-3. 운영 연결 필요(자리만 만들어 둠)
+| 무엇 | 환경변수 | 연결 자리 |
+|---|---|---|
+| 문자·알림톡 실제 발송 | `NOTIFY_URL` · `NOTIFY_TOKEN` | `src/outbox.js` send() → `server/notify` 의 `/send` |
+| 사진 객체 저장소 | `FILES_S3_BUCKET` | `src/extra.js` makeFileStore |
+| 카드 결제(PG) | `PG_PROVIDER` · `PG_MID` · `PG_API_KEY` | `src/extra.js` `/api/pay/card/ready` |
+| 비밀번호 다시 설정 주소 | `SITE_URL` | `src/extra.js` pw-reset |
+
+### 10-4. 시험
+- `npm test` = 1단계 95 + 2단계 46 + 3단계 72(`test/flow3.js`)
+- 화면: `python -X utf8 server/api/test/browser_b3.py` (작업자 모바일 로그인·입고·포장·출고, 관리자 66화면, 개인정보 보기, 두 관리자 충돌, 로그아웃 조회, 아이디/비밀번호 찾기)
+- 성능: `npm run perf -- 3000`

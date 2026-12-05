@@ -153,7 +153,7 @@ const due = o => (o.charges || []).filter(c => c.state === 'WAIT').reduce((s, c)
     r = await C.save('member', [{ coll: 'members', id: mid, row: Object.assign({}, me, { addrBook: book }), prev: fnv(JSON.stringify(me)) }]);
     check('주소록 저장 200', r.body.ok, r.body.why);
     r = await C.save('member', [{ coll: 'members', id: mid, row: Object.assign({}, me, { addrBook: [] }), prev: fnv(JSON.stringify(me)) }]);
-    check('옛 자료를 들고 다시 저장 → 거부(먼저 바뀐 자료)', r.status === 403 && /먼저 바뀐/.test(r.body.why), r.body.why);
+    check('옛 자료를 들고 다시 저장 → 거부 409(먼저 바뀐 자료 · 덮어쓰지 않음)', r.status === 409 && r.body.conflict && /먼저 바뀐/.test(r.body.why), r.body.why);
 
     console.log('\n[9] 동시 요청 10건(예치금 +1,000 씩) → 차례대로 모두 반영');
     const rev0 = (await AD.get('/api/pw/rev')).body.rev;
