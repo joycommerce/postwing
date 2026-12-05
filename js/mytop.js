@@ -98,7 +98,7 @@
         });
       }
       (c.lines || []).forEach(function (l) { rows.push([E(l.name) + (l.qty > 1 ? ' × ' + E(l.qty) : ''), UI.won(l.amount)]); });
-      var gross = (c.origAmount != null ? c.origAmount : c.amount) + (c.pointUsed > 0 && !(c.origAmount != null && c.pointAfterCoupon) ? +c.pointUsed : 0);
+      var gross = PW.grossOf(c);
       if (!rows.length) rows.push([E(MY.chargeName(c)), UI.won(gross)]);
       if (c.discount) rows.push(['쿠폰 할인', '-' + UI.won(c.discount)]);
       if (c.pointUsed > 0) rows.push(['포인트 사용', '-' + Math.round(c.pointUsed).toLocaleString('ko-KR') + 'P']);   // 7차: 결제에 쓴 포인트(PW.usePoint)

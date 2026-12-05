@@ -175,7 +175,7 @@
       sec('상품정보 입력', '<div id="items"></div>') +
       sec('금액정보 입력',
         '<div class="of-sum"><div><span>총 수량</span><b id="t_qty">0</b></div><div><span>총 금액 ¥</span><b id="t_cny">0.00</b></div><div><span>총 금액 $</span><b id="t_usd">0.00</b></div></div>' +
-        (buy ? '<div class="of-sum" style="margin-top:8px"><div><span>중국 내 배송비 ¥</span><b id="t_cn">0.00</b></div><div><span>결제대행 수수료 (오픈 특가)</span><b>0%</b></div><div><span>예상 결제 금액 ₩</span><b id="t_krw">0</b></div></div>' : '') +
+        (buy ? '<div class="of-sum" style="margin-top:8px"><div><span>중국 내 배송비 ¥</span><b id="t_cn">0.00</b></div><div><span>결제대행 수수료' + (PW.db.settings.buyFeePromo === false ? '' : ' (오픈 특가)') + '</span><b>' + (PW.buyFeeOf ? PW.buyFeeOf(PW.me()) : 0) + '%</b></div><div><span>예상 결제 금액 ₩</span><b id="t_krw">0</b></div></div>' : '') +
         '<div class="of-sum2"><div><p class="of-star">세관에 신고되는 금액입니다 (쇼핑몰 결제 금액과 동일)</p><p class="of-star">총금액이 미화 <span data-limit></span>달러 이상인 경우, 통관수수료가 부과됩니다.</p>' +
         '<p class="of-star">목록통관이 불가한 식품, 액체, 분말은 간이통관으로 진행합니다(*세관 적발 시 책임지지 않습니다. 주의하시기 바랍니다)</p>' +
         '<p class="of-star" id="t_fxc" hidden></p></div><div class="of-ctmsbox" id="ctmsBox">목록통관</div></div>') +
@@ -223,7 +223,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -612,7 +612,7 @@
         if (!buy && it.tracking) {
           var key = PW.norm(it.tracking), hit = PW.findByTracking(it.tracking);
           if (seen[key]) return say(q('tracking'), '상품 ' + seen[key] + '과 트래킹번호가 같습니다. 같은 트래킹번호에 여러 상품이면 한 줄에만 입력하십시오.');
-          if (hit && hit.order.id !== editId) return say(q('tracking'), hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')');
+          if (hit && hit.order.id !== editId) return say(q('tracking'), hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : (hit.order.memberId === (PW.me() || {}).id ? '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')' : '다른 주문 건에서 입고된 트래킹번호입니다. 문제 시 1:1문의로 연락 주십시오.'));   // 9차(s6): 남의 주문번호를 보이지 않음(아름 글)
           seen[key] = i + 1;
         }
       }

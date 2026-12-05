@@ -30,7 +30,7 @@
   }
   window.addEventListener('pagehide', function () { if (!PW.me()) return; Object.keys(pendingPt).forEach(dropPoint); Object.keys(pendingCp).forEach(dropCoupon); });
   /* 할인(쿠폰·포인트) 전 금액 */
-  function grossOf(c) { return (c.origAmount != null ? c.origAmount : c.amount) + (c.pointUsed > 0 && !(c.origAmount != null && c.pointAfterCoupon) ? +c.pointUsed : 0); }
+  function grossOf(c) { return PW.grossOf(c); }
   function myPoint() { var m = PW.me(); return Math.max(0, Math.floor(+(m && m.point) || 0)); }
 
   function rest(c) { return c.amount - (c.paidPart || 0); }
@@ -55,6 +55,12 @@
   function banks() { return bankObjs().map(function (b) { return b.text; }); }
 
   /* ---------- 결과 알림 ---------- */
+  /* 9차(s8): 화면이 먼저 결제완료로 보였는데 서버가 거부했으면(잔액이 그 사이 줄어든 등) 실패로 바꿔 보임 */
+  if (typeof window !== 'undefined') window.addEventListener('pw:denied', function (e) {
+    var fn = e.detail && e.detail.fn; if (!result || ['pay', 'payMixed', 'payMany', 'usePoint', 'useCoupon'].indexOf(fn) < 0) return;
+    result = { ok: false, done: 0, fail: ['서버에서 결제를 받지 않았습니다: ' + (e.detail.why || '다시 시도해 주십시오')], ids: [], paid: 0, wait: 0 };
+    try { render(); UI.refreshHeader(); } catch (x) { renderResult(); }
+  });
   function renderResult() {
     var box = $('#result'); box.hidden = !result; if (!result) return;
     var r = result, h;
@@ -76,7 +82,7 @@
     var c = x.c;
     var cpn = c.couponId && PW.myCoupons ? PW.myCoupons(PW.me().id).filter(function (k) { return k.id === c.couponId; })[0] : null;
     if (c.couponId) return '<div class="crow__cp"><span class="cp-chip">' + E(cpn ? String(cpn.name || '').replace(/\s*쿠폰\s*$/, '') + ' 쿠폰 : ' : '') + '할인 ' + UI.won(c.discount) + ' / 할인후 결제금액 : ' + UI.won(c.amount) + (x.wait || c.paidPart ? '' : ' <button type="button" data-uncoupon="' + E(x.o.id) + '|' + E(c.id) + '" aria-label="쿠폰 적용 취소">×</button>') + '</span></div>';
-    if (c.type !== 'SHIP' || x.wait || c.paidPart) return '';
+    if (['SHIP', 'EXTRA', 'CUSTOMS'].indexOf(c.type) < 0 || x.wait || c.paidPart) return '';   // 9차(s7): 공용 useCoupon 과 같은 범위(배송 관련 비용)
     return '<div class="crow__cp"><button type="button" class="btn btn--xs btn--red" data-coupon="' + E(x.o.id) + '|' + E(c.id) + '"><i class="ph ph-tag" aria-hidden="true"></i> 배송비용 쿠폰</button></div>';
   }
   /* 7차: 줄마다 포인트 사용 — 쓸 수 있는 포인트가 0 이면 칸을 숨김(PW.pointUsable) */
@@ -138,12 +144,12 @@
     /* 비용 건 하나(+취소 여부)가 한 줄: 결제비용 = 예치금+무통장+카드, 결제금액 = 실제 무통장·카드로 낸 돈 */
     var groups = {}, order = [];
     PW.db.payments.filter(function (p) { return p.memberId === me.id; }).forEach(function (p) {
-      var cancel = p.state === 'CANCEL', key = (p.chargeId || p.id) + (cancel ? '|x' : '');
+      var cancel = p.state === 'CANCEL', key = (p.chargeId || p.id) + (cancel ? '|x|' + (p.cancelAt || p.id) : '');   // 9차(s4): 결제취소는 취소한 때마다 한 줄(여러 번 취소한 결제를 한 줄로 합치지 않음)
       var g = groups[key]; if (!g) { g = groups[key] = { chargeId: p.chargeId, orderId: p.orderId, type: p.type, at: p.at, deposit: 0, bank: 0, card: 0, cancel: cancel, depositor: '' }; order.push(key); }
       g[p.method] = (g[p.method] || 0) + (PW.payNet && !cancel ? PW.payNet(p) : p.amount); if (p.at > g.at) g.at = p.at; if (p.method === 'bank' && p.depositor) g.depositor = p.depositor;
     });
     var pays = order.map(function (k) {
-      var g = groups[k], o = PW.order(g.orderId), c = o && (o.charges || []).filter(function (x) { return x.id === g.chargeId; })[0] || {};
+      var g = groups[k], o = PW.order(g.orderId), c = o && (o.charges || []).concat(o.voidCharges || []).filter(function (x) { return x.id === g.chargeId; })[0] || {};
       var v = !g.cancel && o && c.id && PW.chargeView ? PW.chargeView(o, c) : null, dep = g.deposit, total = dep + g.bank + g.card, real = g.bank + g.card;
       var mt = v && v.methodText ? v.methodText : [dep > 0 ? '예치금' : '', g.bank > 0 ? '무통장입금' + (g.depositor ? ' [' + g.depositor + ']' : '') : '', g.card > 0 ? '카드' : ''].filter(Boolean).join(' + ');
       var part = !g.cancel && c.state && c.state !== 'PAID';
