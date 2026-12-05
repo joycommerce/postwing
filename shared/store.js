@@ -579,8 +579,8 @@
     if (!it) return { ok: false, why: '상품 없음' };
     it.state = 'ERR'; it.errReason = q.reason || ''; it.errMemo = q.memo || ''; if (q.photos && q.photos.length) it.errPhotos = q.photos;
     log(o, q.worker || '관리자', '오류 표시: ' + it.name + ' — ' + (q.reason || '') + (q.memo ? ' · ' + q.memo : ''));
-    // 아름: 오류입고는 상품 단위 상태. 주문 상태 '오류입고'는 관리자가 따로 옮길 때만(q.moveOrder 를 주면 여기서 함께 옮김)
-    if (q.moveOrder && o.status !== 'ERR_IN') PW.setStatus(o.id, 'ERR_IN', q.worker || '관리자', { system: true, noSave: true, memo: q.reason });
+    // 아름: 관리자 화면의 오류 표시는 상품 단위. 작업자 모바일(q.moveOrder)은 아름 12/6 실측대로 주문도 오류입고로 옮김(입고 단계에서만)
+    if (q.moveOrder && ['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_DONE', 'IN_PROG', 'IN_DONE', 'ERR_IGN'].indexOf(o.status) >= 0) PW.setStatus(o.id, 'ERR_IN', q.worker || '관리자', { system: true, noSave: true, memo: q.reason });
     else {
       if (['REQ', 'TEMP', 'NOT_ARRIVED', 'BUY_DONE'].indexOf(o.status) >= 0) PW.setStatus(o.id, 'IN_PROG', q.worker || '관리자', { system: true, noSave: true, notify: false });
       if (o.status === 'IN_DONE') PW.setStatus(o.id, 'IN_PROG', q.worker || '관리자', { system: true, noSave: true, notify: false });   // 오류 상품이 있으면 입고완료가 아님
@@ -1091,7 +1091,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12060126"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12060356"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
