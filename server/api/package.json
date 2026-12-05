@@ -12,7 +12,7 @@
     "start": "node src/server.js",
     "migrate": "node scripts/migrate.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node test/run.js && node test/flow.js && node test/flow3.js",
+    "test": "node test/run.js && node test/flow.js && node test/flow3.js && node test/flow9.js",
     "test:b3": "node test/flow3.js",
     "perf": "node test/perf.js",
     "perf:b4": "node test/perf_b4.js",

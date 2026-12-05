@@ -442,6 +442,7 @@
   /* ---------- 목록 아래 일괄 줄 (아름 2-6) ---------- */
   function bulkBar(p, rows) {
     const st = p.state, real = st && PW.STATUS_TABLE[st];
+    if (!st) return '';   // 9차(s3): 아름처럼 주문상태를 고르지 않은 기본 목록에는 일괄줄 없음
     /* 한 칸에 여러 상태가 함께 나오는 목록(오류입고 + 미도착 등)은 보이는 줄 모두에 통하는 선택지만 */
     const codes = real ? (rows || []).filter(o => !isArch(o)).map(o => o.status).filter((c, i, a) => a.indexOf(c) === i) : [];
     const b = [`<select data-bulk="to" aria-label="바꿀 상태" ${real ? '' : 'title="주문상태를 고른 목록에서 씁니다"'}><option value="">= 상태변경</option>${real ? nextOpts(codes.indexOf(st) >= 0 || !codes.length ? st : codes[0], null, codes.length > 1 ? codes : null) : ''}</select>`,

@@ -506,6 +506,7 @@
       F.rows.forEach(x => { if (!$(`[data-f="${x.code}"]`, body).checked) return; const v = +$(`[data-fa="${x.code}"]`, body).value || 0;
         if (x.cur === 'Y') add(x.code, x.name, v); else { total += v; lines.push({ code: x.code, name: x.name, qty: 1, amount: Math.round(v) }); } });
       total = Math.ceil(total - 1e-9);
+      { const gap = total - lines.reduce((a, l) => a + l.amount, 0); if (gap && lines.length) lines[0].amount += gap; }   // 9차(s1): 줄마다 반올림한 합 = 청구 금액(1원 차이는 첫 줄에)
       const tEl = $('[data-total]', body); if (!manual) tEl.value = total;
       const fin = manual ? Math.round(+tEl.value || 0) : total, out = lines.filter(l => l.amount > 0 || l.code === 'BUY_PRO');
       if (fin !== total) out.push({ code: 'ADJ', name: '금액 조정', qty: 1, amount: fin - total });

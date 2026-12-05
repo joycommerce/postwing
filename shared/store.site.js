@@ -285,7 +285,9 @@
     return '';
   }
   /* 저장: 없는 칸은 새로 만들고, 있으면 바뀐 칸만 덮음. 돌려줌 {ok, rec} */
+  var SITE_COLLS = ['boards', 'posts', 'reviews', 'banners', 'recoms', 'shopCats', 'shopSites', 'events', 'popups', 'pages', 'mallCats', 'mall'];   // 9차(s2): 홈페이지·게시판·미니몰 자료만(회원·주문·장부는 못 씀)
   PW.siteSave = function (coll, rec) {
+    if (SITE_COLLS.indexOf(coll) < 0) return { ok: false, why: '알 수 없는 자료입니다' };
     var db = PW.db, strict = !!(rec && rec.__strict); db[coll] = db[coll] || [];
     if (strict) { rec = Object.assign({}, rec); delete rec.__strict; }   // 화면 입력창에서 부른 저장(필수 칸 검사)
     if ((coll === 'pages' || coll === 'popups') && rec && rec.body != null) { rec = Object.assign({}, rec); rec.body = PW.safeHtml(rec.body); }   // 본문 HTML 은 걸러서 저장
@@ -309,6 +311,7 @@
     db[arr].push(r); PW.save(); return { ok: true, rec: r };
   };
   PW.siteDelete = function (coll, id) {
+    if (SITE_COLLS.indexOf(coll) < 0) return { ok: false, why: '알 수 없는 자료입니다' };
     var db = PW.db, k = keyOf(coll), r = find(coll, id); if (!r) return { ok: false, why: '이미 지워졌습니다' };
     if (coll === 'boards') { if (r.system) return { ok: false, why: '기본 게시판은 지울 수 없습니다. 쓰지 않으려면 "사용안함"으로 바꿔 주십시오' }; db.posts = db.posts.filter(function (p) { return p.board !== id; }); db.reviews = (db.reviews || []).filter(function (p) { return p.board !== id; }); }
     if (coll === 'mallCats') {

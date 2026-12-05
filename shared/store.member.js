@@ -151,6 +151,8 @@
   /* ---------- 회원 정보 ---------- */
   PW.updateMember = function (memberId, patch, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    /* 9차(s2): 잔액·포인트·쿠폰은 장부가 남는 기능(예치금 적립/차감·포인트·쿠폰 발급)으로만, 아이디·id 는 바꾸지 않음(사서함은 아름처럼 관리자가 고침) — 넘어와도 버림 */
+    patch = Object.assign({}, patch || {}); ['id', 'balance', 'point', 'coupons', 'loginId', 'pwHash', 'created'].forEach(function (k) { delete patch[k]; });
     if (patch.phone !== undefined) {
       var ph = PW.norm(patch.phone);
       if (!ph) return { ok: false, why: '휴대폰 번호를 적어 주십시오' };

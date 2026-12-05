@@ -80,11 +80,12 @@
 
   /* ================= 1. 상품전체 (order/pro) ================= */
   function sixMonthsAgo() { const d = new Date(); d.setMonth(d.getMonth() - 6); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  const PRO_ST = ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE'];
   function proRows(p) {
     p = Object.assign({}, p);
     if (p.from === undefined) p.from = sixMonthsAgo(); if (p.to === undefined) p.to = PW.today();
     const out = [];
-    PW.db.orders.forEach(o => o.items.forEach((it, i) => out.push({ o, it, i })));
+    PW.db.orders.forEach(o => { if (o.type === 'stock' || PRO_ST.indexOf(o.status) < 0) return; o.items.forEach((it, i) => out.push({ o, it, i })); });   // 9차(s3): 안내 글대로 임시저장 ~ 입고완료 주문의 상품만
     return out.filter(r => {
       const { o, it } = r, m = mem(o.memberId);
       return (!p.center || o.centerId === p.center) && (!p.st || it.state === p.st) && inRange(o.created, p) && hasN(it.tracking, p.trk) && has(o.id, p.ono) && (!p.pno || String(it.proNo) === String(p.pno).trim())
@@ -230,7 +231,7 @@
     const stTxt = st === 'PAID' ? '결제완료' : st === 'WAITBANK' ? '<b class="red">입금대기중</b>' : '<b class="muted">미입금</b>';
     const cancelBtn = `<button class="btn red" data-act="cancelpay" ${da}>결제취소</button>`;
     const depOnly = st === 'PAID' && v.paidBank === 0 && v.paidCard === 0;                    // 아름: 결제취소는 예치금 결제 행에만(그 밖의 결제완료 행은 끝에 둠)
-    const btns = st === 'PAID' ? (depOnly ? cancelBtn : '')
+    const btns = st === 'PAID' ? (depOnly && (!PW.canCancelPay || PW.canCancelPay(o, ch)) ? cancelBtn : '')   // 9차(s3): 취소할 수 있는 건에만
       : st === 'WAITBANK' ? `<button class="btn" data-act="bank" ${da}>입금확인</button><button class="btn red" data-act="reqno" ${da}>무통장입금 취소</button>`
         : `<button class="btn" data-act="bank" ${da}>입금확인</button>`;
     const more = st === 'UNPAID' ? `<button class="btn green" data-act="dep" ${da}>예치금 결제</button><button class="btn gray" data-act="cancelchg" ${da}>청구취소</button>` : st === 'WAITBANK' ? `<button class="btn gray" data-act="cancelchg" ${da}>청구취소</button>` : '';
@@ -238,9 +239,9 @@
       <td class="r">예치금 : <b>${ADM.won(v.paidDeposit)}</b><br>쿠폰할인 : <b>${ADM.won(v.discount != null ? v.discount : v.disc)}</b>${ch.pointUsed > 0 ? `<br>포인트 : <b>${ADM.won(ch.pointUsed)}</b>` : ''}</td>
       <td class="r"><b class="oe-or">${ADM.won(st === 'WAITBANK' ? v.waitBank : v.paidBank + v.paidCard)}</b><br>${stTxt}</td>
       <td>${E(meth)}<br><small>${meth === '-' ? '' : E(payNo(ch))}</small></td>
-      <td>${E(d10(ch.paidAt))}</td>
+      <td>${E(d10(ch.paidAt || (st === 'WAITBANK' ? v.payDate : '')))}</td>
       <td class="l">주문번호: ${link(o.id)}(${E((o.receiver || {}).nameKo || m.name)}) - ${CT[ch.type]} : ${ADM.won(ch.amount)}</td>
-      <td><div class="oe-stack">${st === 'PAID' ? `<span class="oe-line">결제완료${btns}</span>` : btns}${more}<a class="btn gray" href="#/order/view?id=${encodeURIComponent(o.id)}" data-ordlink="${E(o.id)}">상세</a>${st === 'PAID' && !depOnly ? cancelBtn : ''}</div></td></tr>`;
+      <td><div class="oe-stack">${st === 'PAID' ? `<span class="oe-line">결제완료${btns}</span>` : btns}${more}<a class="btn gray" href="#/order/view?id=${encodeURIComponent(o.id)}" data-ordlink="${E(o.id)}">상세</a>${st === 'PAID' && !depOnly && (!PW.canCancelPay || PW.canCancelPay(o, ch)) ? cancelBtn : ''}</div></td></tr>`;
   }
   ADM.screen({
     id: 'order/pay', menu: MENU, sub: '입금(결제)확인', order: 3, title: '입금(결제)확인',

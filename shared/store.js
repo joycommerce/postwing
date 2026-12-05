@@ -542,6 +542,8 @@
     PW.save(); return { ok: true };
   };
   /* 결제 취소: 받은 돈을 예치금으로 돌려주고 비용 건을 다시 결제 전으로 */
+  /* 9차(s3): 결제취소를 할 수 있는 비용인지(화면이 [결제취소]를 보일지) — cancelPay 의 거부 조건과 같음 */
+  PW.canCancelPay = function (o, ch) { if (typeof o === 'string') o = PW.order(o); if (!o || !ch || ch.state !== 'PAID') return false; return !(ch.type === 'SHIP' && ['OUT_READY', 'OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0); };
   PW.cancelPay = function (orderId, chargeId, actor, memo) {
     var o = PW.order(orderId), ch = o && o.charges.filter(function (c) { return c.id === chargeId; })[0], m = o && PW.member(o.memberId);
     if (!ch || ch.state !== 'PAID') return { ok: false, why: '결제된 비용만 취소할 수 있습니다' };
@@ -633,7 +635,7 @@
     m.balance += amount;
     PW.db.ledger.push({ id: uid('l'), at: PW.now(), memberId: m.id, kind: kind, amount: amount, balance: m.balance, orderId: orderId || null, memo: memo || '' });
   }
-  PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
+  PW.adjustDeposit = function (memberId, amount, memo, kind) { var m = PW.member(memberId); if (!m) return; amount = +amount; if (!Number.isInteger(amount) || !amount) return { ok: false, why: '금액은 0 이 아닌 정수로 적어 주십시오' };   /* 9차(s2): 문자·소수 거부 */ ledger(m, kind || 'ADJ', amount, null, memo); PW.save(); };
   /* 무통장 충전 신청 → 관리자가 입금 확인 */
   /* opt: {chargeIds[] 이 입금으로 낼 비용 건(없으면 걸린 주문의 미결제 전부), payDate 입금(예정)일, bankId 입금 계좌(settings.banks 의 id)} */
   /* 4차(GPT 치명): 걸 주문·비용 건이 신청 회원의 것이 아니면 만들지 않고 {ok:false, why} 를 돌려준다(신청 객체가 아님 — id 가 없음) */
@@ -661,6 +663,16 @@
     });
     if (back) r.refundedPart = back;
     PW.save(); return true;
+  };
+  /* 9차(s1): 관리자 예치금신청내역 [삭제] — 대기 신청이면 취소(먼저 낸 예치금 환급) 뒤 목록에서 지우고 고객에게 쪽지. 입금 확인이 끝난 신청은 지우지 않음(장부와 맞춤) */
+  PW.deleteDepositReq = function (reqId, actor) {
+    var r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0]; if (!r) return { ok: false, why: '이미 지워진 신청입니다' };
+    if (r.state === 'DONE') return { ok: false, why: '입금 확인이 끝난 신청은 지울 수 없습니다' };
+    if (r.state === 'WAIT') PW.cancelDeposit(r.id, actor || '관리자');
+    PW.db.depositReqs = PW.db.depositReqs.filter(function (x) { return x.id !== reqId; });
+    var ods = r.orderIds || [];
+    if (PW.sendNote) PW.sendNote(r.memberId, '예치금 입금 신청이 삭제되었습니다', PW.won(r.amount) + ' 입금 신청을 삭제했습니다.' + (ods.length ? ' 걸린 주문 ' + ods.join(', ') + ' 은(는) 결제대기로 남아 있습니다. 다시 결제해 주십시오.' : ''), actor || '관리자');
+    PW.save(); return { ok: true, orders: ods.length };
   };
   /* 1:1 문의 답변 (회원 inquiries[{id,at,cat,title,text,answer,answeredAt}]) */
   PW.answerInquiry = function (memberId, inqId, text) { var m = PW.member(memberId), q = m && (m.inquiries || []).filter(function (x) { return x.id === inqId; })[0]; if (!q) return false; q.answer = text; q.answeredAt = PW.now(); q.cmSeen = (q.comments || []).filter(function (c) { return c && c.from !== 'admin'; }).length; PW.save(); return true; };

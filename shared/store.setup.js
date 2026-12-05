@@ -171,7 +171,7 @@
 
   /* ================= 목록 공통 저장·삭제 ================= */
   var HOST = { banks: 's', fxCustoms: 's', fxHist: 's', customsItems: 's', customsCats: 's', addons: 's', island: 's', parcelExtra: 's', coupangCenters: 's', naverCenters: 's', threePlCenters: 's', admins: 'd' };
-  function arr(name) { return (HOST[name] === 's' ? S() : db())[name]; }
+  function arr(name) { if (!Object.prototype.hasOwnProperty.call(HOST, name)) return null; return (HOST[name] === 's' ? S() : db())[name]; }   // 9차(s2): 정해 둔 목록만(회원·주문·장부 같은 자료는 못 씀)
   var PFX = { banks: 'bk', fxCustoms: 'fc', fxHist: 'fh', customsItems: 'ci', customsCats: 'cc', island: 'is', parcelExtra: 'pe', coupangCenters: 'cp', naverCenters: 'nv', threePlCenters: 'tp', admins: 'ad' };
   var VALID = {
     banks: function (r) { if (!r.bank || !r.no || !r.holder) return '은행·계좌번호·예금주를 모두 적어 주십시오'; },
@@ -468,11 +468,11 @@
     (d.ivcMiss || []).forEach(function (m) { var k = m.centerId + '|' + m.methodId, hit = out.filter(function (a) { return a.centerId === m.centerId && a.methodId === m.methodId; })[0]; if (!hit) { hit = { centerId: m.centerId, methodId: m.methodId, left: (by[k] || { left: 0 }).left, total: (by[k] || { total: 0 }).total, level: 'zero', miss: 0 }; out.push(hit); } hit.miss++; });
     return out;
   };
-  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ') autoIvc(o); });
+  PW.hooks.status.push(function (o, from, to) { if (to === 'REQ' || to === 'BUY_QUOTE') autoIvc(o); });   // 9차(s3): 아름처럼 구매대행도 구매견적부터 국내 운송장
   var _create = PW.createOrder;
   PW.createOrder = function (draft, submit) {
     var id = _create.apply(PW, arguments);
-    try { var o = PW.order(id); if (o && o.status === 'REQ' && autoIvc(o)) PW.save(); } catch (e) { console.error(e); }
+    try { var o = PW.order(id); if (o && (o.status === 'REQ' || o.status === 'BUY_QUOTE') && autoIvc(o)) PW.save(); } catch (e) { console.error(e); }
     return id;
   };
 

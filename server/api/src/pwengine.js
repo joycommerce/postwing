@@ -354,6 +354,7 @@ function makeEngine(pool, sec, M, log, opts) {
       await conn.execute(`UPDATE members SET name=?, name_en=?, email=?, kind=?, biz_no=?, ceo=?, biz_name=?, biz_type=?, biz_item=?, manager=?, manager_phone_enc=?, phone_enc=?, phone_hmac=?,
         pccc_enc=?, zip=?, addr_enc=?, grade=?, balance=?, point=?, approved=?, sms_ok=?, kakao_ok=?, email_ok=?, memo=?, left_yn=?, final_left=?, pw_body=? WHERE id = ?`, vals.concat([m.id]));
     }
+    if (m.box) await conn.execute('UPDATE members SET box = ? WHERE id = ? AND box <> ?', [s(m.box, 20), m.id, s(m.box, 20)]);   // 9차(s2): 관리자가 고친 사서함도 표에(로그인·검색 기준과 같게)
     await syncMemberCoupons(conn, m);
   }
 
@@ -465,8 +466,14 @@ function makeEngine(pool, sec, M, log, opts) {
   function polOf(who) { if (who.kind !== 'admin') return null; if (!who.pii) who.pii = Pii.policyOf(who); return who.pii; }
   /* 함수가 돌려준 값 안의 자료 건(회원·주문 …)도 그 사람이 볼 꼴로 */
   const MASK_COLLS = ['members', 'orders', 'refundReqs', 'notices'];
+  const VIEW_COLLS = ['posts', 'orders', 'members', 'refundReqs', 'notices', 'nodata', 'depositReqs', 'payments', 'ledger', 'points'];
   function maskResult(who, v, d) {
     d = d || 0;
+    if (who.kind !== 'admin' && v != null && typeof v === 'object' && !Array.isArray(v) && v.id != null && d <= 3) {   // 9차(GPT): 고객·손님에게 돌려주는 자료 건도 state 와 같은 보이기 규칙(비밀글·남의 주문 등)
+      for (const coll of VIEW_COLLS) { const row = (PW.db[coll] || []).find(x => x && String(x.id) === String(v.id)); if (row) return viewRow(who, coll, v); }
+    }
+    if (who.kind !== 'admin' && v != null && typeof v === 'object' && !Array.isArray(v) && d <= 3) { Object.keys(v).forEach(k => { v[k] = maskResult(who, v[k], d + 1); }); return v; }   // 감싼 결과({value, props}) 안까지
+    if (who.kind !== 'admin' && Array.isArray(v) && d <= 3) return v.map(x => maskResult(who, x, d + 1));
     if (who.kind !== 'admin' || v == null || typeof v !== 'object' || d > 3) return v;
     if (Array.isArray(v)) return v.map(x => maskResult(who, x, d + 1));
     if (v.id != null) {
@@ -620,10 +627,10 @@ function makeEngine(pool, sec, M, log, opts) {
   function call(who, fn, args, opt) {
     opt = opt || {};
     return mutate(who, PW => {
-      if (typeof PW[fn] !== 'function') throw new P.Deny('없는 기능입니다 (' + fn + ')');
+      if (!Object.prototype.hasOwnProperty.call(PW, fn) || typeof PW[fn] !== 'function') throw new P.Deny('없는 기능입니다 (' + fn + ')');   // 9차(s2): valueOf·constructor 막음
       args = Array.isArray(args) ? clone(args) : [];
       if (who.kind === 'member') P.checkCustomer(fn, args, custCtx(who));
-      else if (who.kind === 'guest') { if (!P.GUEST[fn]) throw new P.Deny('로그인이 필요합니다'); }
+      else if (who.kind === 'guest') { if (!Object.prototype.hasOwnProperty.call(P.GUEST, fn)) throw new P.Deny('로그인이 필요합니다'); }
       else if (who.kind !== 'admin') throw new P.Deny('로그인이 필요합니다');
       if (P.CONFLICT_FNS[fn] && opt.seen && typeof opt.seen === 'object') checkSeen(who, opt.seen);
       if (who.kind === 'admin' && polOf(who)) args = Pii.unmaskDeep(args, maskPairs(who, args));   // 화면이 가린 값을 그대로 돌려보낸 칸 → 원래 값
@@ -737,7 +744,22 @@ function makeEngine(pool, sec, M, log, opts) {
     });
   }
 
-  return { call, save, read, touch, currentRev, viewDb, viewChanges, viewRow, system, lookup, rowsQuery, changesSince, winFrom, stats, PW: () => PW, fnv, _internal: { serialize, diff, isRows, snap: () => snap, reloadNow: () => { dirty = true; }, readDb: () => lock(() => tx(pool, conn => readAll(conn))).then(r => r.db) } };
+  /* 9차(GPT): 고객이 받을 수 있는 파일 — 그 고객에게 보이는 자료(내 회원·내 주문·내 글·공개 글·공개 자료)에 파일 번호가 들어 있을 때만 */
+  function fileVisible(memberId, fid) {
+    const d = rawDb(), who = { kind: 'member', id: memberId };
+    for (const k of Object.keys(d)) {
+      if (!Array.isArray(d[k])) continue;
+      for (const r of d[k]) {
+        if (!r || typeof r !== 'object') continue;
+        const mine = r.memberId === memberId || r.authorId === memberId || (k === 'members' && r.id === memberId);
+        if (!mine && k !== 'posts' && !PUBLIC_ROWS.includes(k)) continue;
+        const t = JSON.stringify(r); if (t.indexOf(fid) < 0) continue;
+        if (mine || viewRow(who, k, r)) return true;
+      }
+    }
+    return false;
+  }
+  return { call, save, read, touch, fileVisible, currentRev, viewDb, viewChanges, viewRow, system, lookup, rowsQuery, changesSince, winFrom, stats, PW: () => PW, fnv, _internal: { serialize, diff, isRows, snap: () => snap, reloadNow: () => { dirty = true; }, readDb: () => lock(() => tx(pool, conn => readAll(conn))).then(r => r.db) } };
 }
 
 module.exports = { makeEngine, fnv, makeVM };

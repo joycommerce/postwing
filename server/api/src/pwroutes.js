@@ -98,8 +98,8 @@ function mountPw(app, ctx) {
     const b = req.body || {}, fn = String(b.fn || ''), who = await whoOf(req, scopeOf(b.scope));
     if (!/^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(fn)) return fail(res, 400, '기능 이름이 맞지 않습니다');
     if (who.kind === 'admin') { const c = P.adminCan(who.perms, fn, who.role); if (!c.ok) { await auth.audit('admin', who.id, 'pw.call.denied', fn, req); return fail(res, 403, c.why, { denied: true }); } }
-    else if (who.kind === 'member') { if (!P.CUSTOMER[fn]) { await auth.audit('member', who.id, 'pw.call.denied', fn, req); return fail(res, 403, '고객 화면에서 부를 수 없는 기능입니다 (' + fn + ')', { denied: true }); } }
-    else if (!P.GUEST[fn]) return fail(res, 401, '로그인이 필요합니다', { denied: true });
+    else if (who.kind === 'member') { if (!own(P.CUSTOMER, fn)) { await auth.audit('member', who.id, 'pw.call.denied', fn, req); return fail(res, 403, '고객 화면에서 부를 수 없는 기능입니다 (' + fn + ')', { denied: true }); } }
+    else if (!own(P.GUEST, fn)) return fail(res, 401, '로그인이 필요합니다', { denied: true });
     const args = Array.isArray(b.args) ? b.args : [];
     // 관리자 계정은 admins 표(로그인·권한) 길로만 — 화면 「관리자권한관리」는 /api/admin/admins 를 부름(shared/api.js)
     if ((fn === 'rowSave' || fn === 'rowDelete') && args[0] === 'admins') return fail(res, 403, '관리자 계정은 관리자권한관리(서버 계정)로만 바꿉니다', { denied: true });
@@ -117,6 +117,11 @@ function mountPw(app, ctx) {
       const id = String(args[0] || '');
       const [u] = await pool.execute('UPDATE members SET pw_hash = ?, pw_at = NOW() WHERE id = ?', [await sec0.hashPassword(newPw), id]);
       if (u.affectedRows) { await auth.endAllSessions('member', id); await auth.audit('admin', who.id, 'admin.member.password', id, req); }
+    }
+    // 9차(GPT): 돈·쿠폰·포인트를 바꾸는 호출은 성공도 감사 기록에(누가·무슨 기능·대상 번호·금액만, 개인정보 없이)
+    if (MONEY_FNS.includes(fn) && !(r.result && r.result.value && r.result.value.ok === false) && !(r.result && r.result.value === null)) {
+      const nums = args.filter(x => typeof x === 'number'), target = typeof args[0] === 'string' ? args[0].slice(0, 40) : '';
+      await auth.audit(who.kind, who.id, 'pw.money.' + fn, target, req, { amounts: nums.slice(0, 3) });
     }
     done(res, who, r);
   }));
@@ -137,9 +142,17 @@ function mountPw(app, ctx) {
   app.post('/api/pw/save', wrap(async (req, res) => {
     const b = req.body || {}, who = await whoOf(req, scopeOf(b.scope));
     if (who.kind === 'guest') return fail(res, 401, '로그인이 필요합니다', { denied: true });
-    try { done(res, who, await engine.save(who, Array.isArray(b.items) ? b.items : [], Array.isArray(b.kv) ? b.kv : [])); }
+    const items = Array.isArray(b.items) ? b.items : [], kvs = Array.isArray(b.kv) ? b.kv : [];
+    try {
+      const r = await engine.save(who, items, kvs);
+      if (who.kind === 'admin') await auth.audit('admin', who.id, 'pw.save', '', req, { rows: items.slice(0, 20).map(x => String((x && x.coll) || '') + ':' + String((x && x.id) || '').slice(0, 40)), kv: kvs.slice(0, 10).map(x => String((x && x.k) || (x && x.key) || '')) });   // 9차(GPT): 관리자 직접 저장도 기록(무엇을 고쳤는지 번호만)
+      done(res, who, r);
+    }
     catch (e) { if (e && e.deny) await auth.audit(who.kind, who.id, 'pw.save.denied', '', req, { why: e.why }); denied(res, e); }
   }));
 }
 
+const MONEY_FNS = ['adjustDeposit', 'deleteDepositReq', 'adjustPoint', 'pay', 'payMixed', 'cancelPay', 'addCharge', 'cancelCharge', 'confirmDeposit', 'requestDeposit', 'requestRefund', 'completeRefund', 'rejectRefund',
+  'issueCoupon', 'cancelCoupon', 'applyCoupon', 'unapplyCoupon', 'usePoint', 'unusePoint', 'addBankIn', 'linkBankIn', 'setBankState', 'chargeReset', 'refundBuyItem', 'cancelBuyItem'];
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // 9차(s2): valueOf·constructor 같은 물려받은 이름은 권한표에 없는 것
 module.exports = { mountPw };
