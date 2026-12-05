@@ -21,9 +21,9 @@ Object.assign(L.ko, { single: '단독', merged: '묶음', cancel: '선택 취소
   deposit: '예치금', memoL: '관리자 메모', memoPh: '메모입력', memoReg: '관리자 메모 등록', memoSaved: '메모를 등록했습니다', addonL: '부가서비스', each: '개', boxCnt: '박스 수', cjFee: 'CJ할증료(₩)', overMax: '요율표 끝 무게를 넘었습니다', paidTab: '결제완료', readyTab: '출고대기', ivcSearch: '운송장번호 검색', totalQty: '총 수량', totalW: '총 무게', noIvc: '현재 주문상태에서는 없는 운송장번호입니다', backConfirm: '출고대기에서 출고스캔을 하게 되면 결제완료로 다시 이동됩니다. 그래도 하시겠습니까?', backDone: '결제완료로 되돌렸습니다', rackFail: '랙 지정 못 함', print: '인쇄', close: '닫기', recvr: '수취인' });
 Object.assign(L.ko, { reg: '등록', menuHome: '처음 화면', logout: '로그아웃', logoutAsk: '로그아웃 하시겠습니까?', outAlready: '이미 출고된 주문입니다', reFind: '재검색', rackInit: '초기화', rackInitDone: '랙을 비웠습니다', freeRack: '빈 랙', rackFreed: '랙 비움', errCnt: '오류입고', boxOverSaved: '박스 기준 초과로 저장됨' });
 Object.assign(L.zh, { reg: '登记', menuHome: '首页', logout: '退出登录', logoutAsk: '确定退出登录吗？', outAlready: '该订单已出库', reFind: '重新搜索', rackInit: '重置', rackInitDone: '已清空货架', freeRack: '空货架', rackFreed: '已清空货架', errCnt: '异常入库', boxOverSaved: '已按超出箱规保存' });
-Object.assign(L.ko, { rackStep: '랙 지정 · 실사 저장', sizeL: '크기', directL: '랙 직접 지정', autoRack: '자동 배정(빈 랙)', rackSaveIn: '랙 저장 · 입고완료', rackSave: '랙 저장', later: '나중에', centerIn: '센터도착 · 랙 지정 전', needRack: '랙 지정 필요', inDone: '입고완료', rackBtn: '랙지정', rackSaved: '랙 지정', delDone: '입고 기록을 지웠습니다',
+Object.assign(L.ko, { confirmIn: '확정 · 랙 없이 입고완료', rackStep: '랙 지정 · 실사 저장', sizeL: '크기', directL: '랙 직접 지정', autoRack: '자동 배정(빈 랙)', rackSaveIn: '랙 저장 · 입고완료', rackSave: '랙 저장', later: '나중에', centerIn: '센터도착 · 랙 지정 전', needRack: '랙 지정 필요', inDone: '입고완료', rackBtn: '랙지정', rackSaved: '랙 지정', delDone: '입고 기록을 지웠습니다',
   applyL: '적용무게', applyAuto: '자동', applyReal: '실무게', applyVol: '부피무게', smsY: 'SMS 발송', smsN: 'SMS 발송안함', domesticL: '국내 배송', boxOver: '박스 기준 초과', boxOverAsk: '박스 기준을 넘는 박스가 있습니다. 그래도 저장하시겠습니까?' });
-Object.assign(L.zh, { rackStep: '指定货架 · 保存实拍', sizeL: '尺寸', directL: '直接指定货架', autoRack: '自动分配(空货架)', rackSaveIn: '保存货架 · 入库完成', rackSave: '保存货架', later: '稍后', centerIn: '已到仓 · 未指定货架', needRack: '需指定货架', inDone: '入库完成', rackBtn: '指定货架', rackSaved: '已指定货架', delDone: '已删除入库记录',
+Object.assign(L.zh, { confirmIn: '确认 · 不指定货架入库完成', rackStep: '指定货架 · 保存实拍', sizeL: '尺寸', directL: '直接指定货架', autoRack: '自动分配(空货架)', rackSaveIn: '保存货架 · 入库完成', rackSave: '保存货架', later: '稍后', centerIn: '已到仓 · 未指定货架', needRack: '需指定货架', inDone: '入库完成', rackBtn: '指定货架', rackSaved: '已指定货架', delDone: '已删除入库记录',
   applyL: '计费重量', applyAuto: '自动', applyReal: '实重', applyVol: '体积重', smsY: '发送短信', smsN: '不发送短信', domesticL: '韩国境内配送', boxOver: '超出箱规', boxOverAsk: '有超出箱规的箱子，仍要保存吗？' });
 Object.assign(L.zh, { single: '单独', merged: '合并', cancel: '取消选择', cost: '运费', goodsAmt: '商品金额', itemsTotal: '商品总数量', trkCnt: '单号数', trkShort: '请输入8位以上单号', trkEmpty: '请输入快递单号。', saveAsk: '确定保存运费吗？', center: '仓库', all: '全部', search: '查询', orderNo: '订单号', delScan: '删除', delAsk: '删除此入库记录，确定吗？', delOnly: '已关联订单的入库请在管理后台取消', label: '收货标签', qty: '数量', from: '开始日', to: '结束日', trk: '快递单号',
   deposit: '预付款', memoL: '管理员备注', memoPh: '输入备注', memoReg: '登记管理员备注', memoSaved: '备注已登记', addonL: '增值服务', each: '件', boxCnt: '箱数', cjFee: 'CJ附加费(₩)', overMax: '超过费率表最大重量', paidTab: '已付款', readyTab: '待出库', ivcSearch: '搜索运单号', totalQty: '总数量', totalW: '总重量', noIvc: '当前订单状态下没有此运单号', backConfirm: '在待出库中扫描将退回已付款，确定吗？', backDone: '已退回已付款', rackFail: '货架指定失败', print: '打印', close: '关闭', recvr: '收件人' });
@@ -204,7 +204,7 @@ function vIn() {
           <label>${t('sizeL')}<select id="rkSize" ${join ? 'disabled' : ''}>${['소', '중', '대'].map(s => `<option value="${s}" ${s === S.size ? 'selected' : ''}>${esc(tr(s))}</option>`).join('')}</select></label>
           <label>${t('directL')}<select id="rkCode"><option value="">${join ? esc(I.o.rack) : t('autoRack')}</option>${choices.filter(r => !join || r.code !== I.o.rack).map(r => `<option value="${esc(r.code)}">${esc(r.code)} (${esc(tr(r.size))})</option>`).join('')}</select></label></div>
           <div class="photos" id="rph">${(pk.photos || []).concat(S.rackPhotos).map(phImg).join('')}<label>＋<input type="file" accept="image/*" capture="environment" multiple id="rkP"></label></div>
-          <button class="btn" id="rkSave">${I.wait && I.o ? t('rackSaveIn') : t('rackSave')}</button><div class="btn2"><button class="btn sub" id="rkFind">${t('reFind')}</button><button class="btn sub" id="rkInit">${t('rackInit')}</button></div><button class="btn sub" id="rkLater" style="margin-top:8px">${t('later')}</button></div>`;
+          <button class="btn" id="rkSave">${I.wait && I.o ? t('rackSaveIn') : t('rackSave')}</button><div class="btn2"><button class="btn sub" id="rkFind">${t('reFind')}</button><button class="btn sub" id="rkInit">${t('rackInit')}</button></div>${I.wait && I.o ? `<button class="btn dark" id="rkConfirm" style="margin-top:8px">${t('confirmIn')}</button>` : ''}<button class="btn sub" id="rkLater" style="margin-top:8px">${t('later')}</button></div>`;
       S._rk = { pk, I, tgt, join };
     }
   }
@@ -285,6 +285,15 @@ function vIn() {
     $('#rkSize').onchange = e => { S.size = e.target.value; };
     $('#rkP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.rackPhotos.push(d); } $('#rph').insertAdjacentHTML('afterbegin', S.rackPhotos.slice(-e.target.files.length).map(phImg).join('')); };
     $('#rkLater').onclick = () => { S.rackFor = null; S.rackPhotos = []; vIn(); };
+    /* 아름 실사 「확정」(12/6 실측): 랙 없이 이 트래킹 상품을 입고완료 — 모든 상품이 입고완료면 주문도 입고완료 */
+    if ($('#rkConfirm')) $('#rkConfirm').onclick = () => {
+      const blk = rackWhy(K.I.o.id); if (blk) { beep(false); return flash(blk, true); }
+      const r = PW.confirmInbound(K.I.o.id, { tracking: K.pk.tracking }, worker);
+      if (!r || r.ok === false) { beep(false); return flash((r && r.why) || t('rackFail'), true); }
+      if (S.rackPhotos.length) PW.addPhotos({ tracking: K.pk.tracking }, S.rackPhotos.slice(), worker);
+      const o = PW.order(K.I.o.id); S.last = { kind: 'order', order: o, tracking: K.pk.tracking, done: o.status === 'IN_DONE' || o.status === 'STOCK_IN', center: false, arrived: PW.arrived(o), total: o.items.length };
+      S.rackFor = null; S.rackPhotos = []; beep(true); flash(S.last.done ? t('allIn') : t('inDone') + ' ' + S.last.arrived + '/' + S.last.total); vIn();
+    };
     $('#rkFind').onclick = () => { const cid = K.I.o ? K.I.o.centerId : K.pk.centerId || center || PW.db.settings.centers[0].id, kind = K.I.o ? '일반' : '노데이터', sz = $('#rkSize').value, r = PW.freeRack ? PW.freeRack(cid, sz, kind) : null; beep(!!r); flash(r ? t('freeRack') + ' : ' + r.code : kind + '용 빈 랙이 없습니다 (크기 ' + sz + ')', !r); };
     $('#rkInit').onclick = () => { if (!K.tgt) return; const r = PW.clearRack(K.tgt, worker); if (!r || r.ok === false) { beep(false); return flash((r && r.why) || t('rackFail'), true); } beep(true); flash(t('rackInitDone')); vIn(); };
     $('#rkSave').onclick = () => {
@@ -305,7 +314,7 @@ function vIn() {
     $('#fW').focus();
     $('#fP').onchange = async e => { for (const f of e.target.files) { const d = await shrink(f); if (d) S.photos.push(d); } $('#ph').insertAdjacentHTML('afterbegin', S.photos.slice(-e.target.files.length).map(phImg).join('')); };
     $('#fSave').onclick = () => { const er = $('#fE') ? $('#fE').value : '', hitRef = p.hit, memoV = $('#fM').value;
-      if (er && hitRef) setTimeout(() => { if (PW.markItemError && PW.errKindOf && PW.errKindOf(er)) PW.markItemError(hitRef.order.id, hitRef.index, { kind: er, memo: memoV, photos: [], worker }); else PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: [], worker }); S.rackFor = null; beep(false); flash(t('errSaved'), true); vIn(); }, 0);
+      if (er && hitRef) setTimeout(() => { if (PW.markItemError && PW.errKindOf && PW.errKindOf(er)) PW.markItemError(hitRef.order.id, hitRef.index, { kind: er, memo: memoV, photos: [], worker, moveOrder: true }); else PW.markError(hitRef.order.id, hitRef.index, { reason: er, memo: memoV, photos: [], worker, moveOrder: true }); S.rackFor = null; beep(false); flash(t('errSaved'), true); vIn(); }, 0);
       if (+$('#fW').value < 0 || +$('#fC').value < 0) { beep(false); return flash(lang === 'zh' ? '重量·到付不能为负数' : '무게·착불비는 0 이상으로 적어 주십시오', true); }
       commit({ tracking: p.tracking, weight: $('#fW').value, cod: $('#fC').value, box: $('#fB') ? $('#fB').value : '', qty: $('#fQ') ? $('#fQ').value : '', memo: $('#fM').value, photos: S.photos.slice() }); };
   }
