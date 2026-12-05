@@ -105,7 +105,7 @@
   /* 회원 말풍선(MemPopMenu_S) */
   ADM.pop.memberMenu = function (id) {
     const m = memberOf(id);
-    const items = [['info', '회원정보보기'], ['note', '알림메시지'], ['sms', 'SMS발송'], ['orders', '주문내역'], ['pay', '입금(결제)확인'], ['use', '예치금 사용내역'], ['dep', '예치금 적립/차감'], ['cp', '쿠폰발급'], ['cplist', '쿠폰발급내역'], ['login', '로그인 대행(고객 사이트 열기)']];
+    const items = [['info', '회원정보보기'], ['note', '알림메시지'], ['sms', 'SMS발송'], ['orders', '주문내역'], ['pay', '입금(결제)확인'], ['use', '예치금 사용내역'], ['dep', '예치금 적립/차감'], ['cp', '쿠폰발급'], ['cplist', '쿠폰발급내역'], ['login', '로그인 대행(고객 사이트 열기)']].concat(ADM.pop.senders ? [['snd', '운송장 발송자'], ['fav', '자주 쓰는 HS 품목']] : []);   // 7차 g3: 아름에 없는 것은 끝에
     const body = ADM.modal('회원 메뉴', `<h3 style="margin:0 0 8px">${esc(m.name)} (예치금: ${won(m.balance)})</h3><ul class="mem-menu"><li>- 사서함번호 : ${esc(m.box)}</li>${items.map(a => `<li>- <a data-m="${a[0]}">${a[1]}</a></li>`).join('')}</ul>`, { width: 360 });
     $$('[data-m]', body).forEach(a => (a.onclick = () => { ADM.closeModal(body); act(a.dataset.m, id); }));
   };
@@ -123,6 +123,8 @@
     else if (a === 'cplist') ADM.go('coupon/list', { usable: 'A', loginId: m.loginId });
     else if (a === 'login') loginAs(id);
     else if (a === 'leave') leave(id);
+    else if (a === 'snd' && ADM.pop.senders) ADM.pop.senders(id);
+    else if (a === 'fav' && ADM.pop.favHs) ADM.pop.favHs(id);
   }
   /* 로그인 대행: 같은 사이트 탭을 여는 순간 이 탭의 sessionStorage 가 복사되므로, 로그인 표시를 잠깐 넣고 연 뒤 지움 */
   function loginAs(id) {
@@ -248,6 +250,7 @@
           <div>${pointTable(id, 5)}</div></div></div>
         <div class="mem-sec"><h4>쿠폰함 (${PW.myCoupons(id, true).length}장 사용가능)</h4><div class="btnrow"><button class="btn" data-a="cp">쿠폰발급</button></div>
           ${tbl(['쿠폰종류 (발급구분)', '금액', '유효일자', '사용여부', '발급일자', '-'], cps.map(c => `<tr><td>배송비용 (${esc(PW.COUPON_ISSUE[c.src] || c.src)}) <span class="muted">${esc(c.name || '')}</span></td><td>${esc(PW.couponText(c))}</td><td>${esc(c.expires)}</td><td>${esc(PW.COUPON_STATE[PW.couponState(c)])}${c.orderId ? ' (' + esc(c.orderId) + ')' : ''}</td><td>${esc(c.issuedAt)}</td><td>${PW.couponState(c) === 'OK' ? `<button class="btn red" data-cc="${c.id}">삭제</button>` : ''}</td></tr>`).join('') || empty(6, '쿠폰이 없습니다.'))}</div>
+        ${ADM.pop.senders ? `<div class="mem-sec"><h4>운송장 발송자 (${(m.senders || []).length}개${(m.senders || []).some(x => x.always) ? ' · 상시 적용 ' + esc((m.senders.filter(x => x.always)[0] || {}).name || '') : ' · 회사 기본'}) · 자주 쓰는 HS (${(m.favHs || []).length}개)</h4><div class="btnrow"><button class="btn" data-a="snd">운송장 발송자</button><button class="btn" data-a="fav">자주 쓰는 HS 품목</button></div></div>` : ''}
         <div class="mem-sec"><h4>등록 상품 (${(m.regPros || []).length}건)</h4>${tbl(['상품코드', '상품명', '판매처', '통관 분류', '등록일'], (m.regPros || []).slice(-20).reverse().map(r => `<tr><td>${esc(r.code || '')}</td><td class="l">${esc(r.name || '')}</td><td>${esc(r.shop || '')}</td><td>${esc(r.customsId || '')}</td><td>${esc(String(r.created || '').slice(0, 10))}</td></tr>`).join('') || empty(5, '등록한 상품이 없습니다.'))}</div>
         <div class="mem-sec"><h4>장바구니 (${(m.cart || []).length}건)</h4>${tbl(['담은 곳', '상품', '옵션', '수량', '단가', '구간가·최소수량'], (m.cart || []).map(c => `<tr><td>${esc(c.src || '')}</td><td class="l">${esc(c.name || c.title || c.id || '')}</td><td>${esc(c.option || '')}</td><td>${num(c.qty)}</td><td class="r">${c.price !== undefined ? num(c.price) : ''}</td><td class="l">${c.tiers ? esc((c.tiers || []).map(t => (t.min !== undefined ? t.min + '개~' : '') + (t.price !== undefined ? t.price : '')).join(' / ')) : ''}${c.min ? ' · 최소 ' + esc(c.min) + '개' : ''}</td></tr>`).join('') || empty(6, '장바구니가 비어 있습니다.'))}</div>
         <div class="mem-sec"><h4>주소록 (${(m.addrBook || []).length}건)</h4>${tbl(['이름', '별칭', '구분', '연락처', '우편번호', '주소', '-'], (m.addrBook || []).map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.label)}</td><td>${esc(PW.DEST[a.type] || '일반 배송지')}</td><td>${esc(a.phone)}</td><td>${esc(a.zip)}</td><td class="l">${esc(a.addr)}</td><td><button class="btn red" data-ad="${esc(a.id)}">삭제</button></td></tr>`).join('') || empty(7, '주소록이 비어 있습니다.'))}</div>`;

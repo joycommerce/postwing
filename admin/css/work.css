@@ -1,0 +1,46 @@
+/* 7차 d1_admin — 오늘 할 일 · 포장작업 · 오류 기록 · 발송자 · 재고 대량등록 (색은 admin.css 변수) */
+.td-head{display:flex;align-items:baseline;gap:12px;margin:2px 0 12px}
+.td-head b{font-size:17px;color:var(--ink)}
+.td-head b.td-hot{color:var(--bad)}
+.td-grp{margin-bottom:14px}
+.td-grp h3{font-size:13px;color:var(--head);margin:0 0 6px;padding-left:8px;border-left:3px solid var(--accent)}
+.td-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.td-card{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:4px;padding:12px 14px;color:#222}
+.td-card:hover{border-color:var(--accent);text-decoration:none;background:var(--tint)}
+.td-card span{font-size:13px}
+.td-card b{font-size:22px;color:var(--accent-dk);font-variant-numeric:tabular-nums}
+
+.wk-info{margin-bottom:8px}
+.wk-warn{margin:6px 0;font-weight:700}
+.wk-tabs{margin-top:8px}
+.wk-items td{vertical-align:middle}
+.wk-items tr.wk-done td{background:var(--ok-bg)}
+.wk-items tr.wk-over td{background:var(--bad-bg)}
+.wk-put input[type=number]{width:64px}
+.wk-put select{width:60px}
+.wk-bulk{margin:8px 0;padding:8px 10px;background:var(--tint);border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wk-bulk input[type=number]{width:70px}
+.wk-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;margin-top:8px}
+.wk-box{border:1px solid var(--line);background:#fff;padding:8px 10px;margin-top:8px}
+.wk-boxes .wk-box{margin-top:0}
+.wk-box__h{display:flex;align-items:center;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line2);padding-bottom:5px;margin-bottom:5px}
+.wk-box__h b{color:var(--ink)}
+.wk-in{list-style:none;margin:0 0 6px;padding:0;min-height:22px}
+.wk-in li{padding:2px 0;border-bottom:1px dotted var(--line2)}
+.wk-dim{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.wk-dim label{display:flex;align-items:center;gap:3px}
+.wk-dim input{width:64px}
+.wk-pick label{margin-right:8px;white-space:nowrap}
+.wk-pick{margin-bottom:6px}
+.wk-h4{margin:14px 0 6px;font-size:13px;color:var(--ink)}
+.wk-kinds{display:grid;grid-template-columns:repeat(4,auto);gap:4px 14px;justify-content:start}
+.wk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.wk-chips a{border:1px solid var(--line);background:#fff;padding:4px 10px;border-radius:3px;color:#333}
+.wk-chips a.on{border-color:var(--accent);color:var(--accent-dk);font-weight:700}
+.wk-chips b{color:var(--bad)}
+.wk-print{width:100%;height:560px;border:1px solid var(--line)}
+.wk-paste{width:100%;margin-top:8px;font-family:Consolas,monospace}
+.wk-prev{font-size:12px}
+.wk-prev tr.wk-bad td{background:var(--bad-bg)}
+.wk-xls .btnrow label.btn{cursor:pointer}
+.rk-ck{margin-right:4px}

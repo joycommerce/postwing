@@ -251,6 +251,8 @@
       (src.lines || []).forEach(l => { if (l.code && l.code !== 'ETC') pick[l.code] = { qty: l.qty, amount: l.amount }; else if (l.code === 'ETC') { const a = addons.filter(x => x.name === l.name)[0]; if (a) pick[a.code] = { qty: 1, amount: l.amount }; } });
       if (o.boxes && o.boxes.length) boxes = o.boxes.map(b => ({ w: b.w || '0.0', l: b.l || '0.0', wd: b.wd || '0.0', h: b.h || '0.0', add: b.add || 0, auto: false }));
     } else (o.addons || []).forEach(a => { const d = PW.addon(a.code); if (d && a.code !== 'MULTIBOX') { const q = d.perQty ? Math.max(1, +a.qty || 1) : 1; pick[a.code] = { qty: q, amount: d.price * q }; } });
+    /* 7차 g2 A3: 포장작업에서 박스를 나눠 담았으면 그 박스 수·무게·치수로 시작(청구 전만) */
+    if (!(old || paid) && o.packing && (o.packing.boxes || []).length) boxes = o.packing.boxes.map(b => ({ w: b.w || '0.0', l: b.l || '0.0', wd: b.wd || '0.0', h: b.h || '0.0', add: 0, auto: true }));
     const shown = addons.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);   // 아름 팝업의 순서 먼저, 우리 항목은 뒤(자료 순서는 그대로)
     const cells = shown.map(a => { const p = pick[a.code], mb = a.code === 'MULTIBOX'; return feeCell(a.code, a.name + (a.perQty && !mb && p && p.qty > 1 ? ' × ' + p.qty : ''), 'W', p ? p.amount : a.price, a.price, !!p); });
     cells.splice(shown.filter(a => svcRank(a) < 99).length, 0, feeCell('_COD', '착불비', 'Y', cod0, 0, cod0 > 0));
@@ -841,7 +843,7 @@
         html += `<div class="op-label op-way"><div class="op-way__top"><b>${esc(o.krCarrier || '')}</b><span>${i + 1} / ${total}</span><span class="mono op-way__no">${esc(no)}</span></div>
           <div class="op-way__bar">${barcode(no, 54)}</div>
           <dl><dt>받는 분</dt><dd><b class="op-way__name">${esc(r.nameKo || '')}</b> ${esc(r.phone || '')}<br>(${esc(r.zip || '')}) ${esc(r.addr || '')}</dd>
-            <dt>보내는 분</dt><dd>${esc(co.name || '포스트윙')} · ${esc(arrive().name || '')}</dd>
+            <dt>보내는 분</dt><dd>${(snd => (snd ? `${esc(snd.name)} · ${esc(snd.phone)}<br>${snd.zip ? '(' + esc(snd.zip) + ') ' : ''}${esc(snd.addr)}` : `${esc(co.name || '포스트윙')} · ${esc(arrive().name || '')}`))(PW.senderFor ? PW.senderFor(o) : null)}</dd>
             <dt>품명</dt><dd>${esc(o.items.map(x => x.name || x.nameEn).slice(0, 3).join(', '))}${o.items.length > 3 ? ' 외 ' + (o.items.length - 3) + '건' : ''} · 수량 ${num(qtySum(o))}</dd>
             <dt>배송 요청</dt><dd>${esc(r.memo || '')}</dd><dt>주문번호</dt><dd class="mono">${esc(o.id)} · ${esc(mem(o).box || '')}</dd></dl></div>`;
       }

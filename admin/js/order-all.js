@@ -16,7 +16,7 @@
     ['재고관리', '⬡', [['STOCK_ALL', '재고전체내역'], ['STOCK_REQ', '재고신청'], ['STOCK_ERR', '오류입고'], ['STOCK_IN', '입고완료'], ['STOCK_READY', '사용가능'], ['STOCK_OUT', '재고소진'], ['STOCK_USE', '재고배송내역']]]
   ];
   /* 아름에 없는 우리 상태: 상태판 밖 맨 끝에 흐린 글자로 */
-  const OURS = [['CN_HOLD', '중국창고 임시보류']];
+  const OURS = [['CN_HOLD', '중국창고 임시보류'], ['PACK', '포장중만'], ['NOT_ARRIVED', '미도착만'], ['REFUND_DONE', '환불완료']];   // 7차 g2 D1: 포장중·미도착·환불완료만 따로 보기(판의 입고완료·오류입고·반품완료 칸에는 그대로 함께 셈)
   /* 화면에 보이는 상태 이름은 공용 PW.STATUS_LABEL(아름 글자 하나) · 우리에게만 있는 상태의 덧글은 PW.STATUS_SUB(포장중·미도착·환불, 흐리게) */
   const ST_SUB = PW.STATUS_SUB || {};
   const GROUP = { '입출고': '입/출고', '반품': '반품관리' };
@@ -318,6 +318,8 @@
     if (on(['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'])) x.push(B('통관비용', 'customsCharge', o, 'pink'));
     if (on(['IN_DONE', 'PACK', 'PAID', 'OUT_READY', 'OUT_DONE'])) x.push(B('운송장출력', 'ivcPrint', o, 'gray'));
     x.push(B('고객메모', 'custMemo', o, 'gray'));
+    if (typeof ADM.pop.pack === 'function' && o.type !== 'stock' && o.type !== 'return' && (PW.PACK_STATES || []).indexOf(s) >= 0) x.push(B('포장작업', 'pack', o, 'green', 'title="박스별 상품 담기 · 파렛트"'));   // 7차 g2 A3
+    if (typeof ADM.pop.packExcel === 'function' && o.type !== 'stock' && (o.packing || (o.boxes || []).length)) x.push(B('포장명세', 'packXls', o, 'green', 'title="포장명세(인보이스) 엑셀 · 중·한 병기"'));   // 7차 g2 A4
     if (typeof PW.canRack !== 'function' || PW.canRack(o).ok) x.push(B('랙발행', 'rackIssue', o, 'gray'));   // 나간 화물·끝난 주문·미입고 주문에는 랙 단추 없음
     const nb = PW.boxCount ? PW.boxCount(o) : 1;
     x.push(`<label class="ol-boxsel" title="박스 수를 바로 바꿉니다(아름은 [운송장 박스수 변경] 팝업)">박스 수 <select data-chg="box" data-id="${o.id}" aria-label="${o.id} 박스 수">${opts(Array.from({ length: Math.max(20, nb) }, (_, i) => i + 1), nb)}</select></label>`);
@@ -448,6 +450,7 @@
     if (WAITPAY.indexOf(st) >= 0) b.push('<button class="btn green" data-act="bulkReq">입금요청</button>', '<button class="btn" data-act="bulkPay">예치금 결제</button>');   // 아름 색: 초록 테두리 / 파랑 테두리
     if (st === 'OUT_DONE') b.push('<button class="btn red" data-act="bulkOutCancel">출고취소</button>');
     if (st === 'BUY_DONE') b.push('<button class="btn purple" data-act="bulkMove">배송전환</button>');   // 아름 색: 보라 테두리 흰 바탕
+    b.push('<button class="btn green ol-ours-btn" data-act="bulkPackXls" title="고른 주문의 포장명세(인보이스) 엑셀 · 아름에 없는 단추">포장명세 엑셀</button>');   // 7차 g2 A4
     b.push('<button class="btn red ol-ours-btn" data-act="bulkDel" title="아름에 없는 단추 · 입고완료된 건이 있는 주문은 지워지지 않습니다">삭제</button>');
     return `<div class="btnrow ol-bulk">${b.join('')}</div>`;
   }
@@ -457,7 +460,7 @@
     const S = PW.db.settings, dt = dates(p), t = (k, label, cls) => `<label>${label}<input data-s="${k}" value="${esc(p[k] || '')}" class="${cls || ''}"></label>`;
     const s = (k, label, list, first, cls) => `<label>${label}<select data-s="${k}" class="${cls || ''}">${opts(list, p[k], first)}</select></label>`;
     const states = BOARD.map(([g, , list]) => `<optgroup label="[${g}]">${list.map(([k, n]) => `<option value="${k}" ${p.state === k ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')
-      + (OURS.some(x => x[0] === p.state) ? OURS.map(([k, n]) => `<option value="${k}" selected>${n}</option>`).join('') : '');
+      + `<optgroup label="[포스트윙]">${OURS.map(([k, n]) => `<option value="${k}" ${p.state === k ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`;   // 7차 D1: 아름에 없는 상태는 맨 끝 묶음으로 늘 고를 수 있게
     const yn = [['Y', '예'], ['N', '아니오']], SEL = '= 선택';
     const extraOn = ['login', 'en', 'pname', 'code', 'barcode', 'boxno', 'vac', 'nodata', 'stock', 'svc'].some(k => p[k]);
     const centers = S.centers.filter(c => c.use !== false || c.id === p.center).map(c => [c.id, '[중국] ' + c.name.replace(/\s*센터$/, '')]);
@@ -519,9 +522,13 @@
     const it = o.items[idx]; if (!it) return { ok: false, why: '상품 없음' };
     const ce = can(o, 'state'); if (!ce.ok) return ce;
     if (to === 'ERR') {
-      const reason = prompt('오류입고 사유를 적어 주십시오', it.errReason || ''); if (reason == null) return null;
-      if (!reason.trim()) return { ok: false, why: '오류입고 사유를 적어 주십시오' };
-      return PW.markError(o.id, idx, { reason: reason.trim(), worker: me() });
+      /* 7차 g3: 실사 오류 표준 8종(번호) + 내용. 「번호 내용」 꼴(예: 1 3개 중 2개 도착) */
+      const K = PW.ERR_KINDS || [], cur = Math.max(0, K.indexOf(PW.errKindOf ? PW.errKindOf(it.errReason) : '')) + 1;
+      const ans = prompt('오류 종류 번호와 내용을 적어 주십시오 (예: 1 3개 중 2개 도착)\n' + K.map((k, i) => (i + 1) + ' ' + k).join('  '), K.length ? cur + ' ' + (it.errMemo || '') : it.errReason || ''); if (ans == null) return null;
+      if (!K.length || typeof PW.markItemError !== 'function') { if (!ans.trim()) return { ok: false, why: '오류입고 사유를 적어 주십시오' }; return PW.markError(o.id, idx, { reason: ans.trim(), worker: me() }); }
+      const m = /^\s*(\d+)\s*([\s\S]*)$/.exec(ans), kind = m && K[+m[1] - 1];
+      if (!kind) return { ok: false, why: '오류 종류 번호(1~' + K.length + ')를 먼저 적어 주십시오' };
+      return PW.markItemError(o.id, idx, { kind, memo: m[2].trim(), worker: me() });
     }
     let part = 0;
     if (to === 'PART') {
@@ -637,6 +644,7 @@
           let done = 0; const fails = []; batch(() => l.forEach(x => { const r = x.status === 'OUT_DONE' ? PW.setStatus(x.id, 'OUT_READY', me(), { notify: false, memo: '출고취소' }) : { ok: false, why: x.id + ' 출고완료 주문이 아닙니다' }; r.ok ? done++ : fails.push(r.why); }));
           return report('출고취소', done, fails);
         }
+        case 'bulkPackXls': { const l = need(); return l.length && pop('packExcel', '포장명세', l.map(x => x.id)); }
         case 'bulkDel': {
           const l = need(); if (!l.length) return; if (!confirm('선택 주문 ' + l.length + '건을 삭제하시겠습니까?')) return;
           let done = 0; const fails = []; batch(() => l.forEach(x => { const r = PW.deleteOrder(x.id, me()); r.ok ? done++ : fails.push(r.why); }));
@@ -658,6 +666,8 @@
       if (!o) return;
       if (itemSave(act, o, idx, wrap)) return;
       switch (act) {
+        case 'pack': return pop('pack', '포장작업', o.id);
+        case 'packXls': return pop('packExcel', '포장명세', [o.id]);
         case 'copy': return copyOrder(o);
         case 'del': { if (!confirm('선택 주문 건을 삭제시키시겠습니까?\n' + o.id)) return; if (ADM.say(PW.deleteOrder(o.id, me()))) toast(o.id + ' 삭제했습니다'); return; }
         case 'merge': return pop('merge', '묶음', [o.id]);
@@ -769,7 +779,7 @@
           ${ph.length ? `<div class="thumbs">${ph.slice(0, 3).map((x, k) => `<button class="thumb" data-act="photo" data-idx="${i}" title="실사 사진 크게 보기"><img src="${esc(safeSrc(x.src))}" alt="실사 사진 ${k + 1}"></button>`).join('')}</div><button class="cam" data-act="photo" data-idx="${i}">📷 실사 ${ph.length}장</button>` : ''}</td>
         <th>트래킹번호</th><td>${trk}${(it.subTrackings || []).length ? `<div class="muted mono">Sub : ${it.subTrackings.map(esc).join(', ')}</div>` : ''}</td><th>주문사이트</th><td>${esc(it.shop || '')}</td><th>오더번호</th><td>${ono ? `<input data-ono="${i}" data-oid="${o.id}" value="${esc(dv('ono:' + o.id + ':' + i, it.shopOrderNo))}" placeholder="오더번호 입력" aria-label="오더번호" style="width:130px"> <button class="btn" data-act="onoSave" data-idx="${i}">오더번호 저장</button>` : esc(it.shopOrderNo || '')}</td></tr>
         <tr><th>상품명</th><td>${safeUrl(it.url) ? `<a class="blue bold" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.name || it.nameEn)}</a>` : `<b class="blue">${esc(it.name || it.nameEn)}</b>`}${it.name && it.nameEn && it.name !== it.nameEn ? ` <span class="muted">${esc(it.nameEn)}</span>` : ''}</td><th>통관품목</th><td>${esc(it.category || '')}</td><th>브랜드/셀러</th><td>${esc(it.brand || '')}</td></tr>
-        <tr><th>색상</th><td>${esc(it.color || '')}</td><th>사이즈</th><td>${esc(it.size || '')}</td><th>입고상태</th><td>${it.state === 'ARRIVED' ? `<b class="blue">입고완료</b> &nbsp;( 입고일 : ${esc((it.arrivedAt || '').slice(0, 10))} )` : `<b class="${it.state === 'ERR' ? 'red' : ''}">${esc(PW.ITEM_STATE[it.state] || it.state)}</b>${it.state === 'PART' && it.partQty ? ` <span class="muted">${num(it.partQty)}개</span>` : ''}${it.errReason ? ` <span class="red">${esc(it.errReason)} ${esc(it.errMemo || '')}</span>` : ''}`}</td></tr>
+        <tr><th>색상</th><td>${esc(it.color || '')}</td><th>사이즈</th><td>${esc(it.size || '')}</td><th>입고상태</th><td>${it.state === 'ARRIVED' ? `<b class="blue">입고완료</b> &nbsp;( 입고일 : ${esc((it.arrivedAt || '').slice(0, 10))} )` : `<b class="${it.state === 'ERR' ? 'red' : ''}">${esc(PW.ITEM_STATE[it.state] || it.state)}</b>${it.state === 'PART' && it.partQty ? ` <span class="muted">${num(it.partQty)}개</span>` : ''}${it.errReason ? ` <span class="red">${esc(it.errReason)} ${esc(it.errMemo || '')}</span>` : ''}`}${typeof ADM.pop.itemError === 'function' ? ` <button class="btn red ol-ours-btn" data-act="itemErr" data-id="${o.id}" data-idx="${i}" title="실사 오류 표준 8종 · 상품별 오류 기록">실사 오류${(it.errHist || []).length ? ' ' + it.errHist.length + '건' : ''}</button>` : ''}</td></tr>
         <tr><th>수량 * 단가 = 합계</th><td><span class="vbig">${num(it.qty)} 개 &nbsp;x&nbsp; ${(+it.price || 0).toFixed(2)} &nbsp;=&nbsp; <b class="red">${y2(sum)}</b></span>${o.type === 'stock' ? ` <span class="red">남은 수량 ${num(it.remain)}</span>` : ''}</td>
           <td colspan="2">${btns}<span class="vpro__ours">${cancelBuy && !/SOLDOUT|DISCARD/.test(it.state) ? `<span class="ol-cq"><select data-cq="${i}" aria-label="취소할 수량">${opts(Array.from({ length: Math.max(1, +it.qty || 1) }, (_, k) => k + 1), +it.qty || 1)}</select> <button class="btn red" data-act="proCancel" data-idx="${i}" title="아름 주문보기에는 없는 단추">상품취소</button></span> ` : ''}<button class="btn green" data-act="proLog" data-idx="${i}" title="아름 주문보기에는 없는 단추">상품로그</button></span></td>
           <th>랙번호</th><td>${esc(it.rack || o.rack || '')}</td></tr>
@@ -851,6 +861,9 @@
       switch (act) {
         case 'copy': return copyOrder(o);
         case 'cnTrk': return cnTrack(el.dataset.trkNo);
+        case 'itemErr': return pop('itemError', '실사 오류', o.id, idx);
+        case 'pack': return pop('pack', '포장작업', o.id);
+        case 'packXls': return pop('packExcel', '포장명세', [o.id]);
         case 'preOrder': return pop('preOrder', '사전 주문', el.dataset.prev);
         case 'autoPay': { if (!confirm('출고방식을 바꾸시겠습니까?')) return; const to = !o.autoPay; if (ADM.say(PW.setAutoPay(o.id, to, me()))) toast('결제 방식을 ' + (to ? '자동결제' : '수동결제') + ' 로 바꿨습니다'); return; }
         case 'centerChg': return pop('centerEdit', '센터 변경', o.id);

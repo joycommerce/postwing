@@ -435,11 +435,13 @@
       rowsHtml += '<tr>' + [0, 1, 2].map(k => {
         const c = g.codes[i + k]; if (!c) return '<td></td><td></td>';
         const u = PW.rackUse(c);
-        return `<td class="rn ${u.count ? 'usedrow blue' : ''}"><b>${esc(c)}</b></td><td class="l ${u.count ? 'usedrow' : ''}">${u.rows.map(r => `<div>${useText(r)}</div>`).join('')}<button class="btn red" data-cl="${esc(c)}">초기화</button></td>`;
+        return `<td class="rn ${u.count ? 'usedrow blue' : ''}"><label><input type="checkbox" class="rk-ck" data-lc="${esc(c)}" aria-label="${esc(c)} 라벨 고르기"><b>${esc(c)}</b></label></td><td class="l ${u.count ? 'usedrow' : ''}">${u.rows.map(r => `<div>${useText(r)}</div>`).join('')}<button class="btn red" data-cl="${esc(c)}">초기화</button></td>`;
       }).join('') + '</tr>';
     }
-    const b = modal('■ 랙 등록', `<table class="form2"><tr><th>랙코드</th><td><b>${esc(g.prefix)}</b></td><th>총 랙 수</th><td>${g.total}</td></tr><tr><th>사용 가능한 랙 수</th><td class="blue bold">${g.free}</td><th>사용한 랙 수</th><td>${g.used}</td></tr></table><br>
-      <div class="rackcells"><table class="list">${head(['랙번호', '내역', '랙번호', '내역', '랙번호', '내역'])}${rowsHtml}</table></div><div class="modal__foot"><button class="btn" data-close>닫 기</button></div>`, { width: 1000 });
+    const b = modal('■ 랙번호상세', `<table class="form2"><tr><th>랙코드</th><td><b>${esc(g.prefix)}</b></td><th>총 랙 수</th><td>${g.total}</td></tr><tr><th>사용 가능한 랙 수</th><td class="blue bold">${g.free}</td><th>사용한 랙 수</th><td>${g.used}</td></tr></table><br>
+      <div class="rackcells"><table class="list">${head(['랙번호', '내역', '랙번호', '내역', '랙번호', '내역'])}${rowsHtml}</table></div><div class="modal__foot">${ADM.pop.rackLabels ? '<button class="btn" data-lsel>선택 라벨 인쇄</button><button class="btn" data-lall>전체 라벨 인쇄</button>' : ''}<button class="btn" data-close>닫 기</button></div>`, { width: 1000 });
+    /* 7차 g2 A2: 랙 바코드 라벨(Code128) — 고른 칸 / 이 랙 전부 */
+    if (ADM.pop.rackLabels) { $('[data-lsel]', b).onclick = () => { const l = $$('[data-lc]:checked', b).map(x => x.dataset.lc); if (!l.length) return toast('인쇄할 랙번호를 골라 주십시오', true); ADM.pop.rackLabels(l, '랙 바코드 라벨 — ' + g.prefix); }; $('[data-lall]', b).onclick = () => ADM.pop.rackLabels(g.codes, '랙 바코드 라벨 — ' + g.prefix + ' 전체'); }
     on(b, '[data-cl]', x => PW.rackUse(x.dataset.cl).count ? ask(x.dataset.cl + ' 칸을 비우시겠습니까?', () => { if (done(PW.clearRack({ rack: x.dataset.cl }, ADM.ME), '비웠습니다')) { closeModal(b); rackDetailPop(key); } }) : toast(x.dataset.cl + ' 칸은 비어 있어 비울 것이 없습니다'));
   }
   function rackMapPop(cid) {
@@ -452,14 +454,16 @@
     render(p) {
       const cid = rackCenter(p), gs = PW.rackGroups(cid);
       const rows = gs.map(g => `<tr><td>${esc(g.kind)}</td><td><b>${esc(g.prefix)}</b></td><td>${esc(g.size)}</td><td><b>${g.from} ~ ${g.to}</b></td><td>${g.total}</td><td class="blue bold">${g.free}</td><td>${g.used}</td><td class="${g.use ? '' : 'red'}">${g.use ? '사용' : '중지'}</td><td>${esc(dots(g.created))}</td>
-        <td><button class="btn" data-dt="${esc(g.key)}">랙번호상세</button> <button class="btn" data-mr="${esc(g.key)}">랙번호추가</button> <button class="btn" data-ed="${esc(g.key)}">수정</button> <button class="btn red" data-rs="${esc(g.key)}">초기화</button>${g.used ? '' : ` <button class="btn red" data-del="${esc(g.key)}">삭제</button>`}</td></tr>`).join('');
-      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid, cid ? null : '= 선택')}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button></div><br>
+        <td><button class="btn" data-dt="${esc(g.key)}">랙번호상세</button> <button class="btn" data-mr="${esc(g.key)}">랙번호추가</button> <button class="btn" data-ed="${esc(g.key)}">수정</button> <button class="btn red" data-rs="${esc(g.key)}">초기화</button>${g.used ? '' : ` <button class="btn red" data-del="${esc(g.key)}">삭제</button>`}${ADM.pop.rackLabels ? ` <button class="btn" data-lb="${esc(g.key)}" title="이 랙의 바코드 라벨 전부">라벨인쇄</button>` : ''}</td></tr>`).join('');
+      return `<div class="btnrow"><select id="rc">${opts(S().centers.map(c => [c.id, '[' + (PW.COUNTRY[c.country] || '') + '] ' + short(c.name)]), cid, cid ? null : '= 선택')}</select><button class="btn" id="add">랙 등록</button><button class="btn green" id="map">랙 지도</button>${ADM.pop.rackLabels ? '<button class="btn" id="lbAll" title="이 센터 랙의 바코드 라벨 전부">전체 라벨 인쇄</button>' : ''}</div><br>
         <table class="list">${head(['사용 구분', '랙코드', '사이즈', '시작 ~ 종료번호', '총 랙수', '사용가능 랙 수', '사용한 랙 수', '사용여부', '등록일', '-'])}${rows || `<tr><td colspan="10" class="empty">${cid ? '이 센터에는 랙이 없습니다. 「랙 등록」으로 만들어 주십시오.' : '랙이 없습니다.'}</td></tr>`}</table>`;
     },
     after(p, r) {
       const cid = rackCenter(p);
       $('#rc', r).onchange = e => ADM.setParams({ center: e.target.value || 'all' }); $('#add', r).onclick = () => (cid ? rackRegPop(cid) : toast('센터를 먼저 골라 주십시오', true)); $('#map', r).onclick = () => (cid ? rackMapPop(cid) : toast('센터를 먼저 골라 주십시오', true));
       on(r, '[data-dt]', b => rackDetailPop(b.dataset.dt));
+      on(r, '[data-lb]', b => { const g = PW.rackGroups().find(x => x.key === b.dataset.lb); if (g) ADM.pop.rackLabels(g.codes, '랙 바코드 라벨 — ' + g.prefix); });
+      const la = $('#lbAll', r); if (la) la.onclick = () => { const codes = PW.rackGroups(cid).reduce((a, g) => a.concat(g.codes), []); if (!codes.length) return toast('랙이 없습니다', true); ADM.pop.rackLabels(codes, '랙 바코드 라벨 — ' + (cid ? centerName(cid) : '전체')); };
       on(r, '[data-mr]', b => { const g = PW.rackGroups().find(x => x.key === b.dataset.mr), max = 999 - g.to;
         pop('랙 번호 추가', 900, rowsForm([['랙코드', `<b>${esc(g.prefix)}</b>`, '총 랙 수', g.total], ['시작번호', g.from, '종료번호', g.to], ['추가 랙 수', numi('n', '', `min="1" max="${max}" style="width:260px"`) + ` 추가 가능한 최대 랙 수 : ${max}`]]), x => done(PW.addRackMore(g.key, v(x, 'n')), '추가했습니다')); });
       on(r, '[data-ed]', b => { const g = PW.rackGroups().find(x => x.key === b.dataset.ed);

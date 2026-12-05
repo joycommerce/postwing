@@ -92,14 +92,14 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) ADM.closeModal(); });
 
   /* ---------- 메뉴·화면 등록 ---------- */
-  ADM.MENUS = ['대행종합관리', '미니몰', '회원관리', '게시판관리', '홈페이지관리', '쿠폰관리', 'SMS관리', '환경설정', '랙관리', '통계관리', '개발관리'];
-  const ICON = { '대행종합관리': '▣', '미니몰': '🛍', '회원관리': '👤', '게시판관리': '☰', '홈페이지관리': '🖥', '쿠폰관리': '🏷', 'SMS관리': '✉', '환경설정': '⚙', '랙관리': '▤', '통계관리': '◔', '개발관리': '🛠' };
+  ADM.MENUS = ['오늘 할 일', '대행종합관리', '미니몰', '회원관리', '게시판관리', '홈페이지관리', '쿠폰관리', 'SMS관리', '환경설정', '랙관리', '통계관리', '개발관리'];
+  const ICON = { '오늘 할 일': '✓', '대행종합관리': '▣', '미니몰': '🛍', '회원관리': '👤', '게시판관리': '☰', '홈페이지관리': '🖥', '쿠폰관리': '🏷', 'SMS관리': '✉', '환경설정': '⚙', '랙관리': '▤', '통계관리': '◔', '개발관리': '🛠' };
   ADM.screens = {};
   /* def: {id:'order/all', menu:'대행종합관리', sub:'주문전체', order:1, hidden:false, render(params)→html, after(params, root)} */
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12051628'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12051714'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */
@@ -159,7 +159,7 @@
      낱말은 작업자 모바일(admin/m/m.js)의 한·중 낱말과 같게 맞춘다. */
   ADM.T = {
     /* 큰 메뉴 */
-    '대행종합관리': '综合管理', '미니몰': '迷你商城', '회원관리': '会员管理', '게시판관리': '公告板管理', '홈페이지관리': '网站管理', '쿠폰관리': '优惠券管理', 'SMS관리': '短信管理', '환경설정': '设置', '랙관리': '货架管理', '통계관리': '统计管理', '개발관리': '开发管理',
+    '오늘 할 일': '今日待办', '대행종합관리': '综合管理', '미니몰': '迷你商城', '회원관리': '会员管理', '게시판관리': '公告板管理', '홈페이지관리': '网站管理', '쿠폰관리': '优惠券管理', 'SMS관리': '短信管理', '환경설정': '设置', '랙관리': '货架管理', '통계관리': '统计管理', '개발관리': '开发管理',
     /* 작은 메뉴 */
     '주문전체': '全部订单', '상품전체': '全部商品', '입금(결제)확인': '查看付款记录', '노데이터': '无主包裹', '주문문의': '订单咨询',
     '회원목록': '会员列表', '탈퇴회원': '已注销会员', '예치금신청내역': '预付款申请记录', '예치금사용내역': '预付款使用记录', '무통장자동확인': '汇款自动确认', '알림메시지': '通知消息', '회원등업관리': '会员升级管理', '예치금환불신청': '预付款退款申请', '1:1문의': '1:1咨询', '세금계산서요청': '税务发票申请', '세무정산': '税务结算',
@@ -1308,6 +1308,7 @@
   ADM.admin = function () { const id = lsGet(ID_KEY), l = admins(); return (id && l.filter(a => a.id === id)[0]) || l.filter(a => a.name === ADM.ME)[0] || null; };
   /* 큰 메뉴 권한(환경설정 > 관리자권한관리 > 등급별 메뉴 권한). 로그인해서 들어온 관리자에게만 건다 — 대표와 로그인 없이 들어온 경우는 전부 보임 */
   ADM.canMenu = function (menu) {
+    if (menu === '오늘 할 일') return true;   // 7차: 첫 화면은 누구나(칸마다 그 메뉴 권한이 있는 것만 보임 — work.js)
     const id = lsGet(ID_KEY), a = id && admins().filter(x => x.id === id)[0]; if (!a || a.role === '대표') return true;
     const rp = ((PW.db.settings || {}).rolePerms || {})[a.role]; return !rp || rp.indexOf(menu) >= 0;
   };
