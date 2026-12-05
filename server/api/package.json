@@ -15,6 +15,7 @@
     "test": "node test/run.js && node test/flow.js && node test/flow3.js",
     "test:b3": "node test/flow3.js",
     "perf": "node test/perf.js",
+    "perf:b4": "node test/perf_b4.js",
     "test:flow": "node test/flow.js"
   },
   "dependencies": {

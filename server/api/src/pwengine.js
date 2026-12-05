@@ -12,6 +12,7 @@ const vm = require('vm');
 const fs = require('fs');
 const path = require('path');
 const { tx, t16 } = require('./db');
+const { makeTracker } = require('./track');
 const P = require('./pwperms');
 const Pii = require('./pii');
 
@@ -42,6 +43,9 @@ function makeVM() {
   const run = f => vm.runInContext(fs.readFileSync(path.join(SHARED, f), 'utf8'), ctx, { filename: 'shared/' + f });
   run('store.js');
   ctx.PW.EXT.forEach(n => run('store.' + n + '.js'));
+  /* b4: 서버에서는 업무 함수 끝의 PW.save() 가 자료 전체를 JSON 으로 만들어 메모리 저장소에 쓰지 않게(저장은 엔진이 바뀐 건만 MySQL 에).
+     번호(rev)·다시 그리기 알림은 store.js 의 save 와 같게 — 업무 함수 내용은 그대로 */
+  ctx.PW.save = function () { const P = ctx.PW; P.db.rev = (P.db.rev || 0) + 1; P._fresh = false; P.changeSource = 'local'; if (P._emit) P._emit(); };
   return { ctx, PW: ctx.PW, mem, sess };
 }
 
@@ -54,13 +58,13 @@ function isRows(k, v) {
   return true;
 }
 function serialize(db) {
-  const s = { rows: {}, kv: {}, order: {} };
+  const s = { rows: {}, kv: {}, order: {}, ids: {} };
   for (const k of Object.keys(db)) {
     const v = db[k];
     if (isRows(k, v)) {
       const m = s.rows[k] = new Map(), ids = [];
       for (const x of v) { const id = String(x.id); ids.push(id); const c = Object.assign({}, x); strip(c); m.set(id, JSON.stringify(c)); }
-      s.order[k] = JSON.stringify(ids);
+      s.order[k] = JSON.stringify(ids); s.ids[k] = ids;
     } else if (v !== undefined) s.kv[k] = JSON.stringify(v);
   }
   return s;
@@ -80,11 +84,76 @@ function diff(a, b) {
   return out;
 }
 
+/* b4: 건 단위 차이 — 업무 함수가 건드린 건·칸(track.js 가 적은 것)만 직렬화해 견줌. snap 을 그 자리에서 고침.
+   꼴이 바뀌어 건 단위로 못 견주면 null(→ 전체 견줌) */
+function rowJson(x) { const c = Object.assign({}, x); strip(c); return JSON.stringify(c); }
+function diffTracked(snap, db, m) {
+  const out = [], touched = new Set([...m.rows.keys(), ...m.colls]), kvs = new Set(m.kv);
+  for (const k of m.repl) { if (snap.rows[k] || (Array.isArray(db[k]) && isRows(k, db[k]))) touched.add(k); else kvs.add(k); }
+  // 먼저 건 단위로 견줄 수 있는지만 봄(snap 을 고치기 전에) — 안 되면 null
+  for (const c of touched) {
+    const arr = db[c], old = snap.rows[c], member = m.colls.has(c) || m.repl.has(c) || !old;
+    if (kvs.has(c) || (arr !== undefined && member && !isRows(c, arr))) { diffTracked.why = c + ': 건 자료 꼴이 아님'; return null; }
+    if (!member && arr !== undefined) for (const row of (m.rows.get(c) || [])) if (!old.has(String(row.id))) { diffTracked.why = c + ': 모르는 id ' + row.id; return null; }
+  }
+  for (const k of kvs) if (snap.rows[k]) { diffTracked.why = k + ': 건 자료가 칸으로 바뀜'; return null; }
+  for (const c of touched) {
+    const arr = db[c], old = snap.rows[c], member = m.colls.has(c) || m.repl.has(c) || !old;
+    if (arr === undefined) {   // 칸째 지움
+      if (!old) continue;
+      for (const id of old.keys()) out.push({ t: 'row', coll: c, id, json: null });
+      out.push({ t: 'order', coll: c, json: null }); delete snap.rows[c]; delete snap.order[c]; delete snap.ids[c]; continue;
+    }
+    const map = old || (snap.rows[c] = new Map());
+    let idSet = null;
+    if (member) {
+      const ids = arr.map(x => String(x.id)), oldIds = snap.ids[c] || [];
+      idSet = new Set(ids);
+      const added = [], addedSet = new Set();
+      arr.forEach((x, i) => { const id = ids[i]; if (!map.has(id)) { const j = rowJson(x); out.push({ t: 'row', coll: c, id, json: j }); map.set(id, j); added.push(id); addedSet.add(id); } });
+      const removed = new Set();
+      for (const id of map.keys()) if (!idSet.has(id)) { out.push({ t: 'row', coll: c, id, json: null }); removed.add(id); }
+      removed.forEach(id => map.delete(id));
+      const oj = JSON.stringify(ids);
+      if (snap.order[c] !== oj) {
+        // 앞·뒤에 붙이거나 뺀 것뿐이면(simple) 순서 목록 전체를 다시 쓰지 않음 — 새 건에 자리 번호(head/tail)만
+        const keptOld = oldIds.filter(id => !removed.has(id)), keptNew = ids.filter(id => !addedSet.has(id));
+        let simple = keptOld.length === keptNew.length && keptOld.every((id, i) => id === keptNew[i]), head = [], tail = [];
+        if (simple && added.length) {
+          let h = 0; while (h < ids.length && addedSet.has(ids[h])) h++;
+          let t = ids.length; while (t > h && addedSet.has(ids[t - 1])) t--;
+          if (h + (ids.length - t) !== added.length) simple = false; else { head = ids.slice(0, h); tail = ids.slice(t); }
+        }
+        out.push({ t: 'order', coll: c, json: oj, simple, head, tail });
+        snap.order[c] = oj;
+      }
+      snap.ids[c] = ids;
+    }
+    for (const row of (m.rows.get(c) || [])) {
+      const id = String(row.id);
+      if (idSet && !idSet.has(id)) continue;   // 배열에서 빠진 건
+      const j = rowJson(row);
+      if (map.get(id) !== j) { if (!out.some(o => o.t === 'row' && o.coll === c && o.id === id)) out.push({ t: 'row', coll: c, id, json: j }); map.set(id, j); }
+    }
+  }
+  for (const k of kvs) {
+    const v = db[k], j = v === undefined ? undefined : JSON.stringify(v);
+    if (snap.kv[k] !== j) { out.push({ t: 'kv', k, json: j === undefined ? null : j }); if (j === undefined) delete snap.kv[k]; else snap.kv[k] = j; }
+  }
+  return out;
+}
+
 function makeEngine(pool, sec, M, log, opts) {
   log = log || (() => {}); opts = opts || {};
   const V = makeVM(), PW = V.PW;
   let rev = -1, snap = null, dirty = true, queue = Promise.resolve();
-  const stats = { projErr: 0, notifySent: 0, notifyFail: 0 };
+  const T = makeTracker((k, v) => (snap.rows[k] ? 'rows' : snap.kv[k] !== undefined ? 'kv' : isRows(k, v) ? 'rows' : 'kv'));   // b4: 건 단위 추적(엔진 하나에 하나)
+  let curRaw = null; const rawDb = () => curRaw || PW.db;   // 업무 함수가 도는 동안 감싸지 않은 자료(읽기 전용 검사용)
+  let pos = {};   // b4: 배열 자료별 자리 번호 범위 {lo, hi}(MySQL 에서 다시 읽을 때 정함)
+  const stats = { projErr: 0, notifySent: 0, notifyFail: 0, fullDiff: 0 };
+  /* b4: rev 별 변경 기록(메모리, 최근 LOG_MAX 개) — 화면이 3초마다 "since 이후 바뀐 건"만 받게(GET /api/pw/changes). 모자라면 화면은 전체를 받음 */
+  const LOG_MAX = (opts && opts.logMax) || 500, changeLog = [];
+  function keepLog(r, ch, prev) { if (changeLog.length && changeLog[changeLog.length - 1].rev !== prev) changeLog.length = 0; changeLog.push({ rev: r, ch }); if (changeLog.length > LOG_MAX) changeLog.shift(); }
 
   /* 바깥 발송 연결 자리: 업무 함수가 만든 알림('대기')을 server/notify 로(outbox.send). 연결이 없으면 지금처럼 '모의'로만 남음 */
   const ob = opts.outbox || null, sendResults = new Map();
@@ -127,8 +196,9 @@ function makeEngine(pool, sec, M, log, opts) {
 
   /* ---------- MySQL → PW.db ---------- */
   async function readAll(conn) {
+    pos = {};
     const [kvRows] = await conn.query('SELECT k, body FROM pw_kv');
-    const [rows] = await conn.query('SELECT coll, id, body FROM pw_rows');
+    const [rows] = await conn.query('SELECT coll, id, body, pos FROM pw_rows');
     const [mrows] = await conn.query(`SELECT ${M.COLS}, pw_body FROM members`);
     const [cps] = await conn.query('SELECT member_id, id, def_id, name, kind, value, src, issued_at, expires, used_at, order_id, cancelled FROM member_coupons ORDER BY issued_at');
     const [st] = await conn.query("SELECT k, v FROM settings WHERE k = 'joinApprove'");
@@ -138,7 +208,8 @@ function makeEngine(pool, sec, M, log, opts) {
     for (const r of kvRows) { const j = JSON.parse(decB(r.body, 'pw:kv:' + r.k)); if (r.k.startsWith('@order:')) order[r.k.slice(7)] = j; else kv[r.k] = j; }
     const colls = {};
     Object.keys(order).forEach(c => { colls[c] = new Map(); });   // 건이 0개인 배열 자료도 칸은 살림
-    for (const r of rows) (colls[r.coll] = colls[r.coll] || new Map()).set(r.id, JSON.parse(decB(r.body, 'pw:' + r.coll + ':' + r.id)));
+    const posOf = {};   // b4: 순서 목록에 없는 건의 자리 번호(음수 = 목록 앞, 0 이상 = 목록 뒤)
+    for (const r of rows) { (colls[r.coll] = colls[r.coll] || new Map()).set(r.id, JSON.parse(decB(r.body, 'pw:' + r.coll + ':' + r.id))); (posOf[r.coll] = posOf[r.coll] || new Map()).set(r.id, Number(r.pos) || 0); }
     // 회원: pw_body 가 있으면 그것, 없으면(1단계 가입 직후) 1단계 칸으로 만듦. 승인·마지막 로그인·비밀번호 바꾼 때는 1단계 칸이 기준
     const cpBy = {};
     for (const c of cps) (cpBy[c.member_id] = cpBy[c.member_id] || []).push({ id: c.id, defId: c.def_id, name: c.name, kind: c.kind, value: Number(c.value), src: c.src, issuedAt: String(c.issued_at || '').slice(0, 16), expires: c.expires || '', usedAt: String(c.used_at || '').slice(0, 16), orderId: c.order_id, cancelled: !!c.cancelled });
@@ -155,8 +226,10 @@ function makeEngine(pool, sec, M, log, opts) {
     const db = {};
     Object.keys(kv).forEach(k => { db[k] = kv[k]; });
     Object.keys(colls).forEach(c => {
-      const m = colls[c], ids = (order[c] || []).filter(id => m.has(id)), seen = new Set(ids);
-      for (const id of m.keys()) if (!seen.has(id)) ids.push(id);
+      const m = colls[c], listed = (order[c] || []).filter(id => m.has(id)), seen = new Set(listed), pm = posOf[c] || new Map();
+      const rest = [...m.keys()].filter(id => !seen.has(id)).map((id, i) => [id, pm.get(id) || 0, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+      const ids = rest.filter(x => x[1] < 0).map(x => x[0]).concat(listed, rest.filter(x => x[1] >= 0).map(x => x[0]));
+      let lo = 0, hi = 0; pm.forEach(v => { if (v < lo) lo = v; if (v > hi) hi = v; }); pos[c] = { lo, hi };
       db[c] = ids.map(id => m.get(id));
     });
     // 관리자 계정은 서버 admins 표가 기준(로그인·권한과 같은 자료). 엔진 쪽 사본은 화면 표시용
@@ -169,16 +242,32 @@ function makeEngine(pool, sec, M, log, opts) {
   }
 
   /* MySQL 에 쓰기: 바뀐 건만 */
-  async function write(conn, changes, now) {
+  async function write(conn, changes) {
+    // b4: 건 본문 쓰기는 200 건씩 한 문장으로(주문 수천 건을 한 번에 넣을 때 왕복을 줄임) — 순서 번호·삭제보다 먼저 비움
+    let buf = [];
+    const flushBuf = async () => {
+      if (!buf.length) return;
+      const rows = buf; buf = [];
+      await conn.query('INSERT INTO pw_rows (coll, id, member_id, body) VALUES ' + rows.map(() => '(?,?,?,?)').join(',') + ' ON DUPLICATE KEY UPDATE member_id = VALUES(member_id), body = VALUES(body)', rows.flat());
+    };
     for (const ch of changes) {
+      if (!(ch.t === 'row' && ch.json !== null && ch.coll !== 'members' && ch.coll !== 'admins')) await flushBuf();
       if (ch.coll === 'admins' || (ch.t === 'kv' && ch.k === 'admins')) continue;   // 관리자 계정은 admins 표(서버 계정 관리 길)로만
       if (ch.t === 'row' && ch.coll === 'members') { if (ch.json) await writeMember(conn, JSON.parse(ch.json)); continue; }   // 회원 삭제는 하지 않음(탈퇴는 칸으로)
       if (ch.t === 'row') {
         await project(conn, ch);
         if (ch.json === null) { await conn.execute('DELETE FROM pw_rows WHERE coll = ? AND id = ?', [ch.coll, ch.id]); continue; }
         const o = JSON.parse(ch.json), mid = o.memberId || o.authorId || null;
-        await conn.execute('INSERT INTO pw_rows (coll, id, member_id, body) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE member_id = VALUES(member_id), body = VALUES(body)',
-          [ch.coll, ch.id, mid ? String(mid).slice(0, 40) : null, encB(ch.json, 'pw:' + ch.coll + ':' + ch.id)]);
+        buf.push([ch.coll, ch.id, mid ? String(mid).slice(0, 40) : null, encB(ch.json, 'pw:' + ch.coll + ':' + ch.id)]);
+        if (buf.length >= 200) await flushBuf();
+        continue;
+      }
+      if (ch.t === 'order' && ch.simple && ch.json !== null && ch.coll !== 'members') {   // b4: 앞·뒤에 붙인 것뿐 — 새 건에 자리 번호만(순서 목록 전체를 다시 쓰지 않음)
+        const p = pos[ch.coll] = pos[ch.coll] || { lo: 0, hi: 0 }, h = ch.head || [], tl = ch.tail || [];
+        for (let i = 0; i < h.length; i++) await conn.execute('UPDATE pw_rows SET pos = ? WHERE coll = ? AND id = ?', [p.lo - h.length + i, ch.coll, h[i]]);
+        if (h.length) p.lo -= h.length;
+        for (let i = 0; i < tl.length; i++) await conn.execute('UPDATE pw_rows SET pos = ? WHERE coll = ? AND id = ?', [p.hi + 1 + i, ch.coll, tl[i]]);
+        if (tl.length) p.hi += tl.length;
         continue;
       }
       const k = ch.t === 'order' ? '@order:' + ch.coll : ch.k;
@@ -186,7 +275,7 @@ function makeEngine(pool, sec, M, log, opts) {
       await conn.execute('INSERT INTO pw_kv (k, body) VALUES (?,?) ON DUPLICATE KEY UPDATE body = VALUES(body)', [k, encB(ch.json, 'pw:kv:' + k)]);
       if (ch.t === 'kv' && ch.k === 'settings') await syncSettings(conn, JSON.parse(ch.json));
     }
-    void now;
+    await flushBuf();
   }
   async function syncSettings(conn, s) {
     await conn.execute("INSERT INTO settings (k, v, updated_by) VALUES ('joinApprove', CAST(? AS JSON), '업무 엔진') ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify(!!s.joinApprove)]);
@@ -283,7 +372,7 @@ function makeEngine(pool, sec, M, log, opts) {
       d.admins = db.admins || [];   // 관리자 계정은 admins 표 그대로(store.js 의 가짜 관리자는 쓰지 않음)
       d.members = db.members || [];
       if (db.settings && d.settings) { d.settings.joinApprove = db.settings.joinApprove; }
-      fromDb = { rows: {}, kv: {}, order: {} };   // DB 는 비어 있음 → 전부 씀
+      fromDb = { rows: {}, kv: {}, order: {}, ids: {} };   // DB 는 비어 있음 → 전부 씀
       V.mem.pw_v2 = JSON.stringify(d);
     } else {
       if (!db.members) db.members = [];
@@ -293,8 +382,8 @@ function makeEngine(pool, sec, M, log, opts) {
     PW.load();                       // store.js 의 load: 옛 자료 칸 채우기 + 확장 파일 ensure
     delete V.mem.pw_v2;
     const now = serialize(PW.db), ch = diff(fromDb, now);
-    if (ch.length) await write(conn, ch, now);
-    snap = now; dirty = false;
+    if (ch.length) await write(conn, ch);
+    snap = now; dirty = false; changeLog.length = 0;   // 다시 읽었으면 그 전 변경 기록으로는 화면을 맞출 수 없음 → 화면은 전체를 다시 받음
     return ch.length;
   }
 
@@ -312,12 +401,19 @@ function makeEngine(pool, sec, M, log, opts) {
       if (dirty || dbRev !== rev || !snap) { await reload(conn); }
       setWho(who);
       let result, err = null;
+      // b4: 업무 함수가 건드린 건만 적어 두고(track.js) 그 건만 견줌 — 전체 직렬화는 꼴이 바뀐 드문 때만
+      const raw = PW.db; curRaw = raw; T.begin(); const px = T.wrap(raw);
+      PW.db = px;
       try { result = work(PW); } catch (e) { err = e; }
-      const now = serialize(PW.db), ch = diff(snap, now);
+      const after = PW.db; curRaw = null;
+      PW.db = after === px ? raw : T.unwrap(after);
+      let ch = after === px ? diffTracked(snap, raw, T.marks()) : null;
+      if (ch === null) { stats.fullDiff++; stats.fullWhy = after === px ? diffTracked.why : 'PW.db 를 통째로 바꿈'; const now = serialize(PW.db); ch = diff(snap, now); snap = now; }
       if (err) { if (ch.length) dirty = true; throw err; }   // 반쯤 바뀐 자료는 버리고 다음 요청에서 MySQL 로 다시 읽음
       let newRev = dbRev;
-      if (ch.length) { await write(conn, ch, now); newRev = dbRev + 1; await conn.execute('UPDATE pw_rev SET rev = ? WHERE id = 1', [newRev]); }
-      snap = now; rev = newRev;
+      if (ch.length) { await write(conn, ch); newRev = dbRev + 1; await conn.execute('UPDATE pw_rev SET rev = ? WHERE id = 1', [newRev]); }
+      rev = newRev;
+      if (ch.length) keepLog(newRev, ch, dbRev);
       if (ch.some(c => c.t === 'row' && c.coll === 'notices' && c.json && JSON.parse(c.json).state === '대기')) scheduleNotify();
       return { result: maskResult(who, sanitize(result)), changes: viewChanges(who, ch), raw: ch.length, rev: newRev };
     }).catch(e => { if (!(e && e.deny)) dirty = true; throw e; }));
@@ -395,14 +491,87 @@ function makeEngine(pool, sec, M, log, opts) {
     if (v && typeof v === 'object') return PUBLIC_KV.includes(k) ? clone(v) : undefined;
     return v;   // 고침 표시(true/false)·숫자
   }
-  function viewDb(who) {
-    const out = {}, d = PW.db;
+  /* b4: 관리자 첫 화면 자료는 "일하는 몫"만 — 끝나지 않은 주문 전부 + 최근 WIN_DAYS 일 안에 바뀐 주문, 기록류는 최근 것과 그 주문에 딸린 것.
+     나머지(보관·오래된 끝난 주문, 옛 기록)는 GET /api/pw/rows 로 검색·쪽 나눔. 상태판 건수는 hidden(빠진 주문의 상태별 수)로 맞춤 */
+  const WIN_COLLS = ['orders', 'packages', 'payments', 'ledger', 'chats', 'notices', 'stockUses', 'points', 'ivcLog', 'rackLog', 'smsPoints', 'merged', 'deleted', 'ivcMiss'];
+  const FINAL = new Set(['OUT_DONE', 'CANCEL', 'RET_DONE', 'REFUND_DONE', 'EXTRA_PAID', 'BUY_FINAL']);
+  const winDays = () => Math.max(1, +(opts.windowDays || process.env.PW_WINDOW_DAYS || 45));
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const winFrom = () => { const d = new Date(); d.setDate(d.getDate() - winDays()); return ymd(d); };
+  const dateOf = (coll, r) => String((coll === 'orders' ? r.updated || r.created : r.at || r.created || r.updated || r.date) || '').slice(0, 10);
+  const orderOpen = o => !o.archived && !FINAL.has(o.status);
+  function winKeep(d, from) {
+    const keep = {}, ords = new Set();
+    for (const o of d.orders || []) if (orderOpen(o) || (!o.archived && dateOf('orders', o) >= from)) ords.add(String(o.id));
+    keep.orders = ords;
+    for (const c of WIN_COLLS) {
+      if (c === 'orders' || !Array.isArray(d[c]) || !isRows(c, d[c])) continue;
+      const set = keep[c] = new Set();
+      for (const r of d[c]) if (dateOf(c, r) >= from || (r.orderId && ords.has(String(r.orderId)))) set.add(String(r.id));
+    }
+    return keep;
+  }
+  const stubOf = o => ({ status: o.status, archived: !!o.archived, type: o.type || 'delivery', stockOrderId: o.stockOrderId ? 1 : 0, itemStock: (o.items || []).some(i => i && i.stockOrderId) ? 1 : 0 });
+  function viewDb(who, opt) {
+    const out = {}, d = PW.db, win = who.kind === 'admin' && opt && opt.window;
+    const from = win ? winFrom() : '', keep = win ? winKeep(d, from) : null, hidden = {}, buckets = new Map();
     for (const k of Object.keys(d)) {
-      if (isRows(k, d[k])) out[k] = d[k].map(r => viewRow(who, k, r)).filter(Boolean);
-      else { const v = viewKv(who, k, d[k]); if (v !== undefined) out[k] = v; }
+      if (isRows(k, d[k])) {
+        let rows = d[k];
+        if (keep && keep[k]) {
+          const ks = keep[k]; rows = rows.filter(r => ks.has(String(r.id))); hidden[k] = d[k].length - rows.length;
+          if (k === 'orders') for (const o of d[k]) if (!ks.has(String(o.id))) { const st = stubOf(o), bk = JSON.stringify(st), b = buckets.get(bk); if (b) b.n++; else buckets.set(bk, Object.assign(st, { n: 1 })); }
+        }
+        out[k] = rows.map(r => viewRow(who, k, r)).filter(Boolean);
+      } else { const v = viewKv(who, k, d[k]); if (v !== undefined) out[k] = v; }
     }
     if (!out.members) out.members = [];
+    if (win) out.__win = { from, days: winDays(), hidden, buckets: [...buckets.values()] };
     return out;
+  }
+  /* b4: 관리자 검색·쪽 나눔(창 밖 자료). q: {coll:'orders'|'*', from, to, ids[], memberId, q[](글 조각 — 주문·회원 글에 모두 들어 있어야), archived, page, size}
+     → {rows:{coll:[…]}, total, page, size}. 주문을 주면 그 주문에 딸린 기록(포장·문의·결제·장부·알림 …)도 함께. 화면은 받은 것을 제 자료에 더하고 늘 하던 대로 거름 */
+  function rowsQuery(who, q) {
+    return read(PW => {
+      const d = PW.db, out = {}, norm = v => String(v == null ? '' : v).replace(/[\s-]/g, '').toUpperCase();
+      const terms = (q.q || []).map(norm).filter(Boolean), ids = new Set((q.ids || []).map(String));
+      const mem = new Map((d.members || []).map(m => [String(m.id), m]));
+      const inDate = (c, r) => { const t = c === 'orders' ? String(r.created || '').slice(0, 10) : dateOf(c, r); return (!q.from || t >= q.from) && (!q.to || t <= q.to); };
+      const size = Math.max(1, Math.min(5000, +q.size || 2000)), page = Math.max(1, +q.page || 1);
+      let ords = (d.orders || []).filter(o => {
+        if (ids.size) return ids.has(String(o.id));
+        if (q.memberId && o.memberId !== q.memberId) return false;
+        if (q.archived && !o.archived) return false;
+        if (q.status && q.status.length && q.status.indexOf(o.status) < 0) return false;
+        if (q.stock && !(o.type === 'stock' || o.stockOrderId || (o.items || []).some(i => i && i.stockOrderId))) return false;
+        if (!terms.length && !inDate('orders', o)) return false;
+        if (terms.length) { const m = mem.get(String(o.memberId)) || {}, txt = norm(JSON.stringify(o)) + '|' + norm([m.name, m.loginId, m.box, m.nameEn].join('|')); if (!terms.every(t => txt.indexOf(t) >= 0)) return false; }
+        return true;
+      });
+      const total = ords.length; ords = ords.slice((page - 1) * size, page * size);
+      const oset = new Set(ords.map(o => String(o.id)));
+      if (q.coll === 'orders' || q.coll === '*') out.orders = ords.map(o => viewRow(who, 'orders', o)).filter(Boolean);
+      for (const c of WIN_COLLS) {
+        if (c === 'orders' || !Array.isArray(d[c]) || !isRows(c, d[c])) continue;
+        const all = q.coll === '*' || q.coll === c;
+        const list = d[c].filter(r => (r.orderId && oset.has(String(r.orderId))) || (all && !ids.size && (!q.memberId || r.memberId === q.memberId) && (q.memberId && !q.from && !q.to ? true : inDate(c, r))));
+        if (list.length) out[c] = list.slice(0, 20000).map(r => viewRow(who, c, r)).filter(Boolean);
+      }
+      return { rows: out, total, page, size };
+    });
+  }
+  /* b4: since 다음부터 지금까지 바뀐 건(그 사람에게 보일 꼴). 기록이 모자라면(서버 재시작·다른 프로세스) full:true → 화면은 전체를 다시 받음 */
+  function changesSince(who, since) {
+    return read((PW, cur) => {
+      since = Number(since);
+      if (!(since >= 0) || since > cur) return { full: true, rev: cur };
+      if (since === cur) return { rev: cur, changes: [] };
+      const list = changeLog.filter(x => x.rev > since);
+      if (!list.length || list[0].rev !== since + 1 || list[list.length - 1].rev !== cur) return { full: true, rev: cur };
+      const last = new Map();   // 같은 건이 여러 번 바뀌었으면 마지막 것만
+      for (const x of list) for (const c of x.ch) last.set(c.t === 'row' ? 'r:' + c.coll + ':' + c.id : c.t === 'kv' ? 'k:' + c.k : 'o:' + c.coll + ':' + x.rev, c);
+      return { rev: cur, changes: viewChanges(who, [...last.values()]) };
+    });
   }
   /* 엔진이 돌려준 차이를 그 사람에게 보일 것만 */
   function viewChanges(who, changes) {
@@ -417,8 +586,10 @@ function makeEngine(pool, sec, M, log, opts) {
         const v = ch.json === null ? undefined : viewKv(who, ch.k, JSON.parse(ch.json));
         if (v !== undefined || ch.json === null) out.push({ k: ch.k, v: v === undefined ? null : v, del: ch.json === null });
       } else if (ch.t === 'order') {
+        // b4: 앞·뒤에 붙인 것뿐이면 순서 목록 전체를 보내지 않음(화면은 새 건을 앞에 넣고, tail 은 뒤로)
+        if (ch.simple) { const tl = (ch.tail || []).filter(id => { const r = (PW.db[ch.coll] || []).find(x => String(x.id) === id); return r && (who.kind === 'admin' || viewRow(who, ch.coll, r)); }); if (tl.length) out.push({ order: ch.coll, tail: tl }); continue; }
         const arr = (PW.db[ch.coll] || []);
-        out.push({ order: ch.coll, ids: arr.filter(r => viewRow(who, ch.coll, r)).map(r => String(r.id)) });
+        out.push({ order: ch.coll, ids: who.kind === 'admin' ? arr.map(r => String(r.id)) : arr.filter(r => viewRow(who, ch.coll, r)).map(r => String(r.id)) });
       }
     }
     return out;
@@ -426,7 +597,7 @@ function makeEngine(pool, sec, M, log, opts) {
 
   /* 고객 인자 검사에 쓰는 도구: 지금 PW.db 기준 */
   function custCtx(who) {
-    const d = PW.db, own = new Map();
+    const d = rawDb(), own = new Map();   // 읽기만 — 감싸지 않은 자료로(건 추적 비용 없이)
     for (const k of Object.keys(d)) {
       if (!Array.isArray(d[k])) continue;
       if (k === 'members') { d[k].forEach(m => own.set(String(m.id), m.id)); continue; }
@@ -486,7 +657,7 @@ function makeEngine(pool, sec, M, log, opts) {
       if (coll === 'orders' && row.memberId) add('members', row.memberId);
       if (coll === 'refundReqs' && row.memberId) add('members', row.memberId);
     };
-    const ids = { members: new Set((PW.db.members || []).map(m => String(m.id))), orders: new Set((PW.db.orders || []).map(o => String(o.id))), refundReqs: new Set((PW.db.refundReqs || []).map(o => String(o.id))) };
+    const R = rawDb(), ids = { members: new Set((R.members || []).map(m => String(m.id))), orders: new Set((R.orders || []).map(o => String(o.id))), refundReqs: new Set((R.refundReqs || []).map(o => String(o.id))) };
     (function scan(v, d) {
       if (v == null || d > 5) return;
       if (typeof v === 'string') { Object.keys(ids).forEach(c => { if (ids[c].has(v)) add(c, v); }); return; }
@@ -566,7 +737,7 @@ function makeEngine(pool, sec, M, log, opts) {
     });
   }
 
-  return { call, save, read, touch, currentRev, viewDb, viewChanges, viewRow, system, lookup, stats, PW: () => PW, fnv, _internal: { serialize, diff, isRows } };
+  return { call, save, read, touch, currentRev, viewDb, viewChanges, viewRow, system, lookup, rowsQuery, changesSince, winFrom, stats, PW: () => PW, fnv, _internal: { serialize, diff, isRows, snap: () => snap, reloadNow: () => { dirty = true; }, readDb: () => lock(() => tx(pool, conn => readAll(conn))).then(r => r.db) } };
 }
 
 module.exports = { makeEngine, fnv, makeVM };

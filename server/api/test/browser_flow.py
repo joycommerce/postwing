@@ -174,7 +174,7 @@ try:
         r = cu.evaluate(f"""(()=>{{ const m=PW.me(), b=m.balance; const x=new XMLHttpRequest(); x.open('POST','{API}/api/pw/call',false); x.withCredentials=true; x.setRequestHeader('Content-Type','application/json');
             x.send(JSON.stringify({{scope:'member',fn:'adjustDeposit',args:[m.id,999999,'셀프']}})); return [x.status, JSON.parse(x.responseText).why, b] }})()""")
         ok('10. 고객이 서버에 예치금 지급 함수 → 403', r[0] == 403, r[1])
-        r = cu.evaluate("(()=>{ const m=PW.me(), b=m.balance; m.balance = b + 500000; PW.save(); return [b, PW.me().balance] })()")
+        r = cu.evaluate("(()=>{ const m=PW.me(), b=m.balance; m.balance = b + 500000; PW.save(); return PW.api.srv.idle().then(() => [b, PW.me().balance]) })()")   # b4: 저장은 비동기 — 서버 답(거부·되돌림)을 기다림
         ok('10. 고객 화면이 잔액을 직접 고쳐 저장 → 서버 거부 · 되돌림', r[0] == r[1], r)
         n = cu.evaluate("PW.db.members.length + '/' + PW.db.orders.filter(o=>o.memberId!==PW.me().id).length")
         ok('10. 고객 브라우저 자료: 회원 1명 · 남의 주문 0', n == '1/0', n)

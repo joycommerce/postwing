@@ -124,7 +124,8 @@ try:
         shot(mo, '3_m_in_done.png', True)
         ok('3. 모바일 입고 → 서버 저장(주문 입고·랙)', st[1] in ('ARRIVED', 'CENTER') and st[0] in ('IN_DONE', 'IN_PROG', 'REQ'), [st, fl])
         ph = mo.evaluate("""(t) => { const b = new Uint8Array(3000); crypto.getRandomValues(b); b.set([0xff, 0xd8, 0xff, 0xe0]); let x = ''; b.forEach(c => { x += String.fromCharCode(c); });
-            const r = PW.addPhotos({ tracking: t }, ['data:image/jpeg;base64,' + btoa(x)], '王芳'); const pk = PW.db.packages.find(p => p.tracking === t); return [r && r.ok, (pk.photos || []).slice(-1)[0] || '']; }""", TRK)
+            const r = PW.addPhotos({ tracking: t }, ['data:image/jpeg;base64,' + btoa(x)], '王芳');
+            return PW.api.srv.idle().then(() => { const pk = PW.db.packages.find(p => p.tracking === t); return [r && r.ok, (pk.photos || []).slice(-1)[0] || '']; }); }""", TRK)
         ok('3. 모바일 사진(data:) → 파일 길로 올리고 자료에는 주소만', ph[0] and ph[1].startswith(API + '/api/files/f'), [ph[0], ph[1][:70]])
         ad.goto(WEB + '/admin/#/order/all'); ad.reload(); ad.wait_for_timeout(1200)
         pf = ad.evaluate("""(t) => { const pk = PW.db.packages.find(p => p.tracking === t); const u = (pk.photos || []).slice(-1)[0] || ''; return fetch(u, { credentials: 'include' }).then(r => [u.slice(0, 60), r.status, r.headers.get('content-type')]); }""", TRK)
@@ -168,7 +169,8 @@ try:
         ad.reload(); ad.wait_for_timeout(1000); ad2.reload(); ad2.wait_for_timeout(1000)
         ad.evaluate("() => { window._si = setInterval; }")
         r_a2 = ad2.evaluate("(id) => PW.setAdminMemo(id, '2번 관리자가 먼저 적음', '김관리')", oid)
-        r_a1 = ad.evaluate("(id) => { const r = PW.setAdminMemo(id, '1번 관리자 옛 화면에서 적음', '관리자'); return { r: r, toast: (document.querySelector('.toast') || {}).textContent || '', memo: PW.order(id).adminMemo }; }", oid)
+        # b4: 업무 함수는 화면에 먼저 보이고 서버 답(409)으로 되돌림 — 서버 답을 기다려 확인
+        r_a1 = ad.evaluate("(id) => { const r = PW.setAdminMemo(id, '1번 관리자 옛 화면에서 적음', '관리자'); return PW.api.srv.idle().then(last => ({ r: last, toast: (document.querySelector('.toast') || {}).textContent || '', memo: PW.order(id).adminMemo })); }", oid)
         shot(ad, '5_conflict.png')
         final = call(gu if False else ad, 'GET', '/api/pw/state?scope=admin')['body']['db']['orders']
         fm = [o for o in final if o['id'] == oid][0]['adminMemo']
@@ -188,7 +190,7 @@ try:
           out.assign = s && s.nodata ? PW.assignNodata(s.nodata.id, mid) : null; out.ndId = s && s.nodata && s.nodata.id;
           out.stock = PW.requestStock({ memberId: mid, centerId: c, items: [{ name: 'B3 재고', nameEn: 'B3 stock', category: '생활용품', qty: 5, price: 3, tracking: 'ST3B' + Date.now() }], actor: '관리자' });
           if (out.stock && out.stock.id) out.adj = PW.adjustStock(out.stock.id, 0, 4, '관리자', '실사');
-          return out; }""", mid)
+          return PW.api.srv.idle().then(() => { out.ndId = out.ndId && PW.api.srv.realId(out.ndId); if (out.stock && out.stock.id) out.stock = { id: PW.api.srv.realId(out.stock.id) }; return out; }); }""", mid)
         ok('6. 저장 함수들 실행(설정·게시판·쿠폰·문자·랙·노데이터·재고)', all(saves.get(k) not in (None, False) for k in ['board', 'coupon', 'sms', 'rack', 'assign', 'stock']), json.dumps(saves, ensure_ascii=False)[:220])
         fresh = page(mk(viewport={'width': 1440, 'height': 900}), '새관리자')
         fresh.goto(WEB + '/admin/'); fresh.wait_for_timeout(800)

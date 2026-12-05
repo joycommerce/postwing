@@ -46,6 +46,7 @@ function mountPw(app, ctx) {
   const scopeOf = v => (v === 'admin' ? 'admin' : 'member');
   const pub = who => ({ kind: who.kind, id: who.id || null, name: who.name || '', role: who.role || '', perms: who.perms || [], centerIds: who.centerIds || [], calls: callable(who),
     deny: who.kind === 'admin' ? Object.keys(P.ADMIN_FN).filter(fn => !P.adminCan(who.perms, fn, who.role).ok) : [],   // 등급상 못 하는 업무: 화면이 제 브라우저에서 돌리지 않고 서버로 보내 까닭을 받게
+    denyWhy: who.kind === 'admin' ? Object.fromEntries(Object.keys(P.ADMIN_FN).map(fn => [fn, P.adminCan(who.perms, fn, who.role)]).filter(x => !x[1].ok).map(x => [x[0], x[1].why])) : {},   // b4: 화면이 서버에 묻지 않고 바로 같은 까닭으로 거절
     pii: who.kind === 'admin' ? require('./pii').policyOf(who) : null });
   /* 큰 자료(관리자 state)는 gzip 으로(브라우저가 받으면) */
   function sendJson(req, res, obj) {
@@ -58,10 +59,27 @@ function mountPw(app, ctx) {
   }
 
   app.get('/api/pw/rev', wrap(async (req, res) => res.json({ ok: true, rev: await engine.currentRev() })));
+  /* b4: since 이후 바뀐 건만(3초마다 부름). 모자라면 full:true */
+  app.get('/api/pw/changes', wrap(async (req, res) => {
+    const who = await whoOf(req, scopeOf(req.query.scope));
+    const r = await engine.changesSince(who, req.query.since);
+    sendJson(req, res, Object.assign({ ok: true, kind: who.kind, id: who.id || null }, r));
+  }));
+  /* b4: 관리자 검색·쪽 나눔(첫 화면에 안 받은 옛 주문·기록) */
+  app.get('/api/pw/rows', wrap(async (req, res) => {
+    const who = await whoOf(req, 'admin');
+    if (who.kind !== 'admin') return fail(res, 401, '관리자 로그인이 필요합니다', { denied: true });
+    const qv = req.query, list = v => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(x => V.str(x, 80)).filter(Boolean).slice(0, 20);
+    const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+    const coll = /^[A-Za-z]{1,30}$|^\*$/.test(String(qv.coll || '')) ? String(qv.coll) : 'orders';
+    const r = await engine.rowsQuery(who, { coll, from: day(qv.from), to: day(qv.to), ids: list(qv.ids).concat(list(qv.id)), memberId: V.str(qv.memberId || '', 40), q: list(qv.q), archived: qv.archived === '1', status: list(qv.status), stock: qv.stock === '1', page: qv.page, size: qv.size });
+    sendJson(req, res, Object.assign({ ok: true }, r));
+  }));
 
   app.get('/api/pw/state', wrap(async (req, res) => {
     const who = await whoOf(req, scopeOf(req.query.scope));
-    const out = await engine.read((PW, rev) => ({ rev, db: engine.viewDb(who) }));
+    // b4: 관리자는 "일하는 몫"만(끝나지 않은 주문 + 최근 기록). full=1 이면 전부(시험·내보내기용)
+    const out = await engine.read((PW, rev) => ({ rev, db: engine.viewDb(who, { window: req.query.full !== '1' }) }));
     if (who.kind === 'admin' && req.query.boot === '1') await auth.audit('admin', who.id, 'admin.state.read', 'pw_state', req);
     sendJson(req, res, { ok: true, rev: out.rev, who: pub(who), db: out.db });
   }));
