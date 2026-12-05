@@ -72,7 +72,7 @@
     if (dupWhy) { var dupEl = /휴대폰/.test(dupWhy) ? $('#phone') : /이메일/.test(dupWhy) ? $('#email') : $('#loginId'); UI.fieldError(dupEl, dupWhy + '. 가입 여부를 확인바랍니다.'); dupEl.focus(); return; }
     var bz = function (id) { var e = $('#' + id); return k === 'biz' && e ? e.value.trim() : ''; };
     var m = PW.register({
-      ceo: bz('ceo'), bizName: bz('bizName'), bizType: bz('bizType'), bizItem: bz('bizItem'), managerPhone: bz('managerPhone'),
+      ceo: bz('ceo'), bizName: kind() === 'biz' ? $('#name').value.trim() : null,   /* 9차(s6): 상호는 위 「상호 *」 한 칸 */ bizType: bz('bizType'), bizItem: bz('bizItem'), managerPhone: bz('managerPhone'),
       loginId: idv, name: $('#name').value.trim(), nameEn: $('#nameEn').value.trim().toUpperCase(), phone: $('#phone').value.trim(), email: $('#email').value.trim(),
       kind: k, bizNo: k === 'biz' ? $('#bizNo').value.trim() : '', pccc: k === 'person' ? $('#pccc').value.trim().toUpperCase() : '', zip: $('#zip').value.trim(), addr: $('#addr').value.trim(),
       pw: $('#pw').value, smsOk: $('#t3').checked, kakaoOk: $('#t3').checked, manager: k === 'biz' ? $('#manager').value.trim() : '',

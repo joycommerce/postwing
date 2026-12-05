@@ -479,7 +479,7 @@
     const form = type === 'BUY' ? sec('구매비용 견적') + `<table class="form op-addon">
           <tr><th>적용환율</th><td colspan="3" class="l">${rateIn}</td></tr>
           <tr><th>상품 구매비용</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-m op-must" data-pro readonly value="${lp ? lp.cny : r2(amtSum(o))}"></td>
-            <th>구매 수수료</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-n2 op-must" data-fee value="${lf ? lf.cny : 0}"> &nbsp; 구매수수료(%) : <input type="number" min="0" step="0.1" class="op-n2 op-must" data-pct value="${lf && lf.pct != null ? lf.pct : grade.buyFee}"> %</td></tr>
+            <th>구매 수수료</th><td class="l">¥ <input type="number" min="0" step="0.01" class="op-n2 op-must" data-fee value="${lf ? lf.cny : 0}"> &nbsp; 구매수수료(%) : <input type="number" min="0" step="0.1" class="op-n2 op-must" data-pct value="${lf && lf.pct != null ? lf.pct : (PW.buyFeeOf ? PW.buyFeeOf(m) : grade.buyFee)}">${PW.db.settings.buyFeePromo ? ' <small class="note">(오픈 특가 0% 적용 중 — 환경설정 회원등급)</small>' : ''} %</td></tr>
           ${pairRows(cells)}
           <tr>${totalCell}<th>현재 예치금</th><td class="l op-big">${won(m.balance)}</td></tr></table>`
       : type === 'RETURN' ? sec('부가서비스') + `<table class="form op-addon">${pairRows(cells)}</table>` + sec('비용정보') + `<table class="form op-addon">

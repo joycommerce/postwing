@@ -82,7 +82,7 @@
     var c = x.c;
     var cpn = c.couponId && PW.myCoupons ? PW.myCoupons(PW.me().id).filter(function (k) { return k.id === c.couponId; })[0] : null;
     if (c.couponId) return '<div class="crow__cp"><span class="cp-chip">' + E(cpn ? String(cpn.name || '').replace(/\s*쿠폰\s*$/, '') + ' 쿠폰 : ' : '') + '할인 ' + UI.won(c.discount) + ' / 할인후 결제금액 : ' + UI.won(c.amount) + (x.wait || c.paidPart ? '' : ' <button type="button" data-uncoupon="' + E(x.o.id) + '|' + E(c.id) + '" aria-label="쿠폰 적용 취소">×</button>') + '</span></div>';
-    if (c.type !== 'SHIP' || x.wait || c.paidPart) return '';
+    if (['SHIP', 'EXTRA', 'CUSTOMS'].indexOf(c.type) < 0 || x.wait || c.paidPart) return '';   // 9차(s7): 공용 useCoupon 과 같은 범위(배송 관련 비용)
     return '<div class="crow__cp"><button type="button" class="btn btn--xs btn--red" data-coupon="' + E(x.o.id) + '|' + E(c.id) + '"><i class="ph ph-tag" aria-hidden="true"></i> 배송비용 쿠폰</button></div>';
   }
   /* 7차: 줄마다 포인트 사용 — 쓸 수 있는 포인트가 0 이면 칸을 숨김(PW.pointUsable) */

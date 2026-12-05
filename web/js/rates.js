@@ -207,7 +207,7 @@
   }
   function renderGrades() {
     $('#grade-body').innerHTML = S().grades.filter(function (g) { return g.use !== false && g.use !== 'N'; }).map(function (g) {
-      return '<tr><td data-th="회원 등급"><b>' + esc(g.name) + '</b></td><td class="num" data-th="오픈 특가 수수료"><b>0%</b></td><td class="num" data-th="특가 종료 후 기준"><span class="old">' + esc(g.buyFee) + '%</span></td></tr>';
+      return '<tr><td data-th="회원 등급"><b>' + esc(g.name) + '</b></td><td class="num" data-th="오픈 특가 수수료"><b>' + (S().buyFeePromo === false ? esc(g.buyFee) : 0) + '%</b></td><td class="num" data-th="특가 종료 후 기준"><span class="old">' + esc(g.buyFee) + '%</span></td></tr>';
     }).join('');
   }
 

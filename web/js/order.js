@@ -207,7 +207,7 @@
     var body = o.items.map(function (it, i) {
       var mine = canItem(o, it), ph = MY.photosOf(o, it), isErr = errs.indexOf(it) >= 0;
       var btns = (mine ? '<button type="button" class="btn btn--xs" data-item="edit|' + i + '"><i class="ph ph-pencil-simple" aria-hidden="true"></i>수정</button><button type="button" class="btn btn--xs btn--danger" data-item="del|' + i + '"><i class="ph ph-trash" aria-hidden="true"></i>삭제</button>' : '') +
-        (r.items ? '<button type="button" class="btn btn--xs btn--gray" data-item="copy|' + i + '"><i class="ph ph-copy" aria-hidden="true"></i>복사</button>' : '') +
+        (r.items && !it.stockOrderId ? '<button type="button" class="btn btn--xs btn--gray" data-item="copy|' + i + '"><i class="ph ph-copy" aria-hidden="true"></i>복사</button>' : '') +
         (mine && o.type !== 'buy' ? '<button type="button" class="btn btn--xs btn--green" data-item="sub|' + i + '">Sub Tracking 등록</button>' : '') +   // 입고된 상품 줄에는 등록·수정·삭제 단추를 두지 않음
         (isErr ? '<label class="check" style="font-size:12.5px"><input type="checkbox" data-errck="' + i + '"' + (errSel[o.id + ':' + i] ? ' checked' : '') + '><span>선택</span></label><button type="button" class="btn btn--xs" data-item="errIgnore|' + i + '">오류무시</button><button type="button" class="btn btn--xs btn--danger" data-item="errReturn|' + i + '">반품신청</button>' : '') +
         (ph.length ? '<button type="button" class="btn btn--xs btn--gray" data-item="photo|' + i + '">실사보기 ' + ph.length + '</button>' : '');
@@ -344,7 +344,7 @@
   function foot(okId, okText) { return '<div class="actions" style="justify-content:center;margin-top:16px"><button type="button" class="btn btn--sm" id="' + okId + '">' + okText + '</button><button type="button" class="btn btn--sm btn--ink" data-close>닫기</button></div>'; }
 
   function popCenter(o) {
-    var cs = (PW.centerList ? PW.centerList() : S.centers).filter(function (c) { return c.use !== false && c.use !== 'N'; });
+    var cs = (PW.centerList ? PW.centerList() : S.centers).filter(function (c) { return c.use !== false && c.use !== 'N' && c.kind !== 'arrive'; });   // 9차(s6): 한국 도착 센터는 고를 수 없음
     var m = UI.modal('센터 수정', '<div class="form-grid">' +
       fld('pcCenter', '센터', '', { req: 1, html: '<select id="pcCenter">' + cs.map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === o.centerId ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select>' }) +
       fld('pcMethod', '운송방식', '', { req: 1, html: '<select id="pcMethod"></select>' }) + '</div>' + foot('pcSave', '저장'));

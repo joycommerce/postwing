@@ -175,7 +175,7 @@
       sec('상품정보 입력', '<div id="items"></div>') +
       sec('금액정보 입력',
         '<div class="of-sum"><div><span>총 수량</span><b id="t_qty">0</b></div><div><span>총 금액 ¥</span><b id="t_cny">0.00</b></div><div><span>총 금액 $</span><b id="t_usd">0.00</b></div></div>' +
-        (buy ? '<div class="of-sum" style="margin-top:8px"><div><span>중국 내 배송비 ¥</span><b id="t_cn">0.00</b></div><div><span>결제대행 수수료 (오픈 특가)</span><b>0%</b></div><div><span>예상 결제 금액 ₩</span><b id="t_krw">0</b></div></div>' : '') +
+        (buy ? '<div class="of-sum" style="margin-top:8px"><div><span>중국 내 배송비 ¥</span><b id="t_cn">0.00</b></div><div><span>결제대행 수수료' + (PW.db.settings.buyFeePromo === false ? '' : ' (오픈 특가)') + '</span><b>' + (PW.buyFeeOf ? PW.buyFeeOf(PW.me()) : 0) + '%</b></div><div><span>예상 결제 금액 ₩</span><b id="t_krw">0</b></div></div>' : '') +
         '<div class="of-sum2"><div><p class="of-star">세관에 신고되는 금액입니다 (쇼핑몰 결제 금액과 동일)</p><p class="of-star">총금액이 미화 <span data-limit></span>달러 이상인 경우, 통관수수료가 부과됩니다.</p>' +
         '<p class="of-star">목록통관이 불가한 식품, 액체, 분말은 간이통관으로 진행합니다(*세관 적발 시 책임지지 않습니다. 주의하시기 바랍니다)</p>' +
         '<p class="of-star" id="t_fxc" hidden></p></div><div class="of-ctmsbox" id="ctmsBox">목록통관</div></div>') +
@@ -612,7 +612,7 @@
         if (!buy && it.tracking) {
           var key = PW.norm(it.tracking), hit = PW.findByTracking(it.tracking);
           if (seen[key]) return say(q('tracking'), '상품 ' + seen[key] + '과 트래킹번호가 같습니다. 같은 트래킹번호에 여러 상품이면 한 줄에만 입력하십시오.');
-          if (hit && hit.order.id !== editId) return say(q('tracking'), hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')');
+          if (hit && hit.order.id !== editId) return say(q('tracking'), hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : (hit.order.memberId === (PW.me() || {}).id ? '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')' : '다른 주문 건에서 입고된 트래킹번호입니다. 문제 시 1:1문의로 연락 주십시오.'));   // 9차(s6): 남의 주문번호를 보이지 않음(아름 글)
           seen[key] = i + 1;
         }
       }

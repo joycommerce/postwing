@@ -397,6 +397,7 @@
   PW.copyItem = function (orderId, idx, actor) {
     var o = PW.order(orderId), it = o && o.items[idx]; if (!it) return fail('상품 없음');
     var ce = PW.canEdit(o, 'items', roleOf(actor)); if (!ce.ok) return ce;
+    if (stockKey(it)) return fail('재고에서 불러온 상품은 복사할 수 없습니다. 재고불러오기로 수량을 정해 주십시오');   // 9차(s6): 복사하면 재고보다 많이 출고됨
     var c = U().clone(it); c.state = 'WAIT'; c.tracking = ''; c.subTrackings = []; c.arrivedSubs = []; c.arrivedAt = ''; c.inWeight = 0; c.cod = 0; c.rack = ''; c.photos = []; c.log = []; c.memo = ''; c.adminMemo = '';
     delete c.nodataId; delete c.ndTrk; delete c.ndNew; delete c.splitFrom; delete c.returnOrderId; c.prevProNo = it.proNo; c.proNo = nextPro();
     o.items.splice(idx + 1, 0, c); U().log(o, actor || '관리자', '상품 복사: ' + (it.name || it.nameEn)); recalc(o, actor || '관리자'); syncStock(o, actor); PW.save(); return { ok: true };

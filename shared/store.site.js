@@ -581,7 +581,7 @@
     PW.livePayments().forEach(function (p) {
       var o = orderOf(p.orderId); if (!ok(o) && (opt.centerId || opt.methodId || opt.type)) return;
       var d = (p.at || '').slice(0, 10); if (!inRange(from, to, d) || !map[keyFor(d, unit)]) return;
-      var r = map[keyFor(d, unit)]; r.rev += p.amount; r.revBy[p.type] = (r.revBy[p.type] || 0) + p.amount;
+      var r = map[keyFor(d, unit)]; var net = PW.payNet ? PW.payNet(p) : p.amount; r.rev += net; r.revBy[p.type] = (r.revBy[p.type] || 0) + net;   // 9차(s7): 상품취소 환불분을 뺀 순결제액
     });
     var total = { key: '합계', recv: 0, ship: 0, realW: 0, applyW: 0, cbm: 0, rev: 0, revBy: {} }; COSTS.forEach(function (c) { total.revBy[c] = 0; });
     rows.forEach(function (r) { r.realW = r2(r.realW); r.applyW = r2(r.applyW); r.cbm = Math.round(r.cbm * 1000) / 1000; ['recv', 'ship', 'realW', 'applyW', 'cbm', 'rev'].forEach(function (f) { total[f] += r[f]; }); COSTS.forEach(function (c) { total.revBy[c] += r.revBy[c]; }); });
@@ -597,7 +597,7 @@
       if (o.status !== 'TEMP' && inRange(from, to, (o.created || '').slice(0, 10))) r.recv += 1;
       if (isShipped(o) && inRange(from, to, o.shippedAt.slice(0, 10))) { r.ship += 1; r.weight += sumBoxes(o); }
     });
-    PW.livePayments().forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += p.amount; });
+    PW.livePayments().forEach(function (p) { var r = map[p.memberId]; if (r && inRange(from, to, (p.at || '').slice(0, 10))) r.paid += PW.payNet ? PW.payNet(p) : p.amount; });
     rows.forEach(function (r) { r.weight = r2(r.weight); });
     rows.sort(function (a, b) { return b.paid - a.paid || b.ship - a.ship || a.name.localeCompare(b.name); });
     rows.forEach(function (r, i) { r.rank = i + 1; });
@@ -625,7 +625,7 @@
       else if (isShipped(o)) dt = o.shippedAt.slice(0, 10);
       if (!dt) return; var i = idx(dt); if (i >= 0) res.ship[o.type][i] += 1;
     });
-    PW.livePayments().forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += p.amount; });
+    PW.livePayments().forEach(function (p) { var o = orderOf(p.orderId); if (!ok(o) && (opt.memberId || opt.centerId)) return; if (!res.cost[p.type]) return; var i = idx((p.at || '').slice(0, 10)); if (i >= 0) res.cost[p.type][i] += PW.payNet ? PW.payNet(p) : p.amount; });
     return res;
   };
   PW.stats.memberMatrix = function (opt) {

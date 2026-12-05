@@ -177,6 +177,7 @@
   PW.leaveMember = function (memberId, reason, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     if (m.left) return { ok: false, why: '이미 탈퇴한 회원입니다' };
+    if ((+m.balance || 0) > 0) return { ok: false, why: '예치금 잔액 ' + PW.won(m.balance) + '이 남아 있습니다. 예치금 환불(또는 차감) 뒤 탈퇴할 수 있습니다' };   // 9차(s7)
     m.left = true; m.leftAt = PW.now(); m.leftReason = reason || ''; m.leftBy = actor || '관리자'; PW.save(); return { ok: true };
   };
   PW.restoreMember = function (memberId, actor) {
