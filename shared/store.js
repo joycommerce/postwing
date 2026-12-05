@@ -442,7 +442,7 @@
       gone.forEach(function (x) { voidPayments(x.id, actor, '운임 재청구'); unlinkDeposit(o, x, true); });
     }
     var ch = { id: uid('c'), type: c.type, amount: Math.round(amount), state: 'WAIT', method: '', paidAt: '', created: PW.now(), memo: c.memo || '', calc: calc, lines: calc ? calc.lines : (c.lines || []) };
-    o.charges.push(ch); refreshFees(o);
+    o.charges.push(ch); if (PW.chargeNo) PW.chargeNo(ch); refreshFees(o);   // 8차: 번호는 만들 때(서버 모드에서는 서버가) 매김 — 화면이 그리다가 매기면 서버가 「청구 건 직접 수정」으로 거부
     log(o, actor, PW.CHARGE_TYPE[c.type] + ' ' + PW.won(ch.amount) + ' 청구' + (calc ? ' (적용 ' + calc.applyW + calc.unit + ({ real: ' · 실무게 선택', vol: ' · 부피무게 선택', manual: ' · 직접 입력' }[calc.applyBy] || '') + ')' : ''));
     var m = PW.member(o.memberId), auto = !!(o.autoPay && m && m.balance >= ch.amount);
     ch.fx = PW.db.settings.fx.CNY;
@@ -1069,7 +1069,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12052042"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12052327"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -583,6 +583,7 @@
           <tr><td class="l">배송비용</td><td class="l">${won(c.calc.ship)}</td><td></td></tr>` : ''}
         ${(c.lines || []).map(l => `<tr><td class="l">${esc(l.name)}${l.qty > 1 ? ' × ' + esc(l.qty) : ''}</td><td class="l">${won(l.amount)}</td><td></td></tr>`).join('')}
         ${v.discount > 0 ? `<tr data-row="discount"><td class="l">쿠폰 할인${v.coupon ? ' (' + esc(v.coupon) + ')' : ''}</td><td class="l red">- ${won(v.discount)} <span class="muted">(할인 전 ${won(v.orig)})</span></td><td class="red bold">${won(v.discount)}</td></tr>` : ''}
+        ${c.pointUsed > 0 ? `<tr data-row="point"><td class="l">포인트 사용</td><td class="l red">- ${won(c.pointUsed)}</td><td class="red bold">${won(c.pointUsed)}</td></tr>` : ''}
         ${parts ? `<tr data-row="paid"><td class="l">결제 방법</td><td class="l">${parts}</td><td></td></tr>` : ''}`; };
       body.innerHTML = `
         ${o.charges.length ? `<table class="list op-charge">${o.charges.map(block).join('')}</table>` : '<p class="empty">등록된 비용이 없습니다</p>'}
@@ -590,7 +591,7 @@
         ${PW.boxOverText && PW.boxOverText(o) ? `<p class="op-warn" data-boxover>${esc(PW.boxOverText(o))}</p>` : ''}
         ${sec('결제 처리')}
         <table class="list" data-tbl="pay"><tr><th>비용</th><th>금액</th><th>결제여부</th><th>결제수단 · 결제일자</th><th>처리</th></tr>
-          ${o.charges.map(c => { const v = chargeView(o, c); return `<tr><td class="l">${esc(ctName(c.type))}</td><td class="r">${won(v.amount)}${v.discount > 0 ? `<br><span class="muted">쿠폰 할인 ${won(v.discount)}</span>` : ''}</td><td>${v.state === 'PAID' ? '<b class="blue">결제완료</b>' : `<b class="red">${payState(v)}</b>`}</td><td class="l">${payParts(v)}${v.state === 'PAID' && v.paidAt ? ' · ' + esc(v.paidAt) : ''}</td>
+          ${o.charges.map(c => { const v = chargeView(o, c); return `<tr><td class="l">${esc(ctName(c.type))}</td><td class="r">${won(v.amount)}${v.discount > 0 ? `<br><span class="muted">쿠폰 할인 ${won(v.discount)}</span>` : ''}${c.pointUsed > 0 ? `<br><span class="muted">포인트 ${won(c.pointUsed)}</span>` : ''}</td><td>${v.state === 'PAID' ? '<b class="blue">결제완료</b>' : `<b class="red">${payState(v)}</b>`}</td><td class="l">${payParts(v)}${v.state === 'PAID' && v.paidAt ? ' · ' + esc(v.paidAt) : ''}</td>
             <td>${c.state === 'WAIT' ? `<button class="btn green" data-bank="${esc(c.id)}">무통장 처리</button> <button class="btn" data-dep="${esc(c.id)}">예치금 결제</button>` : `<button class="btn red" data-cancel="${esc(c.id)}">결제취소</button>`}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">등록된 비용이 없습니다</td></tr>'}</table>
         <div class="op-row op-payopt">입금자명 <input type="text" data-depositor value="${esc(m.name || '')}"> ${sms('N')} <span class="muted">현재 예치금 ${won(m.balance)} · 미입금 ${won(PW.due(o))}</span></div>
         ${sec('결제 내역')}

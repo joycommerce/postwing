@@ -795,6 +795,7 @@
       const how = cv && cv.methodText ? cv.methodText : ({ deposit: '예치금', bank: '무통장', card: '카드' })[ch.method] || ch.method || '';
       const lines = [`- 총 결제 금액 : <b>${W(ch.amount)}</b> (${paid ? '결제완료' : '입금대기중'})${paid ? ` <span class="muted">${esc(how)} · ${esc(ch.paidAt || '')}</span>` : ''}`];
       if (cv && cv.discount > 0) lines.push(`- 쿠폰 할인 : <b class="red">- ${W(cv.discount)}</b> <span class="muted">${esc(cv.coupon || '')} · 할인 전 ${W(cv.orig)}</span>`);
+      if (ch.pointUsed > 0) lines.push(`- 포인트 사용 : <b class="red">- ${W(ch.pointUsed)}</b>`);
       const part = paid ? 0 : Math.max(+ch.paidPart || 0, cv ? cv.paid : 0), partHow = cv ? [cv.paidDeposit ? '예치금 ' + W(cv.paidDeposit) : '', cv.paidBank ? '무통장 ' + W(cv.paidBank) : '', cv.paidCard ? '카드 ' + W(cv.paidCard) : ''].filter(Boolean).join(' · ') : '';
       if (part > 0) lines.push(`- 부분 결제 : <b>${W(part)}</b> 냄${partHow ? ` <span class="muted">(${partHow})</span>` : ''} · 남은 금액 <b class="red">${W(Math.max(0, ch.amount - part))}</b>`);
       if (cv && paid && [cv.paidDeposit, cv.paidBank, cv.paidCard].filter(x => x > 0).length > 1) lines.push(`- 결제 나눔 : ${[cv.paidDeposit ? '예치금 ' + W(cv.paidDeposit) : '', cv.paidBank ? '무통장 ' + W(cv.paidBank) : '', cv.paidCard ? '카드 ' + W(cv.paidCard) : ''].filter(Boolean).join(' + ')}`);
