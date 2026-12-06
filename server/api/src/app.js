@@ -140,6 +140,7 @@ function createApp(cfg, poolArg) {
       const [iss] = await pool.execute("SELECT def_id, COUNT(*) n FROM member_coupons WHERE member_id = ? AND src = 'SIGNUP' GROUP BY def_id", [out.id]);
       await engine.system(PW => {
         iss.forEach(x => { const d = (PW.db.coupons || []).filter(c => c.id === x.def_id)[0]; if (d) { d.issuedCount = (+d.issuedCount || 0) + Number(x.n); d.issuedTo = d.issuedTo || {}; d.issuedTo[out.id] = PW.now(); } });
+        if (v.recommender && PW.member(out.id)) { PW.member(out.id).recommender = v.recommender; PW.save(); }   // 추천인(선택 칸) — 1단계 표에 칸이 없어 회원 본문(pw_body)에 둠
         if (PW.sendNotice && PW.member(out.id)) PW.sendNotice(out.id, 'JOIN', {}, { key: 'join:' + out.id });
         return true;
       });

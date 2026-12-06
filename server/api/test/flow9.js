@@ -193,7 +193,7 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
 
     console.log('\n[8] 사업자등록증 확인: 간편 가입(번호 없이) · 등록증 올리기 · 관리자 등록/반려 · 권한');
     const BZ = client(base);
-    r = await BZ.post('/api/members/register', person({ loginId: 'r9biz01', kind: 'biz', name: '(주)간편상사', phone: '010-5151-6161', email: 'biz9@example.com', pccc: '' }));
+    r = await BZ.post('/api/members/register', person({ loginId: 'r9biz01', kind: 'biz', name: '(주)간편상사', phone: '010-5151-6161', email: 'biz9@example.com', pccc: '', zip: '', addr: '', bizNo: '', manager: '', shops: [], recommender: '추천이' }));
     check('사업자 간편 가입(사업자번호·담당자 없이) → 201', r.status === 201 && !!(r.body.member || {}).id, [r.status, r.body && r.body.why]);
     const mz = (r.body.member || {}).id;
     r = await BZ.post('/api/members/register', person({ loginId: 'r9biz02', kind: 'biz', name: '(주)틀린번호', phone: '010-5151-6162', email: 'biz10@example.com', bizNo: '12345' }));
@@ -213,6 +213,7 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     check('작업자 등록 처리 → 거부', r.status === 403, r.status);
     S = await AD.state('admin');
     const zm = S.db.members.find(m => m.id === mz) || {};
+    check('추천인 저장(주소·우편번호 빈 값 가입)', zm.recommender === '추천이' && !zm.zip, [zm.recommender, zm.zip]);
     check('관리자에게 등록증 파일 주소·확인 대기 보임', zm.bizState === 'WAIT' && /\/api\/files\/f[0-9a-f]{32}$/.test((zm.bizDoc || {}).data || ''), zm.bizDoc);
     r = await AD.get(up.body.url);
     check('관리자가 등록증 파일 내려받기', r.status === 200 && r.raw.length > 0 && /image\/png/.test(r.headers.get('content-type')), [r.status, r.raw.length, r.headers.get('content-type')]);

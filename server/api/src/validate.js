@@ -40,6 +40,7 @@ function registerInput(b) {
     bizName: kind === 'biz' ? str(b.bizName, 100) : '',
     bizType: kind === 'biz' ? str(b.bizType, 100) : '',
     bizItem: kind === 'biz' ? str(b.bizItem, 100) : '',
+    recommender: str(b.recommender, 40),
     shops: Array.isArray(b.shops) ? b.shops.slice(0, 20).map(s => str(s, 40)).filter(Boolean) : [],
     smsOk: !no(b.smsOk),
     agreeTerms: yes(b.agreeTerms),
@@ -62,8 +63,8 @@ function registerInput(b) {
   const pd = digits(v.phone);
   if (!/^[\d\-+ ]+$/.test(v.phone) || pd.length < 9 || pd.length > 11) return bad('phone', '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return bad('email', '이메일 주소 모양이 맞지 않습니다. 예: name@example.com');
-  if (!/^\d{5}$/.test(v.zip)) return bad('zip', '우편번호는 숫자 5자리입니다');
-  if (!v.addr) return bad('addr', '주소를 적어 주십시오');
+  // 간편 가입: 주소는 첫 신청 때 받음 — 적었을 때만 검사
+  if (v.zip && !/^\d{5}$/.test(v.zip)) return bad('zip', '우편번호는 숫자 5자리입니다');
   if (!v.agreeTerms || !v.agreePrivacy) return bad('agree', '필수 약관 두 가지에 모두 동의해 주십시오');
   v.phoneDigits = pd;
   return { ok: true, value: v };
