@@ -32,5 +32,7 @@
     if (!r.ok) { var t0 = $('#toast'); if (t0) t0.hidden = true; box.innerHTML = '<div class="note note--err"><span>' + esc(r.why) + '</span></div>'; return; }
     inp.value = ''; tab = 'ok'; UI.toast(String(r.name || '').replace(/\s*쿠폰\s*$/, '') + ' 쿠폰 ' + r.count + '장을 등록했습니다.'); render();
   });
+  /* 서버 모드: 화면에서는 됐는데 서버가 거부(이미 등록한 번호 등)하면 그 까닭을 등록 칸 아래에 */
+  window.addEventListener('pw:denied', function (e) { var d = e.detail || {}; if (d.fn !== 'registerCoupon') return; $('#regMsg').innerHTML = '<div class="note note--err"><span>' + esc(d.why || '쿠폰을 등록하지 못했습니다') + '</span></div>'; render(); });
   PW.on(render); render();
 })();

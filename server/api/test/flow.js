@@ -177,6 +177,10 @@ const due = o => (o.charges || []).filter(c => c.state === 'WAIT').reduce((s, c)
     r = await AD.fn('admin', 'adjustDeposit', mid, 1, '다시 띄운 뒤 쓰기', 'CHARGE');
     Cs = await C.state('member'); check('다시 띄운 뒤 쓰기도 됨', Cs.db.members[0].balance === 100000 - amt + 1);
 
+    console.log('\n[12] 고객 함수의 결과 {ok, id} 가 그대로 돌아옴(12/7 실서버: 결과의 id 가 주문번호라 주문 건으로 보고 null 로 바뀌던 것)');
+    r = await C.fn('member', 'requestReturn', oid, [0], { reason: '시험 반품', receiver: { name: '판매자', phone: '13800000000', zip: '310000', addr: '浙江省杭州市' } }, '회원');
+    check('고객 반품 신청 → 결과에 새 반품 주문번호', r.body.ok && r.body.result && r.body.result.ok === true && /^PW\d/.test(r.body.result.id || ''), r.body.result);
+
     const pass = results.filter(x => x.ok).length;
     console.log(`\n2단계 흐름 시험: 통과 ${pass}/${results.length}  (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
     process.exitCode = pass === results.length ? 0 : 1;

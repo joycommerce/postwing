@@ -469,7 +469,7 @@ function makeEngine(pool, sec, M, log, opts) {
   const VIEW_COLLS = ['posts', 'orders', 'members', 'refundReqs', 'notices', 'nodata', 'depositReqs', 'payments', 'ledger', 'points'];
   function maskResult(who, v, d) {
     d = d || 0;
-    if (who.kind !== 'admin' && v != null && typeof v === 'object' && !Array.isArray(v) && v.id != null && d <= 3) {   // 9차(GPT): 고객·손님에게 돌려주는 자료 건도 state 와 같은 보이기 규칙(비밀글·남의 주문 등)
+    if (who.kind !== 'admin' && v != null && typeof v === 'object' && !Array.isArray(v) && v.id != null && v.ok === undefined && d <= 3) {   // 12/7: {ok, id} 같은 함수 결과는 자료 건이 아님(주문번호 id 때문에 null 로 바뀌던 것) — 안쪽 칸만 아래에서   // 9차(GPT): 고객·손님에게 돌려주는 자료 건도 state 와 같은 보이기 규칙(비밀글·남의 주문 등)
       for (const coll of VIEW_COLLS) { const row = (PW.db[coll] || []).find(x => x && String(x.id) === String(v.id)); if (row) return viewRow(who, coll, v); }
     }
     if (who.kind !== 'admin' && v != null && typeof v === 'object' && !Array.isArray(v) && d <= 3) { Object.keys(v).forEach(k => { v[k] = maskResult(who, v[k], d + 1); }); return v; }   // 감싼 결과({value, props}) 안까지
