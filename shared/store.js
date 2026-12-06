@@ -993,15 +993,16 @@
         { centerId: 'WH', methodId: 'LCL', base: 22000, per: 33000, min: 0.1, step: 0.1 }
       ],
       addons: [
-        { code: 'INSPECT', name: '일반검수', price: 1000, perQty: true, pick: true },
-        { code: 'INSPECT_PRO', name: '정밀검수', price: 3000, perQty: true, pick: true },
-        { code: 'PHOTO', name: '해주세요', price: 1000, perQty: true, pick: true },
-        { code: 'REPACK', name: '포장보완 요청', price: 2000, perQty: false, pick: true },
-        { code: 'UNBOX', name: '신발·의류 박스 제거', price: 1000, perQty: true, pick: true },
-        { code: 'LABEL_OFF', name: '영수증·라벨 제거', price: 500, perQty: true, pick: true },
-        { code: 'MULTIBOX', name: '멀티박스(박스 추가)', price: 3000, perQty: true, pick: false },
-        { code: 'ISLAND', name: '도서산간', price: 3000, perQty: false, pick: false },
-        { code: 'BIZ_CUSTOMS', name: '사업자 통관', price: 5000, perQty: false, pick: false }
+        // 이름·요금·수량마다는 store.setup.js PW.ADDON_SET 과 같게(12/6 — 처음 자료가 브라우저마다 옛 값으로 남던 오류)
+        { code: 'INSPECT', name: '기본검수', price: 0, perQty: false, pick: true },
+        { code: 'INSPECT_PRO', name: '정밀검수', price: 1000, perQty: true, pick: true },
+        { code: 'PHOTO', name: '해주세요', price: 1000, perQty: false, pick: true },
+        { code: 'REPACK', name: '포장보완 요청', price: 0, perQty: false, pick: true },
+        { code: 'UNBOX', name: '택배박스 제거', price: 0, perQty: false, pick: true },
+        { code: 'LABEL_OFF', name: '영수증 및 라벨 제거', price: 0, perQty: false, pick: true },
+        { code: 'MULTIBOX', name: '멀티박스', price: 2000, perQty: true, pick: false },
+        { code: 'ISLAND', name: '도서산간[지역별상이]', price: 3000, perQty: false, pick: false },
+        { code: 'BIZ_CUSTOMS', name: '사업자통관', price: 0, perQty: false, pick: false }
       ],
       grades: [{ no: 1, name: '일반', from: 0, to: 9, buyFee: 8 }, { no: 2, name: '우수', from: 10, to: 49, buyFee: 6 }, { no: 3, name: 'VIP', from: 50, to: 999999, buyFee: 5 }],
       fx: { CNY: 195 },
@@ -1091,7 +1092,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var src0 = document.currentScript.src.split('#')[0], qv = src0.indexOf('?') >= 0 ? src0.slice(src0.indexOf('?')) : '', base = src0.split('?')[0].replace(/[^\/]*$/, '');   // store.js?v=… 의 버전을 확장 파일에도 붙여 옛 파일을 캐시에서 쓰지 않게
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062322' + qv + '"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062334' + qv + '"><\/script>'); });
     document.write('<script src="' + base + 'customs.js' + qv + '"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
