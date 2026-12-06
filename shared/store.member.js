@@ -782,6 +782,62 @@
   };
   PW.setBankAuto = function (on) { PW.db.settings.bankAuto = !!on; PW.save(); return { ok: true, on: !!on }; };
 
+  /* ---------- 사업자등록증 확인(간편 가입: 사업자 회원은 등록증 파일만 올리고, 직원이 보고 등록·미등록) ----------
+     m.bizDoc = {name, type, data(data: 주소 또는 서버 /api/files 주소), at} · m.bizState = NONE(등록증 없음)·WAIT(확인 대기)·OK(등록)·NO(미등록·반려)
+     m.bizCheckedAt · m.bizCheckedBy · m.bizMemo(반려 사유) */
+  PW.BIZ_STATE = { NONE: '등록증 없음', WAIT: '확인 대기', OK: '등록', NO: '미등록' };
+  PW.bizState = function (m) {
+    if (!m || m.kind !== 'biz') return '';
+    if (PW.BIZ_STATE[m.bizState]) return m.bizState;
+    return m.bizDoc && m.bizDoc.data ? 'WAIT' : 'NONE';
+  };
+  var BIZ_TYPES = /^(image\/(png|jpe?g|gif|webp)|application\/pdf)$/;
+  /* 등록증 올리기·바꾸기(고객 가입·마이페이지, 관리자 대신 올림) → 확인 대기 */
+  PW.setBizDoc = function (memberId, doc, actor) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (m.kind !== 'biz') return { ok: false, why: '사업자 회원만 사업자등록증을 올릴 수 있습니다' };
+    doc = doc || {};
+    var data = String(doc.data || ''), type = String(doc.type || (/^data:([^;,]+)/.exec(data) || [])[1] || '').toLowerCase();
+    if (!data) return { ok: false, why: '사업자등록증 파일을 골라 주십시오' };
+    if (!BIZ_TYPES.test(type)) return { ok: false, why: '사업자등록증은 사진(jpg·png·gif·webp) 또는 PDF 만 올릴 수 있습니다' };
+    if (/^data:/.test(data) && data.length > 8.2 * 1024 * 1024) return { ok: false, why: '파일은 6MB 까지 올릴 수 있습니다' };
+    if (!/^data:/.test(data) && !/^(https?:\/\/[^\/?#\s]+)?\/api\/files\/f[0-9a-f]{32}$/.test(data)) return { ok: false, why: '파일 꼴이 맞지 않습니다' };
+    m.bizDoc = { name: String(doc.name || '사업자등록증').slice(0, 120), type: type, data: data, at: PW.now() };
+    m.bizState = 'WAIT'; m.bizMemo = ''; m.bizCheckedAt = ''; m.bizCheckedBy = '';
+    (m.bizLog = m.bizLog || []).push({ at: PW.now(), by: actor || '회원', text: '등록증 올림' });
+    PW.save(); return { ok: true, state: 'WAIT' };
+  };
+  /* 직원 확인: OK(등록) = 사업자등록번호·상호 필수(대표자·주소는 적으면 저장) · NO(미등록) = 사유 필수 · WAIT = 확인 대기로 되돌림 */
+  PW.setBizState = function (memberId, state, info, actor) {
+    var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
+    if (m.kind !== 'biz') return { ok: false, why: '사업자 회원이 아닙니다' };
+    if (['OK', 'NO', 'WAIT'].indexOf(state) < 0) return { ok: false, why: '처리 상태가 맞지 않습니다' };
+    info = info || {};
+    var t = function (k, n) { return info[k] == null ? '' : String(info[k]).trim().slice(0, n); };
+    if (state === 'OK') {
+      var no = t('bizNo', 20).replace(/\D/g, '') || String(m.bizNo || '').replace(/\D/g, '');
+      if (!/^\d{10}$/.test(no)) return { ok: false, why: '사업자등록번호 10자리를 적어 주십시오' };
+      var nm = t('bizName', 100) || m.bizName || '';
+      if (!nm) return { ok: false, why: '상호를 적어 주십시오' };
+      if (!(m.bizDoc && m.bizDoc.data) && !info.noDoc) return { ok: false, why: '올린 사업자등록증이 없습니다' };
+      m.bizNo = no.replace(/^(\d{3})(\d{2})(\d{5})$/, '$1-$2-$3'); m.bizName = nm;
+      if (t('ceo', 100)) m.ceo = t('ceo', 100);
+      if (t('addr', 300)) m.bizAddr = t('addr', 300);
+      m.bizMemo = t('memo', 300);
+    } else if (state === 'NO') {
+      if (!t('memo', 300)) return { ok: false, why: '미등록(반려) 사유를 적어 주십시오' };
+      m.bizMemo = t('memo', 300);
+    } else m.bizMemo = '';
+    var before = PW.bizState(m);
+    m.bizState = state; m.bizCheckedAt = state === 'WAIT' ? '' : PW.now(); m.bizCheckedBy = state === 'WAIT' ? '' : (actor || '관리자');
+    (m.bizLog = m.bizLog || []).push({ at: PW.now(), by: actor || '관리자', text: PW.BIZ_STATE[before] + ' → ' + PW.BIZ_STATE[state] + (m.bizMemo ? ' (' + m.bizMemo + ')' : '') });
+    if (state !== 'WAIT' && before !== state && PW.sendNote) {
+      if (state === 'OK') PW.sendNote(m.id, '사업자등록증 확인 완료', '보내 주신 사업자등록증을 확인해 사업자 회원으로 등록했습니다. (사업자등록번호 ' + m.bizNo + ')', actor || '관리자');
+      else PW.sendNote(m.id, '사업자등록증 다시 올려 주십시오', '보내 주신 사업자등록증을 확인하지 못했습니다. 사유: ' + m.bizMemo + '\n마이페이지 회원정보에서 등록증을 다시 올려 주십시오.', actor || '관리자');
+    }
+    PW.save(); return { ok: true, state: state };
+  };
+
   /* ---------- 고객이 부르는 것: 탈퇴·비밀번호·예치금 환불 ---------- */
   var END_STATUS = ['OUT_DONE', 'EXTRA_PAID', 'CANCEL', 'RET_DONE', 'REFUND_DONE', 'TEMP'];
   PW.openOrdersOf = function (memberId) { return PW.db.orders.filter(function (o) { return o.memberId === memberId && END_STATUS.indexOf(o.status) < 0; }); };

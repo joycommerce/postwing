@@ -191,6 +191,38 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     r = await A.fn('member', 'importBankTx', [{ at: '2026-12-06 10:00', kind: 'IN', amount: 999, name: 'x' }], {});
     check('고객은 거래 넣기 거부', r.status === 403, r.status);
 
+    console.log('\n[8] 사업자등록증 확인: 간편 가입(번호 없이) · 등록증 올리기 · 관리자 등록/반려 · 권한');
+    const BZ = client(base);
+    r = await BZ.post('/api/members/register', person({ loginId: 'r9biz01', kind: 'biz', name: '(주)간편상사', phone: '010-5151-6161', email: 'biz9@example.com', pccc: '' }));
+    check('사업자 간편 가입(사업자번호·담당자 없이) → 201', r.status === 201 && !!(r.body.member || {}).id, [r.status, r.body && r.body.why]);
+    const mz = (r.body.member || {}).id;
+    r = await BZ.post('/api/members/register', person({ loginId: 'r9biz02', kind: 'biz', name: '(주)틀린번호', phone: '010-5151-6162', email: 'biz10@example.com', bizNo: '12345' }));
+    check('사업자번호를 적었는데 모양 틀림 → 400', r.status === 400 && r.body.field === 'bizNo', r.body);
+    r = await G.post('/api/members/register', person({ loginId: 'r9per03', phone: '010-5151-6163', email: 'p9@example.com', pccc: '' }));
+    check('개인 간편 가입(통관부호 없이) → 201', r.status === 201, [r.status, r.body && r.body.why]);
+    const up = await BZ.post('/api/files', { data: png });
+    r = await BZ.fn('member', 'setBizDoc', mz, { name: '등록증.png', type: 'image/png', data: up.body.url, bizState: 'OK' });
+    check('고객 등록증 올림 → 확인 대기(상태 칸은 못 넣음)', r.body.ok && (r.body.result || {}).state === 'WAIT', r.body);
+    r = await BZ.fn('member', 'setBizState', mz, 'OK', { bizNo: '1234567890', bizName: '(주)간편상사' });
+    check('고객이 스스로 등록 처리 → 거부', r.status === 403, r.status);
+    r = await BZ.fn('member', 'updateMember', mz, { bizState: 'OK' });
+    check('고객이 회원정보 수정으로 등록 상태 바꾸기 → 거부', r.status === 403, r.status);
+    r = await A.fn('member', 'setBizDoc', mz, { name: 'x.png', type: 'image/png', data: up.body.url });
+    check('남의 회원에 등록증 올리기 → 거부', r.status === 403, r.status);
+    r = await WK.fn('admin', 'setBizState', mz, 'OK', { bizNo: '1234567890', bizName: '(주)간편상사' });
+    check('작업자 등록 처리 → 거부', r.status === 403, r.status);
+    S = await AD.state('admin');
+    const zm = S.db.members.find(m => m.id === mz) || {};
+    check('관리자에게 등록증 파일 주소·확인 대기 보임', zm.bizState === 'WAIT' && /\/api\/files\/f[0-9a-f]{32}$/.test((zm.bizDoc || {}).data || ''), zm.bizDoc);
+    r = await AD.get(up.body.url);
+    check('관리자가 등록증 파일 내려받기', r.status === 200 && r.raw.length > 0 && /image\/png/.test(r.headers.get('content-type')), [r.status, r.raw.length, r.headers.get('content-type')]);
+    r = await AD.fn('admin', 'setBizState', mz, 'NO', { memo: '흐림' });
+    check('관리자 미등록(반려)', r.body.ok && (r.body.result || {}).state === 'NO', r.body);
+    r = await AD.fn('admin', 'setBizState', mz, 'OK', { bizNo: '1234567890', bizName: '(주)간편상사', ceo: '김대표', addr: '서울 마포구 1' });
+    check('관리자 등록 → 번호 저장', r.body.ok && (r.body.result || {}).state === 'OK', r.body);
+    const zs = (await BZ.state('member')).db.members[0] || {};
+    check('고객 화면에 등록·번호 보임', zs.bizState === 'OK' && zs.bizNo === '123-45-67890', [zs.bizState, zs.bizNo]);
+
     console.log('\n[5] 감사 기록: 돈 기능 성공 · 관리자 직접 저장');
     const [[a1]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.adjustDeposit' AND target = ?", [ma]);
     const [[a2]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.requestRefund'");

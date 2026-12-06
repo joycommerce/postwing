@@ -20,7 +20,7 @@ const ADMIN_MENU = {
     'requestPayNotice', 'freeRackIfEmpty', 'deleteScan', 'savePacking', 'markItemError', 'saveSender', 'setSenderAlways', 'delSender', 'addFavHs', 'delFavHs', 'stockBulkRegister',
     'useCoupon', 'unuseCoupon', 'usePoint', 'unusePoint', 'requestDeposit', 'cancelDeposit', 'confirmDeposit', 'answerInquiry', 'nextKrTracking', 'sendNote', 'orderNotice'],
   회원관리: ['adjustDeposit', 'confirmDeposit', 'cancelDeposit', 'deleteDepositReq', 'requestDeposit', 'updateMember', 'leaveMember', 'restoreMember', 'finalLeaveMember', 'upgradeMember', 'addPoint',
-    'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'importBankTx', 'autoMatchBank', 'setBankAuto', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
+    'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'importBankTx', 'autoMatchBank', 'setBankAuto', 'setBizState', 'setBizDoc', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
     'answerInquiry', 'issueCoupon'],
   쿠폰관리: ['issueCoupon', 'cancelCoupon', 'addCouponDef', 'toggleCouponDef', 'deleteCouponDef', 'issueCouponDef', 'registerCoupon'],
   SMS관리: ['sendNotice', 'sendSms', 'resendNotice', 'saveNotifyTpl', 'addNotifyTpl', 'removeNotifyTpl', 'saveSmsText', 'removeSmsText', 'addSmsPoint', 'saveNotifyApi', 'sendNote', 'sendNoteToGroup'],
@@ -41,7 +41,7 @@ const MONEY_FNS = ['adjustDeposit', 'confirmDeposit', 'linkBankIn', 'addBankIn',
 // 작업자(창고 모바일) 등급은 돈을 만들거나 되돌리는 함수를 못 부름 — 포장 화면의 배송비용 저장(addCharge)만 허용
 const WORKER_MONEY_OK = ['addCharge'];
 // 9차(s2): 결제 처리·청구 취소·쿠폰·포인트도 작업자는 못 함(돈 없이 결제완료를 만들 수 있음)
-const WORKER_DENY = ['deleteDepositReq', 'pay', 'payMixed', 'cancelCharge', 'chargeReset', 'requestDeposit', 'rejectRefund', 'setBankState', 'setBankAuto', 'cancelCoupon', 'applyCoupon', 'usePoint', 'unusePoint', 'refundBuyItem', 'cancelBuyItem', 'updateMember', 'adjustPoint'];
+const WORKER_DENY = ['deleteDepositReq', 'pay', 'payMixed', 'cancelCharge', 'chargeReset', 'requestDeposit', 'rejectRefund', 'setBankState', 'setBankAuto', 'setBizState', 'cancelCoupon', 'applyCoupon', 'usePoint', 'unusePoint', 'refundBuyItem', 'cancelBuyItem', 'updateMember', 'adjustPoint'];
 // 고치는 함수: 화면이 그 건을 받은 뒤 다른 화면이 먼저 바꿨으면 덮어쓰지 않고 거부(엔진 checkSeen)
 const CONFLICT_FNS = {};
 ['updateOrder', 'setReceiver', 'setItemField', 'updateItem', 'setItemMemo', 'setAdminMemo', 'setDestInfo', 'setDestDoc', 'setCustomsType', 'setStatus', 'setCenter', 'setAddons',
@@ -111,6 +111,7 @@ const CUSTOMER = {
   unusePoint: { own: [0], actor: 2 },
   registerCoupon: { me: [0] },
   updateMember: { me: [0], actor: 2, fix(a) { keysOnly(a[1], MEMBER_PATCH_OK, '회원정보'); } },
+  setBizDoc: { me: [0], actor: 2, fix(a) { a[1] = pick(a[1], ['name', 'type', 'data']); } },   // 사업자등록증 올리기(확인 대기로) — 등록·미등록 처리(setBizState)는 관리자만
   withdraw: { me: [0] },
   requestRefund: { me: [0], fix(a) { if (!(Number.isInteger(+a[1]) && +a[1] >= 1)) throw new Deny('환불 금액은 1원 이상 정수로 적어 주십시오'); } },   // 9차(s2)
   hideNotice: { fix(a, c) { c.ownRow('notices', a[0]); } },

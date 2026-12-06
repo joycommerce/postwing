@@ -55,10 +55,10 @@ function registerInput(b) {
   if (!v.name) return bad('name', kind === 'biz' ? '상호를 적어 주십시오' : '이름을 적어 주십시오');
   if (!/^[A-Za-z][A-Za-z .'-]*$/.test(v.nameEn)) return bad('nameEn', '영문 이름은 영문자로 적어 주십시오. 예: HONG GILDONG');
   if (kind === 'biz') {
-    if (!/^\d{3}-\d{2}-\d{5}$/.test(v.bizNo)) return bad('bizNo', '사업자등록번호는 000-00-00000 모양으로 적어 주십시오');
-    if (!v.manager) return bad('manager', '담당자 이름을 적어 주십시오');
+    // 간편 가입: 사업자는 등록증 파일만 받고(직원이 보고 번호·상호를 넣음) — 번호를 적었으면 모양만 검사
+    if (v.bizNo && !/^\d{3}-\d{2}-\d{5}$/.test(v.bizNo)) return bad('bizNo', '사업자등록번호는 000-00-00000 모양으로 적어 주십시오');
     if (v.managerPhone && !/^01\d{8,9}$/.test(v.managerPhone)) return bad('managerPhone', '담당자 휴대폰은 010 으로 시작하는 휴대폰 번호로 적어 주십시오');
-  } else if (!/^P\d{12}$/.test(v.pccc)) return bad('pccc', '개인통관고유부호는 P와 숫자 12자리입니다. 예: P123456789012');
+  } else if (v.pccc && !/^P\d{12}$/.test(v.pccc)) return bad('pccc', '개인통관고유부호는 P와 숫자 12자리입니다. 예: P123456789012');
   const pd = digits(v.phone);
   if (!/^[\d\-+ ]+$/.test(v.phone) || pd.length < 9 || pd.length > 11) return bad('phone', '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return bad('email', '이메일 주소 모양이 맞지 않습니다. 예: name@example.com');
