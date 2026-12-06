@@ -782,9 +782,9 @@
      줄: [코드, 이름, 요금, 수량마다, 묶음, 설명, 같이 못 켜는 코드, 처음부터 켜 둠] */
   PW.ADDON_GROUPS = ['검수옵션', '통관옵션', '포장옵션', '원산지작업 옵션', '로켓그로스작업', '가구옵션', '제거옵션', '기타옵션'];
   PW.ADDON_SET = [
-    ["NO_INSPECT", "무검수", 0, 0, "검수옵션", "포스트윙 센터 도착후 불법제품인지 개봉 및 확인후\n다시 테이프로 재포장합니다.", ["INSPECT", "INSPECT_PRO", "PHOTO"]],
-    ["INSPECT", "기본검수", 0, 0, "검수옵션", "운송장 내 품목확인", ["NO_INSPECT"], 1],
-    ["INSPECT_PRO", "정밀검수", 1000, 0, "검수옵션", "100개이상 800원/개\n오염,찢김,파손,기스 검수\n개당비용이며 제품 난이도에 따라", []],
+    ["NO_INSPECT", "무검수", 0, 0, "검수옵션", "도착하자마자 빠른 출고를 원할시", ["INSPECT", "INSPECT_PRO", "PHOTO"]],
+    ["INSPECT", "기본검수", 0, 0, "검수옵션", "운송장 상 품목 확인", ["NO_INSPECT"], 1],
+    ["INSPECT_PRO", "정밀검수", 1000, 0, "검수옵션", "기본 제공 : 개봉 후 촬영 5컷\n오염,찢김,파손,기스 등 검수\n* 개당비용이며 제품 난이도에 따라 추가 요청", []],
     ["PHOTO", "실사촬영", 1000, 0, "검수옵션", "*여러 장 각도별 사진 필요시 체크 (개당비용)\nex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요", []],
     ["LIST_CUSTOMS", "목록통관", 0, 0, "통관옵션", "제품금액 150달러 이하시 체크\n* 취하될시 간이통관 진행 + 과세처리 될수있습니다.", []],
     ["SIMPLE_CUSTOMS", "간이통관", 2500, 0, "통관옵션", "통관수수료 2500원\n항공  해운 보관료 2~5000원\n통관시 청구 됩니다.", []],
@@ -863,6 +863,15 @@
     s.addons = out; s.addonSet = 'zk1';
     return true;
   };
+  /* 검수옵션 설명 바꿈(대표 지시 12/6) — 한 번만, 옛 기본 글 그대로일 때만(관리자가 고친 글은 그대로) */
+  PW.ensure(function (d) {
+    var s = d.settings; if (!s || !s.addons || s.addonDesc1) return;
+    var sp = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+    var NEW = { NO_INSPECT: ['포스트윙 센터 도착후 불법제품인지 개봉 및 확인후 다시 테이프로 재포장합니다.', '도착하자마자 빠른 출고를 원할시'], INSPECT: ['운송장 내 품목확인', '운송장 상 품목 확인'],
+      INSPECT_PRO: ['100개이상 800원/개 오염,찢김,파손,기스 검수 개당비용이며 제품 난이도에 따라', '기본 제공 : 개봉 후 촬영 5컷\n오염,찢김,파손,기스 등 검수\n* 개당비용이며 제품 난이도에 따라 추가 요청'] };
+    s.addons.forEach(function (a) { var r = NEW[a.code]; if (r && sp(a.desc) === r[0]) a.desc = r[1]; });
+    s.addonDesc1 = true; if (d.rev) PW.save();
+  });
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
   /* 운임표 기본값 (2026-12-02 대표 지시 "직꾸 기준으로 일단 운임표는 만들어봐"): 직꾸 공개 운임표의 식을 옮김. 한 번만 넣는다(settings.rateSet).
