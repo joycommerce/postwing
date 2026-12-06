@@ -856,3 +856,4 @@ html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
 
 /* 성과 지표 둥근 막대: 빛 번짐이 그림 칸에서 잘려 네모 잔상이 생기지 않게 */
 .ring__c svg{overflow:visible}
+.wpi__grid.ring-reset .ring__fg{stroke-dasharray:0 1000;transition:none}

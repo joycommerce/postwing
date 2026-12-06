@@ -456,3 +456,15 @@ document.querySelectorAll('.nav__item').forEach(it => {
   /* 화면에 이미 보이는 것, 닻 링크로 건너뛴 곳은 바로 보이게 */
   setTimeout(function () { list.forEach(function (el) { if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('is-in'); }); }, 60);
 })();
+
+/* 성과 지표 둥근 막대: 화면에 보이는 동안 9초마다 비웠다가 다시 주르륵 채운다(움직임 줄이기 설정이면 안 함) */
+(function () {
+  var g = document.querySelector('.wpi__grid');
+  if (!g || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var seen = false;
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }, { threshold: 0.2 }).observe(g);
+  setInterval(function () {
+    if (!seen || document.hidden) return;
+    g.classList.add('ring-reset'); void g.offsetWidth; g.classList.remove('ring-reset');
+  }, 9000);
+})();
