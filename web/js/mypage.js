@@ -176,7 +176,7 @@
       var price = '¥' + MY.fix2(MY.sumYuan(o)), pays = chargeBadges(o, wm);
       return '<div class="orow" data-row="' + E(o.id) + '">' +
         '<div class="oc oc-info"><div>' + '<input type="checkbox" class="opick" data-pick="' + E(o.id) + '" aria-label="' + E(o.id) + ' 고르기"> ' +
-        '<a class="orow__id" href="' + orderUrl(o) + '">' + E(o.id) + '</a> <span class="oc-mute">| ' + E(MY.centerName(o)) + '(' + E(MY.methodName(o)) + ')</span></div>' +
+        '<a class="orow__id" href="' + orderUrl(o) + '">' + E(o.id) + '</a> <span class="oc-mute">| ' + E(MY.centerName(o).replace(/ *센터$/, '')) + '(' + E(MY.methodName(o)) + ')</span></div>' +
         '<div><b>' + E(kind(o)) + '</b> <span class="oc-mute">| ' + E(MY.DEST[dt]) + (destSub ? ' · ' + E(destSub) : '') + '</span></div>' +
         '<div>' + E(r.nameKo || '') + ' <span class="oc-mute">· ' + ctmsText(o) + ' · ' + (o.autoPay ? '자동결제' : '수동결제') + '</span></div>' +
         ((o.prevOrderIds || []).length ? '<div class="oc-mute">이전 주문번호 : ' + E(o.prevOrderIds.join(', ')) + '</div>' : '') +
