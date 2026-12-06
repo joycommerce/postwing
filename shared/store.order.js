@@ -1535,4 +1535,19 @@
     if (!db.stockTempFix) { db.stockTempFix = true; db.orders.forEach(function (o) { if (o.status === 'TEMP' && hasStockLine(o)) { try { syncStock(o, '시스템'); } catch (e) { console.error(e); } } }); }
     if (!db.seedOrder2) { try { seed2(db); } catch (e) { console.error(e); db.seedOrder2 = true; } }
   });
+  /* 샘플 주문 실사 예시(대표 지시 12/6, 주문 현황 '실사 촬영' 칸): 입고된 샘플 상품마다 택배 박스 사진 2~5장 — 한 번만, 사진이 빈 줄만.
+     서버(vm, document 없음)와 실제 가입 회원(id 가 m+숫자 아님)의 주문은 건드리지 않음. 입고예정 상품은 비워 둠('없음' 표시 확인용) */
+  PW.ensure(function (db) {
+    if (db._boxPhoto1 || db.seedOrder2 !== true || typeof document === 'undefined') return;
+    var n = 0, BOX = 'https://postwing.co.kr/img/sample/box';
+    db.orders.forEach(function (o) {
+      if (!/^m\d+$/.test(o.memberId || '')) return;
+      (o.items || []).forEach(function (it) {
+        if (!it.state || it.state === 'WAIT' || (it.photos || []).length) return;
+        var k = 2 + (n % 4), s = n % 5; it.photos = []; n++;
+        for (var j = 0; j < k; j++) it.photos.push(BOX + (((s + j) % 5) + 1) + '.svg');
+      });
+    });
+    if (n) { db._boxPhoto1 = true; PW.save(); }   // 처음 자료를 만드는 도중(주문 0건)에는 표시하지 않고 다음 차례에 채움
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
