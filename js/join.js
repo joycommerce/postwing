@@ -54,7 +54,7 @@
     else { row.insertBefore(nameF, cell); row.parentNode.insertBefore(ceoF, row); }
     enAuto(); }
   /* 사업자등록증: 「우선 가입 후 다음에」를 고르면 파일 없이 가입(회원정보 수정에서 올림) */
-  $('#docLater').addEventListener('change', function () { UI.fieldError($('#doc'), ''); if (!doc) $('#docName').textContent = this.checked ? '가입 후 회원정보 수정에서 올릴 수 있습니다' : '사진 또는 PDF 파일 1개'; });
+  $('#docLater').addEventListener('change', function () { UI.fieldError($('#doc'), ''); if (!doc) $('#docName').textContent = this.checked ? '회원정보 수정에서 올리기' : '사진 또는 PDF 파일 1개'; });
   $$('input[name=kind]').forEach(function (r) { r.addEventListener('change', function () { applyKind(); enPlace(); }); });
   applyKind(); enPlace();
 
