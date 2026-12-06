@@ -22,7 +22,17 @@
   function base() {
     var b = PW.API_BASE;
     if (!b && root.document && document.querySelector) { var m = document.querySelector('meta[name="pw-api"]'); b = m && m.getAttribute('content'); }
-    return b ? String(b).replace(/\/+$/, '') : '';
+    /* 운영 서버 시험 스위치(12/7): 주소 끝에 ?server=1 → 이 브라우저만 운영 서버(api.postwing.co.kr)로, ?server=0 → 다시 예시 자료.
+       모든 손님을 서버로 옮기는 것은 <meta name="pw-api"> 를 화면에 넣을 때(대표 확인 뒤) */
+    if (!b && root.localStorage && root.location) {
+      try {
+        var q = String(root.location.search || '');
+        if (/[?&]server=1\b/.test(q)) root.localStorage.setItem('pw_server', '1');
+        else if (/[?&]server=0\b/.test(q)) root.localStorage.removeItem('pw_server');
+        if (root.localStorage.getItem('pw_server') === '1') b = 'https://api.postwing.co.kr';
+      } catch (e) { /* 저장소 없음 */ }
+    }
+    return b ?String(b).replace(/\/+$/, '') : '';
   }
   api.enabled = function () { return !!base(); };
   api.mode = function () { return base() ? 'server' : 'local'; };
