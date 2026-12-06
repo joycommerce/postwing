@@ -189,7 +189,7 @@
       } else {
         var r = PW.requestStock({ memberId: me0.id, centerId: centerId, items: itemsOut(), memo: $('#memo').value.trim(), actor: '회원' });
         if (!r.ok) { UI.toast(r.why || '재고 신청을 하지 못했습니다.'); return; }
-        UI.toast('재고 신청을 했습니다. 재고번호 ' + ((PW.stockNo && PW.stockNo(r.id)) || r.id));
+        (PW.afterSync || function (f) { f(function (x) { return x; }); })(function (rid) { var sid = rid(r.id); UI.toast('재고 신청을 했습니다. 재고번호 ' + ((PW.stockNo && PW.order(sid) && PW.stockNo(sid)) || sid)); });   // 서버 모드: 서버 번호로
       }
       resetForm(); flowSel = 'all'; page = 1; tab('list'); history.replaceState(null, '', '#list');
     } finally { busy = false; }
@@ -338,7 +338,7 @@
         if (r.ok) ids.push(r.id); else err = r.why || '배송 신청을 하지 못했습니다.';
       });
       sel = {}; el.close(); renderList();
-      if (err) UI.toast((ids.length ? ids.length + '건은 신청됐고, ' : '') + err); else UI.toast('배송 신청서 ' + ids.join(', ') + ' 를 만들었습니다.');
+      if (err) UI.toast((ids.length ? ids.length + '건은 신청됐고, ' : '') + err); else (PW.afterSync || function (f) { f(function (x) { return x; }); })(function (rid) { UI.toast('배송 신청서 ' + ids.map(rid).join(', ') + ' 를 만들었습니다.'); });
     });
   });
 
