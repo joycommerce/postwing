@@ -250,6 +250,14 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     r = await AD.fn('admin', 'updateMember', (await AD.state('admin')).db.members.find(m => m.loginId === 'r9easy02').id, { memo: '관리자 메모', nameEn: '', phone: '' });
     check('관리자 수정: 간편 가입 회원(영문 이름·휴대폰 빈 칸)도 저장됨', ((r.body || {}).result || {}).ok === true, r.body);
 
+    const upE = await E1.post('/api/files', { data: png });
+    r = await E1.fn('member', 'setBizDoc', me1, { name: '등록증.png', type: 'image/png', data: upE.body.url });
+    check('개인 회원도 회원정보 수정에서 등록증 올림 → 확인 대기', ((r.body || {}).result || {}).state === 'WAIT', r.body);
+    const em = (await AD.state('admin')).db.members.find(m => m.id === me1) || {};
+    check('관리자에게 개인 회원 등록증 보임(구분은 개인 그대로)', em.kind !== 'biz' && em.bizState === 'WAIT' && !!(em.bizDoc || {}).data, [em.kind, em.bizState]);
+    r = await AD.fn('admin', 'setBizState', me1, 'OK', { bizNo: '2234567890', bizName: '개인상점' });
+    check('관리자가 개인 회원 등록증 등록 처리', ((r.body || {}).result || {}).state === 'OK', r.body);
+
     console.log('\n[5] 감사 기록: 돈 기능 성공 · 관리자 직접 저장');
     const [[a1]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.adjustDeposit' AND target = ?", [ma]);
     const [[a2]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.requestRefund'");
