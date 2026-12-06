@@ -858,3 +858,10 @@ html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
 .ring__c svg{overflow:visible}
 .wpi__grid.ring-reset .ring__fg{stroke-dasharray:0 1000;transition:none}
 .geo__pin--hub b{top:auto;bottom:28px}
+/* 로그인: 아이디 저장 줄, 단추 낮게 */
+.mybox__row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mybox__row .mybox__links{gap:10px;justify-content:flex-end}
+.mybox__save{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.mybox .mybox__save input{width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent)}
+#mbForm .btn{height:42px;min-height:0;font-size:15px}
+.home .hero .mybox__save{color:rgba(255,255,255,.8)}
