@@ -42,9 +42,6 @@ const btns = document.querySelectorAll('.themes button');
 /* 로그인·공지 칸 시안 미리보기 (?card=3 밝은 서리 유리). 주소에 없으면 기본(어두운 유리) */
 const CARD = (new URLSearchParams(location.search).get('card') || '').replace(/[^0-9]/g, '');
 if (CARD) root.dataset.card = CARD;
-/* 로그인 뒤 「내 정보」 칸 시안 미리보기 (?me=1 유리, ?me=3 줄 목록) */
-const ME = (new URLSearchParams(location.search).get('me') || '').replace(/[^0-9]/g, '');
-if (ME) root.dataset.me = ME;
 function setTheme(t) {
   root.dataset.theme = t;
   btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
@@ -158,6 +155,22 @@ document.querySelectorAll('.nav__item').forEach(it => {
   function popups() {
     document.querySelectorAll('.pw-pop').forEach(n => n.remove());
     const t = PW.today();
+    /* 시안 고르기: 로그인한 사람에게는 첫 팝업을 A·B·C 세 모양으로 나란히 띄움(대표님이 하나 고르면 그 모양만 남김) */
+    const pp0 = PW.me() && innerWidth >= 1100 ? PW.activePopups()[0] : null;
+    if (pp0) {
+      const W = 380, G = 28, L0 = Math.max(8, (innerWidth - (W * 3 + G * 2)) / 2);
+      ['A', 'B', 'C'].forEach((k, i) => {
+        const el = document.createElement('div');
+        el.className = 'pw-pop pp pp--' + k; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', (pp0.title || '팝업') + ' 시안 ' + k);
+        el.style.cssText = 'width:' + W + 'px;left:' + (L0 + i * (W + G)) + 'px;top:150px;z-index:' + (60 + i);
+        el.innerHTML = '<span class="pp__tag">시안 ' + k + '</span><div class="pp__in"><div class="pp__head">' + (k === 'C' ? '<small>포스트윙</small>' : '') + '<b>' + esc(pp0.title || '안내') + '</b></div>' +
+          '<div class="pw-pop__body">' + PW.safeHtml(pp0.body || '') + '</div>' + (k === 'C' ? '<a class="pp__cta" href="rates.html">요금 보기</a>' : '') +
+          '<div class="pw-pop__foot"><button type="button" data-today>오늘 하루 열지 않음</button><button type="button" data-x>닫기</button></div></div><button type="button" class="pp__x" aria-label="닫기">&times;</button>';
+        el.querySelectorAll('[data-x],.pp__x,[data-today]').forEach(b => { b.onclick = () => el.remove(); });
+        document.body.appendChild(el);
+      });
+      return;
+    }
     PW.activePopups().forEach((p, i) => {
       let hid = ''; try { hid = localStorage.getItem('pw_pop_' + p.id) || ''; } catch (e) { /* 저장소 막힘 */ }
       if (hid === t) return;
@@ -213,7 +226,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
         const keep = $('mbSave').checked;
         if (!PW.login(id, $('mbPw').value)) return fail('아이디 또는 비번이 틀립니다.');
         if (keep) localStorage.setItem('pw_saveid', id); else localStorage.removeItem('pw_saveid');
-        all(); ndPop();
+        all(); popups(); ndPop();
       });
       return;
     }
