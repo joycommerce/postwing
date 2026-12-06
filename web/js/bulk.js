@@ -285,11 +285,16 @@
         items: items, addons: [], centerMemo: f.centerMemo, autoPay: f.autoPay === '1', dest: d }, false);   // 아름 실측: 대량 등록은 임시저장으로 만들고, 확인한 뒤 접수신청
       ids.push(id); n += items.length;
     });
+    /* 서버 모드: 화면에서 먼저 매긴 임시 번호가 서버 번호와 다를 수 있어, 서버 답을 받은 뒤 서버 번호로 링크를 그림 */
+    $('#body').innerHTML = '<div class="panel"><div class="done"><b>신청서 ' + ids.length + '건을 저장하고 있습니다…</b></div></div>';
+    (PW.afterSync || function (f) { f(function (x) { return x; }); })(function (rid) { ids = ids.map(rid).filter(function (id) { return PW.order(id); }); drawDone(); });
+    function drawDone() {
     $('#body').innerHTML = '<div class="panel"><div class="done"><i class="ph ph-check-circle" aria-hidden="true"></i><b>신청서 ' + ids.length + '건을 ' + (reqType === 'buy' ? '구매견적으로 신청했습니다' : '임시저장으로 저장했습니다') + '</b>' +
       '<p style="color:var(--mute)">상품 ' + n + '줄 · ' + esc(DEST[d.type]) + (d.centerName ? ' ' + esc(d.centerName) : '') + '</p>' +
       '<p id="doneIds">' + ids.map(function (id) { return '<a href="order.html?id=' + encodeURIComponent(id) + '" style="font-weight:700;margin:0 6px">' + esc(id) + '</a>'; }).join('') + '</p>' +
       '<div class="actions" style="justify-content:center"><a class="btn btn--sm" href="' + (ids.length === 1 ? 'order.html?id=' + encodeURIComponent(ids[0]) : 'mypage.html?state=TEMP') + '">' + (reqType === 'buy' ? '신청서 보기' : '확인하고 접수신청') + '</a><a class="btn btn--line btn--sm" href="bulk.html">한 건 더 올리기</a><a class="btn btn--line btn--sm" href="mypage.html">신청 현황</a></div></div></div>';
     window.scrollTo(0, 0);
+    }
   }
 
   /* ---------- 그리기·이벤트 ---------- */
