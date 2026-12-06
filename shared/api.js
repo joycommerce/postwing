@@ -982,3 +982,23 @@
     }).catch(function () { /* 잠깐 끊김: 다음 차례에 다시 */ }).then(function () { polling = false; });
   }, 3000);
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* 접속 통계(관리자 > 통계관리 > 접속 통계): 고객 화면 한 쪽을 열 때 한 번 api.postwing.co.kr/api/visit 로 알림(sendBeacon, 쿠키·로그인 필요 없음).
+   예시 자료(localStorage) 모드든 서버 모드든 같게. 관리자·작업자 화면은 보내지 않음. 보내는 것: 쪽 주소(? # 뺌), 들어온 주소(document.referrer), 이 브라우저 방문자 번호(무작위), 화면 폭, 터치 여부.
+   postwing.co.kr 밖(개발 PC·시험)에서는 PW.VISIT_URL 을 정했을 때만 보냄 */
+(function (root) {
+  'use strict';
+  try {
+    var loc = root.location, doc = root.document, nav = root.navigator;
+    if (!loc || !doc || !nav || /^\/admin(\/|$)/.test(loc.pathname || '')) return;
+    var url = (root.PW && root.PW.VISIT_URL) || (/^(www\.)?postwing\.co\.kr$/.test(loc.hostname) ? 'https://api.postwing.co.kr/api/visit' : '');
+    if (!url || root.__pwVisitSent) return;
+    root.__pwVisitSent = 1;
+    var vid = '';
+    try { vid = root.localStorage.getItem('pw_vid') || ''; if (!/^[A-Za-z0-9_-]{8,40}$/.test(vid)) { vid = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 22); root.localStorage.setItem('pw_vid', vid); } } catch (e) { vid = ''; }
+    var body = JSON.stringify({ p: loc.pathname || '/', r: String(doc.referrer || '').slice(0, 500), v: vid, sw: (root.screen && root.screen.width) || 0, t: (nav.maxTouchPoints || 0) > 1 ? 1 : 0 });
+    var sent = false;
+    try { if (nav.sendBeacon) sent = nav.sendBeacon(url, body); } catch (e) { sent = false; }
+    if (!sent && root.fetch) root.fetch(url, { method: 'POST', mode: 'no-cors', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: body }).catch(function () { /* 통계는 못 보내도 화면은 그대로 */ });
+  } catch (e) { /* 통계는 못 보내도 화면은 그대로 */ }
+})(typeof window !== 'undefined' ? window : globalThis);

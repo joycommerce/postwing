@@ -41,12 +41,18 @@ table.ol-list tr.ol-in:hover > td,table.ol-list tr.sub.ol-in > td{background:#EE
 table.ol-list .ono{font-size:13px}
 .ol-no{width:138px}
 .ol-no .ol-btns{flex-wrap:nowrap}
-.ol-dt{font-size:11.5px;white-space:nowrap}
+.ol-dt{font-size:11.5px;white-space:normal;width:84px;line-height:1.35}
 .plus{border:0;background:#444;color:#fff;width:18px;height:18px;border-radius:3px;line-height:16px;padding:0;cursor:pointer;font-weight:700;margin:5px 0}
 .ol-btns{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:3px}
 .ol-btns .btn{padding:0 5px;font-size:11.5px}
 .btn.fillred{background:var(--bad);color:#fff}
-.ol-act{width:214px;vertical-align:top !important;background:#fff !important}
+.ol-act{width:270px;min-width:270px;vertical-align:top !important;background:#fff !important;padding:8px 10px !important}
+/* 대표 지시 12/7: 신청구분 칸 좁게(회원명을 왼쪽으로), 등록일 칸 줄임, 오른쪽 단추 칸 넓히고 단추 사이 띄움 */
+table.ol-list > thead > tr > th:nth-child(2), table.ol-list > tbody > tr.ol-row > td:nth-child(2){width:190px;max-width:190px}
+table.ol-list > tbody > tr.ol-row > td:nth-child(2) .tag{display:inline-block;white-space:normal;margin:2px 2px 0 0}
+table.ol-list > thead > tr > th:nth-child(10){width:84px}
+.ol-act .ol-btns{gap:6px 5px;margin-top:5px}
+.ol-act .ol-btns .btn{padding:0 7px;height:24px;line-height:22px}
 .ol-act .ol-btns{justify-content:flex-start}
 .ol-act select.rowstate{width:120px;margin-top:6px;height:24px;display:block}
 .ol-mreq{margin-top:4px}
