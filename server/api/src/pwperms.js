@@ -28,7 +28,7 @@ const ADMIN_MENU = {
     'toggleBand', 'deleteBand', 'applyAddonSet', 'applyRateSet', 'setMenu', 'setJoinApprove', 'scheduleSave', 'scheduleDelete', 'scheduleClose'],
   랙관리: ['rackLogAdd', 'rackBySize', 'setRack', 'moveRack', 'clearRack', 'assignRackAuto', 'addRacks', 'addRackMore', 'updateRackGroup', 'deleteRackGroup', 'resetRackGroup', 'freeRack', 'freeRackIfEmpty'],
   게시판관리: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'addComment', 'delComment', 'setPostState', 'setInquiryState', 'replyInquiry', 'delInquiryAnswer', 'deleteInquiry',
-    'addInquiryComment', 'viewPost', 'viewInquiry'],
+    'addInquiryComment', 'viewPost', 'viewInquiry', 'addInquiry', 'editInquiry'],   // 12/7 운영 QA: 관리자 1:1문의 글쓰기·고치기도 서버에서(회원 줄 통째 직접 저장이 다른 화면 변경과 부딪혀 409 로 사라지던 것)
   홈페이지관리: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'scheduleSave', 'scheduleDelete', 'scheduleClose'],
   미니몰: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'mallCatMove']
 };

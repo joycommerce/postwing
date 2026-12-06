@@ -124,6 +124,10 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
       check('게시판관리 CS 가 siteSave 로 배너 만들기 → 거부 · 공지 글은 허용', cps.includes('홈페이지관리') || (r.status === 403 && /메뉴 권한/.test(r.body.why || '') && r2.status === 200), [cps, r.status, r.body.why, r2.status]);
       r = await CS.fn('admin', 'saveNotifyApi', { provider: '없음', endpoint: 'https://evil.example' });
       check('SMS관리 CS 가 발송 연동 주소 바꾸기 → 거부(환경설정만)', cps.includes('환경설정') || (r.status === 403 && /환경설정/.test(r.body.why || '')), [r.status, r.body.why]); }
+    // 12/7 운영 QA: 관리자 1:1문의 글쓰기는 서버 함수로(회원 줄 직접 저장 충돌 없이)
+    r = await CS.fn('admin', 'addInquiry', ma, { title: 'PW 관리자 문의', text: '관리자가 대신 쓴 문의' });
+    { const q = ((((await A.state('member')).db.members || []).find(m => m.id === ma) || {}).inquiries || []).find(x => x.title === 'PW 관리자 문의');
+      check('게시판관리 CS 가 회원 1:1문의 글쓰기(addInquiry) → 서버 저장 · 회원에게 보임', r.status === 200 && (r.body.result || {}).ok && !!q, [r.status, r.body.why]); }
     S = await AD.state('admin'); ao = S.db.orders.find(o => o.id === oid);
     r = await AD.save('admin', [{ coll: 'orders', id: oid, row: Object.assign({}, ao, { status: 'OUT_DONE' }), prev: fnv(JSON.stringify(ao)) }]);
     check('대표도 주문 상태를 직접 저장으로 못 바꿈', !r.body.ok && /상태/.test(r.body.why || ''), r.body.why);
