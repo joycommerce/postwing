@@ -493,7 +493,7 @@
       Object.keys(groups).sort(function (x, y) { return x - y; }).forEach(function (k) {
         /* 'M당 금액입니다'·'개당비용입니다'는 품목 제목 옆에 한 번만, 칸마다 되풀이하지 않음 */
         var units = {}, list = groups[k].map(function (a) { var u = unitOf(a.desc); if (u.unit) units[u.unit] = 1; return Object.assign({}, a, { desc: u.text, _u: u.unit }); });
-        var one = Object.keys(units).length === 1 ? Object.keys(units)[0] : '';
+        var one = k < PACK_KIND.length && Object.keys(units).length === 1 ? Object.keys(units)[0] : '';
         if (!one) list = groups[k];
         html += '<div class="of-packh of-more" hidden>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + (one ? '<span class="of-packu">' + (one === 'M' ? 'M당 비용' : '개당 비용') + '</span>' : '') + '</div><div class="of-packg of-more" hidden>' + list.map(function (a) { return item(a, false); }).join('') + '</div>';
       });
