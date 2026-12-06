@@ -168,3 +168,23 @@
   if (document.readyState !== 'loading') setTimeout(fit, 0); else document.addEventListener('DOMContentLoaded', fit);
   window.addEventListener('load', fit); window.addEventListener('resize', fit);
 })();
+
+/* 국내 택배 운송장 조회 주소(번호를 넘기면 결과가 바로 열림)와 작은 새 창 열기. 주문 현황·통관 조회가 같이 씀 */
+window.PWTrack = (function () {
+  var Q = {
+    'CJ대한통운': 'https://trace.cjlogistics.com/next/tracking.html?wblNo={no}',
+    '한진택배': 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}',
+    '롯데택배': 'https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}',
+    '우체국택배': 'https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}',
+    '로젠택배': 'https://www.ilogen.com/web/personal/trace/{no}',
+    '경동화물': 'https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}',
+    '대신화물': 'https://www.ds3211.co.kr/freight/internalFreightSearch.ht?billno={no}'
+  };
+  function url(carrier, no) { var n = String(no || '').replace(/[^0-9A-Za-z]/g, ''), q = Q[carrier] || Q[String(carrier || '').replace(/택배$/, '화물')]; return q && n ? q.replace('{no}', encodeURIComponent(n)) : ''; }
+  function pop(u, name) { var w = window.open(u, name || 'pwpop', 'width=1000,height=780,scrollbars=yes,resizable=yes'); if (!w) location.href = u; else w.focus(); }
+  /* data-pop 이 달린 링크는 작은 새 창으로 */
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-pop]'); if (!a) return; e.preventDefault(); pop(a.href, a.dataset.pop || 'pwpop'); });
+  /* ?pop=1 로 열린 화면은 머리말·바닥글 없이 내용만 */
+  if (/[?&]pop=1/.test(location.search)) document.documentElement.classList.add('is-pop');
+  return { url: url, pop: pop };
+})();
