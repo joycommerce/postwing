@@ -1561,4 +1561,27 @@
     });
     db._fakePhoto1 = true; PW.save(); void cut;
   });
+  /* 예시 회원 test2(이준호)의 출고완료 예시 주문 1건(대표님이 출고완료 운송장 표시를 보시려 함, 12/6) — 한 번만, 브라우저 샘플 자료만. PW2600001 과 같은 흐름 */
+  PW.ensure(function (db) {
+    if (db._m2OutDone1 || !db._boxPhoto1 || typeof document === 'undefined') return;
+    var m = PW.member('m2'); if (!m || m.loginId !== 'test2') { db._m2OutDone1 = true; return; }
+    var realSave = PW.save, realNow = PW.now, clock = null, ago = U().ago, id = null, BOX = 'https://postwing.co.kr/img/sample/box';
+    PW.save = function () {}; PW.now = function () { return clock || realNow(); };
+    try {
+      clock = ago(8, 9, 30);
+      id = PW.createOrder({ type: 'delivery', memberId: 'm2', centerId: 'WH', methodId: 'SEA', autoPay: false, centerMemo: '',
+        receiver: { kind: m.kind, nameKo: m.name, nameEn: m.nameEn, phone: m.phone, pccc: m.pccc, bizNo: m.bizNo, zip: m.zip, addr: m.addr, memo: '부재 시 문 앞' },
+        items: [{ shop: 'Taobao', shopOrderNo: '', tracking: 'YT5520466120', carrier: '圆通(YTO)', name: '블루투스 스피커', nameEn: 'Bluetooth speaker', category: '전자기기', hs: '', qty: 1, price: 159, color: '블랙', size: '', url: '', img: '' },
+          { shop: 'Taobao', shopOrderNo: '', tracking: 'YT5520466121', carrier: '圆通(YTO)', name: '데스크 매트', nameEn: 'Desk mat', category: '생활용품', hs: '', qty: 2, price: 32, color: '그레이', size: '80x40', url: '', img: '' }],
+        addons: [] }, true);
+      if (id) {
+        clock = ago(7, 14, 10); PW.scanInbound({ tracking: 'YT5520466120', weight: 1.1, rack: 'A-006', worker: '王芳', carrier: '圆通(YTO)', photos: [BOX + '1.svg', BOX + '3.svg', BOX + '4.svg'] });
+        clock = ago(7, 14, 20); PW.scanInbound({ tracking: 'YT5520466121', weight: 0.9, rack: 'A-006', worker: '王芳', carrier: '圆通(YTO)', photos: [BOX + '2.svg', BOX + '5.svg'] });
+        clock = ago(6, 10, 0); PW.startPack(id, '王芳'); PW.addCharge(id, { type: 'SHIP', boxes: [{ w: 2.2, l: 45, wd: 35, h: 20 }], actor: '王芳' });
+        clock = ago(5, 11, 0); PW.pay(id, { method: 'bank', actor: '관리자', depositor: '이준호' });
+        clock = ago(4, 16, 0); PW.scanOut(id, { krTracking: '684021955302', krCarrier: 'CJ대한통운', worker: '李强' }); PW.shipOut(id, '관리자');
+      }
+    } catch (e) { console.error(e); } finally { PW.save = realSave; PW.now = realNow; }
+    db._m2OutDone1 = id || true; PW.save();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
