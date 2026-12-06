@@ -35,6 +35,6 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
     const ivc = await engine.system(PW => { PW.db.seq.box = start; PW.db.ivcBands = []; PW.db.ivcLog = []; PW.db.ivcMiss = []; PW.save(); return PW.db.ivcBands.length; });
     const [[m]] = await pool.query('SELECT COUNT(*) n FROM members');
     const [[a]] = await pool.query('SELECT COUNT(*) n FROM admins');
-    console.log(`끝: 회원 ${m.n} · 관리자 ${a.n} · 운송장 대역 ${ivc && typeof ivc === "object" ? ivc.value : ivc} · 다음 사서함 PW${start + 1}`);
+    console.log(`끝: 회원 ${m.n} · 관리자 ${a.n} · 운송장 대역 ${((ivc || {}).result || {}).value} · 다음 사서함 PW${start + 1}`);
   } finally { await pool.end(); }
 })().catch(e => { console.error('실패:', e.message); process.exit(1); });
