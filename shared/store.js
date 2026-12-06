@@ -995,7 +995,7 @@
       addons: [
         { code: 'INSPECT', name: '일반검수', price: 1000, perQty: true, pick: true },
         { code: 'INSPECT_PRO', name: '정밀검수', price: 3000, perQty: true, pick: true },
-        { code: 'PHOTO', name: '추가 촬영', price: 1000, perQty: true, pick: true },
+        { code: 'PHOTO', name: '해주세요', price: 1000, perQty: true, pick: true },
         { code: 'REPACK', name: '포장보완 요청', price: 2000, perQty: false, pick: true },
         { code: 'UNBOX', name: '신발·의류 박스 제거', price: 1000, perQty: true, pick: true },
         { code: 'LABEL_OFF', name: '영수증·라벨 제거', price: 500, perQty: true, pick: true },

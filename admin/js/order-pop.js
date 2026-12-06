@@ -1202,8 +1202,8 @@
     const byArum = l => l.map((a, i) => [svcRank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
     // 아름 팝업의 고객 선택 10개(일반검수·정밀검수 / 박스성형·포장보완 / 신발박스·의류박스·영수증 및 라벨 제거 / 간이통관·간이통관(본인선택)·사업자통관)만 아름 4묶음에, 나머지 우리 항목은 표 맨 끝에 같은 묶음 이름으로
     const inArum = a => svcRank(a) < 99 && a.name !== '통관수수료';
-    const groups = G.map(g => [g[0], byArum(list.filter(a => inArum(a) && !used[a.code] && g[1].test(a.name) && (used[a.code] = 1)))]);
-    const ours = G.map(g => [g[0] + ' 추가', list.filter(a => !used[a.code] && g[1].test(a.name) && (used[a.code] = 1))]).filter(g => g[1].length); const etc = list.filter(a => !used[a.code]); if (etc.length) ours.push(['기타옵션', etc]);
+    const groups = G.map(g => [g[0], byArum(list.filter(a => inArum(a) && !used[a.code] && (g[1].test(a.name) || (g[0] === '검수옵션' && a.code === 'PHOTO')) && (used[a.code] = 1)))]);
+    const ours = G.map(g => [g[0] + ' 추가', list.filter(a => !used[a.code] && (g[1].test(a.name) || (g[0] === '검수옵션' && a.code === 'PHOTO')) && (used[a.code] = 1))]).filter(g => g[1].length); const etc = list.filter(a => !used[a.code]); if (etc.length) ours.push(['기타옵션', etc]);
     const optRow = g => `<tr><th>${g[0]}</th><td class="l"><div class="op-opts">${g[1].map(a => { const h = has(a.code); return `<label class="op-chk"><input type="checkbox" data-a="${esc(a.code)}" ${h ? 'checked' : ''}> ${esc(a.name)} <b class="op-price">(${won(a.price)})</b>${a.perQty ? ` <input type="number" min="1" class="op-n" data-aq="${esc(a.code)}" value="${h ? Math.max(1, +h.qty || 1) : 1}" title="수량">` : ''}</label>`; }).join('')}</div></td></tr>`;
     const coupons = PW.myCoupons ? PW.myCoupons(o.memberId, true) : [];
     body.innerHTML = `${sec('부가서비스')}<table class="form op-c">
