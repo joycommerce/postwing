@@ -185,7 +185,7 @@
    구역 제목은 색 띠 + » 표시, 단추는 네모, 위에는 회원 정보 줄, 메뉴 아래 위치 띠.
    ===================================================================== */
 body[data-page]{--r-lg:6px;--r-md:4px;--r-sm:3px;font-size:14.5px;line-height:1.6;background:#fff}
-body[data-page] .wrap{max-width:1400px;padding:0 24px}
+body[data-page] .wrap{max-width:1240px;padding:0 24px}
 body[data-page] .btn{border-radius:3px;padding:10px 20px;font-size:14.5px;font-weight:700}
 body[data-page] .btn--sm{padding:7px 14px;font-size:13.5px}
 body[data-page] .btn--xs{padding:5px 10px;font-size:12.5px}
