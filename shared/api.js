@@ -346,11 +346,13 @@
   }
   /* 전체 다시 받기(비동기) — 줄이 비었을 때만 넣음(먼저 보인 결과가 서버 답보다 앞서 덮이지 않게) */
   var pulling = null;
-  function pull(source) {
+  function pull(source, again) {
     if (pulling) return pulling;
+    var sent0 = S.sent;   // 12/7: 받는 동안 이 화면이 보낸 부르기가 있으면 받은 자료는 그보다 옛것일 수 있음(오류입고 표시가 잠깐 센터도착으로 돌아감) → 한 번 더 받음
     pulling = ax('GET', '/api/pw/state?scope=' + SCOPE + (PW.API_FULL ? '&full=1' : '')).then(function (j) {
       return whenIdle().then(function () {
         pulling = null;
+        if (j.ok && S.sent !== sent0 && (again || 0) < 3) return pull(source, (again || 0) + 1);
         if (!j.ok) { say(j.why || OFF); return false; }
         applyState(j, false); PW.changeSource = source || 'remote'; PW._emit(); return true;
       });

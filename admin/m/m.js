@@ -21,6 +21,8 @@ Object.assign(L.ko, { single: '단독', merged: '묶음', cancel: '선택 취소
   deposit: '예치금', memoL: '관리자 메모', memoPh: '메모입력', memoReg: '관리자 메모 등록', memoSaved: '메모를 등록했습니다', addonL: '부가서비스', each: '개', boxCnt: '박스 수', cjFee: 'CJ할증료(₩)', overMax: '요율표 끝 무게를 넘었습니다', paidTab: '결제완료', readyTab: '출고대기', ivcSearch: '운송장번호 검색', totalQty: '총 수량', totalW: '총 무게', noIvc: '현재 주문상태에서는 없는 운송장번호입니다', backConfirm: '출고대기에서 출고스캔을 하게 되면 결제완료로 다시 이동됩니다. 그래도 하시겠습니까?', backDone: '결제완료로 되돌렸습니다', rackFail: '랙 지정 못 함', print: '인쇄', close: '닫기', recvr: '수취인' });
 Object.assign(L.ko, { reg: '등록', menuHome: '처음 화면', logout: '로그아웃', logoutAsk: '로그아웃 하시겠습니까?', outAlready: '이미 출고된 주문입니다', reFind: '재검색', rackInit: '초기화', rackInitDone: '랙을 비웠습니다', freeRack: '빈 랙', rackFreed: '랙 비움', errCnt: '오류입고', boxOverSaved: '박스 기준 초과로 저장됨' });
 Object.assign(L.zh, { reg: '登记', menuHome: '首页', logout: '退出登录', logoutAsk: '确定退出登录吗？', outAlready: '该订单已出库', reFind: '重新搜索', rackInit: '重置', rackInitDone: '已清空货架', freeRack: '空货架', rackFreed: '已清空货架', errCnt: '异常入库', boxOverSaved: '已按超出箱规保存' });
+Object.assign(L.ko, { pendFirst: '앞 화물의 [입고 저장]을 먼저 눌러 주십시오', isOrderNo: '주문번호입니다. 화물에 붙은 택배 송장을 찍어 주십시오', isKrNo: '국내 운송장입니다. 출고 스캔에서 찍어 주십시오' });
+Object.assign(L.zh, { pendFirst: '请先点击上一件包裹的[保存入库]', isOrderNo: '这是订单号，请扫描包裹上的快递单号', isKrNo: '这是韩国运单号，请在出库扫描中扫描' });
 Object.assign(L.ko, { confirmIn: '확정 · 랙 없이 입고완료', rackStep: '랙 지정 · 실사 저장', sizeL: '크기', directL: '랙 직접 지정', autoRack: '자동 배정(빈 랙)', rackSaveIn: '랙 저장 · 입고완료', rackSave: '랙 저장', later: '나중에', centerIn: '센터도착 · 랙 지정 전', needRack: '랙 지정 필요', inDone: '입고완료', rackBtn: '랙지정', rackSaved: '랙 지정', delDone: '입고 기록을 지웠습니다',
   applyL: '적용무게', applyAuto: '자동', applyReal: '실무게', applyVol: '부피무게', smsY: 'SMS 발송', smsN: 'SMS 발송안함', domesticL: '국내 배송', boxOver: '박스 기준 초과', boxOverAsk: '박스 기준을 넘는 박스가 있습니다. 그래도 저장하시겠습니까?' });
 Object.assign(L.zh, { confirmIn: '确认 · 不指定货架入库完成', rackStep: '指定货架 · 保存实拍', sizeL: '尺寸', directL: '直接指定货架', autoRack: '自动分配(空货架)', rackSaveIn: '保存货架 · 入库完成', rackSave: '保存货架', later: '稍后', centerIn: '已到仓 · 未指定货架', needRack: '需指定货架', inDone: '入库完成', rackBtn: '指定货架', rackSaved: '已指定货架', delDone: '已删除入库记录',
@@ -86,22 +88,81 @@ function beep(ok) {
 }
 function flash(msg, bad) { const f = $('#flash'); f.textContent = trs(msg); f.className = 'flash' + (bad ? ' bad' : ''); f.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(() => (f.hidden = true), 2400); }
 
-/* ---------- 카메라 스캔 ---------- */
-let camStream = null, camTimer = null;
-async function openCam(onCode) {
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) { beep(false); return flash(t('camNo'), true); }
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-  } catch (e) { beep(false); return flash(t('camNo'), true); }
-  const v = $('#camVideo'); v.srcObject = camStream; await v.play();
-  $('#camHint').textContent = t('camHint'); $('#cam').hidden = false;
-  const det = new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'itf', 'qr_code', 'codabar'] });
-  camTimer = setInterval(async () => {
-    try { const r = await det.detect(v); if (r.length) { const code = r[0].rawValue; closeCam(); onCode(code); } } catch (e) { /* 다음 틀에서 다시 */ }
-  }, 220);
+/* ---------- 카메라 스캔 ----------
+   12/7: 휴대폰 내장 판독(BarcodeDetector — 안드로이드 크롬)이 없거나 형식을 못 읽는 기기(아이폰 사파리·PC 크롬)는
+   barcode-detector(zxing-wasm) 판독기를 그때만 불러 같은 방식으로 읽는다. 같은 값이 두 번 연달아 읽혀야 받음(잘못 읽기 막음) */
+Object.assign(L.ko, { camDenied: '카메라 권한이 막혀 있습니다. 브라우저 설정에서 카메라를 허용하거나 스캐너·손 입력을 써 주십시오', camNone: '카메라를 찾지 못했습니다. 스캐너나 손 입력을 써 주십시오', camLoad: '카메라 판독기를 불러오지 못했습니다(인터넷 확인). 스캐너나 손 입력을 써 주십시오' });
+Object.assign(L.zh, { camDenied: '相机权限被拒绝，请在浏览器设置中允许相机，或使用扫码枪/手动输入', camNone: '未找到相机，请使用扫码枪或手动输入', camLoad: '无法加载相机识别器（请检查网络），请使用扫码枪或手动输入' });
+const CAM_FMT = ['code_128', 'code_39', 'code_93', 'ean_13', 'ean_8', 'upc_a', 'itf', 'codabar', 'qr_code', 'data_matrix'];
+const PONY = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.3/dist/iife/ponyfill.js';
+let camStream = null, camTimer = null, camDet = null, camGen = 0;
+function loadJs(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function getDetector() {
+  if (camDet) return camDet;
+  if ('BarcodeDetector' in window) {
+    try { const sup = await BarcodeDetector.getSupportedFormats(), f = CAM_FMT.filter(x => sup.indexOf(x) >= 0); if (f.indexOf('code_128') >= 0) return (camDet = new BarcodeDetector({ formats: f })); } catch (e) { /* 판독기 쪽으로 */ }
+  }
+  if (!window.BarcodeDetectionAPI) await loadJs(PONY);
+  return (camDet = new window.BarcodeDetectionAPI.BarcodeDetector({ formats: CAM_FMT }));
 }
-function closeCam() { clearInterval(camTimer); if (camStream) camStream.getTracks().forEach(x => x.stop()); camStream = null; $('#cam').hidden = true; }
+async function openCam(onCode) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { beep(false); return flash(t('camNo'), true); }
+  const gen = ++camGen;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) { beep(false); return flash(t(e && e.name === 'NotAllowedError' ? 'camDenied' : e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'camNone' : 'camNo'), true); }
+  const v = $('#camVideo'); v.srcObject = camStream;
+  $('#camHint').textContent = t('camHint'); $('#cam').hidden = false;
+  try { await v.play(); } catch (e) { /* 자동 재생 막힘: 틀은 그대로 읽힘 */ }
+  let det; try { det = await getDetector(); } catch (e) { closeCam(); beep(false); return flash(t('camLoad'), true); }
+  if (gen !== camGen || !camStream) return;   // 그 사이 닫음
+  let prev = '', busy = false;
+  camTimer = setInterval(async () => {
+    if (busy || !camStream || v.readyState < 2) return; busy = true;
+    try {
+      const r = await det.detect(v), code = r.length ? String(r[0].rawValue || '') : '';
+      if (code && code === prev && camStream) { closeCam(); onCode(code); } else prev = code;
+    } catch (e) { /* 다음 틀에서 다시 */ }
+    busy = false;
+  }, 150);
+}
+function closeCam() { camGen++; clearInterval(camTimer); if (camStream) camStream.getTracks().forEach(x => x.stop()); camStream = null; $('#cam').hidden = true; const c = $('#code'); if (c) c.focus(); }
 $('#camClose').onclick = closeCam;
+
+/* ---------- 스캐너(블루투스·USB = 글자판처럼 치고 Enter/Tab) 공통 ----------
+   · 찍은 값은 칸에서 바로 비움(거부돼도 다음 스캔이 앞 글자와 붙지 않게) · 앞뒤 제어문자·AIM 머리(]C1)·전각 글자 정리
+   · Enter 두 번(CR+LF) 둘째는 조용히 넘김 · Tab 끝맺음도 Enter 처럼
+   · 초점이 스캔칸 밖(무게칸·버튼·빈 곳)일 때 빠르게 들어온 글자 묶음은 스캔으로 받아 이 화면 스캔으로 보냄(그 칸 값은 되돌림) */
+let scanSink = null, lastScanAt = 0;
+const cleanScan = raw => String(raw == null ? '' : raw).replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[\u0000-\u001F\u007F　]/g, ' ').trim().replace(/^\][A-Za-z][0-9]/, '').trim();
+function takeScan(inp, onCode) {
+  const v = cleanScan(inp.value); inp.value = '';
+  if (!v && Date.now() - lastScanAt < 1500) { inp.focus(); return; }   // CR+LF 의 둘째 Enter
+  if (v) lastScanAt = Date.now();
+  onCode(v);
+  const c = $('#code'); if (c && document.activeElement !== c && !$('.layer') && !$('#kno')) c.focus();
+}
+function scanInput(inp, onCode) {
+  if (!inp) return; inp.dataset.scan = '1';
+  inp.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && inp.value.trim()) { e.preventDefault(); takeScan(inp, onCode); } });
+}
+const burst = { s: '', t: 0, el: null, v0: null };
+document.addEventListener('keydown', e => {
+  const el = e.target, now = performance.now();
+  if (!scanSink || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !el) { burst.s = ''; return; }
+  if ((el.dataset && el.dataset.scan) || (el.closest && el.closest('.layer, #pwLogin')) || el.tagName === 'TEXTAREA') { burst.s = ''; return; }
+  if (e.key && e.key.length === 1) {
+    if (now - burst.t > 60) { burst.s = ''; burst.el = el; burst.v0 = 'value' in el ? el.value : null; }
+    burst.s += e.key; burst.t = now; return;
+  }
+  if ((e.key === 'Enter' || e.key === 'Tab') && burst.s.length >= 6 && now - burst.t < 100) {
+    e.preventDefault(); e.stopPropagation();
+    if (burst.el && burst.v0 != null) try { burst.el.value = burst.v0; } catch (x) { /* 못 되돌림 */ }
+    const s = cleanScan(burst.s); burst.s = ''; lastScanAt = Date.now(); scanSink(s);
+    return;
+  }
+  if (e.key !== 'Shift') burst.s = '';
+}, true);
 
 /* ---------- 사진 줄이기 (긴 변 640px JPEG) ---------- */
 function shrink(file) {
@@ -144,7 +205,7 @@ function draw() {
   $('#lang').textContent = lang === 'ko' ? '中文' : '한국어';
   $('#back').hidden = route.name === 'home';
   $('#title').textContent = route.name === 'home' ? t('app') : t(route.name);
-  net(); views[route.name](route.arg);
+  net(); scanSink = null; views[route.name](route.arg);
   window.scrollTo(0, 0);
 }
 const by = s => PW.activeOrders().filter(o => o.status === s && inCenter(o));
@@ -236,7 +297,7 @@ function vIn() {
     <form class="card sf" id="sf"><div class="fields"><label><input type="date" id="sfF" value="${esc(F.from)}" aria-label="${t('from')}"></label><label><input type="date" id="sfT" value="${esc(F.to)}" aria-label="${t('to')}"></label><label class="wide"><input id="sfK" value="${esc(F.trk)}" placeholder="${t('trk')}"></label></div><button class="btn dark" type="submit">${t('search')}</button></form>
     ${mine.length ? `<ul class="ocards">${mine.slice(0, 30).map(x => { const I = pkInfo(x), o = I.o; return `<li><h3><span>${t('orderNo')} : <b class="num">${o ? esc(o.id) + '(' + esc(mnN(o.methodId)) + '-' + ((o.prevOrderIds || []).length > 1 ? t('merged') : t('single')) + ')' : t('nodata')}</b></span><button type="button" class="trash" data-dl="${esc(x.tracking)}" aria-label="${t('delScan')}">🗑</button></h3>
         <table class="kv"><tr><th>${t('trk')}</th><td class="trkno mono">${esc(x.tracking)}</td></tr><tr><th>${t('recvTime')}</th><td>${esc(x.at.slice(0, 16))}</td></tr><tr><th>${t('codL')}</th><td class="red">￥${(+x.cod || 0).toFixed(2)}</td></tr><tr><th>${t('rackNo')}</th><td class="mono">${esc(I.rack)}</td></tr><tr><th>${t('worker')}</th><td>${esc(tr(x.worker))}</td></tr></table>
-        <div class="cbtn"><button type="button" class="btn sm" data-rk="${esc(x.tracking)}">${t('rackBtn')}</button>${x.orderId ? `<button type="button" class="btn sm dark" data-lb="${esc(x.orderId)}">${t('label')}</button>` : ''}${I.nd ? `<button type="button" class="btn sm dark" data-nd="${esc(I.nd.id)}">${t('nodata')}</button>` : ''}</div>
+        <div class="cbtn"><button type="button" class="btn sm" data-rk="${esc(x.tracking)}">${t('rackBtn')}</button>${x.orderId ? `<button type="button" class="btn sm dark" data-lb="${esc(x.orderId)}">${t('label')}</button>` : ''}${I.nd ? `<button type="button" class="btn sm dark" data-nd="${esc(I.nd.id)}" data-ndt="${esc(I.nd.tracking)}">${t('nodata')}</button>` : ''}</div>
         <p class="ours"><span class="chip" data-st="${esc(x.tracking)}" style="background:${I.wait ? 'var(--warn-bg)' : 'var(--bg)'}">${I.it ? esc(tr(PW.ITEM_STATE[I.it.state] || I.it.state)) + (I.wait ? ' · ' + t('needRack') : '') : I.nd ? t('nodata') + (I.wait ? ' · ' + t('needRack') : '') + (I.nd.box ? ' · ' + esc(I.nd.box) : '') + (I.nd.qty ? ' · ' + t('qty') + ' ' + I.nd.qty : '') : ''}</span>${x.orderId ? ' ' + esc((PW.member(x.memberId) || {}).name || '') : ''}${x.weight ? ' · ' + x.weight + 'kg' : ''}${x.photos && x.photos.length ? ' · 📷' + x.photos.length : ''}</p></li>`; }).join('')}</ul>` : `<p class="empty">${t('none')}</p>`}`;
   const code = $('#code');
   if (!p && !S.rackFor) code.focus();
@@ -253,11 +314,19 @@ function vIn() {
     vIn();
   };
   const onCode = raw => {
-    const trk = String(raw).trim(); if (!trk) { beep(false); flash(t('trkEmpty'), true); if ($('#code')) $('#code').focus(); return; } if (trk.length < 8) { beep(false); return flash(t('trkShort'), true); }
+    const trk = cleanScan(raw); if (!trk) { beep(false); flash(t('trkEmpty'), true); if ($('#code')) $('#code').focus(); return; } if (trk.length < 8) { beep(false); return flash(t('trkShort') + ' : ' + trk, true); }
+    if (S.pending && !S.rackFor) {   // 양식이 열린 채 다음 화물을 찍음: 앞 화물을 잃지 않게 막음
+      if (norm(S.pending.tracking) === norm(trk)) { beep(true); return $('#fW') && $('#fW').focus(); }
+      beep(false); return flash(t('pendFirst') + ' : ' + S.pending.tracking, true);
+    }
     S.rackFor = null;
     const dp = PW.db.packages.find(x => norm(x.tracking) === norm(trk));
     if (dp) { S.last = { kind: 'dup', tracking: trk, package: dp }; S.pending = null; beep(false); return vIn(); }
     const hit = PW.findByTracking(trk);
+    if (!hit) {   // 12/7: 주문번호·국내 운송장을 입고에서 찍으면 노데이터로 잡지 않음
+      const ord = PW.order(norm(trk)), krO = !ord && PW.db.orders.find(o => o.krTracking && norm(o.krTracking) === norm(trk));
+      if (ord || krO) { const why = (ord ? t('isOrderNo') : t('isKrNo')) + ' (' + (ord || krO).id + ')'; S.pending = null; S.last = { kind: 'error', tracking: trk, why }; beep(false); flash(why, true); return vIn(); }
+    }
     if (hit && center && hit.order.status !== 'CANCEL' && hit.order.centerId !== center) {   // 고른 센터와 주문 센터가 다름: 양식을 띄우지 않고 바로 거부(공용 PW.scanInbound 와 같은 글)
       const why = ((PW.center(hit.order.centerId) || {}).name || hit.order.centerId) + ' 주문(' + hit.order.id + ')의 화물입니다. 입고 센터를 확인해 주십시오';
       S.pending = null; S.last = { kind: 'error', tracking: trk, why }; beep(false); flash(why, true); return vIn();
@@ -267,11 +336,12 @@ function vIn() {
     if (S.cont) return commit({ tracking: trk, cod: codV });
     S.pending = { tracking: trk, cod: codV, hit: hit && hit.order.status !== 'CANCEL' ? hit : null }; S.last = null; S.photos = []; beep(!!S.pending.hit); vIn();
   };
-  $('#scan').onsubmit = e => { e.preventDefault(); onCode(code.value); };
+  $('#scan').onsubmit = e => { e.preventDefault(); takeScan(code, onCode); };
+  scanInput(code, onCode); scanSink = onCode;
   $('#camBtn').onclick = () => openCam(onCode);
   $('#sf').onsubmit = e => { e.preventDefault(); S.f = { from: $('#sfF').value || today, to: $('#sfT').value || today, trk: $('#sfK').value.trim() }; vIn(); };
   $$('[data-lb]').forEach(b => b.onclick = () => labelPop(b.dataset.lb));
-  $$('[data-nd]').forEach(b => b.onclick = () => ndPop(b.dataset.nd, vIn));
+  $$('[data-nd]').forEach(b => b.onclick = () => ndPop(b.dataset.nd, vIn, b.dataset.ndt));
   $$('[data-rk]').forEach(b => b.onclick = () => { const pk0 = PW.db.packages.find(x => norm(x.tracking) === norm(b.dataset.rk)), blk = pk0 && pk0.orderId ? rackWhy(pk0.orderId) : ''; if (blk) { beep(false); return flash(blk, true); }
     S.rackFor = b.dataset.rk; S.rackPhotos = []; S.pending = null; vIn(); });
   $$('[data-dl]').forEach(b => b.onclick = () => {   // 입고 기록 삭제(잘못 찍은 것). 주문에 연결된 입고도 공용 PW.deleteScan 으로(상품은 입고예정으로, 비용을 책정한 주문은 거부)
@@ -321,15 +391,16 @@ function vIn() {
 }
 
 /* 노데이터 탭(아름 모바일 입고스캔의 레이어): 트래킹번호(읽기 전용)·사서함 → [저장] 확인창. 수량은 우리 것이라 끝 */
-function ndPop(ndId, done) {
-  const n = PW.db.nodata.find(x => x.id === ndId); if (!n) return; const box = document.createElement('div'); box.className = 'layer';
+function ndPop(ndId, done, trk) {   // 12/7: 방금 찍은 노데이터는 서버 번호로 바뀌어 있을 수 있어 송장으로도 찾음
+  const n = PW.db.nodata.find(x => x.id === ndId) || (trk ? PW.db.nodata.find(x => norm(x.tracking) === norm(trk) && x.state === 'OPEN') : null); if (!n) return; const box = document.createElement('div'); box.className = 'layer';
   box.innerHTML = `<div class="layer__in"><h3 class="tabh">${t('nodata')}</h3><div class="fields"><label class="wide">${t('trk')}<input id="ndT" class="mono" readonly value="${esc(n.tracking)}"></label><label class="wide">${t('ndBox')}<input id="ndB" maxlength="15" value="${esc(n.box || '')}" autocomplete="off"></label><label class="wide">${t('qty')}<input id="ndQ" type="number" inputmode="numeric" min="1" value="${esc(n.qty || 1)}"></label></div><div class="cbtn"><button class="btn sm" id="ndS">${t('saveB')}</button><button class="btn sm sub" id="ndX">${t('close')}</button></div></div>`;
-  document.body.appendChild(box); $('#ndX', box).onclick = () => box.remove();
+  const shut = () => { box.remove(); const c = $('#code'); if (c) c.focus(); };
+  document.body.appendChild(box); $('#ndX', box).onclick = shut;
   $('#ndS', box).onclick = () => {
     if (!confirm(t('ndSaveAsk'))) return;
     const bx = $('#ndB', box).value.trim().toUpperCase(), q = Math.max(1, Math.floor(+$('#ndQ', box).value || 1)), mb = bx && PW.db.members.find(m => String(m.box || '').toUpperCase() === bx);
     n.box = bx; n.qty = q; if (mb) PW.assignNodata(n.id, mb.id); else PW.save();
-    box.remove(); beep(true); flash(t('ndSaved')); if (done) done();
+    shut(); beep(true); flash(t('ndSaved')); if (done) done();
   };
 }
 
@@ -558,7 +629,7 @@ function vOut() {
   const msg = (k, bad) => { beep(!bad); flash(t(k), bad); };
   const move = (o, no, carrier) => { const r = PW.scanOut(o.id, { krTracking: no, krCarrier: carrier || o.krCarrier, worker }); if (!r || r.ok === false) { beep(false); flash((r && r.why) || t('noOrder'), true); return false; } S.cur = null; beep(true); flash(`${o.id} ${t('movedOk')}`); vOut(); return true; };
   const onCode = raw => {
-    const v = String(raw).trim(); if (!v) return msg('noIvcIn', true);
+    const v = cleanScan(raw); if (!v) return msg('noIvcIn', true);
     const byIvc = inTab.find(x => x.krTracking && norm(x.krTracking) === norm(v));
     if (S.tab === 'OUT_READY') {   // 아름: 출고대기에서 스캔하면 결제완료로 되돌림(확인창)
       if (!byIvc) return msg('noIvc', true);
@@ -568,7 +639,7 @@ function vOut() {
     }
     if (byIvc) return move(byIvc, v);
     /* 아래는 우리 것: 주문번호·중국 송장으로도 찾는다. 운송장이 이미 있으면 바로 이동, 없으면 그 카드에 운송장 넣는 칸을 연다 */
-    const hit = PW.order(v.toUpperCase()) || (PW.findByTracking(v) || {}).order;
+    const hit = PW.order(norm(v)) || (PW.findByTracking(v) || {}).order;
     if (!hit) return msg('noIvc', true);
     if (['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(hit.status) >= 0) { beep(false); return flash(`${hit.id} ${stN(hit.status)} — ${t('outAlready')}`, true); }
     if (hit.status === 'OUT_READY') return msg('noIvc', true);
@@ -576,15 +647,16 @@ function vOut() {
     if (!inCenter(hit)) return msg('noIvc', true);
     S.q = ''; S.cur = hit.id; beep(true); vOut();   // 9차(s5): 아름처럼 박스에 붙인 국내 운송장을 스캔해야 출고대기로 — 주문번호만으로는 카드만 엶
   };
-  $('#scan').onsubmit = e => { e.preventDefault(); onCode(code.value); };
+  $('#scan').onsubmit = e => { e.preventDefault(); takeScan(code, onCode); };
+  scanInput(code, onCode); scanSink = v => { if ($('#kno')) { $('#kno').value = v; $('#kgo').click(); } else onCode(v); };
   $('#sq').onsubmit = e => { e.preventDefault(); S.q = $('#sqi').value.trim(); vOut(); };
   $('#camBtn').onclick = () => openCam(onCode);
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.cur = null; vOut(); });
   $$('li[data-o]').forEach(li => li.onclick = e => { if (S.tab !== 'PAID' || S.cur === li.dataset.o || e.target.closest('.ivcin')) return; S.cur = li.dataset.o; beep(true); vOut(); });
   if ($('#pickX')) {
     $('#pickX').onclick = e => { e.stopPropagation(); S.cur = null; vOut(); };
-    const goK = () => { const o = PW.order(S.cur), no = $('#kno').value.trim(); if (!no) return msg('noIvcIn', true); if (o.krTracking && norm(no) !== norm(o.krTracking)) { beep(false); return flash(o.id + ' — ' + t('noIvc'), true); } move(o, no, $('#kc').value); };   // 9차(s5): 붙인 운송장과 맞을 때만
-    $('#kgo').onclick = goK; $('#kno').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); goK(); } };
+    const goK = () => { const o = PW.order(S.cur), no = cleanScan($('#kno').value); $('#kno').value = ''; if (!no) return msg('noIvcIn', true); if (o.krTracking && norm(no) !== norm(o.krTracking)) { beep(false); return flash(o.id + ' — ' + t('noIvc'), true); } move(o, no, $('#kc').value); };   // 9차(s5): 붙인 운송장과 맞을 때만
+    $('#kgo').onclick = goK; $('#kno').dataset.scan = '1'; $('#kno').onkeydown = e => { if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && $('#kno').value.trim())) { e.preventDefault(); if (!$('#kno').value.trim() && Date.now() - lastScanAt < 1500) return; lastScanAt = Date.now(); goK(); } };
   }
 }
 
@@ -593,7 +665,7 @@ function labelPop(orderId) {
   const o = PW.order(orderId); if (!o) return; const m = mem(o), box = document.createElement('div');
   box.className = 'cam'; box.style.cssText = 'display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:50';
   box.innerHTML = `<div style="background:#fff;color:#111;width:300px;padding:16px;border-radius:10px"><div style="border:2px solid #111;padding:10px;line-height:1.5"><b style="font-size:20px">${esc(o.id)}</b><br>${esc(m.box)} ${esc(m.name)}<br>${t('recvr')}: ${esc((o.receiver || {}).nameKo || '')}<br>${mnN(o.methodId)} · ${esc(tr(PW.destText(o)) || '')}<br>${o.rack ? t('rackL') + ': ' + esc(o.rack) : ''}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="lbP">${t('print')}</button><button class="btn sub" id="lbX">${t('close')}</button></div></div>`;
-  document.body.appendChild(box); $('#lbX', box).onclick = () => box.remove(); $('#lbP', box).onclick = () => window.print();
+  document.body.appendChild(box); $('#lbX', box).onclick = () => { box.remove(); const c = $('#code'); if (c) c.focus(); }; $('#lbP', box).onclick = () => window.print();
 }
 
 /* ---------- 랙 이동 ---------- */
@@ -607,13 +679,14 @@ function vRack() {
     <div class="card"><h2>${t('rackL')}</h2><ul class="list">${PW.db.racks.filter(r => !center || r.centerId === center).map(r => { const os = PW.db.orders.filter(o => o.rack === r.code && !['OUT_DONE', 'CANCEL', 'EXTRA_PAID'].includes(o.status)), nd = PW.db.nodata.filter(n => n.rack === r.code && n.state === 'OPEN'); return os.length + nd.length ? `<li><div class="row"><b>${esc(r.code)}</b><small>${esc(tr(r.kind))} · ${esc(tr(r.size))}</small></div><small>${[...os.map(o => esc(o.id) + ' ' + esc(mem(o).name)), ...nd.map(n => t('nodata') + ' ' + esc(n.tracking))].join(' / ')}</small></li>` : ''; }).join('')}</ul></div>`;
   const code = $('#code'); if (!c) code.focus();
   const onCode = raw => {
-    const v = String(raw).trim(), o = PW.order(v.toUpperCase()) || (PW.findByTracking(v) || {}).order, n = !o && PW.db.nodata.find(x => norm(x.tracking) === norm(v) && x.state === 'OPEN');
+    const v = cleanScan(raw); if (!v) return; const o = PW.order(norm(v)) || (PW.findByTracking(v) || {}).order, n = !o && PW.db.nodata.find(x => norm(x.tracking) === norm(v) && x.state === 'OPEN');
     if (!o && !n) { beep(false); return flash(t('noOrder'), true); }
     const blk = o ? rackWhy(o.id) : ''; if (blk) { S.cur = null; beep(false); flash(blk, true); return vRack(); }   // 출고완료·신청취소 등 끝난 주문은 랙을 옮길 수 없음
     S.cur = o ? { type: 'o', id: o.id, label: o.id + ' ' + mem(o).name, rack: o.rack } : { type: 'n', id: n.id, label: t('nodata') + ' ' + n.tracking, rack: n.rack };
     beep(true); vRack();
   };
-  $('#scan').onsubmit = e => { e.preventDefault(); onCode(code.value); };
+  $('#scan').onsubmit = e => { e.preventDefault(); takeScan(code, onCode); };
+  scanInput(code, onCode); scanSink = onCode;
   $('#camBtn').onclick = () => openCam(onCode);
   if (c) $('#mv').onclick = () => {
     const to = $('#to').value;
