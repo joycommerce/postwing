@@ -996,7 +996,7 @@
         { code: 'INSPECT', name: '일반검수', price: 1000, perQty: true, pick: true },
         { code: 'INSPECT_PRO', name: '정밀검수', price: 3000, perQty: true, pick: true },
         { code: 'PHOTO', name: '실사 촬영', price: 1000, perQty: true, pick: true },
-        { code: 'REPACK', name: '포장 보완(에어캡)', price: 2000, perQty: false, pick: true },
+        { code: 'REPACK', name: '포장보완 요청', price: 2000, perQty: false, pick: true },
         { code: 'UNBOX', name: '신발·의류 박스 제거', price: 1000, perQty: true, pick: true },
         { code: 'LABEL_OFF', name: '영수증·라벨 제거', price: 500, perQty: true, pick: true },
         { code: 'MULTIBOX', name: '멀티박스(박스 추가)', price: 3000, perQty: true, pick: false },
@@ -1091,7 +1091,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062224"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062229"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
