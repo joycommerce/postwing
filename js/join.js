@@ -61,6 +61,73 @@
     UI.fieldError(inp, bad); return !bad;
   }
 
+  /* 가입 완료 환영 화면: 사서함 번호·처음 순서·꼭 알아둘 것 */
+  var E = UI.esc, A = ' <i class="ph ph-arrow-right" aria-hidden="true"></i>';
+  function lk(h, t, ext) { return '<a href="' + h + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + t + A + '</a>'; }
+  var STEPS = {
+    person: [
+      ['ph-identification-card', '개인통관고유부호를 준비해요', '관세청 유니패스에서 바로 발급돼요. 받는 분 본인의 부호만 쓸 수 있어요.', [lk('https://unipass.customs.go.kr/csp/persIndex.do', '유니패스에서 발급받기', 1)]],
+      ['ph-map-pin-area', '배송지는 센터 주소 + 내 사서함 번호예요', '중국 쇼핑몰에서 결제할 때 배송지에 포스트윙 센터 주소를 넣고, 받는 사람 칸에 내 사서함 번호를 꼭 붙여 주세요. 이 번호로 도착한 상품을 찾아요.', [lk('address.html', '내 센터 주소 보기'), lk('guide.html', '배송지 설정 방법 보기')]],
+      ['ph-note-pencil', '신청서를 쓰고 트래킹 번호를 넣어요', '주문하자마자 배송대행 신청서를 쓰고, 판매자가 발송하면 트래킹 번호를 넣어 주세요. 상품명·단가·수량은 세관에 그대로 신고되니 정확히 적어 주세요.', [lk('apply.html', '신청서 작성하기'), lk('mypage.html', '트래킹 번호 입력하기')]],
+      ['ph-truck', '입고 → 검수 → 결제 → 출고', '센터에 도착하면 검수와 포장을 거쳐 배송비가 확정돼요. 결제하면 출고돼요.', [lk('mypage.html', '진행 상황 보기'), lk('rates.html', '배송비 알아보기')]]
+    ],
+    biz: [
+      ['ph-buildings', '사업자 등록을 확인해요', '가입할 때 올린 사업자등록증을 담당자가 확인한 뒤 등록해 드려요. 등록되면 사업자통관과 LCL 을 쓸 수 있어요.', [lk('member.html', '회원 정보 보기')]],
+      ['ph-map-pin-area', '배송지는 센터 주소 + 내 사서함 번호예요', '1688·타오바오에서 결제할 때 배송지에 포스트윙 센터 주소를 넣고, 받는 사람 칸에 내 사서함 번호를 꼭 붙여 주세요. 이 번호로 도착한 상품을 찾아요.', [lk('address.html', '내 센터 주소 보기'), lk('guide.html', '배송지 설정 방법 보기')]],
+      ['ph-note-pencil', '신청서를 쓰고 트래킹 번호를 넣어요', '건이 많으면 엑셀로 한 번에 올릴 수 있어요. 품목·단가·수량은 세관에 그대로 신고되니 정확히 적어 주세요.', [lk('apply.html', '신청서 작성하기'), lk('bulk.html', '엑셀 대량 신청')]],
+      ['ph-truck', '입고 → 검수 → 결제 → 출고', '센터에 도착하면 검수와 포장을 거쳐 배송비가 확정돼요. 결제하면 출고돼요.', [lk('mypage.html', '진행 상황 보기'), lk('rates.html', '배송비 알아보기')]]
+    ]
+  };
+  var TIPS = [
+    ['사서함 번호가 빠지면 주인 없는 화물이 돼요', '주인을 찾지 못한 화물은 입고 처리가 늦어지거나 돌려보내지 못할 수 있어요.'],
+    ['개인통관고유부호는 받는 분 본인 것이어야 해요', '이름이 다르면 통관이 늦어지고, 다른 사람 부호를 쓰면 과태료를 물 수 있어요.'],
+    ['품목·수량·단가는 사실대로 적어요', '신청서 내용이 세관에 그대로 신고돼요. 다르게 적으면 과태료나 통관 불가로 이어져요.'],
+    ['전자기기는 같은 모델 1개까지예요', '전파법 인증 때문에 같은 모델을 여러 개 들여올 수 없어요.'],
+    ['배터리·액체·스프레이·분말은 항공으로 못 보내요', '항공 불가 품목은 해운으로 신청해 주세요.'],
+    ['면세 한도를 넘으면 관부가세가 붙어요', '목록통관 면세는 미국 $200, 그 외 $150 까지예요. 같은 날 들어오는 여러 건은 합쳐서 과세될 수 있어요.'],
+    ['사업자통관과 LCL 은 사업자 회원만 쓸 수 있어요', '개인 회원은 개인통관고유부호로 하는 개인통관만 가능해요.']
+  ];
+  function help() {
+    var co = (PW.db && PW.db.settings && PW.db.settings.company) || {}, tel = co.csTel || co.tel || '', kk = /^https?:\/\//i.test(co.kakao || '') ? co.kakao : '';
+    return '<section class="wc-help"><h2>궁금한 게 있으면 편하게 물어보세요</h2>' + (co.csHours ? '<p>' + E(co.csHours) + '</p>' : '') +
+      '<div class="wc-hcards"><div class="wc-hc"><span class="wc-hi wc-hi--k"><i class="ph-fill ph-chat-circle-dots" aria-hidden="true"></i></span><h3>카카오톡으로 상담해요</h3><p>가장 빨라요. 사진도 바로 보낼 수 있어요.</p>' +
+      '<a class="wc-hb wc-hb--k" href="' + (kk ? E(kk) + '" target="_blank" rel="noopener' : 'help.html#inquiry') + '">채팅 상담 시작' + A + '</a>' +
+      (tel ? '<a class="wc-tel" href="tel:' + E(String(tel).replace(/[^0-9+]/g, '')) + '"><i class="ph ph-phone" aria-hidden="true"></i> 전화 문의 <b>' + E(tel) + '</b></a>' : '') + '</div>' +
+      '<div class="wc-hc"><span class="wc-hi"><i class="ph-duotone ph-envelope-simple-open" aria-hidden="true"></i></span><h3>1:1 문의로 남겨요</h3><p>언제든 글로 남기면 담당자가 확인하고 답을 드려요.</p>' +
+      '<a class="wc-hb" href="help.html#inquiry">1:1 문의하기' + A + '</a></div></div>' +
+      '<a class="wc-home" href="index.html">메인으로 가기</a></section>';
+  }
+  function welcome(m, k) {
+    var box = String(m.box || ''), who = m.name || box;
+    $('#formView').hidden = true;
+    var v = $('#doneView'); v.hidden = false;
+    v.innerHTML = '<section class="wc">' +
+      '<div class="wc-hero"><div class="wc-art" aria-hidden="true"><i class="ph-duotone ph-airplane-tilt"></i><i class="ph-duotone ph-package"></i><span class="wc-ok"><i class="ph-bold ph-check"></i></span></div>' +
+      '<div><span class="wc-badge">회원가입 완료</span><h1 class="wc-h"><b>' + E(who) + '</b>님, 반가워요.<br>포스트윙에서 중국 배송대행을 시작해 볼까요?</h1>' +
+      '<p class="wc-d">중국 쇼핑몰에서 산 물건을 포스트윙 센터로 보내 주세요. 꼼꼼히 검수하고 다시 포장해서 한국까지 보내 드려요.</p>' +
+      '<div class="wc-box"><div><small>내 사서함 번호</small><strong>' + E(box) + '</strong><span>중국 쇼핑몰 배송지의 받는 사람 칸에 꼭 붙여 주세요.</span></div><button type="button" class="wc-copy" id="wcCopy"><i class="ph ph-copy" aria-hidden="true"></i> 복사</button></div></div></div>' +
+      '<p class="wc-q">어떤 용도로 이용하세요?</p><div class="wc-seg" role="group" aria-label="이용 용도">' +
+      '<button type="button" data-k="person"><i class="ph ph-identification-badge" aria-hidden="true"></i><b>개인 직구</b><small>내가 쓸 물건을 사요</small></button>' +
+      '<button type="button" data-k="biz"><i class="ph ph-storefront" aria-hidden="true"></i><b>사업자 · 셀러</b><small>팔려고 들여와요</small></button></div>' +
+      '<h2 class="wc-t">첫 배송대행, 이 순서로 하면 돼요</h2><ol class="wc-steps" id="wcSteps"></ol>' +
+      '<div class="wc-warn"><i class="ph-fill ph-warning" aria-hidden="true"></i><div><h2>꼭 알아두세요</h2><p>처음 이용하는 분들이 가장 많이 하는 실수예요</p></div></div>' +
+      '<div class="wc-tips">' + TIPS.map(function (t) { return '<a class="wc-tip" href="help.html#faq"><i class="ph ph-warning" aria-hidden="true"></i><div><b>' + t[0] + '</b><span>' + t[1] + '</span></div><span class="wc-go" aria-hidden="true"><i class="ph ph-arrow-right"></i></span></a>'; }).join('') + '</div>' +
+      '<div class="wc-cta"><a href="apply.html">배송대행 신청서 쓰기</a><a href="guide.html">이용안내 전체 보기</a></div>' + help() + '</section>';
+    function draw(kk) {
+      $$('.wc-seg button', v).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === kk)); });
+      $('#wcSteps').innerHTML = STEPS[kk].map(function (st, i) { return '<li class="wc-step"><span class="wc-ic"><em>' + (i + 1) + '</em><i class="ph-duotone ' + st[0] + '" aria-hidden="true"></i></span><div><h3>' + st[1] + '</h3><p>' + st[2] + '</p><div class="wc-links">' + st[3].join('') + '</div></div></li>'; }).join('');
+    }
+    $$('.wc-seg button', v).forEach(function (b) { b.addEventListener('click', function () { draw(b.dataset.k); }); });
+    draw(k === 'biz' ? 'biz' : 'person');
+    $('#wcCopy').addEventListener('click', function () {
+      var done = function () { UI.toast ? UI.toast('사서함 번호를 복사했습니다.') : 0; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box).then(done, done); else done();
+    });
+    window.scrollTo(0, 0);
+  }
+  /* 로그인한 회원이 join.html?welcome 으로 열면 환영 화면 다시 보기 */
+  if (/[?&]welcome/.test(location.search) && PW.me && PW.me()) welcome(PW.me(), PW.me().kind);
+
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var k = kind(), ok = true, top = $('#top'); top.hidden = true;
@@ -100,14 +167,7 @@
     }
     PW.login(idv, $('#pw').value); UI.refreshHeader();
 
-    $('#formView').hidden = true;
-    var v = $('#doneView'); v.hidden = false;
-    v.innerHTML = '<div class="panel okbox"><i class="ph ph-check-circle" style="font-size:48px;color:#1B6B3A" aria-hidden="true"></i>' +
-      '<h1 class="page__title" style="margin-top:8px">가입이 끝났습니다</h1>' +
-      '<p class="page__desc" style="margin:8px auto 0">' + UI.esc(m.name) + '님의 사서함 번호입니다. 타오바오·1688 에서 주소를 적을 때 받는 사람 칸에 꼭 넣어 주세요.</p>' +
-      '<b class="okbox__box">' + UI.esc(m.box) + '</b>' +
-      (k === 'biz' ? '<p class="page__desc" style="margin:0 auto 14px">사업자등록증은 담당자가 확인한 뒤 등록해 드립니다.</p>' : '') +
-      '<div class="actions" style="justify-content:center"><a class="btn" href="address.html">내 중국 창고 주소 보기</a><a class="btn btn--line" href="apply.html">배송대행 신청</a></div></div>';
+    welcome(m, k);
     window.scrollTo(0, 0);
   });
 })();
