@@ -25,9 +25,9 @@
   ];
 
   var NOTICES = [
-    { d: '2026-11-30', t: '시안 안내', b: '지금 보시는 화면은 가짜 자료로 움직이는 시안입니다. 입력한 내용은 이 브라우저에만 저장되며 실제 접수는 되지 않습니다. 실제 오픈 때 요금과 출항 일정이 확정됩니다.', n: 1 },
-    { d: '2026-11-28', t: '결제대행 수수료 0% 오픈 특가', b: '오픈을 기념해 타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 특가 기간은 따로 공지합니다.', n: 1 },
-    { d: '2026-11-25', t: '포스트윙 오픈 안내', b: '중국 현지 입고부터 보세창고, 통관, 쿠팡 로켓그로스·네이버 N배송 직출고까지 포스트윙이 한 곳에서 맡습니다. 회원가입을 하시면 중국 창고 사서함 주소가 바로 나옵니다.', n: 0 }
+    { d: '2026-11-30', c: '이벤트', t: '결제대행 수수료 0%', b: '타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 자세한 내용은 고객센터로 문의해 주십시오.' },
+    { d: '2026-11-28', c: '안내', t: 'OEM/ODM 제조 대행', b: '중국 공장과 연결해 OEM/ODM 제조를 대행합니다. 상담은 고객센터로 문의해 주십시오.' },
+    { d: '2026-11-25', c: '안내', t: '포스트윙 오픈 안내', b: '중국 현지 입고부터 보세창고, 통관, 쿠팡 로켓그로스·네이버 N배송 직출고까지 포스트윙이 한 곳에서 맡습니다. 회원가입을 하시면 중국 창고 사서함 주소가 바로 나옵니다.', n: 0 }
   ];
 
   /* ---------- 탭 ---------- */
@@ -43,7 +43,7 @@
     } else FAQ = FAQ.map(function (f) { return { cat: CATS[f.c], q: f.q, a: f.a }; });
     if (bn) {
       BOARD.notice = bn.use !== false;
-      NOTICES = PW.publicPosts('notice', { member: me }).map(function (p) { return { id: p.id, d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned, w: p.author || '관리자', v: p.views || 0, f: (p.files || []).filter(function (x) { return x && (x.name || typeof x === 'string'); }) }; });
+      NOTICES = PW.publicPosts('notice', { member: me }).map(function (p) { return { id: p.id, c: p.cls || '', d: (p.created || '').slice(0, 10), t: p.title, b: p.body, h: !!p.html, n: !!p.pinned, w: p.author || '관리자', v: p.views || 0, f: (p.files || []).filter(function (x) { return x && (x.name || typeof x === 'string'); }) }; });
     }
   })();
   var TABS = ['faq', 'notice', 'inquiry'].filter(function (t) { return BOARD[t] !== false; });
@@ -100,7 +100,7 @@
     box.innerHTML = '<form class="hq-bar" id="ntFm"><input type="search" id="ntQ" placeholder="제목 검색" aria-label="공지 제목 검색" value="' + esc(qel ? qel.value : '') + '"><button class="btn btn--sm btn--ink" type="submit">검색</button></form>' +
       (list.length ? '<div class="table-wrap"><table class="table table--cards hq-tbl"><thead><tr><th>No</th><th>제목</th><th>글쓴이</th><th>작성일</th><th class="num">조회수</th></tr></thead><tbody>' + list.map(function (n) {
         var key = n.id || n.t, open = ntOpen === key;
-        return '<tr' + (n.n ? ' class="is-pin"' : '') + '><td data-th="No">' + (n.n ? '<span class="hq-new">공지</span>' : no[key]) + '</td><td data-th="제목" class="hq-t"><button type="button" class="hq-link" data-nt="' + esc(key) + '" aria-expanded="' + open + '">' + esc(n.t) + (n.f.length ? ' <i class="ph ph-paperclip" aria-label="첨부 ' + n.f.length + '개"></i>' : '') + '</button></td>' +
+        return '<tr' + (n.n ? ' class="is-pin"' : '') + '><td data-th="No">' + (n.n ? '<span class="hq-new">공지</span>' : no[key]) + '</td><td data-th="제목" class="hq-t"><button type="button" class="hq-link" data-nt="' + esc(key) + '" aria-expanded="' + open + '">' + (n.c ? '<b class="nt-tag">' + esc(n.c) + '</b>' : '') + esc(n.t) + (n.f.length ? ' <i class="ph ph-paperclip" aria-label="첨부 ' + n.f.length + '개"></i>' : '') + '</button></td>' +
           '<td data-th="글쓴이">' + esc(n.w) + '</td><td data-th="작성일">' + esc(n.d) + '</td><td data-th="조회수" class="num">' + (n.v || 0).toLocaleString('ko-KR') + '</td></tr>' +
           (open ? '<tr class="hq-open"><td colspan="5"><div class="hq-body" style="padding:14px 6px">' + (n.h && PW.safeHtml ? PW.safeHtml(n.b) : '<p style="white-space:pre-wrap">' + esc(n.b) + '</p>') +
             (n.f.length ? '<p class="hq-files"><b>첨부</b> ' + n.f.map(function (x) { var nm = typeof x === 'string' ? x : x.name; return x.data ? '<a href="' + esc(x.data) + '" download="' + esc(nm) + '"><i class="ph ph-download-simple" aria-hidden="true"></i> ' + esc(nm) + '</a>' : '<span><i class="ph ph-paperclip" aria-hidden="true"></i> ' + esc(nm) + '</span>'; }).join(' ') + '</p>' : '') + '</div></td></tr>' : '');
