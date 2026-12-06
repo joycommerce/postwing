@@ -39,14 +39,14 @@
   function enName(ko) {
     var s = String(ko || '').replace(/\s+/g, ''); if (!/^[가-힣]+$/.test(s)) return rom(ko).replace(/\s+/g, ' ').trim();
     var sn = s.length >= 4 && SUR[s.slice(0, 2)] ? s.slice(0, 2) : s.slice(0, 1), giv = s.slice(sn.length);
-    return ((SUR[sn] || rom(sn)) + (giv ? ' ' + rom(giv) : '')).trim();
+    return ((SUR[sn] || rom(sn)) + (giv ? ' ' + giv.split('').map(function (c) { return c === '우' ? 'WOO' : rom(c); }).join('') : '')).trim();
   }
   function enFix(v) { return String(v || '').replace(/[^A-Za-z .'-]/g, '').replace(/\s+/g, ' ').replace(/^\s+/, '').toUpperCase(); }
   var enHand = false;
   function enSrc() { return kind() === 'biz' ? $('#ceo') : $('#name'); }
   function enAuto() { if (!enHand) { $('#nameEn').value = enName(enSrc().value); if ($('#nameEn').value) UI.fieldError($('#nameEn'), ''); } }
   ['ceo', 'name'].forEach(function (id) { $('#' + id).addEventListener('input', function () { if (enSrc().id === id) enAuto(); }); });
-  $('#nameEn').addEventListener('input', function () { var v = enFix(this.value); if (v !== this.value) this.value = v; enHand = !!v.trim(); if (!enHand) enAuto(); });
+  $('#nameEn').addEventListener('input', function () { var v = enFix(this.value); if (v !== this.value) this.value = v; enHand = !!v.trim(); });   // 지우면 다음에 이름을 칠 때 다시 자동
   $('#nameEn').addEventListener('blur', function () { this.value = this.value.trim(); });
   /* 대표자 이름(사업자)·이름(개인) 칸을 영문이름 왼쪽으로 옮김 */
   function enPlace() { var row = $('#enRow'), cell = $('#enCell'), ceoF = $('#ceo').closest('.f'), nameF = $('#name').closest('.f');
