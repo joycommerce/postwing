@@ -225,7 +225,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -560,8 +560,15 @@
       recalc();
     }
     /* 통관구분이 사업자면 사업자통관을 켜고, 개인이면 끔 */
+    /* 금액정보의 통관 표시(아름·네오티와 같게): 통관옵션 체크와 무관하게 금액(달러 한도)·품목으로 목록/일반, 사업자 통관구분이면 사업자통관 */
+    function ctmsBadge(t) {
+      var b = $('#ctmsBox'); if (!b) return; t = t || totals();
+      var biz = kind === 'biz';
+      b.textContent = biz ? '사업자통관' : t.list ? '목록통관' : '일반통관'; b.className = 'of-ctmsbox' + (biz || !t.list ? ' is-gen' : '');
+    }
     function syncBizAddon() {
       addonList().forEach(function (a) { if (a.auto !== 'biz') return; var c = $('[data-addon="' + a.code + '"]'); if (!c) return; var was = c.checked; c.checked = kind === 'biz'; if (c.checked && !was) exclude(c); });
+      ctmsBadge();
     }
     /* 같이 못 켜는 것: 설정의 not 목록 + 통관옵션끼리는 하나만 */
     function exclude(t) {
@@ -594,7 +601,7 @@
       var t = totals();
       $('#t_qty').textContent = t.qty.toLocaleString('ko-KR'); $('#t_cny').textContent = t.cny.toFixed(2); $('#t_usd').textContent = t.usd.toFixed(2);
       if (buy) { $('#t_cn').textContent = t.cn.toFixed(2); $('#t_krw').textContent = t.krw.toLocaleString('ko-KR'); }
-      var b = $('#ctmsBox'); b.textContent = t.list ? '목록통관' : '일반통관'; b.className = 'of-ctmsbox' + (t.list ? '' : ' is-gen');
+      var b = $('#ctmsBox'); ctmsBadge(t);
       var fx = $('#t_fxc'); fx.hidden = !(t.fxCustoms > 0);
       if (t.fxCustoms > 0) fx.textContent = '관부가세 계산 기준(관세청 고시환율 ¥1 = ' + t.fxCustoms + '원) : ₩' + t.customsKrw.toLocaleString('ko-KR');
       airWarn();
