@@ -495,12 +495,12 @@
         }).join('') + '</tbody></table></div>');
       };
     }
-    /* 위해 센터 + 받을 곳 직접 입력(해외 직구 판매자): 새 신청서의 기본 선택을 자동결제·기본검수·목록통관·바로포장으로.
+    /* 위해·광저우 센터 + 받을 곳 직접 입력(해외 직구 판매자): 새 신청서의 기본 선택을 자동결제·기본검수·목록통관·바로포장으로.
        고객이 부가서비스·결제 방식을 한 번이라도 손대면 더 바꾸지 않음. 조건에서 벗어나면 원래 기본값으로 되돌림 */
     var optTouched = false, whOn = false;
     function whDefaults() {
       if (src || cp || optTouched) return;
-      var c = PW.center(centerId) || {}, want = /위해/.test(c.name || '') && dest.type === 'HOME';
+      var c = PW.center(centerId) || {}, want = /위해|광저우/.test(c.name || '') && dest.type === 'HOME';
       if (!want) { if (whOn) { whOn = false; drawAddons(); syncBizAddon(); } return; }
       whOn = true;
       var ap = $('input[name=autoPay][value="1"]'); if (ap) ap.checked = true;
