@@ -479,7 +479,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
   setTimeout(function () { list.forEach(function (el) { if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('is-in'); }); }, 60);
 })();
 
-/* 성과 지표 둥근 막대: 화면에 보이는 동안 9초마다 비웠다가 다시 주르륵 채운다(움직임 줄이기 설정이면 안 함) */
+/* 성과 지표 둥근 막대: 화면에 보이는 동안 5초마다 비웠다가 다시 주르륵 채운다(움직임 줄이기 설정이면 안 함) */
 (function () {
   var g = document.querySelector('.wpi__grid');
   if (!g || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -488,5 +488,5 @@ document.querySelectorAll('.nav__item').forEach(it => {
   setInterval(function () {
     if (!seen || document.hidden) return;
     g.classList.add('ring-reset'); void g.offsetWidth; g.classList.remove('ring-reset');
-  }, 9000);
+  }, 5000);
 })();
