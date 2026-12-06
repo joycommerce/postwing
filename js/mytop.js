@@ -23,7 +23,7 @@
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a.pw-zoom'); if (!a) return;
     e.preventDefault(); e.stopPropagation();
-    var scope = a.closest('.modal, [role=dialog], .pop-scroll') || document;
+    var scope = a.closest('.om-shots, .modal, [role=dialog], .pop-scroll') || document;
     var list = Array.prototype.slice.call(scope.querySelectorAll('a.pw-zoom')).map(function (x) { return x.getAttribute('href'); });
     var cur = Math.max(0, list.indexOf(a.getAttribute('href'))), many = list.length > 1;
     var box = document.createElement('div'); box.className = 'pw-zoombox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '사진 크게 보기');
