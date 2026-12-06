@@ -108,8 +108,18 @@ function createApp(cfg, poolArg) {
         const d = await dupWhy(conn, v);
         if (d) return { dup: d };
         const [[mx]] = await conn.execute("SELECT COALESCE(MAX(CAST(SUBSTRING(box, 3) AS UNSIGNED)), 0) n FROM members WHERE box REGEXP '^PW[0-9]+$'");
-        const no = Math.max(Number(s.val), Number(mx.n)) + 1, box = 'PW' + no, id = sec0.uid('m');
-        await conn.execute("UPDATE seq SET val = ? WHERE name = 'box'", [no]);
+        // 예약 사서함(대표 지시 12/7, BOX_RESERVE): 예약한 아이디면 그 번호, 아니면 다음 번호에서 예약 번호·이미 쓰는 번호를 건너뜀
+        // 예약이 있으면 seq 만 기준(예약 번호 888 등이 MAX 로 번호를 끌어올리지 않게)
+        const R = cfg.boxReserve || {}, resv = new Set(Object.values(R)), mine = R[String(v.loginId).toLowerCase()];
+        const used = async n => { const [[u]] = await conn.execute('SELECT COUNT(*) c FROM members WHERE box = ?', ['PW' + n]); return Number(u.c) > 0; };
+        let no;
+        if (mine !== undefined && !(await used(mine))) no = mine;
+        else {
+          no = (Object.keys(R).length ? Number(s.val) : Math.max(Number(s.val), Number(mx.n))) + 1;
+          while (resv.has(no) || await used(no)) no++;
+          await conn.execute("UPDATE seq SET val = ? WHERE name = 'box'", [no]);
+        }
+        const box = 'PW' + no, id = sec0.uid('m');
         await conn.execute(`INSERT INTO members (id, login_id, pw_hash, pw_at, box, kind, name, name_en, phone_enc, phone_hmac, email, pccc_enc, biz_no, ceo, biz_name, biz_type, biz_item,
             manager, manager_phone_enc, zip, addr_enc, shops, grade, balance, point, approved, sms_ok, kakao_ok, email_ok, terms_at, privacy_at, joined_at)
           VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON),1,0,0,?,?,?,?,NOW(),NOW(),NOW())`,

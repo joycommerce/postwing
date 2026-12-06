@@ -28,6 +28,9 @@ function load() {
   return {
     port: +(env.PORT || 8788),
     trustProxy: bool(env.TRUST_PROXY, false),
+    // 사서함 예약(대표 지시 12/7): '아이디:번호,…' — 그 아이디로 가입하면 그 번호(PW0 등), 다른 회원은 예약 번호를 건너뜀
+    boxReserve: String(env.BOX_RESERVE || '').split(',').map(s => s.trim().split(':')).filter(x => x.length === 2 && /^[a-z0-9_]+$/i.test(x[0]) && /^\d+$/.test(x[1]))
+      .reduce((o, x) => { o[x[0].toLowerCase()] = Number(x[1]); return o; }, {}),
     db: {
       host: env.DB_HOST || '127.0.0.1',
       port: +(env.DB_PORT || 3306),
