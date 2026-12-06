@@ -81,7 +81,7 @@
     /* 주문 상세의 「(상품 : …)」: 스캔만 된 상품이 있으면 센터도착(아름 실측). 목록은 wareState 그대로 */
     wareDetail: function (o) { if (PW.wareState && PW.wareState.length > 1) return PW.wareState(o, true); var w = MY.wareState(o); return w === '입고예정' && PW.needRack && PW.needRack(o) ? '센터도착' : w; },
     wareState: function (o) { return PW.wareState ? PW.wareState(o) : (PW.arrived(o) === o.items.length && o.items.length ? '입고완료' : PW.arrived(o) ? '부분입고' : '입고예정'); },
-    chargeName: function (c) { return ({ SHIP: '배송비용', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' })[c.type] || PW.CHARGE_TYPE[c.type] || c.type; },
+    chargeName: function (c) { return ({ SHIP: '배송비', BUY: '구매비용', EXTRA: '추가비용', CUSTOMS: '통관비용', RETURN: '반품비용' })[c.type] || PW.CHARGE_TYPE[c.type] || c.type; },
     /* 입금 확인을 기다리는 무통장 신청(주문이 걸린 것) → {주문번호: 신청} */
     waitMap: function (me) { var m = {}; PW.db.depositReqs.forEach(function (r) { if (r.memberId === me.id && r.state === 'WAIT') (r.orderIds || []).forEach(function (id) { m[id] = r; }); }); return m; },
     photosOf: function (o, it) {
