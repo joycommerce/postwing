@@ -531,7 +531,7 @@
       var b = $('#packMore'); if (!b) return;
       var rest = $$('.of-more'), ads = $$('.of-packrow .of-ad');
       if (open != null) { rest.forEach(function (x) { x.hidden = !open; }); b.setAttribute('aria-expanded', String(!!open)); b.textContent = open ? '포장재 접기 ▲' : '포장재 더 보기 (' + ads.length + '종) ▼'; }
-      var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
+      var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return (PW.addon(x.querySelector('[data-addon]').dataset.addon) || {}).name || ''; });
       $('#packSel').innerHTML = on.length ? '선택한 포장재: <b>' + esc(on.join(', ')) + '</b>' : '선택한 포장재 없음';
     }
     function drawAddons() {
