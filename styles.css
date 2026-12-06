@@ -799,6 +799,12 @@ main > .cta:last-child{padding:112px 0}
 .bm img{height:26px;width:auto;border-radius:6px}
 .bm img.bm__cp{height:30px;border-radius:0}
 /* 머리 줄: 메뉴 8개 + 단추 2개가 한 줄에 들어가게 */
+/* 배송대행 주소보기·1688 단추 기본 모양: addrpop.js 가 늦게 넣어서 처음 잠깐 브라우저 기본 회색 단추로 보이던 것(12/7) → CSS 에 먼저 둠 */
+.addrbtn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;font-weight:700;padding:9px 14px;border-radius:8px;background:none;cursor:pointer;color:var(--ink);border:1.5px solid color-mix(in srgb,var(--ink) 55%,#fff);white-space:nowrap}
+.addrbtn:hover{background:var(--ink);color:#fff}.addrbtn i{font-size:12px}
+.top.is-clear .addrbtn{color:#fff;border-color:color-mix(in srgb,#fff 75%,transparent)}.top.is-clear .addrbtn:hover{background:#fff;color:var(--ink)}
+.top__in>.addrbtn{margin-left:auto}
+@media (max-width:900px){.top .addrbtn{display:none}}
 .top .addrbtn{padding:9px 12px}
 html body[data-page] .nav__top{padding:10px 10px}
 @media (max-width:1500px){
