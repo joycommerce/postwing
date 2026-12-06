@@ -643,6 +643,7 @@
     var today = PW.today();
     if (d.use !== 'Y') return { ok: false, why: '사용할 수 없는 쿠폰 번호입니다' };
     if ((d.from && today < d.from) || (d.to && today > d.to)) return { ok: false, why: '사용 기간이 아닙니다 (' + (d.from || '') + ' ~ ' + (d.to || '') + ')' };
+    if (!d.issuedTo) d.issuedTo = {};   // 서버 모드 고객 화면은 발급 명단을 받지 않음(서버가 다시 검사) — 화면에서 먼저 돌릴 때 멈추지 않게
     if (d.issuedTo[m.id]) return { ok: false, why: '이미 등록한 쿠폰 번호입니다' };
     if (d.limit > 0 && (d.regCount || 0) >= d.limit) return { ok: false, why: '발급 수량이 모두 소진된 쿠폰입니다' };
     for (var i = 0; i < d.qty; i++) PW.issueCoupon(m.id, { name: d.name, kind: d.kind, value: d.value, days: d.days, src: d.src === 'SIGNUP' ? 'SIGNUP' : 'EVENT', defId: d.id, quiet: i > 0, count: d.qty }, '쿠폰 번호 등록');
