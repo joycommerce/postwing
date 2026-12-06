@@ -853,3 +853,6 @@ html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
   .home .hero .mybox__h,html[data-card="3"] .home .hero .mybox__h{color:#fff}
   .home .hero .mybox__links a,html[data-card="3"] .home .hero .mybox__links a{color:rgba(255,255,255,.75)}
 }
+
+/* 성과 지표 둥근 막대: 빛 번짐이 그림 칸에서 잘려 네모 잔상이 생기지 않게 */
+.ring__c svg{overflow:visible}
