@@ -160,6 +160,37 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     r = await AD.fn('admin', 'siteSave', 'members', { id: 'zz', name: 'x' }); const r6 = await AD.fn('admin', 'siteSave', '__proto__', { id: 'zz' }); const r7 = await AD.fn('admin', 'rowSave', 'ledger', { id: 'zz', amount: 1 });
     check('siteSave(members·__proto__)·rowSave(ledger) → 거부(500 아님)', r.status < 500 && r6.status < 500 && r7.status < 500 && (r.body.result || {}).ok === false && (r7.body.result || {}).ok === false, [r.status, r.body.result, r6.status, r7.status, r7.body.result]);
 
+    console.log('\n[7] 통장 거래내역: 은행 미연결 상태 · 가짜 은행으로 가져오기 · 같은 거래 한 번만 · 자동확인 · 권한');
+    r = await AD.get('/api/admin/bank/status');
+    check('은행 키 없음 → 미연결(ready=false)', r.status === 200 && r.body.ready === false && !!r.body.why, r.body);
+    r = await A.get('/api/admin/bank/status');
+    check('고객은 통장 상태를 못 봄', r.status === 401 || r.status === 403, r.status);
+    r = await AD.post('/api/admin/bank/sync');
+    check('미연결이면 가져오기 거부(400)', r.status === 400, [r.status, r.body && r.body.why]);
+    await A.fn('member', 'requestDeposit', ma, 43210, '김통장', [], {});
+    const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    const fake = { requestJob: (c, b, a, s, e, u, ok) => ok('job1'), getJobState: (c, j, u, ok) => ok({ jobState: 3, errorCode: 1 }),
+      search: (c, j, t, q, pg, pp, o, u, ok) => ok({ list: [{ tid: 'T1', trdt: today + '101500', accIn: '43210', accOut: '0', balance: '1043210', remark1: '김통장' }, { tid: 'T2', trdt: today + '111000', accIn: '0', accOut: '5000', balance: '1038210', remark1: '수수료' }], pageCount: 1 }) };
+    app.locals.bank._useFake(fake);
+    await AD.fn('admin', 'setBankAuto', true);
+    const bal0 = ((await A.state('member')).db.members[0] || {}).balance || 0;
+    r = await AD.post('/api/admin/bank/sync');
+    check('가짜 은행 → 새 거래 2건 · 자동확인 1건', r.status === 200 && r.body.added === 2 && r.body.linked === 1, r.body);
+    const bal1 = ((await A.state('member')).db.members[0] || {}).balance || 0;
+    check('자동확인으로 예치금 43,210원 충전', bal1 - bal0 === 43210, [bal0, bal1]);
+    r = await AD.post('/api/admin/bank/sync');
+    check('30초 안 다시 누르면 429', r.status === 429, r.status);
+    const again = await app.locals.bank.sync(app.locals.engine, 2);
+    check('같은 거래 다시 받아도 새 거래 0건', again.ok && again.added === 0 && again.dup === 2, again);
+    S = await AD.state('admin');
+    check('통장 줄: 입금 1(확인)·출금 1', S.db.bankIn.filter(b => b.tid === 'T1' && b.state === '2').length === 1 && S.db.bankIn.filter(b => b.tid === 'T2' && b.kind === 'OUT').length === 1, S.db.bankIn.map(b => [b.tid, b.kind, b.state]));
+    Sa = await A.state('member');
+    check('고객에게는 자기 입금 줄만(출금·남의 줄 없음)', (Sa.db.bankIn || []).every(b => b.memberId === ma) && !(Sa.db.bankIn || []).some(b => b.kind === 'OUT'), (Sa.db.bankIn || []).length);
+    r = await WK.fn('admin', 'importBankTx', [{ at: '2026-12-06 10:00', kind: 'IN', amount: 999, name: 'x' }], {});
+    check('작업자는 거래 넣기 거부', r.status === 403, r.status);
+    r = await A.fn('member', 'importBankTx', [{ at: '2026-12-06 10:00', kind: 'IN', amount: 999, name: 'x' }], {});
+    check('고객은 거래 넣기 거부', r.status === 403, r.status);
+
     console.log('\n[5] 감사 기록: 돈 기능 성공 · 관리자 직접 저장');
     const [[a1]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.adjustDeposit' AND target = ?", [ma]);
     const [[a2]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.requestRefund'");

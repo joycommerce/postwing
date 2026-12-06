@@ -12,6 +12,7 @@ const { makeEngine } = require('./pwengine');
 const { mountPw } = require('./pwroutes');
 const { makeOutbox } = require('./outbox');
 const { mountExtra } = require('./extra');
+const { mountBank } = require('./bank');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
@@ -305,6 +306,9 @@ function createApp(cfg, poolArg) {
   mountPw(app, { pool, auth, engine, wrap, fail, slow, cfg });
   /* ---------- 3단계(b3): 찾기·본인 확인·관리자 계정·사진 파일·카드 결제 자리·보고서 ---------- */
   mountExtra(app, { cfg, pool, sec, auth, engine, outbox, wrap, fail, slow, needAdmin, M });
+  /* ---------- 통장 거래내역: 은행 조회 API(키가 없으면 미연결로만) ---------- */
+  app.locals.engine = engine;
+  app.locals.bank = mountBank(app, { engine, wrap, fail, needAdmin, auth, env: cfg.env || process.env });
 
   /* ---------- 끝 ---------- */
   app.use((req, res) => fail(res, 404, '없는 주소입니다'));

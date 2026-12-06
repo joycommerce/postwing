@@ -700,6 +700,7 @@
   PW.linkBankIn = function (bankId, reqId, actor, force) {
     var b = PW.db.bankIn.filter(function (x) { return x.id === bankId; })[0], r = PW.db.depositReqs.filter(function (x) { return x.id === reqId; })[0];
     if (!b || !r) return { ok: false, why: '입금 내역 또는 신청 건이 없습니다' };
+    if (b.kind === 'OUT') return { ok: false, why: '출금 거래는 신청에 연결할 수 없습니다' };
     if (b.state === '2') return { ok: false, why: '이미 완료된 입금입니다' };
     if (r.state !== 'WAIT') return { ok: false, why: '대기 중인 신청 건이 아닙니다' };
     if (b.amount !== r.amount && !force) return { ok: false, why: '입금 금액(' + PW.won(b.amount) + ')과 신청 금액(' + PW.won(r.amount) + ')이 다릅니다' };
@@ -715,10 +716,71 @@
   };
   PW.setBankState = function (bankId, state) {
     var b = PW.db.bankIn.filter(function (x) { return x.id === bankId; })[0]; if (!b) return { ok: false, why: '입금 내역 없음' };
+    if (b.kind === 'OUT') return { ok: false, why: '출금 거래는 상태가 없습니다' };
     if (b.state === '2') return { ok: false, why: '완료된 입금은 상태를 바꿀 수 없습니다' };
     if (!BANK_STATE[state] || state === '2') return { ok: false, why: '고를 수 없는 상태입니다' };
     b.state = state; b.doneAt = state === '1' ? '' : PW.now(); PW.save(); return { ok: true };
   };
+
+  /* ---------- 통장 거래내역(12/6 대표 지시): 은행 조회 API(서버가 5분마다)·은행 거래내역 엑셀 → bankIn(입금·출금) → 입금은 무통장 신청과 자동 확인 ----------
+     bankIn 줄: {id, at, kind:'IN'|'OUT', account, depositor(보낸분/받는분), amount, balance, memo, src:'api'|'excel'|'manual', tid, state('1' 미확인 … '2' 완료, 출금은 'OUT'), doneAt, reqId} */
+  function bankDigits(v) { var n = String(v == null ? '' : v).replace(/[,\s원₩]/g, ''); return /^-?\d+(\.\d+)?$/.test(n) ? Math.round(+n) : 0; }
+  function bankAt(d, t) {
+    var x = String(d || '').trim().replace(/[./]/g, '-'), m = x.match(/^(\d{4})-?(\d{1,2})-?(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::\d{2})?)?/);
+    if (!m) return '';
+    var tt = m[4] ? m : String(t || '').match(/(\d{1,2}):?(\d{2})/), hh = m[4] ? m[4] : tt ? tt[1] : '00', mm = m[4] ? m[5] : tt ? tt[2] : '00';
+    var p2 = function (n) { return ('0' + n).slice(-2); };
+    return m[1] + '-' + p2(m[2]) + '-' + p2(m[3]) + ' ' + p2(hh) + ':' + p2(mm);
+  }
+  /* 은행 거래내역 엑셀을 복사해 붙인 글(탭) 또는 CSV → [{at, kind, name, amount, balance, memo}]. 머리 줄의 이름으로 칸을 찾음(국민·신한·우리·하나·농협 공통 이름) */
+  PW.parseBankText = function (text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
+    var split = function (l) { return l.indexOf('\t') >= 0 ? l.split('\t') : l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function (c) { return c.replace(/^"|"$/g, ''); }); };
+    var hi = -1, H = null;
+    for (var i = 0; i < Math.min(lines.length, 20); i++) { var c = split(lines[i]).map(function (x) { return x.replace(/\s/g, ''); }); if (c.some(function (x) { return /거래일|일자|일시/.test(x); }) && c.some(function (x) { return /입금|맡기신/.test(x); })) { hi = i; H = c; break; } }
+    if (hi < 0) return { ok: false, why: '머리 줄(거래일시·입금액 칸)을 찾지 못했습니다. 은행 거래내역 엑셀의 머리 줄까지 함께 복사해 주십시오', rows: [] };
+    var col = function (re, not) { for (var k = 0; k < H.length; k++) if (re.test(H[k]) && !(not && not.test(H[k]))) return k; return -1; };
+    var cD = col(/거래일시|거래일자|일시|일자/), cT = col(/^(거래)?시간$|시각/), cIn = col(/입금|맡기신/, /입금자|입금인/), cOut = col(/출금|찾으신|지급/), cBal = col(/잔액/);
+    var cName = col(/보낸분|받는분|입금자|입금인|기재내용|의뢰인|거래내용|내용/), cMemo = col(/메모|적요|비고/, /기재/);
+    var rows = [], bad = 0;
+    lines.slice(hi + 1).forEach(function (l) {
+      var c = split(l), at = bankAt(c[cD], cT >= 0 ? c[cT] : ''), vin = cIn >= 0 ? bankDigits(c[cIn]) : 0, vout = cOut >= 0 ? bankDigits(c[cOut]) : 0;
+      if (!at || (!vin && !vout)) { if (c.join('').trim()) bad++; return; }
+      rows.push({ at: at, kind: vin > 0 ? 'IN' : 'OUT', name: cName >= 0 ? String(c[cName] || '').trim() : '', amount: vin > 0 ? vin : vout, balance: cBal >= 0 ? bankDigits(c[cBal]) : null, memo: cMemo >= 0 && cMemo !== cName ? String(c[cMemo] || '').trim() : '' });
+    });
+    return { ok: true, rows: rows, skipped: bad };
+  };
+  function bankKey(b) { return b.tid ? 'T' + b.tid : [b.at, b.kind || 'IN', b.amount, PW.norm(b.depositor || ''), b.balance == null ? '' : b.balance].join('|'); }
+  /* 거래 넣기: 같은 거래(은행 거래번호, 없으면 시각·구분·금액·이름·잔액)는 한 번만. 자동확인이 켜져 있으면 바로 맞춰 봄 */
+  PW.importBankTx = function (rows, opt) {
+    opt = opt || {}; if (!Array.isArray(rows)) return { ok: false, why: '거래 목록이 없습니다' };
+    var seen = {}; PW.db.bankIn.forEach(function (b) { seen[bankKey(b)] = 1; });
+    var acct = opt.account || ((PW.db.settings.company || {}).bank || ''), added = [], dup = 0, bad = 0;
+    rows.slice(0, 5000).forEach(function (r) {
+      var amount = bankDigits(r.amount), at = bankAt(r.at), kind = r.kind === 'OUT' ? 'OUT' : 'IN';
+      if (!(amount > 0) || !at) { bad++; return; }
+      var b = { id: U.uid('bk'), at: at, kind: kind, account: String(r.account || acct).slice(0, 60), depositor: String(r.name || r.depositor || '').trim().slice(0, 40), amount: amount, balance: r.balance == null || r.balance === '' ? null : bankDigits(r.balance), memo: String(r.memo || '').slice(0, 100), src: opt.src === 'api' ? 'api' : 'excel', tid: String(r.tid || '').slice(0, 60), state: kind === 'IN' ? '1' : 'OUT', doneAt: '', reqId: '' };
+      var k = bankKey(b); if (seen[k]) { dup++; return; } seen[k] = 1;
+      PW.db.bankIn.push(b); added.push(b.id);
+    });
+    var st = PW.db.settings.bankSync = PW.db.settings.bankSync || {};
+    st.lastAt = PW.now(); st.lastSrc = opt.src === 'api' ? 'api' : 'excel'; st.lastAdded = added.length;
+    var auto = PW.db.settings.bankAuto && added.length ? PW.autoMatchBank(opt.actor || '자동확인') : null;
+    PW.save(); return { ok: true, added: added.length, dup: dup, bad: bad, linked: auto ? auto.linked : 0 };
+  };
+  /* 자동확인: 미확인 입금마다 「금액이 같고 이름이 맞는 대기 신청」이 딱 하나일 때만 연결(둘 이상·금액 다름은 사람이 화면에서) */
+  PW.autoMatchBank = function (actor) {
+    var linked = [], used = {};
+    PW.db.bankIn.filter(function (b) { return b.kind !== 'OUT' && b.state === '1'; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (b) {
+      var c = PW.bankCandidates(b.id, 'name', 'pay').concat(PW.bankCandidates(b.id, 'name', 'dep')).filter(function (r) { return r.amount === b.amount && !used[r.id]; });
+      var same = PW.db.bankIn.filter(function (x) { return x !== b && x.kind !== 'OUT' && x.state === '1' && x.amount === b.amount && PW.norm(x.depositor) === PW.norm(b.depositor); }).length;
+      if (c.length !== 1 || same) return;   // 같은 이름·금액 입금이 또 있으면 어느 신청인지 모름 → 사람
+      var r = PW.linkBankIn(b.id, c[0].id, actor || '자동확인', false);
+      if (r && r.ok) { used[c[0].id] = 1; linked.push({ bankId: b.id, reqId: c[0].id, paidOrders: r.paidOrders }); }
+    });
+    PW.save(); return { ok: true, linked: linked.length, list: linked };
+  };
+  PW.setBankAuto = function (on) { PW.db.settings.bankAuto = !!on; PW.save(); return { ok: true, on: !!on }; };
 
   /* ---------- 고객이 부르는 것: 탈퇴·비밀번호·예치금 환불 ---------- */
   var END_STATUS = ['OUT_DONE', 'EXTRA_PAID', 'CANCEL', 'RET_DONE', 'REFUND_DONE', 'TEMP'];

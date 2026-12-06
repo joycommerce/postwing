@@ -20,7 +20,7 @@ const ADMIN_MENU = {
     'requestPayNotice', 'freeRackIfEmpty', 'deleteScan', 'savePacking', 'markItemError', 'saveSender', 'setSenderAlways', 'delSender', 'addFavHs', 'delFavHs', 'stockBulkRegister',
     'useCoupon', 'unuseCoupon', 'usePoint', 'unusePoint', 'requestDeposit', 'cancelDeposit', 'confirmDeposit', 'answerInquiry', 'nextKrTracking', 'sendNote', 'orderNotice'],
   회원관리: ['adjustDeposit', 'confirmDeposit', 'cancelDeposit', 'deleteDepositReq', 'requestDeposit', 'updateMember', 'leaveMember', 'restoreMember', 'finalLeaveMember', 'upgradeMember', 'addPoint',
-    'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
+    'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'importBankTx', 'autoMatchBank', 'setBankAuto', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
     'answerInquiry', 'issueCoupon'],
   쿠폰관리: ['issueCoupon', 'cancelCoupon', 'addCouponDef', 'toggleCouponDef', 'deleteCouponDef', 'issueCouponDef', 'registerCoupon'],
   SMS관리: ['sendNotice', 'sendSms', 'resendNotice', 'saveNotifyTpl', 'addNotifyTpl', 'removeNotifyTpl', 'saveSmsText', 'removeSmsText', 'addSmsPoint', 'saveNotifyApi', 'sendNote', 'sendNoteToGroup'],
@@ -36,12 +36,12 @@ const ADMIN_MENU = {
 const ADMIN_FN = Object.create(null);   // 9차(s2): valueOf 같은 물려받은 이름이 권한표로 보이지 않게
 Object.keys(ADMIN_MENU).forEach(menu => ADMIN_MENU[menu].forEach(fn => { (ADMIN_FN[fn] = ADMIN_FN[fn] || []).push(menu); }));
 // 돈을 만들거나 돌려주는 함수(고객 표에 절대 넣지 않음 — 시험이 이를 확인)
-const MONEY_FNS = ['adjustDeposit', 'confirmDeposit', 'linkBankIn', 'addBankIn', 'completeRefund', 'addPoint', 'issueCoupon', 'issueCouponDef', 'addCharge', 'cancelPay', 'refundReturn', 'refundBuy'];
+const MONEY_FNS = ['adjustDeposit', 'confirmDeposit', 'linkBankIn', 'addBankIn', 'importBankTx', 'autoMatchBank', 'completeRefund', 'addPoint', 'issueCoupon', 'issueCouponDef', 'addCharge', 'cancelPay', 'refundReturn', 'refundBuy'];
 
 // 작업자(창고 모바일) 등급은 돈을 만들거나 되돌리는 함수를 못 부름 — 포장 화면의 배송비용 저장(addCharge)만 허용
 const WORKER_MONEY_OK = ['addCharge'];
 // 9차(s2): 결제 처리·청구 취소·쿠폰·포인트도 작업자는 못 함(돈 없이 결제완료를 만들 수 있음)
-const WORKER_DENY = ['deleteDepositReq', 'pay', 'payMixed', 'cancelCharge', 'chargeReset', 'requestDeposit', 'rejectRefund', 'setBankState', 'cancelCoupon', 'applyCoupon', 'usePoint', 'unusePoint', 'refundBuyItem', 'cancelBuyItem', 'updateMember', 'adjustPoint'];
+const WORKER_DENY = ['deleteDepositReq', 'pay', 'payMixed', 'cancelCharge', 'chargeReset', 'requestDeposit', 'rejectRefund', 'setBankState', 'setBankAuto', 'cancelCoupon', 'applyCoupon', 'usePoint', 'unusePoint', 'refundBuyItem', 'cancelBuyItem', 'updateMember', 'adjustPoint'];
 // 고치는 함수: 화면이 그 건을 받은 뒤 다른 화면이 먼저 바꿨으면 덮어쓰지 않고 거부(엔진 checkSeen)
 const CONFLICT_FNS = {};
 ['updateOrder', 'setReceiver', 'setItemField', 'updateItem', 'setItemMemo', 'setAdminMemo', 'setDestInfo', 'setDestDoc', 'setCustomsType', 'setStatus', 'setCenter', 'setAddons',

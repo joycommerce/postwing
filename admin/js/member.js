@@ -482,14 +482,75 @@
     }
   });
 
+  /* ================= 통장 거래내역 (12/6 대표 지시: 관리자끼리 보는 통장 입·출금 내역, 은행 조회 API 로 실시간) =================
+     자료: PW.db.bankIn(입금·출금). 들어오는 길: ① 서버가 은행 조회 API 로 5분마다(/api/admin/bank/*) ② 은행 거래내역 엑셀을 복사해 붙이기(PW.parseBankText → PW.importBankTx)
+     입금 줄은 「무통장자동확인」과 같은 자료라, 자동확인이 켜져 있으면 금액·이름이 딱 맞는 신청 하나와 바로 연결해 입금 확인 */
+  let bankStat = null, bankStatAt = 0;
+  const loadBankStat = () => {
+    if (!(PW.api && PW.api.enabled && PW.api.enabled())) return;
+    if (Date.now() - bankStatAt < 30000) return; bankStatAt = Date.now();
+    PW.api._call('GET', '/api/admin/bank/status').then(j => { bankStat = j; if (curId() === 'member/banktx') ADM.refresh(); });
+  };
+  ADM.screen({
+    id: 'member/banktx', menu: M, sub: '통장 거래내역', order: 4.5,
+    render(p) {
+      loadBankStat();
+      const from = p.from || PW.addDays(PW.today(), -6), to = p.to || PW.today(), q = Object.assign({}, p, { from, to });
+      const rows = PW.db.bankIn.filter(b => inR(b.at, q) && (!p.kind || (b.kind || 'IN') === p.kind) && (!p.st || (p.st === 'wait' ? (b.kind !== 'OUT' && b.state === '1') : b.state === '2')) && (has(b.depositor, p.q) || has(b.memo, p.q) || has(String(b.amount), p.q)))
+        .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const ins = rows.filter(b => b.kind !== 'OUT'), outs = rows.filter(b => b.kind === 'OUT'), wait = ins.filter(b => b.state === '1');
+      const sum = l => l.reduce((t, b) => t + b.amount, 0);
+      const ss = PW.db.settings.bankSync || {}, server = PW.api && PW.api.enabled && PW.api.enabled();
+      const conn = !server ? '<span class="red">시안 화면 — 은행 연결은 서버에서만</span>'
+        : !bankStat ? '확인 중…' : bankStat.ready ? `<b class="blue">연결됨</b> · ${esc(bankStat.bank || '')} ${esc(bankStat.account || '')} · ${esc(bankStat.every || '')}마다` : `<span class="red">미연결</span> — ${esc(bankStat.why || '서버에 은행 조회 키를 넣어야 합니다')}`;
+      const pg = pager(rows, p, 30);
+      const stTxt = b => b.kind === 'OUT' ? '' : b.state === '2' ? `<span class="blue">확인</span> ${esc(memberOf(b.memberId).name)}${b.diff ? ' <span class="red">(차액)</span>' : ''}` : b.state === '1' ? `<a href="#/member/bankin?sel=${esc(b.id)}&from=${esc(String(b.at).slice(0, 10))}&to=${esc(String(b.at).slice(0, 10))}" class="red">미확인 → 연결</a>` : esc(PW.BANK_STATE[b.state] || '');
+      const body = pg.rows.map(b => `<tr><td>${esc(b.at)}</td><td>${b.kind === 'OUT' ? '<span class="red">출금</span>' : '<span class="blue">입금</span>'}</td><td class="l">${esc(b.depositor)}</td>
+        <td class="r">${b.kind === 'OUT' ? '' : '<b>' + num(b.amount) + '</b>'}</td><td class="r">${b.kind === 'OUT' ? num(b.amount) : ''}</td><td class="r">${b.balance == null ? '' : num(b.balance)}</td>
+        <td class="l">${esc(b.memo || '')}</td><td>${{ api: '은행', excel: '엑셀', manual: '손입력' }[b.src || 'manual']}</td><td>${stTxt(b)}</td></tr>`).join('');
+      return `<div class="mem-ttl">은행 연결: ${conn}${ss.lastAt ? ` · 마지막 가져옴 ${esc(ss.lastAt)}(${ss.lastSrc === 'api' ? '은행' : '엑셀'}, 새 거래 ${num(ss.lastAdded || 0)}건)` : ''}</div>
+        <div class="search mem-tight">${lab('기간', `<input type="date" name="from" value="${esc(from)}"> ~ <input type="date" name="to" value="${esc(to)}">`)}
+          ${lab('구분', sel('kind', p, [['IN', '입금'], ['OUT', '출금']], '전체'))}${lab('확인', sel('st', p, [['wait', '미확인 입금'], ['done', '확인됨']], '전체'))}${lab('보낸분·메모·금액', inp('q', p, 'w-l'))}
+          <div class="mem-col">${goBtn}<button class="btn green" data-xls>엑셀 다운로드</button></div></div>
+        <div class="btnrow" style="justify-content:flex-start;gap:6px;margin:6px 0">
+          ${server ? '<button class="btn fill" id="bkSync">지금 은행에서 가져오기</button>' : ''}<button class="btn" id="bkPaste">은행 거래내역 엑셀 붙여넣기</button>
+          <label style="margin-left:10px"><input type="checkbox" id="bkAuto" ${PW.db.settings.bankAuto ? 'checked' : ''}> 자동확인(금액·이름이 딱 맞는 신청 하나면 바로 입금 확인)</label>
+          <button class="btn" id="bkRun">자동확인 지금 돌리기</button></div>
+        <div class="mem-ttl">입금 ${ins.length}건 <b class="blue">${num(sum(ins))}원</b> · 출금 ${outs.length}건 <b class="red">${num(sum(outs))}원</b>${wait.length ? ` · <span class="red">미확인 입금 ${wait.length}건 ${num(sum(wait))}원</span>` : ''}</div>
+        ${tbl(['거래일시', '구분', '보낸분/받는분', '입금', '출금', '잔액', '메모', '출처', '확인'], body || empty(9))}${pg.html}`;
+    },
+    after(p, root) {
+      bind(root);
+      $('#bkAuto', root).onchange = e => { ADM.say(PW.setBankAuto(e.target.checked)); ADM.toast(e.target.checked ? '자동확인을 켰습니다' : '자동확인을 껐습니다'); };
+      $('#bkRun', root).onclick = () => { if (!confirm('미확인 입금을 대기 중인 신청과 맞춰 봅니다.\n금액·이름이 딱 맞는 신청이 하나일 때만 입금 확인합니다. 진행할까요?')) return; const r = PW.autoMatchBank(ADM.ME); if (ADM.say(r)) { ADM.toast(r.linked ? `${r.linked}건 입금 확인했습니다` : '딱 맞는 신청이 없어 확인한 건이 없습니다'); ADM.refresh(); } };
+      const sy = $('#bkSync', root); if (sy) sy.onclick = () => { sy.disabled = true; PW.api._call('POST', '/api/admin/bank/sync', {}).then(j => { sy.disabled = false; if (!j.ok) return ADM.toast(j.why || '가져오지 못했습니다', true); ADM.toast(`새 거래 ${j.added || 0}건` + (j.linked ? ` · 자동확인 ${j.linked}건` : '')); bankStatAt = 0; if (PW.load) PW.load(); ADM.refresh(); }); };
+      $('#bkPaste', root).onclick = () => {
+        const body = ADM.modal('■ 은행 거래내역 붙여넣기', `<p class="mem-ttl">인터넷뱅킹 → 거래내역조회 → 엑셀 저장 → 엑셀에서 <b>머리 줄(거래일시·입금액…)부터</b> 끝까지 복사해 아래에 붙여 넣으십시오. 이미 들어온 거래는 다시 넣지 않습니다.</p>
+          <textarea id="bkT" style="width:100%;height:220px;font-family:monospace;font-size:12px"></textarea><p id="bkPv" class="mem-ttl"></p>
+          <div class="modal__foot"><button class="btn" id="bkChk">확 인</button><button class="btn fill" id="bkSave" disabled>올 리 기</button><button class="btn" data-close>닫 기</button></div>`, { width: 760 });
+        let parsed = null;
+        $('#bkChk', body).onclick = () => {
+          parsed = PW.parseBankText($('#bkT', body).value);
+          if (!parsed.ok) { $('#bkPv', body).innerHTML = `<span class="red">${esc(parsed.why)}</span>`; $('#bkSave', body).disabled = true; return; }
+          const i = parsed.rows.filter(r => r.kind === 'IN'), o = parsed.rows.filter(r => r.kind === 'OUT');
+          $('#bkPv', body).innerHTML = `읽은 거래 ${parsed.rows.length}건 — 입금 ${i.length}건 ${num(i.reduce((t, r) => t + r.amount, 0))}원 · 출금 ${o.length}건 ${num(o.reduce((t, r) => t + r.amount, 0))}원${parsed.skipped ? ` · <span class="red">못 읽은 줄 ${parsed.skipped}</span>` : ''}`;
+          $('#bkSave', body).disabled = !parsed.rows.length;
+        };
+        $('#bkSave', body).onclick = () => { if (!parsed || !parsed.ok) return; const r = PW.importBankTx(parsed.rows, { src: 'excel', actor: ADM.ME }); if (ADM.say(r)) { ADM.toast(`새 거래 ${r.added}건 올림` + (r.dup ? ` · 이미 있는 ${r.dup}건 건너뜀` : '') + (r.linked ? ` · 자동확인 ${r.linked}건` : '')); ADM.closeModal(body); ADM.refresh(); } };
+      };
+      $('[data-xls]', root).onclick = () => ADM.download('통장거래내역.csv', [['거래일시', '구분', '보낸분/받는분', '입금', '출금', '잔액', '메모', '출처', '확인']].concat(PW.db.bankIn.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).map(b => [b.at, b.kind === 'OUT' ? '출금' : '입금', b.depositor, b.kind === 'OUT' ? '' : b.amount, b.kind === 'OUT' ? b.amount : '', b.balance == null ? '' : b.balance, b.memo || '', b.src || 'manual', b.kind === 'OUT' ? '' : PW.BANK_STATE[b.state] || ''])));
+    }
+  });
+
   /* ================= 무통장자동확인 ================= */
-  const bankNo = b => PW.db.bankIn.slice().sort((x, y) => String(x.at).localeCompare(String(y.at)) || PW.db.bankIn.indexOf(x) - PW.db.bankIn.indexOf(y)).findIndex(x => x.id === b.id) + 1;
+  const bankIns = () => PW.db.bankIn.filter(b => b.kind !== 'OUT');   /* 통장 거래내역의 출금 줄은 이 화면에 안 보임 */
+  const bankNo = b => bankIns().sort((x, y) => String(x.at).localeCompare(String(y.at)) || PW.db.bankIn.indexOf(x) - PW.db.bankIn.indexOf(y)).findIndex(x => x.id === b.id) + 1;
   ADM.screen({
     id: 'member/bankin', menu: M, sub: '무통장자동확인', order: 5,
     render(p) {
       /* 기본 기간은 아름처럼 오늘 ~ 오늘. No 는 입금 시각 순번(목록은 새 입금부터라 위에서 아래로 줄어듦) */
       const from = p.from || PW.today(), to = p.to || PW.today(), q = Object.assign({}, p, { from, to });
-      const all = PW.db.bankIn.map(b => Object.assign({ no: bankNo(b) }, b));
+      const all = bankIns().map(b => Object.assign({ no: bankNo(b) }, b));
       const rows = all.filter(b => inR(b.at, q) && (!p.state || b.state === p.state) && (!p.done || (p.done === 'Y') === (b.state === '2')) && has(b.account, p.account) && has(b.depositor, p.depositor) && (!p.amount || String(b.amount) === String(p.amount).replace(/,/g, ''))).sort((a, b) => b.at.localeCompare(a.at));
       const pg = pager(rows, p, 10);
       const btns = (b, by) => b.state === '2' ? '' : `<br><button class="btn" data-find="${b.id}" data-by="${by}" data-kind="pay">결제</button><br><button class="btn green mem-stack" data-find="${b.id}" data-by="${by}" data-kind="dep">예치금</button>`;
@@ -531,7 +592,7 @@
         const body = ADM.modal('■ 입금 내역 추가(목업)', `<table class="form mem-arum"><tr><th>입금인</th><td><input id="bkN"></td></tr><tr><th>금액</th><td><input id="bkA" type="number" min="1"> 원</td></tr></table><div class="modal__foot"><button class="btn fill" id="bkS">저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 460 });
         $('#bkS', body).onclick = () => { if (ADM.say(PW.addBankIn({ depositor: $('#bkN', body).value, amount: $('#bkA', body).value }))) { ADM.toast('입금 내역을 추가했습니다'); ADM.closeModal(body); } };
       };
-      $('[data-xls]', root).onclick = () => ADM.download('무통장입금내역.csv', [['No', '입금일', '계좌', '입금인', '금액', '상태', '처리일']].concat(PW.db.bankIn.slice().sort((a, b) => bankNo(b) - bankNo(a)).map(b => [bankNo(b), b.at, b.account, b.depositor, b.amount, PW.BANK_STATE[b.state], b.doneAt])));
+      $('[data-xls]', root).onclick = () => ADM.download('무통장입금내역.csv', [['No', '입금일', '계좌', '입금인', '금액', '상태', '처리일']].concat(bankIns().sort((a, b) => bankNo(b) - bankNo(a)).map(b => [bankNo(b), b.at, b.account, b.depositor, b.amount, PW.BANK_STATE[b.state], b.doneAt])));
     }
   });
 
