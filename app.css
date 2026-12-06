@@ -390,7 +390,7 @@ body[data-page] .biz{justify-content:center}
 .qj__file>span{min-width:0}
 .qj__file b{display:block;font-size:15px}
 .qj__file small{display:block;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qj__pick{position:relative;margin-left:auto;flex:none;display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;border:0;background:#D6456A;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer}
+.qj__later{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#B8304F;font-weight:600;cursor:pointer;white-space:nowrap}.qj__later input{width:16px;height:16px;accent-color:#D6456A}.qj__later+.qj__pick{margin-left:0}.qj__pick{position:relative;margin-left:auto;flex:none;display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;border:0;background:#D6456A;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer}
 .qj__pick:hover{background:#B8304F}
 .qj__pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .qj__pick:focus-within{outline:2px solid #D6456A;outline-offset:2px}
