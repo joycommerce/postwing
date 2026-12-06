@@ -155,33 +155,33 @@ document.querySelectorAll('.nav__item').forEach(it => {
   function popups() {
     document.querySelectorAll('.pw-pop').forEach(n => n.remove());
     const t = PW.today();
-    /* 시안 고르기: 로그인한 사람에게는 첫 팝업을 A·B·C 세 모양으로 나란히 띄움(대표님이 하나 고르면 그 모양만 남김) */
-    const pp0 = PW.me() && innerWidth >= 1100 ? PW.activePopups()[0] : null;
-    if (pp0) {
-      const W = 380, G = 28, L0 = Math.max(8, (innerWidth - (W * 3 + G * 2)) / 2);
-      ['A', 'B', 'C'].forEach((k, i) => {
-        const el = document.createElement('div');
-        el.className = 'pw-pop pp pp--' + k; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', (pp0.title || '팝업') + ' 시안 ' + k);
-        el.style.cssText = 'width:' + W + 'px;left:' + (L0 + i * (W + G)) + 'px;top:150px;z-index:' + (60 + i);
-        el.innerHTML = '<span class="pp__tag">시안 ' + k + '</span><div class="pp__in"><div class="pp__head">' + (k === 'C' ? '<small>포스트윙</small>' : '') + '<b>' + esc(pp0.title || '안내') + '</b></div>' +
-          '<div class="pw-pop__body">' + PW.safeHtml(pp0.body || '') + '</div>' + (k === 'C' ? '<a class="pp__cta" href="rates.html">요금 보기</a>' : '') +
-          '<div class="pw-pop__foot"><button type="button" data-today>오늘 하루 열지 않음</button><button type="button" data-x>닫기</button></div></div><button type="button" class="pp__x" aria-label="닫기">&times;</button>';
-        el.querySelectorAll('[data-x],.pp__x,[data-today]').forEach(b => { b.onclick = () => el.remove(); });
-        document.body.appendChild(el);
-      });
-      return;
-    }
+    /* 팝업 모양: 위 파랑 머리(제목 크게) · 본문 · 링크가 있으면 큰 단추 · 오늘 하루 열지 않음/닫기. 머리를 끌어 옮길 수 있음 */
     PW.activePopups().forEach((p, i) => {
       let hid = ''; try { hid = localStorage.getItem('pw_pop_' + p.id) || ''; } catch (e) { /* 저장소 막힘 */ }
       if (hid === t) return;
-      const w = Math.min(+p.w || 400, innerWidth - 16), h = +p.h || 400, big = innerWidth < 700;
-      const pos = (p.center || big) ? 'left:' + Math.max(8, (innerWidth - w) / 2 + i * 14) + 'px;top:' + Math.max(8, 90 + i * 14) + 'px' : 'left:' + (+p.x || 0) + 'px;top:' + (+p.y || 0) + 'px';
+      const w = Math.min(+p.w || 420, innerWidth - 16), big = innerWidth < 700;
+      const left = (p.center || big) ? Math.max(8, (innerWidth - w) / 2 + i * 14) : (+p.x || 0), top = (p.center || big) ? Math.max(8, 110 + i * 14) : (+p.y || 0);
       const el = document.createElement('div');
-      el.className = 'pw-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', p.title || '팝업');
-      el.style.cssText = 'width:' + w + 'px;' + pos + ';z-index:' + (60 + i);
-      el.innerHTML = '<div class="pw-pop__body" style="max-height:' + h + 'px;min-height:' + Math.min(h, 120) + 'px">' + PW.safeHtml(p.body || '') + '</div><div class="pw-pop__foot">' + (p.hideToday ? '<button type="button" data-today>오늘 하루 열지 않음</button>' : '<span></span>') + '<button type="button" data-x>닫기</button></div>';
-      el.querySelector('[data-x]').onclick = () => el.remove();
+      el.className = 'pw-pop pp pp--C'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', p.title || '팝업');
+      el.style.cssText = 'width:' + w + 'px;left:' + left + 'px;top:' + top + 'px;z-index:' + (60 + i);
+      const link = p.link && PW.safeUrl ? (PW.safeUrl(p.link, 'rel') || PW.safeUrl(p.link)) : '';
+      el.innerHTML = '<div class="pp__in"><div class="pp__head" title="끌어서 옮길 수 있습니다"><small>포스트윙</small><b>' + esc(p.title || '안내') + '</b></div>' +
+        '<div class="pw-pop__body" style="max-height:' + (+p.h || 600) + 'px;overflow:auto">' + PW.safeHtml(p.body || '') + '</div>' +
+        (link ? '<a class="pp__cta" href="' + esc(link) + '">' + esc(p.linkText || '자세히 보기') + '</a>' : '') +
+        '<div class="pw-pop__foot">' + (p.hideToday ? '<button type="button" data-today>오늘 하루 열지 않음</button>' : '<span></span>') + '<button type="button" data-x>닫기</button></div></div>' +
+        '<button type="button" class="pp__x" aria-label="닫기">&times;</button>';
+      el.querySelectorAll('[data-x],.pp__x').forEach(b => { b.onclick = () => el.remove(); });
       const bt = el.querySelector('[data-today]'); if (bt) bt.onclick = () => { try { localStorage.setItem('pw_pop_' + p.id, t); } catch (e) { /* 저장소 막힘 */ } el.remove(); };
+      /* 끌어 옮기기: 머리(파랑 부분)를 잡고 움직임. 화면 밖으로는 못 나감 */
+      const hd = el.querySelector('.pp__head');
+      hd.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        hd.setPointerCapture(e.pointerId); el.classList.add('is-drag');
+        const mv = ev => { el.style.left = Math.min(Math.max(0, ev.clientX - dx), innerWidth - 60) + 'px'; el.style.top = Math.min(Math.max(0, ev.clientY - dy), innerHeight - 40) + 'px'; };
+        const up = () => { el.classList.remove('is-drag'); hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); };
+        hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up);
+      });
       document.body.appendChild(el);
     });
   }
