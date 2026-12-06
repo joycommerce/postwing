@@ -118,7 +118,7 @@
       var d = document.createElement('div'); d.className = 'kdock';
       var u = url();
       d.innerHTML = (u ? '<a class="kfab" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="카카오톡 상담">' : '<button type="button" class="kfab" aria-label="카카오톡 상담">') +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3.2C6.6 3.2 2.2 6.6 2.2 10.9c0 2.7 1.8 5.1 4.5 6.5l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1.9.1 1.4.1 5.4 0 9.8-3.4 9.8-7.8S17.4 3.2 12 3.2z"/></svg><span>카카오톡 상담</span>' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3.2C6.6 3.2 2.2 6.6 2.2 10.9c0 2.7 1.8 5.1 4.5 6.5l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1.9.1 1.4.1 5.4 0 9.8-3.4 9.8-7.8S17.4 3.2 12 3.2z"/></svg><span>카톡 상담</span>' +
         (u ? '</a>' : '</button>');
       var k = d.querySelector('.kfab');
       if (!u) k.onclick = function () {

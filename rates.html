@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12061953">
-<link rel="stylesheet" href="app.css?v=12061953">
+<link rel="stylesheet" href="styles.css?v=12061954">
+<link rel="stylesheet" href="app.css?v=12061954">
 <style>
   .calc-box{border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px;background:var(--bg)}
   .calc-box+.calc-box{margin-top:12px}
@@ -62,6 +62,15 @@
   .old{color:var(--mute);text-decoration:line-through;opacity:.7}
   .calc-total-note{font-size:13.5px;color:var(--mute);margin-top:10px}
   @media (max-width:640px){.dims{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rt-tabs2{display:grid;gap:0;margin-bottom:0}
+.rt-row{display:flex;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-bottom:0;overflow-x:auto}
+.rt-row button{flex:1 0 auto;min-width:110px;padding:14px 16px;font:inherit;font-size:15.5px;font-weight:700;border:0;border-left:1px solid color-mix(in srgb,var(--ink) 14%,#fff);background:#fff;color:var(--ink);cursor:pointer;transition:background .15s}
+.rt-row button:first-child{border-left:0}
+.rt-row button:hover{background:var(--tint)}
+.rt-row button[aria-selected="true"]{background:var(--accent);color:#fff}
+.rt-row--m{background:var(--tint)}
+.rt-row--m button{padding:11px 16px;font-size:14.5px;background:transparent;color:var(--mute)}
+.rt-row--m button[aria-selected="true"]{background:#fff;color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
 .rate-rule--top{margin:0 0 4px;padding:14px 18px 14px 34px;background:var(--tint);border-radius:var(--r-md)}
 </style>
 </head>
@@ -81,15 +90,15 @@
   <!-- 요율표 -->
   <section style="margin-top:20px" id="table" class="panel" aria-labelledby="rt-h">
     <h2 class="panel__title" id="rt-h">국제 운임표 <small id="rt-center"></small></h2>
-    <div class="tabs rt-tabs" role="tablist" id="rt-tabs" aria-label="센터와 운송방식"></div>
+    <div class="rt-tabs2" id="rt-tabs"></div>
     <div class="rate-grid" id="rt-grid"></div>
   </section>
 
 
 </div></main>
-<script src="../shared/store.js?v=12061953"></script>
-<script src="../shared/api.js?v=12061953"></script>
-<script src="shell.js?v=12061953"></script>
-<script src="js/rates.js?v=12061953"></script>
+<script src="../shared/store.js?v=12061954"></script>
+<script src="../shared/api.js?v=12061954"></script>
+<script src="shell.js?v=12061954"></script>
+<script src="js/rates.js?v=12061954"></script>
 </body>
 </html>

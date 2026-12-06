@@ -139,13 +139,24 @@
   function combos() { var l = []; activeCenters().forEach(function (c) { (c.methods || []).forEach(function (m) { l.push({ c: c, m: m, key: c.id + '|' + m }); }); }); return l; }
   function curCombo() { var l = combos(), k = state.rt || (state.centerId + '|' + state.tab); return l.filter(function (x) { return x.key === k; })[0] || l[0]; }
   function gradesOn() { return S().grades.filter(function (g) { return g.use !== false && g.use !== 'N'; }); }
+  /* 탭 두 줄: 윗줄 센터, 아랫줄 그 센터의 운송방식(LCL 은 「사업자 LCL」) */
+  function mLabel(m) { return m === 'LCL' ? '사업자 LCL' : methodName(m); }
   function renderTabs() {
     if (!$('#rt-tabs')) return;
-    var cur = curCombo(), one = activeCenters().length < 2;
-    $('#rt-tabs').innerHTML = combos().map(function (x) {
-      return '<button type="button" role="tab" data-k="' + esc(x.key) + '" aria-selected="' + (cur && x.key === cur.key) + '">' + esc(one ? methodName(x.m) : x.c.name.replace(/\s*센터$/, '') + ' (' + methodName(x.m) + ')') + '</button>';
-    }).join('');
-    UI.$$('#rt-tabs button').forEach(function (b) { b.addEventListener('click', function () { state.rt = b.dataset.k; renderTabs(); renderRateTable(); }); });
+    var cur = curCombo(); if (!cur) { $('#rt-tabs').innerHTML = ''; return; }
+    var cs = activeCenters().filter(function (c) { return (c.methods || []).length; });
+    var row1 = cs.length > 1 ? '<div class="rt-row" role="tablist" aria-label="센터">' + cs.map(function (c) {
+      return '<button type="button" role="tab" data-c="' + esc(c.id) + '" aria-selected="' + (c.id === cur.c.id) + '">' + esc(c.name.replace(/\s*센터$/, '')) + '</button>';
+    }).join('') + '</div>' : '';
+    var row2 = '<div class="rt-row rt-row--m" role="tablist" aria-label="운송방식">' + (cur.c.methods || []).map(function (m) {
+      return '<button type="button" role="tab" data-k="' + esc(cur.c.id + '|' + m) + '" aria-selected="' + (m === cur.m) + '">' + esc(mLabel(m)) + '</button>';
+    }).join('') + '</div>';
+    $('#rt-tabs').innerHTML = row1 + row2;
+    UI.$$('#rt-tabs [data-c]').forEach(function (b) { b.addEventListener('click', function () {
+      var c = cs.filter(function (x) { return x.id === b.dataset.c; })[0], keep = (c.methods || []).indexOf(cur.m) >= 0 ? cur.m : c.methods[0];
+      state.rt = c.id + '|' + keep; renderTabs(); renderRateTable();
+    }); });
+    UI.$$('#rt-tabs [data-k]').forEach(function (b) { b.addEventListener('click', function () { state.rt = b.dataset.k; renderTabs(); renderRateTable(); }); });
   }
   function points(m, rate) {
     var p = [], x;
@@ -167,7 +178,7 @@
     var cb = curCombo(); if (!cb) return;
     var m = cb.m, cid = cb.c.id, unit = unitName(m), gs = gradesOn(), me = PW.me();
     var rate = PW.rate(cid, m, me ? me.grade : (gs[0] || {}).no) || PW.rate(cid, m);
-    $('#rt-center').textContent = cb.c.name + ' 출발 · ' + methodName(m);
+    $('#rt-center').textContent = cb.c.name + ' 출발 · ' + mLabel(m);
     if (!rate) { $('#rt-grid').innerHTML = '<div class="empty"><b>이 운송방식의 요율이 아직 없습니다</b>다른 운송방식을 골라 주십시오.</div>'; $('#rt-rule').innerHTML = ''; return; }
     var rules = ['최소 ' + fmt(rate.min) + unit + ', ' + fmt(rate.step) + unit + ' 단위로 올려 계산합니다.'];
     if ((rate.tiers || []).length) rules.push('무게 구간마다 요율이 다릅니다 (' + rate.tiers.map(function (t) { return fmt(t.upto) + unit + ' 이하'; }).join(' · ') + ' · 그 위). 아래 표의 금액이 그대로 청구됩니다.');
