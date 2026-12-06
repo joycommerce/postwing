@@ -113,8 +113,8 @@
   /* ---------- 목록 ---------- */
   function chargeBadges(o, wm) {
     return (o.charges || []).filter(function (c) { return c.state === 'WAIT' || c.state === 'PAID'; }).map(function (c) {
-      var st = c.state === 'PAID' ? '결제완료' : wm[o.id] ? '입금대기중' : '미입금';
-      return '<button type="button" class="badge" data-charge="' + E(o.id) + '|' + E(c.id) + '">' + E(MY.chargeName(c)) + '<br>' + UI.won(c.amount) + '</button>';
+      var st = c.state === 'PAID' ? '완료' : wm[o.id] ? '입금대기중' : '미입금';
+      return '<button type="button" class="badge" data-charge="' + E(o.id) + '|' + E(c.id) + '">' + E(c.type === 'SHIP' ? '배송비용' : MY.chargeName(c)) + '(' + st + ')<br>' + UI.won(c.amount) + '</button>';
     }).join('');
   }
   function rowButtons(o) {
