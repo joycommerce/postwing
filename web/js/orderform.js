@@ -36,6 +36,8 @@
     '.of-opt{display:grid;grid-template-columns:130px minmax(0,1fr);margin:-16px -18px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}' +
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
+    '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#fff;border:1px solid var(--accent);color:var(--accent);font-weight:700;padding:7px 14px}.of-packbar b{color:#E03131}' +
+    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-ad[hidden],.of-packh[hidden]{display:none}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad__qty{width:60px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
@@ -473,6 +475,26 @@
     /* ---------- 부가서비스 ---------- */
     function addonList() { return S.addons.filter(function (a) { return a.use !== false && (a.pick || a.auto === 'biz'); }); }
     function groupOf(a) { if (a.group) return a.group; var g = ADDON_GROUPS.filter(function (x) { return x[1].indexOf(a.code) >= 0; })[0]; return g ? g[0] : '기타옵션'; }
+    /* 포장옵션: 앞의 3개(바로포장·포장보완·묶음배송)만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
+    var PACK_KIND = [['뽁뽁이·에어캡', /뽁뽁이|에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
+    function packKind(a) { for (var i = 0; i < PACK_KIND.length; i++) if (PACK_KIND[i][1].test(a.name)) return i; return PACK_KIND.length; }
+    function packHtml(list, item) {
+      var head = list.slice(0, 3), rest = list.slice(3), html = head.map(function (a) { return item(a, false); }).join('');
+      html += '<div class="of-packbar"><button type="button" class="btn btn--xs" id="packMore" aria-expanded="false"></button><span id="packSel"></span></div>';
+      var groups = {};
+      rest.forEach(function (a) { var k = packKind(a); (groups[k] = groups[k] || []).push(a); });
+      Object.keys(groups).sort(function (x, y) { return x - y; }).forEach(function (k) {
+        html += '<div class="of-packh of-more" hidden>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + '</div>' + groups[k].map(function (a) { return item(a, true); }).join('');
+      });
+      return html;
+    }
+    function packMore(open) {
+      var b = $('#packMore'); if (!b) return;
+      var rest = $$('.of-more'), ads = rest.filter(function (x) { return x.querySelector('[data-addon]'); });
+      if (open != null) { rest.forEach(function (x) { x.hidden = !open; }); b.setAttribute('aria-expanded', String(!!open)); b.textContent = open ? '포장재 접기 ▲' : '포장재 더 보기 (' + ads.length + '종) ▼'; }
+      var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
+      $('#packSel').innerHTML = on.length ? '선택한 포장재: <b>' + esc(on.join(', ')) + '</b>' : '선택한 포장재 없음';
+    }
     function drawAddons() {
       var on = {}; (((src || cp) && (src || cp).addons) || []).forEach(function (a) { on[a.code] = a.qty || 1; });
       var auto = (src || cp) ? !!(src || cp).autoPay : false, names = (PW.ADDON_GROUPS || []).concat(ADDON_GROUPS.map(function (g) { return g[0]; })).filter(function (g, i, l) { return l.indexOf(g) === i; }), by = {}, fresh = !(src || cp);
@@ -480,13 +502,16 @@
       $('#opts').innerHTML = '<dt>예치금 결제</dt><dd><div class="seg" role="radiogroup" aria-label="예치금 결제" style="grid-column:1 / -1"><label><input type="radio" name="autoPay" value="1"' + (auto ? ' checked' : '') + '><span>자동결제</span></label>' +
         '<label><input type="radio" name="autoPay" value="0"' + (auto ? '' : ' checked') + '><span>수동결제</span></label></div></dd>' +
         names.filter(function (g) { return by[g]; }).map(function (g) {
-          return '<dt>' + esc(g) + (g === '포장옵션' ? '<small class="of-optnote">난이도에 따라 비용이 달라질 수 있습니다. 실사 확인 후 포장보완이 더 필요하면 추가 요청할 수 있습니다.</small><button type="button" class="btn btn--xs" id="packGuide">포장옵션 보러가기</button>' : '') + '</dt><dd>' + by[g].map(function (a) {
+          return '<dt>' + esc(g) + (g === '포장옵션' ? '<small class="of-optnote">난이도에 따라 비용이 달라질 수 있습니다. 실사 확인 후 포장보완이 더 필요하면 추가 요청할 수 있습니다.</small><button type="button" class="btn btn--xs" id="packGuide">포장옵션 그림보기</button>' : '') + '</dt><dd>' + (g === '포장옵션' && by[g].length > 4 ? packHtml(by[g], function (a, more) { return adHtml(a, g, more); }) : by[g].map(function (a) { return adHtml(a, g, false); }).join('')) + '</dd>';
+        }).join('');
+      function adHtml(a, g, more) {
             var c = on[a.code] != null || (fresh && a.def);
-            return '<div class="of-ad"><label><input type="checkbox" data-addon="' + esc(a.code) + '" data-group="' + esc(g) + '"' + (c ? ' checked' : '') + '><span>' + esc(a.name.replace(/\s+통관$/, '통관')) + ' <span class="of-red">(₩' + Number(a.price).toLocaleString('ko-KR') + ')</span></span>' +
+            return '<div class="of-ad' + (more ? ' of-more' : '') + '"' + (more ? ' hidden' : '') + '><label><input type="checkbox" data-addon="' + esc(a.code) + '" data-group="' + esc(g) + '"' + (c ? ' checked' : '') + '><span>' + esc(a.name.replace(/\s+통관$/, '통관')) + ' <span class="of-red">(₩' + Number(a.price).toLocaleString('ko-KR') + ')</span></span>' +
               (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '>' : '') + '</label>' +
               (a.desc ? '<small style="white-space:pre-line">' + esc(a.desc) + '</small>' : '') + '</div>';
-          }).join('') + '</dd>';
-        }).join('');
+      }
+      packMore(false);
+      if ($('#packMore')) $('#packMore').onclick = function () { packMore(this.getAttribute('aria-expanded') !== 'true'); };
       var pg = $('#packGuide');
       if (pg) pg.onclick = function () {
         var rows = addonList().filter(function (a) { return groupOf(a) === '포장옵션'; });
@@ -727,7 +752,7 @@
         optTouched = true;
         var q = $('[data-addon-qty="' + t.dataset.addon + '"]'); if (q) q.hidden = !t.checked;
         if (t.checked) exclude(t);
-        syncBizAddon();
+        syncBizAddon(); packMore();
       }
       if (t.getAttribute && t.getAttribute('aria-invalid') === 'true') UI.fieldError(t, '');
       recalc();
