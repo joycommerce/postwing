@@ -172,10 +172,16 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const el = $('mybox'); if (!el) return;
     const me = PW.me(), top = $('topLogin');
     if (top) { top.textContent = me ? '로그아웃' : '로그인'; top.href = me ? '#' : 'login.html'; top.onclick = me ? (e => { e.preventDefault(); PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); }) : null; }
-    const go = '<a class="mybox__go" href="buy.html"><i class="ph ph-shopping-cart" aria-hidden="true"></i>구매대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>' +
-      '<a class="mybox__go" href="apply.html"><i class="ph ph-airplane-tilt" aria-hidden="true"></i>배송대행 신청<i class="ph ph-caret-right" aria-hidden="true"></i></a>';
+    /* 로그인 칸 아래: 공지사항 최근 5건(고정 공지 먼저). 3일 안에 올라온 글은 N 표시. 누르면 고객센터 공지에서 그 글이 펼쳐짐 */
+    const nts = PW.publicPosts('notice', { member: me }).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.created).localeCompare(String(a.created))).slice(0, 5);
+    const fresh = PW.dateAdd(PW.today(), -2);
+    const go = '<section class="mybox__nt" aria-labelledby="mbNtH"><div class="mybox__nth"><h2 id="mbNtH">공지사항</h2><a href="help.html#notice" aria-label="공지사항 전체 보기">전체 보기<i class="ph ph-caret-right" aria-hidden="true"></i></a></div>' +
+      (nts.length ? '<ul>' + nts.map(p => '<li><a href="help.html#notice-' + encodeURIComponent(p.id || '') + '"><span class="mybox__ntt">' + (p.pinned ? '<b class="mybox__pin">공지</b>' : '') + esc(p.title) + '</span>' +
+        (String(p.created).slice(0, 10) >= fresh ? '<i class="mybox__new" aria-label="새 글">N</i>' : '') + '<small>' + esc(String(p.created).slice(5, 10).replace('-', '/')) + '</small></a></li>').join('') + '</ul>'
+        : '<p class="mybox__nte">등록된 공지가 없습니다.</p>') + '</section>';
+    const ntKey = nts.map(p => p.id + p.title).join('|');
     if (!me) {
-      if (myKey === 'out') return; myKey = 'out';
+      if (myKey === 'out' + ntKey) return; myKey = 'out' + ntKey;
       el.innerHTML = '<form class="mybox__card" id="mbForm" novalidate><h2 class="mybox__h">로그인</h2>' +
         '<input id="mbId" autocomplete="username" placeholder="아이디" aria-label="아이디">' +
         '<input id="mbPw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">' +
@@ -201,7 +207,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const ask = (me.inquiries || []).filter(q => !q.answer).length;
     const nd = (PW.db.nodata || []).filter(n => n.memberId === me.id && n.state === 'OPEN').length;
     const bal = Math.round(me.balance || 0).toLocaleString('ko-KR');
-    const key = [me.id, bal, ask, nd, due].join('|');
+    const key = [me.id, bal, ask, nd, due, ntKey].join('|');
     if (myKey === key) return; myKey = key;
     const st = (href, name, val, cls) => '<a class="mybox__st' + (cls ? ' ' + cls : '') + '" href="' + href + '"><span>' + name + '</span><b>' + val + '</b></a>';
     el.innerHTML = '<div class="mybox__card"><h2 class="mybox__h">내 정보</h2>' +
