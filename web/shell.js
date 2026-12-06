@@ -62,7 +62,7 @@
         '<a class="util__hide" href="address.html" data-addrpop>나의 해외주소</a><a class="util__hide" href="#" data-logout>로그아웃</a>'
       : fav + '<a href="address.html" data-addrpop>나의 해외주소</a><a href="login.html">로그인</a><a href="join.html">회원가입</a><a class="util__hide" href="find.html">아이디·비번찾기</a><a class="util__hide" href="track.html">배송 조회</a>';
     return '<a class="skip" href="#main">본문으로 건너뛰기</a>' +
-      '<div class="util"><div class="wrap util__in"><span class="util__note"><i class="ph ph-flask" aria-hidden="true"></i>시안: 가짜 자료로 움직입니다</span><div class="util__list">' + util + '</div></div></div>' +
+      '<div class="util"><div class="wrap util__in"><div class="util__list">' + util + '</div></div></div>' +
       '<header class="top"><div class="wrap top__in">' + LOGO +
       '<nav class="nav" aria-label="주요 메뉴">' + nav + '</nav>' +
       '<button type="button" class="addrbtn" data-addrpop>배송대행 주소보기 <i class="ph ph-caret-right" aria-hidden="true"></i></button>' +
