@@ -814,3 +814,27 @@ html body[data-page] .nav__top{padding:10px 10px}
 a.addrbtn{text-decoration:none}
 html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
 @media (max-width:1500px){html .top__in>.addrbtn+.addrbtn{margin-left:-8px}}
+
+/* 첫 화면 로그인 칸 아래 공지사항 */
+.mybox__nt{background:#fff;border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px 10px}
+.mybox__nth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.mybox__nth h2{font-size:16px;font-weight:800;letter-spacing:-.02em;margin:0}
+.mybox__nth a{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;color:var(--mute);text-decoration:none}
+.mybox__nth a:hover{text-decoration:underline}
+.mybox__nt ul{list-style:none;margin:0;padding:0}
+.mybox__nt li+li{border-top:1px solid var(--line)}
+.mybox__nt li a{display:flex;align-items:center;gap:8px;padding:9px 0;text-decoration:none;color:var(--ink);font-size:14px}
+.mybox__nt li a:hover .mybox__ntt{text-decoration:underline}
+.mybox__ntt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mybox__nt small{flex:none;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
+.mybox__pin{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:800;vertical-align:1px}
+.mybox__new{flex:none;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#E5483D;color:#fff;font-size:10px;font-style:normal;font-weight:800}
+.mybox__nte{font-size:13.5px;color:var(--mute);padding:8px 0 10px;margin:0}
+@media (min-width:901px){
+  .home .hero .mybox__nt{background:color-mix(in srgb,#0B1630 38%,transparent);border-color:color-mix(in srgb,#fff 28%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:20px;padding:18px 22px 12px;color:#fff}
+  .home .hero .mybox__nth a,.home .hero .mybox__nt small{color:color-mix(in srgb,#fff 72%,transparent)}
+  .home .hero .mybox__nt li+li{border-top-color:color-mix(in srgb,#fff 18%,transparent)}
+  .home .hero .mybox__nt li a{color:#fff}
+  .home .hero .mybox__pin{background:#fff;color:var(--ink)}
+  .home .hero .mybox__nte{color:color-mix(in srgb,#fff 72%,transparent)}
+}

@@ -50,6 +50,11 @@
   ['faq', 'notice'].forEach(function (t) { if (BOARD[t] === false) { $('#t-' + t).hidden = true; $('#p-' + t).remove(); } });
   function showTab() {
     var h = (location.hash || '').replace('#', '');
+    if (h.indexOf('notice-') === 0) {
+      var nid = decodeURIComponent(h.slice(7)), hit = NOTICES.filter(function (x) { return x.id === nid; })[0];
+      h = 'notice';
+      if (hit && ntOpen !== nid) { ntOpen = nid; if (PW.viewPost) { PW.viewPost(nid); hit.v = (hit.v || 0) + 1; } if (typeof renderNotice === 'function') renderNotice(); }
+    }
     if (TABS.indexOf(h) < 0) h = TABS[0];
     TABS.forEach(function (t) {
       var on = t === h;
