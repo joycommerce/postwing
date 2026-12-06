@@ -68,7 +68,7 @@ set -a; . "$ENVF"; set +a
 
 echo "== 5. 프로그램 받기 · 표 만들기"
 id postwing >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin postwing
-if [ -d "$APP/.git" ]; then git -C "$APP" pull -q; else git clone -q --depth 1 "$REPO" "$APP"; fi
+if [ -d "$APP/.git" ]; then git -c safe.directory="$APP" -C "$APP" pull -q; else git clone -q --depth 1 "$REPO" "$APP"; fi
 cd "$APP/server/api" && npm ci --omit=dev -q
 # 도커 MySQL 은 처음 켤 때 임시로 한 번 떴다가 다시 시작함 → 표 만들기가 될 때까지 다시 시도
 for i in $(seq 1 30); do node scripts/migrate.js && break; echo "MySQL 준비 중 — 다시 시도 $i"; sleep 4; done
