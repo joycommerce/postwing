@@ -144,7 +144,7 @@ function mountVisits(app, ctx) {
           [day, t.pv, t.uv, t.members, t.past ? 1 : 0]);
         for (const [dim, expr, where] of DIMS)
           await conn.execute(`INSERT INTO visit_daily_dim (day, dim, k, pv, uv) SELECT ?, ?, ${expr} AS kk, COUNT(*), COUNT(DISTINCT vid) FROM visits WHERE day = ? ${where} GROUP BY kk`, [day, dim, day]);
-      }
+      } else await conn.execute('DELETE FROM visit_daily WHERE day = ?', [day]);   // 원본이 다 지워진 날(시험 기록 지움 등)은 묶음도 비움 — 단, 180일 지난 날은 maintain 이 원본을 지우기 전에 마감해 두므로 남음
       await conn.commit();
     } catch (e) { try { await conn.rollback(); } catch (_) { /* 끊김 */ } throw e; } finally { conn.release(); }
   }

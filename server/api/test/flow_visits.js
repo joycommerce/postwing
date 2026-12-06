@@ -205,6 +205,10 @@ const UA_BOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/b
     check('지금 접속 중(5분) 1 · 오늘 방문자 2 · 페이지뷰 4', s.body.online === 1 && s.body.cards.today.uv === 2 && s.body.cards.today.pv === 4, { online: s.body.online, today: s.body.cards.today });
     s = await AD('/api/admin/visits/summary?from=2026-13-01&to=abc');
     check('날짜가 이상하면 기본 기간(14일)', s.status === 200 && s.body.days.length === 14);
+    await pool.query('DELETE FROM visits WHERE day = CURDATE()');
+    await V.rollup((await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') d"))[0][0].d);
+    const [[td]] = await pool.query('SELECT COUNT(*) n FROM visit_daily WHERE day = CURDATE()'), [[tdd]] = await pool.query('SELECT COUNT(*) n FROM visit_daily_dim WHERE day = CURDATE()');
+    check('오늘 원본을 지우고 다시 묶으면 오늘 묶음도 빔', Number(td.n) === 0 && Number(tdd.n) === 0, { td: td.n, tdd: tdd.n });
   } catch (e) {
     console.error(e);
     check('예외 없이 끝남', false, e && e.message);
