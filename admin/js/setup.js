@@ -255,11 +255,15 @@
   /* 센터 라디오 + 운송방식 칸(센터를 고르면 그 센터의 방식이 채워짐) */
   const centerRadio = first => S().centers.map(c => `<label style="margin-right:14px"><input type="radio" name="center" value="${esc(c.id)}" ${c.id === first ? 'checked' : ''}> ${esc(short(c.name))}</label>`).join('');
   const methodSel = b => { const sync = () => { const c = PW.center(($('[name=center]:checked', b) || {}).value); $('#mth', b).innerHTML = c ? `<select name="method">${c.methods.map(m => `<option value="${m}">${mname(m)}</option>`).join('')}</select>` : ''; }; $$('[name=center]', b).forEach(r => (r.onchange = sync)); sync(); };
+  /* 택배사를 고르면 그 택배사의 번호 규칙(끝자리 검사 숫자)을 보여 줌 */
+  const ruleHint = car => { const r = PW.krNoRule && PW.krNoRule(car); return !car ? '' : r ? `<b>${esc(krName(car))}</b> ${esc(r.text)}. 택배사가 준 대역을 그대로 적으십시오. 처음·끝 번호가 이 규칙에 맞으면 그 사이의 끝자리 맞는 번호만, 맞지 않으면 적은 번호를 1씩 그대로 배정합니다. 끝자리를 붙여야 하는지는 택배사 영업소에 확인하십시오.` : `<b>${esc(krName(car))}</b> 끝자리 규칙을 모르는 택배사 — 적은 번호를 1씩 늘려 그대로 배정합니다.`; };
+  const ruleSync = b => { const s = $('[name=carrier]', b), h = $('#rule', b); if (!s || !h) return; const f = () => { h.innerHTML = ruleHint(s.value); }; s.addEventListener('change', f); f(); };
+  const bandDone = r => { if (!say(r)) return false; const i = r.info || {}; toast(r.count ? r.count + '개 대역을 등록했습니다' : '대역을 등록했습니다 — 쓸 수 있는 번호 ' + num(i.total || 0) + '개' + (i.first ? ' (처음 ' + i.first + ' · 끝 ' + i.last + ')' : '')); return true; };
   function bandPop() {
     const b = pop('운송장 대역폭 등록', 900, rowsForm([['제목', inp('title', '', 'style="width:850px;max-width:100%"')], ['센터', centerRadio(S().centers[0].id)], ['운송방식', '<span id="mth"></span>'], ['국내운송사', `<select name="carrier">${carrierOpts('')}</select>`],
-      ['대역폭', inp('begin', '', 'style="width:392px"') + ' ~ ' + inp('end', '', 'style="width:392px"')]]),
-    b => done(PW.addBand({ title: v(b, 'title'), centerId: ($('[name=center]:checked', b) || {}).value, methodId: v(b, 'method'), carrier: v(b, 'carrier'), begin: v(b, 'begin'), end: v(b, 'end') }), '대역을 등록했습니다'));
-    methodSel(b);
+      ['대역폭', inp('begin', '', 'style="width:392px"') + ' ~ ' + inp('end', '', 'style="width:392px"')], ['번호 규칙', '<span id="rule" class="muted"></span>']]),
+    b => bandDone(PW.addBand({ title: v(b, 'title'), centerId: ($('[name=center]:checked', b) || {}).value, methodId: v(b, 'method'), carrier: v(b, 'carrier'), begin: v(b, 'begin'), end: v(b, 'end') })));
+    methodSel(b); ruleSync(b);
   }
   /* 엑셀(xlsx) 읽기·만들기 — 외부 부품 없이: zip 안의 xml 을 풀어 첫 시트의 칸 글자를 돌려줌 */
   async function readXlsx(buf) {
@@ -287,10 +291,10 @@
   window.__setupXlsx = { readXlsx, makeXlsx };
   function bandPastePop() {
     const b = modal('■ 엑셀 운송장대역폭 업로드', rowsForm([['운송장업로드샘플', '<button class="btn" id="smp">엑셀 운송장대역폭 업로드 샘플 다운로드</button>'], ['제목', inp('title', PW.today() + ' - 엑셀 운송장대역폭 등록', 'style="width:718px"')],
-      ['센터', centerRadio(S().centers[0].id)], ['운송방식', '<span id="mth"></span>'], ['국내운송사', `<select name="carrier">${carrierOpts('')}</select>`], ['파일 등록', '<input type="file" id="fl" accept=".xlsx,.csv,.txt"> <span class="muted">엑셀(xlsx) 첫 시트의 두 칸(시작번호, 끝번호)을 읽습니다</span>'],
+      ['센터', centerRadio(S().centers[0].id)], ['운송방식', '<span id="mth"></span>'], ['국내운송사', `<select name="carrier">${carrierOpts('')}</select>`], ['번호 규칙', '<span id="rule" class="muted"></span>'], ['파일 등록', '<input type="file" id="fl" accept=".xlsx,.csv,.txt"> <span class="muted">엑셀(xlsx) 첫 시트의 두 칸(시작번호, 끝번호)을 읽습니다</span>'],
       ['붙여넣기', '<textarea name="paste" rows="6" style="width:100%" placeholder="엑셀에서 두 칸(시작번호, 끝번호)을 복사해 붙여 넣으십시오. 한 줄이 대역 하나입니다."></textarea>']]) +
       '<div class="btnrow" style="margin-top:14px"><button class="btn fill" data-save>등 록</button><button class="btn" data-close>닫 기</button></div>', { width: 900 });
-    methodSel(b);
+    methodSel(b); ruleSync(b);
     $('[data-save]', b).onclick = () => { const r = PW.addBandsPaste({ title: v(b, 'title'), centerId: ($('[name=center]:checked', b) || {}).value, methodId: v(b, 'method'), carrier: v(b, 'carrier') }, $('[name=paste]', b).value); if (!say(r)) return; toast(r.count + '개 대역을 등록했습니다' + (r.errs.length ? ' (못 한 줄 ' + r.errs.length + ')' : '')); closeModal(b); };
     $('#smp', b).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(makeXlsx([['시작번호', '끝번호'], ['500009000001', '500009000100']])); a.download = '엑셀_운송장대역폭_업로드_샘플.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
     $('#fl', b).onchange = async e => {
@@ -303,7 +307,7 @@
   ADM.screen({ id: 'setup/ivc', menu: MENU, sub: '운송장대역폭관리', order: 8,
     render() {
       const a = S().autoIvc, bands = D().ivcBands.slice().sort((x, y) => y.no - x.no);
-      const rows = bands.map(b => { const i = PW.bandInfo(b); return `<tr><td>${b.no}</td><td><b>${esc(centerName(b.centerId))} / ${esc(mname(b.methodId))}</b></td><td><b>${esc(krName(b.carrier))}</b></td><td>${esc(b.title)}</td><td>${esc(b.begin)} ~ ${esc(b.end)}</td><td>${num(i.total)}</td><td>${num(i.used)}</td><td class="red bold" title="${i.left ? '다음 번호 ' + esc(i.next) : '다 썼습니다'}">${num(i.left)}</td><td class="${b.use ? 'bold' : 'red'}">${b.use ? '사용중' : '사용안함'}</td><td>${esc(b.created.replace(/-/g, '.'))}</td><td><button class="btn" data-tg="${b.id}">${b.use ? '사용안함' : '사용함'}</button> <button class="btn red" data-del="${b.id}">삭제</button></td></tr>`; }).join('');
+      const rows = bands.map(b => { const i = PW.bandInfo(b); return `<tr><td>${b.no}</td><td><b>${esc(centerName(b.centerId))} / ${esc(mname(b.methodId))}</b></td><td><b>${esc(krName(b.carrier))}</b></td><td>${esc(b.title)}</td><td>${esc(b.begin)} ~ ${esc(b.end)}${i.left ? `<br><span class="muted">다음 ${esc(i.next)}</span>` : ''}</td><td>${num(i.total)}</td><td>${num(i.used)}</td><td class="red bold" title="${i.left ? '다음 번호 ' + esc(i.next) : '다 썼습니다'}${i.mode !== 'raw' ? ' · 끝자리 규칙에 맞는 번호만 셈' : ''}">${num(i.left)}</td><td class="${b.use ? 'bold' : 'red'}">${b.use ? '사용중' : '사용안함'}</td><td>${esc(b.created.replace(/-/g, '.'))}</td><td><button class="btn" data-tg="${b.id}">${b.use ? '사용안함' : '사용함'}</button> <button class="btn red" data-del="${b.id}">삭제</button></td></tr>`; }).join('');
       const al = PW.bandAlerts(), alBox = al.length ? `<div class="box" style="border-color:#d33;color:#b00;margin-bottom:8px"><b>운송장 대역 부족 ${al.length}건</b> — ${al.map(x => `${esc(centerName(x.centerId))} / ${esc(mname(x.methodId))}: ${x.left ? '남은 번호 ' + num(x.left) + '개' : '남은 번호 없음'}${x.miss ? ' · 자동 배정 못 한 주문 ' + x.miss + '건' : ''}`).join(' · ')}</div>` : '';
       return `${alBox}<div class="btnrow"><button class="btn" id="add">운송장대역폭 등록</button><button class="btn" id="xl">엑셀 운송장대역폭 등록</button></div><br>
         <table class="list">${head(['대역폭순번', '센터/운송방식', '택배사', '제목', '운송장 대역폭', '총 대역폭 수', '사용한 운송장 수', '사용가능한 운송장 수', '사용 여부', '등록일', '-'])}${rows || '<tr><td colspan="11" class="empty">등록된 대역이 없습니다.</td></tr>'}</table>
