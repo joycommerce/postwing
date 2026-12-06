@@ -535,6 +535,8 @@
       var on = {}; (((src || cp) && (src || cp).addons) || []).forEach(function (a) { on[a.code] = a.qty || 1; });
       var auto = (src || cp) ? !!(src || cp).autoPay : false, names = (PW.ADDON_GROUPS || []).concat(ADDON_GROUPS.map(function (g) { return g[0]; })).filter(function (g, i, l) { return l.indexOf(g) === i; }), by = {}, fresh = !(src || cp);
       addonList().forEach(function (a) { var g = groupOf(a); if (names.indexOf(g) < 0) names.push(g); (by[g] = by[g] || []).push(a); });
+      /* 가구옵션은 포장옵션 바로 밑 */
+      if (names.indexOf('가구옵션') >= 0 && names.indexOf('포장옵션') >= 0) { names.splice(names.indexOf('가구옵션'), 1); names.splice(names.indexOf('포장옵션') + 1, 0, '가구옵션'); }
       $('#opts').innerHTML = '<dt>예치금 결제</dt><dd><div class="seg" role="radiogroup" aria-label="예치금 결제" style="grid-column:1 / -1"><label><input type="radio" name="autoPay" value="1"' + (auto ? ' checked' : '') + '><span>자동결제</span></label>' +
         '<label><input type="radio" name="autoPay" value="0"' + (auto ? '' : ' checked') + '><span>수동결제</span></label></div></dd>' +
         names.filter(function (g) { return by[g]; }).map(function (g) {
