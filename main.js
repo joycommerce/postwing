@@ -238,6 +238,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
       ['img/buy-card.jpg', '사업자 전폭 지원', ['구매대행', '결제 수수료 *0%'], '상품 주소만 알려 주시면 결제부터 대신합니다. 오픈을 기념해 결제 수수료를 받지 않습니다.', 'center top'],
       ['img/center-trucks.jpg', '보세창고 직출고', ['통관이 끝나는 순간', '*B2B센터(쿠팡·네이버)로', '바로 출발합니다'], '통관을 마친 화물을 쿠팡 로켓그로스·네이버 N배송 창고로 직접 넣습니다.', '', '', null, 'img/hero-b2b.svg']
     ];
+    const GO = [['배송대행 신청', 'apply.html'], ['구매대행 신청', 'buy.html'], ['로켓그로스 신청', 'apply.html']];
     const line = w => { const k = w.indexOf('*'); return '<span>' + (k < 0 ? esc(w) : esc(w.slice(0, k)) + '<em>' + esc(w.slice(k + 1)) + '</em>') + '</span>'; };
     const tag = $('heroTag');
     let cur = 0, t = null;
@@ -254,6 +255,8 @@ document.querySelectorAll('.nav__item').forEach(it => {
       if (tag) tag.textContent = SL[cur][1];
       ti.innerHTML = SL[cur][2].map(line).join(' ');
       le.textContent = SL[cur][3];
+      /* 큰 파란 단추: 장마다 그 장에 맞는 신청으로 */
+      const gb = $('heroGo'); if (gb) { gb.textContent = GO[cur][0]; gb.href = GO[cur][1]; }
       /* 설명 아래 한 줄 수치(있는 장에서만) */
       let stEl = $('heroStat'); if (!stEl) { stEl = document.createElement('p'); stEl.id = 'heroStat'; stEl.className = 'hero__stat'; le.after(stEl); }
       stEl.textContent = SL[cur][5] || ''; stEl.hidden = !SL[cur][5];
