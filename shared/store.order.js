@@ -1550,4 +1550,15 @@
     });
     if (n) { db._boxPhoto1 = true; PW.save(); }   // 처음 자료를 만드는 도중(주문 0건)에는 표시하지 않고 다음 차례에 채움
   });
+  /* 샘플 화물의 옛 가짜 실사 그림('실사 사진(가짜)' 글자 svg)은 박스 사진 뒤에 섞여 어색해서 뺌(프론트 요청 12/6) — 한 번만, 브라우저 샘플 자료만 */
+  PW.ensure(function (db) {
+    if (db._fakePhoto1 || !db._boxPhoto1 || typeof document === 'undefined') return;
+    var FAKE = encodeURIComponent('실사 사진(가짜)'), cut = 0;
+    (db.packages || []).forEach(function (p) {
+      if (!/^m\d+$/.test(p.memberId || '') || !(p.photos || []).length) return;
+      var keep = p.photos.filter(function (u) { return !(typeof u === 'string' && u.indexOf('data:image/svg+xml') === 0 && u.indexOf(FAKE) > 0); });
+      cut += p.photos.length - keep.length; p.photos = keep;
+    });
+    db._fakePhoto1 = true; PW.save(); void cut;
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
