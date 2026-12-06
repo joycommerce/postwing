@@ -798,8 +798,10 @@
      m.bizDoc = {name, type, data(data: 주소 또는 서버 /api/files 주소), at} · m.bizState = NONE(등록증 없음)·WAIT(확인 대기)·OK(등록)·NO(미등록·반려)
      m.bizCheckedAt · m.bizCheckedBy · m.bizMemo(반려 사유) */
   PW.BIZ_STATE = { NONE: '등록증 없음', WAIT: '확인 대기', OK: '등록', NO: '미등록' };
+  /* 등록증 확인 대상: 사업자 회원, 또는 등록증을 올린 개인 회원(직꾸처럼 개인도 회원정보 수정에서 올림 — 대표 지시 12/6) */
+  PW.bizApplies = function (m) { return !!m && (m.kind === 'biz' || !!(m.bizDoc && m.bizDoc.data) || !!PW.BIZ_STATE[m.bizState]); };
   PW.bizState = function (m) {
-    if (!m || m.kind !== 'biz') return '';
+    if (!PW.bizApplies(m)) return '';
     if (PW.BIZ_STATE[m.bizState]) return m.bizState;
     return m.bizDoc && m.bizDoc.data ? 'WAIT' : 'NONE';
   };
@@ -807,7 +809,6 @@
   /* 등록증 올리기·바꾸기(고객 가입·마이페이지, 관리자 대신 올림) → 확인 대기 */
   PW.setBizDoc = function (memberId, doc, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
-    if (m.kind !== 'biz') return { ok: false, why: '사업자 회원만 사업자등록증을 올릴 수 있습니다' };
     doc = doc || {};
     var data = String(doc.data || ''), type = String(doc.type || (/^data:([^;,]+)/.exec(data) || [])[1] || '').toLowerCase();
     if (!data) return { ok: false, why: '사업자등록증 파일을 골라 주십시오' };
@@ -822,7 +823,7 @@
   /* 직원 확인: OK(등록) = 사업자등록번호·상호 필수(대표자·주소는 적으면 저장) · NO(미등록) = 사유 필수 · WAIT = 확인 대기로 되돌림 */
   PW.setBizState = function (memberId, state, info, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
-    if (m.kind !== 'biz') return { ok: false, why: '사업자 회원이 아닙니다' };
+    if (!PW.bizApplies(m)) return { ok: false, why: '사업자등록증을 올리지 않은 개인 회원입니다' };
     if (['OK', 'NO', 'WAIT'].indexOf(state) < 0) return { ok: false, why: '처리 상태가 맞지 않습니다' };
     info = info || {};
     var t = function (k, n) { return info[k] == null ? '' : String(info[k]).trim().slice(0, n); };

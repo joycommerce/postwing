@@ -197,7 +197,7 @@
   function bizBox(el, id) {
     const draw = () => {
       const m = memberOf(id), st = PW.bizState(m), d = m.bizDoc || {}, v = k => esc(m[k] || '');
-      if (m.kind !== 'biz') { el.innerHTML = ''; return; }
+      if (!PW.bizApplies(m)) { el.innerHTML = ''; return; }
       const isImg = /^image\//.test(d.type || '') || /^data:image\//.test(d.data || '');
       el.innerHTML = `<div class="mem-sec" id="bizSec"><h4>사업자등록증 확인 — ${bizBadge(m)}${m.bizCheckedAt ? ` <span class="muted">${esc(m.bizCheckedAt)} ${esc(m.bizCheckedBy || '')}</span>` : ''}</h4>
         <table class="form"><tr><th>올린 파일</th><td colspan="3">${d.data ? `<b>${esc(d.name || '사업자등록증')}</b> <span class="muted">${esc(d.at || '')} · ${isImg ? '사진' : 'PDF'}</span> <button type="button" class="btn" data-bz="view">보기</button> <button type="button" class="btn" data-bz="down">내려받기</button>` : '<span class="red">올린 등록증이 없습니다</span>'}
@@ -262,7 +262,7 @@
     /* 아름에 없는 칸(포스트윙 추가): 통관·사업자·인보이스·주소 */
     $('#mgExtra', body).innerHTML = `<div class="mem-sec"><h4>추가 정보 (포스트윙)</h4><table class="form">
       <tr><th>개인/사업자</th><td><select name="kind">${ADM.opts([['person', '개인'], ['biz', '사업자']], m.kind)}</select></td><th>개인통관고유부호</th><td><input name="pccc" value="${v('pccc')}"></td></tr>
-      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증</th><td>${m.kind === 'biz' ? '<span id="mgBizSt">' + bizBadge(m) + '</span> <span class="muted">(아래 「사업자등록증 확인」)</span>' : '<span class="muted">사업자 회원만</span>'}</td></tr>
+      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증</th><td>${PW.bizApplies(m) ? '<span id="mgBizSt">' + bizBadge(m) + '</span> <span class="muted">(아래 「사업자등록증 확인」)</span>' : '<span class="muted">등록증 없음</span>'}</td></tr>
       <tr><th>영문 상호</th><td><input name="bizNameEn" value="${v('bizNameEn')}"></td><th>세금계산서 이메일</th><td><input name="taxEmail" value="${v('taxEmail')}"></td></tr>
       <tr><th>영문 사업자 주소</th><td colspan="3"><input name="bizAddrEn" value="${v('bizAddrEn')}" style="width:500px"></td></tr>
       <tr><th>주소</th><td colspan="3"><input name="zip" value="${v('zip')}" style="width:70px"> <input name="addr" value="${v('addr')}" style="width:420px"></td></tr>
@@ -438,7 +438,7 @@
         const all = memberFilter(p, left), pg = pager(all, p, 10);
         const rows = pg.rows.map(m => `<tr><td class="l"><label><input type="checkbox" class="ck" value="${m.id}"> <b>${esc(mcode(m))}</b></label></td>
           <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(String(m.phone || '').replace(/\D/g, ''))}</td>
-          <td>${m.kind === 'biz' ? '사업자<br>' + bizBadge(m) : '개인'}</td><td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
+          <td>${m.kind === 'biz' ? '사업자<br>' + bizBadge(m) : PW.bizApplies(m) ? '개인<br>' + bizBadge(m) : '개인'}</td><td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
           <td class="l">${left ? `<span class="muted">${m.finalLeft ? '최종탈퇴' : '탈퇴'} ${esc(String(m.leftAt || '').slice(0, 10))}${m.leftReason ? ' · ' + esc(m.leftReason) : ''}</span>` : `<button class="btn" data-act="edit" data-id="${m.id}">수정</button> <button class="btn red" data-act="leave" data-id="${m.id}">탈퇴</button>`}</td></tr>`).join('');
         return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${lab('구분', sel('mkind', p, [['person', '개인'], ['biz', '사업자']], '= 선택'))}${lab('사업자등록증', sel('biz', p, [['WAIT', '확인 대기'], ['OK', '등록'], ['NO', '미등록'], ['NONE', '등록증 없음']], '= 선택'))}${goBtn}</div>
           ${tbl([ckAll('회원코드'), '회원이름', '아이디', '사서함번호', '휴대폰번호', '구분<br>사업자등록증', '예치금(￦)', '마지막 접속일', '가입일', '-'], rows || empty(10))}
