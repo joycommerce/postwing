@@ -137,7 +137,7 @@
     var edit = PW.canCustomerEdit ? PW.canCustomerEdit(o) : { items: TRK_OPEN.indexOf(o.status) >= 0 };
     /* 실사 사진: 상품 줄마다 바로 보임(누르면 크게 · 좌우 넘김) — 실사보기 단추 대신 */
     function shots(l) { l = (l || []).filter(Boolean); return l.length ? '<div class="om-shots">' + l.map(function (u) { return '<a class="pw-zoom" href="' + E(u) + '"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="om-none">없음</span>'; }
-    return '<div class="orow__more"><table><thead><tr><th class="om-no">번호</th><th class="om-img">상품 이미지</th><th>상품명</th><th class="om-cs">색상<br>사이즈</th><th class="om-shot">실사 촬영</th><th>트래킹번호<br>오더번호</th><th>단가(¥) × 수량 (합계)</th><th>입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
+    return '<div class="orow__more"><table><thead><tr><th class="om-no">번호</th><th class="om-img">상품 이미지</th><th>상품명</th><th class="om-cs">색상<br>사이즈</th><th class="om-shot">실사 촬영</th><th>트래킹번호<br>오더번호</th><th class="om-pr">단가(¥) × 수량 (합계)</th><th class="om-st">입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
       var can = edit.items && it.state === 'WAIT' && o.type !== 'buy';
       var subs = (it.subTrackings || []).length ? '<br><small>Sub : ' + E(it.subTrackings.join(', ')) + '</small>' : '';
       var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
