@@ -143,7 +143,7 @@
       { id: u('ev'), title: '사전 가입 이벤트', thumb: '', from: '2026-10-01', to: '2026-11-20', showFrom: '2026-10-01', showTo: '2026-11-20', body: '사전 가입 회원께 첫 배송비 쿠폰을 드렸습니다.', use: true, order: 2, created: ago(40, 9, 0) }
     ];
     db.popups = [
-      { id: u('pp'), title: '오픈 안내', body: '<p>포스트윙 오픈을 기념해 결제대행 수수료를 0% 로 해 드립니다.</p>', from: '2026-11-25', to: '2026-12-31', use: true, w: 500, h: 600, x: 100, y: 100, center: true, hideToday: true, created: ago(5, 9, 0) },
+      { id: u('pp'), title: '오픈 안내', body: '<p>포스트윙 오픈을 기념해 결제대행 수수료를 0% 로 해 드립니다.</p>', from: '2026-11-25', to: '2026-12-31', use: true, w: 500, h: 600, x: 100, y: 100, center: true, hideToday: true, link: 'rates.html', linkText: '요금 보기', created: ago(5, 9, 0) },
       { id: u('pp'), title: '사전 가입 안내', body: '<p>사전 가입이 끝났습니다.</p>', from: '2026-10-01', to: '2026-11-20', use: true, w: 400, h: 400, x: 50, y: 50, center: false, hideToday: true, created: ago(40, 9, 0) }
     ];
     var PG = [
@@ -201,6 +201,12 @@
     b.seq = (b.seq || 0) + 1;
     db.posts.push({ id: _().uid('p'), board: 'notice', no: b.seq, cls: '', state: '', title: '쿠팡 로켓그로스 · 네이버 N배송 출고 안내', body: ROCKET_NOTICE, html: true, author: '관리자', authorId: '', memberId: '', views: 0, pinned: true, use: true, files: [], comments: [], created: '2026-11-30 10:00', updated: '2026-11-30 10:00' });
     db.noticeRocket1 = true; PW.save();
+  });
+  /* 팝업 단추(대표 C안 12/6): 처음 「오픈 안내」 팝업에 요금 보기 단추 — 비어 있을 때만, 한 번만 */
+  PW.ensure(function (db) {
+    if (db._popupLink1 || !db.popups) return;
+    db.popups.forEach(function (x) { if (x.title === '오픈 안내' && !x.link && !x.linkText) { x.link = 'rates.html'; x.linkText = '요금 보기'; } });
+    db._popupLink1 = true; PW.save();
   });
   /* 공지사항 머릿글(첫 화면 공지 제목 앞 네모 상자): 한 번만 — 머릿글을 켜고 빠진 분류만 더함, 처음 공지 4건은 머릿글이 비었을 때만 채움 */
   var NOTICE_CLS = ['안내', '공지', '휴무', '이벤트'];
@@ -280,6 +286,8 @@
     if (coll === 'banners' && r.from && r.to && r.from > r.to) return '시작일이 종료일보다 늦습니다';
     if ((coll === 'banners' || coll === 'recoms' || coll === 'shopSites' || coll === 'mall') && String(r.url || '').trim() && !PW.safeUrl(r.url, coll === 'banners' ? 'rel' : null)) return '주소는 http:// 또는 https:// 로 시작해야 합니다(javascript: 등은 쓸 수 없습니다)';
     if ((coll === 'banners' || coll === 'recoms' || coll === 'shopSites' || coll === 'events' || coll === 'mall') && ['img', 'thumb', 'thumbImg'].some(function (f) { return String(r[f] || '').trim() && !PW.safeUrl(r[f], 'img') && !PW.safeUrl(r[f], 'rel'); })) return '이미지는 파일을 올리거나 http(s) 주소로 적어 주십시오';
+    if (coll === 'popups' && r.link && !PW.safeUrl(r.link, 'rel')) return '단추 주소는 rates.html 같은 사이트 안 주소나 https:// 주소로 적어 주십시오';
+    if (coll === 'popups' && r.link && !String(r.linkText || '').trim()) return '단추 글자를 적어 주십시오(예: 요금 보기)';
     if (coll === 'popups') { if (['w', 'h', 'x', 'y'].some(function (f) { return r[f] != null && r[f] !== '' && !(+r[f] >= 0); })) return '팝업 크기·좌표는 0 이상의 숫자로 적어 주십시오'; if (!(+r.w > 0) || !(+r.h > 0)) return '팝업 사이즈(가로 x 세로)를 1 이상 숫자로 적어 주십시오'; }
     if (coll === 'mall') {
       if (strict && !r.cat) return '카테고리를 골라 주십시오';
