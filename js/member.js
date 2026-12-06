@@ -19,16 +19,16 @@
       row('수신동의(필수)', '<label><input type="checkbox" id="smsOk"' + (me.smsOk === false ? '' : ' checked') + '> SMS/카카오 알림톡 : 지속적인 현황을 알 수 있습니다(견적, 입고, 출고, 배송, 오류)</label>', 1);
     var h = row('회원 구분', (biz ? '사업자' : '개인') + ' · ' + esc(PW.gradeName ? PW.gradeName(me.grade) : '') + ' <small>가입일 ' + esc(String(me.joined || '').slice(0, 10)) + '</small>');
     if (biz) {
-      h += row('사업자등록번호', inp('bizNo', me.bizNo, 'text', 'placeholder="000-00-00000"'), 0, 1) +
+      h += row('사업자등록번호', inp('bizNo', me.bizNo, 'text', 'placeholder="000-00-00000"')) +
         row('상호', inp('bizName', me.bizName || '')) + row('대표자명', inp('ceo', me.ceo || '')) + row('업태', inp('bizType', me.bizType || '')) + row('종목', inp('bizItem', me.bizItem || '')) + row('담당자 휴대폰', inp('managerPhone', me.managerPhone || '', 'tel')) +
         row('영문 상호', inp('bizNameEn', me.bizNameEn || me.nameEn, 'text', 'placeholder="예: MONO LIVING CO., LTD."')) + row('담당자', inp('manager', me.manager || '')) +
         row('영문 주소', inp('bizAddrEn', me.bizAddrEn || '', 'text', 'placeholder="인보이스에 적는 영문 사업장 주소"'), 1) +
         row('사업자등록증', '<input type="file" id="bizFile" accept=".pdf,.jpg,.jpeg,.png" aria-label="사업자등록증 파일"><small id="bizFileName">' + (me.bizFile ? '올린 파일 : ' + esc(me.bizFile) : '아직 올린 파일이 없습니다') + '</small>', 1) +
         row('세금계산서 이메일', inp('taxEmail', me.taxEmail || me.email, 'email'), 1);
     } else {
-      h += row('개인통관고유부호', inp('pccc', me.pccc, 'text', 'placeholder="P123456789012"'), 0, 1);
+      h += row('개인통관고유부호', inp('pccc', me.pccc, 'text', 'placeholder="P123456789012"'));
     }
-    h += row('우편번호', inp('zip', me.zip, 'text', 'maxlength="5" inputmode="numeric" style="max-width:140px"'), 1, 1) + row('주소', inp('addr', me.addr), 1, 1) +
+    h += row('우편번호', inp('zip', me.zip, 'text', 'maxlength="5" inputmode="numeric" style="max-width:140px"'), 1) + row('주소', inp('addr', me.addr), 1) +
       row('주로 쓰는 판매처', SHOPS.map(function (s) { return '<label><input type="checkbox" name="shop" value="' + esc(s) + '"' + ((me.shops || []).indexOf(s) >= 0 ? ' checked' : '') + '> ' + esc(s) + '</label>'; }).join(''), 1);
     $('#more').innerHTML = h;
   }
@@ -50,10 +50,11 @@
     chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9~11자리로 적어 주십시오.', '휴대폰번호를 입력하십시오.'));
     var em = $('#email'), ev = em.value.trim(), eb = ev && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev) ? '이메일 주소 모양이 맞지 않습니다.' : '';
     fe(em, eb); if (eb) ok = false;
-    if (biz) chk(req('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
-    else chk(req('pccc', function (v) { return window.PWCustoms ? PWCustoms.format(v) : /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
-    chk(req('zip', function (v) { return /^\d{5}$/.test(v); }, '우편번호는 숫자 5자리입니다.'));
-    chk(req('addr'));
+    /* 간편 가입: 필수는 영문이름·휴대폰만(직꾸). 사업자번호·통관부호·주소는 적었을 때만 모양 검사 */
+    function opt(id, test, msg) { var i = $('#' + id); if (!i || !i.value.trim()) { if (i) fe(i, ''); return true; } return req(id, test, msg); }
+    if (biz) chk(opt('bizNo', function (v) { return /^\d{3}-\d{2}-\d{5}$/.test(v); }, '사업자등록번호는 000-00-00000 모양으로 적어 주십시오.'));
+    else chk(opt('pccc', function (v) { return window.PWCustoms ? PWCustoms.format(v) : /^P\d{12}$/i.test(v); }, '개인통관고유부호는 P와 숫자 12자리입니다.'));
+    chk(opt('zip', function (v) { return /^\d{5}$/.test(v); }, '우편번호는 숫자 5자리입니다.'));
     if (!ok) { var first = $('[aria-invalid="true"]', $('#f')); if (first) first.focus(); return; }
     var patch = { name: $('#name').value.trim(), nameEn: $('#nameEn').value.trim().toUpperCase(), email: ev, zip: $('#zip').value.trim(), addr: $('#addr').value.trim(),
       shops: $$('input[name=shop]:checked').map(function (c) { return c.value; }), smsOk: $('#smsOk').checked, kakaoOk: $('#smsOk').checked };
