@@ -203,18 +203,21 @@
   });
 
   /* ---------- 2. 시스템 현황 ---------- */
+  /* 12/7 운영 QA: 서버 모드에서는 이 브라우저 저장소(pw_v2)가 비어 있어 「자료 전체 내려받기」가 {} 였음 → 서버에서 받은 화면 자료(등급에 맞게 가린 값)로 */
+  const srvMode = () => !!(PW.api && PW.api.enabled && PW.api.enabled());
+  const dbText = () => (srvMode() ? JSON.stringify(PW.db || {}) : (localStorage.getItem('pw_v2') || '{}'));
   const DATA_NAME = { orders: '주문', members: '회원', notices: '알림 발송', posts: '게시글', coupons: '쿠폰', deposits: '예치금 내역', nodata: '노데이터', stocks: '재고', products: '등록 상품', notes: '쪽지', logs: '기록' };
   ADM.screen({
     id: 'dev/system', menu: MENU, sub: '시스템 현황', order: 2,
     render() {
       const d = load(), cnt = k => d.cards.filter(c => c.col === k).length;
       const arrs = Object.entries(PW.db || {}).filter(([, v]) => Array.isArray(v)).sort((a, b) => b[1].length - a[1].length);
-      const kb = Math.round(((localStorage.getItem('pw_v2') || '').length) / 1024);
+      const kb = Math.round(dbText().length / 1024);
       const menus = ADM.MENUS.map(m => [m, ADM.subs(m).length]).filter(x => x[1]);
       return `<div class="dsum">${COLS.map(([k, n]) => `<a href="#/dev/board" class="dsum__box dsum--${k}"><span>${n}</span><b>${cnt(k)}</b></a>`).join('')}</div>
         <div class="dgrid">
           <section><h3 class="dh">연동 상태</h3><div class="tablewrap"><table class="list"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
-            ${SYS.map(s => `<tr><td class="l"><b>${esc(s[0])}</b></td><td><span class="tag ${s[1]}">${esc(s[2])}</span></td><td class="l">${esc(s[3])}</td></tr>`).join('')}</tbody></table></div></section>
+            ${SYS.map(s => (s[0] === '자료 저장' && srvMode() ? ['자료 저장', 'ok', '서버', (PW.api._base ? PW.api._base().replace(/^https?:\/\//, '') : '서버') + ' · MySQL (서버 모드)'] : s)).map(s => `<tr><td class="l"><b>${esc(s[0])}</b></td><td><span class="tag ${s[1]}">${esc(s[2])}</span></td><td class="l">${esc(s[3])}</td></tr>`).join('')}</tbody></table></div></section>
           <section><h3 class="dh">저장된 자료 <small>${num(kb)} KB</small></h3><div class="tablewrap"><table class="list"><thead><tr><th>자료</th><th>건수</th></tr></thead><tbody>
             ${arrs.map(([k, v]) => `<tr><td class="l">${esc(DATA_NAME[k] || k)}</td><td class="r">${num(v.length)}</td></tr>`).join('')}</tbody></table></div>
             <div class="btnrow" style="margin-top:8px"><button class="btn gray" id="dbOut">자료 전체 내려받기</button></div></section>
@@ -229,7 +232,7 @@
     after(p, root) {
       $$('[data-menu]', root).forEach(c => (c.onchange = () => { PW.setMenu(c.dataset.menu, c.checked); toast(c.checked ? '고객 사이트에 보입니다' : '고객 사이트에서 숨겼습니다'); }));
       $('#dbOut', root).onclick = () => {
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem('pw_v2') || '{}'], { type: 'application/json' }));
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dbText()], { type: 'application/json' }));
         a.download = '포스트윙_자료_' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
       };
     },
