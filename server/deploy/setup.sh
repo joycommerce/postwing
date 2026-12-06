@@ -14,9 +14,36 @@ export DEBIAN_FRONTEND=noninteractive
 echo "== 1. 업데이트 · 자동 보안 업데이트 · 방화벽"
 timedatectl set-timezone Asia/Seoul
 apt-get update -q && apt-get upgrade -yq
-apt-get install -yq unattended-upgrades ufw nginx certbot python3-certbot-nginx git curl ca-certificates gnupg
+apt-get install -yq unattended-upgrades ufw nginx certbot python3-certbot-nginx git curl ca-certificates gnupg fail2ban
 dpkg-reconfigure -f noninteractive unattended-upgrades
 ufw allow OpenSSH && ufw allow 'Nginx Full' && ufw --force enable
+# SSH: 키 접속만 · root 금지 · ubuntu 만(12/7 보안 점검). 설정 검사(sshd -t)가 통과할 때만 다시 읽음 — 지금 접속은 끊기지 않음
+cat > /etc/ssh/sshd_config.d/10-postwing-hardening.conf <<'SSHCONF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+X11Forwarding no
+AllowAgentForwarding no
+MaxAuthTries 3
+LoginGraceTime 30
+AllowUsers ubuntu
+SSHCONF
+sshd -t && systemctl reload ssh
+# SSH 무차별 대입 차단(10분 안 5번 실패 → 1시간)
+cat > /etc/fail2ban/jail.d/postwing.local <<'F2B'
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1
+bantime = 1h
+findtime = 10m
+maxretry = 5
+[sshd]
+enabled = true
+backend = systemd
+F2B
+systemctl enable --now fail2ban && systemctl restart fail2ban
+# 기록(journald) 상한 1GB · 90일
+mkdir -p /etc/systemd/journald.conf.d && printf '[Journal]\nSystemMaxUse=1G\nMaxRetentionSec=90day\n' > /etc/systemd/journald.conf.d/postwing.conf && systemctl restart systemd-journald
 
 echo "== 2. 스왑 2GB (메모리가 잠깐 모자랄 때 서버가 죽지 않게)"
 if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
@@ -69,7 +96,7 @@ set -a; . "$ENVF"; set +a
 echo "== 5. 프로그램 받기 · 표 만들기"
 id postwing >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin postwing
 if [ -d "$APP/.git" ]; then git -c safe.directory="$APP" -C "$APP" pull -q; else git clone -q --depth 1 "$REPO" "$APP"; fi
-cd "$APP/server/api" && npm ci --omit=dev -q
+cd "$APP/server/api" && npm ci --omit=dev --ignore-scripts -q   # 받은 꾸러미의 설치 스크립트를 root 로 돌리지 않음
 # 도커 MySQL 은 처음 켤 때 임시로 한 번 떴다가 다시 시작함 → 표 만들기가 될 때까지 다시 시도
 for i in $(seq 1 30); do node scripts/migrate.js && break; echo "MySQL 준비 중 — 다시 시도 $i"; sleep 4; done
 chown -R postwing:postwing "$APP" /srv/postwing-files
@@ -91,14 +118,72 @@ ProtectSystem=full
 [Install]
 WantedBy=multi-user.target
 EOF
+# 가두기(12/7 보안 점검): 사진 폴더만 쓰기, 나머지는 읽기만 · 권한 올리기·커널 설정 막음 · 새 파일은 본인만 읽음
+mkdir -p /etc/systemd/system/postwing-api.service.d
+cat > /etc/systemd/system/postwing-api.service.d/hardening.conf <<'UNIT'
+[Service]
+UMask=0077
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/postwing-files
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UNIT
+# 최신 코드로 갱신하는 명령(sudo pw-update)
+cat > /usr/local/bin/pw-update <<'UPD'
+#!/bin/bash
+# 운영 서버를 깃 main 최신으로: 받기 → 표 만들기(새 sql 만) → API 다시 시작 → 상태 확인
+set -e
+cd /srv/postwing && git -c safe.directory=/srv/postwing pull -q
+cd server/api && npm ci --omit=dev --ignore-scripts -q >/dev/null 2>&1
+set -a; . /etc/postwing/api.env; set +a; node scripts/migrate.js
+chown -R postwing:postwing /srv/postwing
+systemctl restart postwing-api; sleep 2; curl -fsS http://127.0.0.1:8788/api/health; echo; git -c safe.directory=/srv/postwing -C /srv/postwing log --oneline -1
+UPD
+chmod 755 /usr/local/bin/pw-update
 systemctl daemon-reload && systemctl enable --now postwing-api && systemctl restart postwing-api
 
 echo "== 7. nginx (https 는 DNS 가 이 서버를 가리킨 뒤 certbot)"
+# 12/7 보안 점검: 버전 숨김 · IP 별 횟수 제한(로그인·가입·중복확인 분당 30번, 나머지 초당 20번) · 다른 이름으로 온 요청 끊기 · 본문 10MB · 느린 요청 끊기
+# X-Forwarded-For 는 실제 접속 IP 하나로 덮어씀(손님이 보낸 값을 이어 붙이지 않음 — API 의 실패 제한이 진짜 IP 를 씀)
+cat > /etc/nginx/conf.d/postwing-security.conf <<'NGSEC'
+server_tokens off;
+limit_req_zone $binary_remote_addr zone=pw_auth:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=pw_api:10m rate=20r/s;
+limit_conn_zone $binary_remote_addr zone=pw_conn:10m;
+limit_req_status 429;
+limit_conn_status 429;
+NGSEC
+HOSTRE="^${DOMAIN//./\\.}\$"
 cat > /etc/nginx/sites-available/postwing-api <<EOF
 server {
   listen 80; server_name $DOMAIN;
-  client_max_body_size 20m;
-  location / { proxy_pass http://127.0.0.1:8788; proxy_set_header Host \$host; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto \$scheme; }
+  if (\$host !~* $HOSTRE) { return 444; }
+  client_max_body_size 10m;
+  client_body_timeout 20s; client_header_timeout 20s; send_timeout 60s; keepalive_timeout 30s;
+  limit_conn pw_conn 60;
+  proxy_http_version 1.1;
+  proxy_set_header Host \$host;
+  proxy_set_header X-Forwarded-For \$remote_addr;
+  proxy_set_header X-Forwarded-Proto \$scheme;
+  proxy_set_header X-Real-IP "";
+  proxy_connect_timeout 5s; proxy_read_timeout 60s; proxy_send_timeout 60s;
+  location ~ ^/api/(auth/|admin/login|members/register|members/check) { limit_req zone=pw_auth burst=20 nodelay; proxy_pass http://127.0.0.1:8788; }
+  location / { limit_req zone=pw_api burst=200 nodelay; proxy_pass http://127.0.0.1:8788; }
 }
 EOF
 ln -sf /etc/nginx/sites-available/postwing-api /etc/nginx/sites-enabled/postwing-api
@@ -109,9 +194,20 @@ if getent hosts "$DOMAIN" | grep -q "$(curl -fsS https://checkip.amazonaws.com)"
 else echo "!! $DOMAIN 이 아직 이 서버를 가리키지 않아 https 는 나중에: sudo certbot --nginx -d $DOMAIN"; fi
 
 echo "== 8. 매일 03:30 DB 백업(14일 보관)"
-cat > /etc/cron.d/postwing-backup <<'EOF'
-30 3 * * * root . /etc/postwing/api.env && docker exec pw-mysql mysqldump -uroot -p"$DB_ROOT_PASSWORD" --single-transaction --routines "$DB_NAME" | gzip > /srv/backup/pw_$(date +\%Y\%m\%d).sql.gz && find /srv/backup -name 'pw_*.sql.gz' -mtime +14 -delete
-EOF
+# 12/7 보안 점검: 비밀번호를 명령줄에 싣지 않음(컨테이너 안 환경변수 → MYSQL_PWD) · 백업 파일은 root 만(600) · 압축이 온전할 때만 바꿔 넣음
+chmod 700 /srv/backup
+cat > /usr/local/bin/pw-backup <<'BAK'
+#!/bin/bash
+set -euo pipefail
+umask 077
+f=/srv/backup/pw_$(date +%Y%m%d).sql.gz
+docker exec pw-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces "$MYSQL_DATABASE"' | gzip > "$f.tmp"
+gzip -t "$f.tmp" && mv -f "$f.tmp" "$f"
+find /srv/backup -name "pw_*.sql.gz" -mtime +14 -delete
+echo "백업 $(du -h "$f" | cut -f1) $f"
+BAK
+chmod 750 /usr/local/bin/pw-backup
+echo '30 3 * * * root /usr/local/bin/pw-backup >/dev/null' > /etc/cron.d/postwing-backup
 
 echo "== 확인"
 sleep 2; curl -fsS http://127.0.0.1:8788/api/health && echo && echo "세팅 끝. 관리자 계정: sudo bash -c 'set -a; . $ENVF; cd $APP/server/api && node scripts/create-admin.js'"
