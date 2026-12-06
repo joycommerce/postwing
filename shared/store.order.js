@@ -1584,4 +1584,14 @@
     } catch (e) { console.error(e); } finally { PW.save = realSave; PW.now = realNow; }
     db._m2OutDone1 = id || true; PW.save();
   });
+  /* 예시 주문 상품의 쇼핑몰 오더번호(타오바오식 19자리 예시 숫자, 12/6) — 임시저장(TEMP) 뺀 예시 주문의 빈 칸만, 한 번만, 브라우저 샘플 자료만 */
+  PW.ensure(function (db) {
+    if (db._shopOrderNo1 || !db._m2OutDone1 || typeof document === 'undefined') return;
+    var n = 0;
+    db.orders.forEach(function (o) {
+      if (o.status === 'TEMP' || !/^m\d+$/.test(o.memberId || '')) return;
+      (o.items || []).forEach(function (it) { if (!it.shopOrderNo) { it.shopOrderNo = '338921' + String(4507712638841 + n * 104729); n++; } });
+    });
+    db._shopOrderNo1 = true; PW.save();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
