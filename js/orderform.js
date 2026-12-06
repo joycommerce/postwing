@@ -40,7 +40,7 @@
     '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-ad[hidden],.of-packh[hidden]{display:none}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
-    '.of-ad__qty{width:60px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
+    '.of-ad label input.of-ad__qty{width:64px;height:28px;accent-color:auto}.of-ad__unit{font-size:12.5px;color:#555;margin-left:2px}.of-ad__qty[hidden]+.of-ad__unit{display:none}.of-ad__qty{width:64px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
     '.of-memo{display:grid;gap:6px;margin-top:14px}' +
     '.of-fav{font:inherit;font-size:12.5px;min-height:26px;padding:2px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;max-width:200px;background:#fff}' +
     '.of-warn{margin-top:20px;padding:14px 16px;background:#FDE8E8;color:#D8463F;font-size:13.5px;line-height:1.65}' +
@@ -507,7 +507,7 @@
       function adHtml(a, g, more) {
             var c = on[a.code] != null || (fresh && a.def);
             return '<div class="of-ad' + (more ? ' of-more' : '') + '"' + (more ? ' hidden' : '') + '><label><input type="checkbox" data-addon="' + esc(a.code) + '" data-group="' + esc(g) + '"' + (c ? ' checked' : '') + '><span>' + esc(a.name.replace(/\s+통관$/, '통관')) + ' <span class="of-red">(₩' + Number(a.price).toLocaleString('ko-KR') + ')</span></span>' +
-              (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '>' : '') + '</label>' +
+              (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '><span class="of-ad__unit">' + (/M당|1M|미터/i.test(a.desc || '') ? 'M' : '개') + '</span>' : '') + '</label>' +
               (a.desc ? '<small style="white-space:pre-line">' + esc(a.desc) + '</small>' : '') + '</div>';
       }
       packMore(false);
