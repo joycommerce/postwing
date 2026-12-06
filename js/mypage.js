@@ -127,7 +127,8 @@
     }
     if (PW.chats(o.id).length) b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '#chat">주문문의확인</a>');
     if (PW.due(o) > 0) b.push('<a class="btn btn--xs is-pay" href="pay.html?id=' + enc + '"><i class="ph ph-credit-card" aria-hidden="true"></i> 결제하기</a>');
-    if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html' + (o.krTracking ? '?q=' + encodeURIComponent(o.krTracking) : '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
+    /* 통관/배송조회: 센터에서 출고한 뒤(출고완료·출고일·국내 운송장)에만 */
+    if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return' && (o.shippedAt || o.krTracking || ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID'].indexOf(o.status) >= 0)) b.push('<a class="btn btn--xs" href="customs.html' + (o.krTracking ? '?q=' + encodeURIComponent(o.krTracking) : '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관/배송조회</a>');
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
     if (hasErr(o) || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
     if (MY.hasPack && MY.hasPack(o)) b.push('<button type="button" class="btn btn--xs" data-packinfo="' + id + '"><i class="ph ph-package" aria-hidden="true"></i> 포장정보</button><button type="button" class="btn btn--xs" data-packdown="' + id + '"><i class="ph ph-download-simple" aria-hidden="true"></i> 포장정보다운</button>');
