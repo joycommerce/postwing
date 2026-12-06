@@ -234,13 +234,14 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const ask = (me.inquiries || []).filter(q => !q.answer).length;
     const nd = (PW.db.nodata || []).filter(n => n.memberId === me.id && n.state === 'OPEN').length;
     const bal = Math.round(me.balance || 0).toLocaleString('ko-KR');
-    const key = [me.id, bal, ask, nd, due, ntKey].join('|');
+    let note = 0; try { note = (PW.myNotes ? PW.myNotes(me.id) : []).filter(n => !n.read).length; } catch (e) { note = 0; }   // 안 읽은 쪽지(직꾸)
+    const key = [me.id, bal, ask, nd, due, note, ntKey].join('|');
     if (myKey === key) return; myKey = key;
     const st = (href, name, val, cls) => '<a class="mybox__st' + (cls ? ' ' + cls : '') + '" href="' + href + '"><span>' + name + '</span><b>' + val + '</b></a>';
     el.innerHTML = '<div class="mybox__card"><h2 class="mybox__h">내 정보</h2>' +
       '<p class="mybox__hi">' + esc(me.name) + '님 환영합니다<small>' + esc(me.loginId || '') + '</small></p>' +
       '<div class="mybox__grid">' + st('deposit.html', '예치금', '₩' + bal, 'is-wide') + st('address.html', '사서함', esc(me.box || '-')) + st('help.html#inquiry', '주문문의', ask + '건') +
-      st('nodata.html', '노데이터', nd + '건') + st('pay.html', '미결제', due + '건', due ? 'is-due' : '') + '</div>' +
+      st('nodata.html', '노데이터', nd + '건') + st('pay.html', '미결제', due + '건', due ? 'is-due' : '') + st('note.html', '쪽지', note + '건', 'is-wide' + (note ? ' is-due' : '')) + '</div>' +
       '<div class="mybox__two"><a class="btn btn--sm" href="mypage.html">마이페이지</a><button class="btn btn--ghost btn--sm" type="button" id="mbOut">로그아웃</button></div></div>' + go;
     $('mbOut').onclick = () => { PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); };
   }
