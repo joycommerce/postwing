@@ -17,7 +17,7 @@
   var IX = {}; COLS.forEach(function (c, i) { IX[c[0]] = i; });
   var RCV = ['nameKo', 'nameEn', 'phone', 'zip', 'addr', 'det', 'addrEn', 'detEn', 'ctmsKind', 'ctmsNo'];
   var OLD = ['dest', 'shop', 'shopOrderNo', 'tracking', 'name', 'ctmsItem', 'qty', 'price', 'color', 'size', 'url'];   // 예전 11열 양식
-  var DEST = { HOME: '직접 입력 (B2C)', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
+  var DEST = { HOME: '직접 입력', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
   /* 양식의 받을곳 칸에 적는 짧은 이름 */
   var DEST_WORD = { ROCKET: '로켓그로스', NAVER: 'N배송', '3PL': '3PL', HOME: '직접수령' };
   function cpCenters() { return (S.coupangCenters || []).filter(function (c) { return c && (typeof c === 'string' || c.use !== false); }).map(function (c) { return typeof c === 'string' ? c : c.name; }); }

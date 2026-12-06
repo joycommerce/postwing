@@ -7,7 +7,7 @@
   var esc = UI.esc, $ = UI.$, S = PW.db.settings, HANGUL = /[가-힣ㄱ-ㅎㅏ-ㅣ]/;
   var ST = { STOCK_REQ: ['REQ', '재고신청', 'wait'], STOCK_ERR: ['ERR', '오류입고', 'err'], STOCK_IN: ['IN', '입고완료', 'go'], STOCK_READY: ['READY', '사용가능', 'done'], STOCK_OUT: ['OUT', '재고소진', 'mute'] };
   var GOODS = { REQ: 'before', ERR: 'before', IN: 'before', READY: 'done', OUT: 'out' }, GOODS_NAME = { before: '검수전', done: '검수완료', out: '재고소진' };
-  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
+  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력' };
   var PER = 10, page = 1, flowSel = 'all', filt = {}, sel = {};
   (function () { var f0 = UI.qs('flow'); if (['all', 'REQ', 'ERR', 'IN', 'READY', 'OUT', 'USE'].indexOf(f0) >= 0) flowSel = f0; })();   // 마이페이지 건수판 재고관리 칸에서 넘어옴 (stock.html?flow=READY#list)      // sel['주문번호:줄'] = 보낼 수량
   var editId = '', centerId = (S.centers.filter(function (c) { return c.use !== false; })[0] || S.centers[0]).id, rows = [];
