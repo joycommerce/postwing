@@ -13,6 +13,7 @@ const { mountPw } = require('./pwroutes');
 const { makeOutbox } = require('./outbox');
 const { mountExtra } = require('./extra');
 const { mountBank } = require('./bank');
+const { mountVisits } = require('./visits');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
@@ -24,6 +25,9 @@ function createApp(cfg, poolArg) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', cfg.trustProxy ? 1 : false);
+
+  /* 접속 통계 기록(POST /api/visit): 고객 화면 sendBeacon(text/plain) — 공통 문지기(JSON 만)보다 앞. Origin 검사·크기·IP 횟수 제한은 visits.js 안에서 */
+  const visits = mountVisits(app, { cfg, pool, auth });
 
   /* ---------- 공통 문지기 ---------- */
   function originOk(o) {
@@ -320,6 +324,9 @@ function createApp(cfg, poolArg) {
   /* ---------- 통장 거래내역: 은행 조회 API(키가 없으면 미연결로만) ---------- */
   app.locals.engine = engine;
   app.locals.bank = mountBank(app, { engine, wrap, fail, needAdmin, auth, env: cfg.env || process.env });
+  /* ---------- 접속 통계(관리자 > 통계관리 > 접속 통계) ---------- */
+  visits.mountAdmin({ needAdmin, wrap, fail });
+  app.locals.visits = visits;
 
   /* ---------- 끝 ---------- */
   app.use((req, res) => fail(res, 404, '없는 주소입니다'));

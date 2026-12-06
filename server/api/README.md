@@ -240,3 +240,11 @@ npm test                         # 시험(MySQL 을 임시로 내려받아 띄�
 - `node test/perf_b4.js 30000` — 3만 건 넣고 첫 자료(전체 vs 일하는 몫)·호출 시간·검색·3초 받기·MySQL = 메모리 확인
 - `python -X utf8 server/api/test/browser_b4.py [--no-30k]` — 관리자 팝업 단추 전수(단추마다 화면 자료 = 서버 자료), 고객 직접 저장, PW.save 부른 곳 집계, 3만 건 관리자 첫 화면
 
+
+## 12. 접속 통계(방문자 기록) — 관리자 > 통계관리 > 접속 통계
+
+- 고객 화면(`shared/api.js` 맨 끝)이 쪽을 열 때마다 `POST /api/visit` 한 번(sendBeacon, text/plain, 쿠키·로그인 필요 없음). 예시 자료 모드·서버 모드 같게, 관리자·작업자 화면은 보내지 않음. postwing.co.kr 밖에서는 `PW.VISIT_URL` 을 정했을 때만.
+- 서버(`src/visits.js`): 허용 Origin(`CORS_ORIGINS`)만 · 본문 4KB · IP 당 1분 `VISIT_PER_MIN`(기본 120)번 · 로봇·헤드리스·관리자 쪽 건너뜀 · 쪽 300자/유입 500자/UA 300자로 자름 · 사이트 안 이동은 쪽 주소만(뒤 ?토큰 안 남김). 공통 문지기(JSON 만)보다 앞에 두되 다른 길은 그대로(시험으로 확인).
+- 표(`sql/005_visits.sql`): `visits` 원본 180일 · `visit_daily`·`visit_daily_dim` 날짜별 묶음 계속. 서버가 30분마다 지난 날을 묶고 180일 지난 원본을 지움.
+- 관리자 길(「통계관리」 권한): `GET /api/admin/visits/summary?from=&to=`, `GET /api/admin/visits/list?from=&to=&ip=&q=&src=&member=1&page=&size=&export=1`. IP 전체는 대표만, 다른 등급은 `211.234.***.12`. 내려받기(export)는 감사 기록 `admin.visits.export`.
+- 시험: `node test/flow_visits.js` (npm test 에 포함).
