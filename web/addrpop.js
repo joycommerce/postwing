@@ -90,7 +90,7 @@
     document.addEventListener('keydown', key);
     draw(); document.body.appendChild(el); el.querySelector('[data-x]').focus();
   }
-  /* 오른쪽 아래 떠 있는 단추 묶음: [구매대행 신청] [배송대행 신청] [카카오톡 상담].
+  /* 오른쪽 아래 떠 있는 [카카오톡 상담] 단추 (신청 단추 둘은 대표 지시로 뺌).
      카카오 채널 주소는 관리자 회사 정보(settings.company.kakao) → 없으면 KAKAO_URL. 둘 다 없으면 누를 때 1:1 문의로 안내.
      넓은 화면에서 오른쪽 바로가기 막대(.quickbar)가 보이는 쪽은 신청 단추가 겹치므로 카카오만 둔다. */
   var KAKAO_URL = '';
@@ -117,9 +117,7 @@
       var old = document.querySelector('.kdock'); if (old) old.remove();
       var d = document.createElement('div'); d.className = 'kdock';
       var u = url();
-      d.innerHTML = '<a class="kdock__go" href="buy.html" aria-label="구매대행 신청"><i class="ph ph-shopping-cart" aria-hidden="true"></i><span>구매대행 신청</span></a>' +
-        '<a class="kdock__go kdock__go--ink" href="apply.html" aria-label="배송대행 신청"><i class="ph ph-airplane-tilt" aria-hidden="true"></i><span>배송대행 신청</span></a>' +
-        (u ? '<a class="kfab" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="카카오톡 상담">' : '<button type="button" class="kfab" aria-label="카카오톡 상담">') +
+      d.innerHTML = (u ? '<a class="kfab" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="카카오톡 상담">' : '<button type="button" class="kfab" aria-label="카카오톡 상담">') +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3.2C6.6 3.2 2.2 6.6 2.2 10.9c0 2.7 1.8 5.1 4.5 6.5l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1.9.1 1.4.1 5.4 0 9.8-3.4 9.8-7.8S17.4 3.2 12 3.2z"/></svg><span>카카오톡 상담</span>' +
         (u ? '</a>' : '</button>');
       var k = d.querySelector('.kfab');
