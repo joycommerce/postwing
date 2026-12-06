@@ -153,11 +153,9 @@
         '<td data-th="트래킹번호 / 오더번호">' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : it.tracking ? '<button type="button" class="trkcopy" data-copytrk="' + E(it.tracking) + '" title="누르면 트래킹번호를 복사합니다">' + E(it.tracking) + ' <i class="ph ph-copy" aria-hidden="true"></i></button>' : '') + subs +
         (can ? ' <a class="btn btn--xs btn--line" style="margin-top:4px" href="' + orderUrl(o) + '&sub=' + i + '#items">트래킹추가</a>' : '') + '<br>' +
         (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : (it.shopOrderNo ? E(it.shopOrderNo) : '<span class="oc-mute">-</span>')) + '</td>' +
-        '<td data-th="단가(¥) × 수량 (합계)">' + MY.fix2(it.price) + ' × ' + E(it.qty) + ' (' + MY.fix2(sum) + ')</td><td data-th="입고상태"><b class="orow__ist">' + E(shipped(o) ? '출고완료' : (PW.ITEM_STATE[it.state] || it.state)) + '</b></td></tr>';
+        '<td data-th="단가(¥) × 수량 (합계)">' + MY.fix2(it.price) + ' × ' + E(it.qty) + ' (' + MY.fix2(sum) + ')</td><td data-th="입고상태"><b class="orow__ist">' + E(PW.ITEM_STATE[it.state] || it.state) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
-  /* 센터에서 내보낸 주문: 상품 줄 상태는 '출고완료', 상태 칸 아랫줄은 출고일 */
-  function shipped(o) { return !!o.shippedAt || ['OUT_DONE', 'EXTRA_WAIT', 'EXTRA_PAID', 'OUT_OLD'].indexOf(o.status) >= 0; }
   function thumb(it) { var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img; return '<span class="orow__thumb">' + (im ? '<img src="' + E(im) + '" alt="" loading="lazy">' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</span>'; }
   var lastRows = [];
   function renderList(all, rows, nOld) {
@@ -192,7 +190,7 @@
         (o.krTracking ? (function () { var u = window.PWTrack && PWTrack.url(o.krCarrier, o.krTracking); return u ? '<a class="orow__trk" href="' + E(u) + '" data-pop="pwtrk" title="택배 운송장 조회 (새 창)">' + E(o.krTracking) + '</a>' : '<a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '" title="배송 조회">' + E(o.krTracking) + '</a>'; })() : '') +
         ((o.subTrackings || []).length ? '<small>서브운송장 ' + o.subTrackings.map(function (t) { return '<a class="orow__trk" style="font-size:12.5px" href="track.html?q=' + encodeURIComponent(t) + '">' + E(t) + '</a>'; }).join(', ') + '</small>' : '') +
         (o.type === 'return' && o.returnInfo && o.returnInfo.tracking ? '<small>반품 운송장 <b>' + E([o.returnInfo.carrier, o.returnInfo.tracking].filter(Boolean).join(' ')) + '</b></small>' : '') + '</div>' +
-        '<div class="oc oc-state"><b class="oc-st">' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</b><small>' + (shipped(o) && o.shippedAt ? day(o.shippedAt) + ' 출고' : E(MY.wareState(o))) + '</small></div>' +
+        '<div class="oc oc-state"><b class="oc-st">' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</b><small>' + E(MY.wareState(o)) + '</small></div>' +
         '<div class="oc oc-act"><div class="orow__btns">' + rowButtons(o) + '</div></div>' +
         (openRows[o.id] ? moreRows(o) : '') + '</div>';
     }).join('') + '</div>' + tail;
