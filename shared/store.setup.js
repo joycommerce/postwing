@@ -790,8 +790,8 @@
     ["SIMPLE_CUSTOMS", "간이통관", 2500, 0, "통관옵션", "통관수수료 2500원\n항공  해운 보관료 2~5000원\n통관시 청구 됩니다.", []],
     ["BIZ_CUSTOMS", "사업자통관", 0, 0, "통관옵션", "*항공 통관비용\n11000 원 + 창고료30kg미만 무료 + 관부가세\n*해운 통관비용\n22000원 + 창고료 : 100kg미만 무료 + 관부가세\n*LCL 통관비용\n통관수수료 : 33000 + 관세사수수료 : 33000원 + 관부가세 + 국내용달비용 또는 화물택배비용 착불요금 발생\n통관시 통합 청구 됩니다.\n별도로 픽업 또는 원하시는 화물용달 이용가능", []],
     ["PACK_ASIS", "바로포장", 0, 0, "포장옵션", "센터에 도착한 포장된 상태 그대로 실사촬영후 바로 발송", []],
-    ["REPACK", "포장보완 요청", 0, 0, "포장옵션", "난이도에 따라\n비용이 달라질 수 있습니다.\n실사확인후 포장보완이 더 필요한경우 추가요청 가능\n포장보완 이후 실사확인후 결제시 포스트윙은 출고이후\n파손에 대해 책임지지 않습니다.", ["NO_INSPECT"]],
-    ["BUNDLE_SHIP", "묶음배송", 1000, 0, "포장옵션", "주문건 2건이내 무료 2건이상시 건당 1000원부과\n*합포장 박스규격초과시 박스비용 추가비용 발생합니다.\n출고대기 이후로 불가능 또는 묶음수수료 건당 2000원 추가발생", []],
+    ["REPACK", "포장보완 요청", 0, 0, "포장옵션", "난이도에 따라 비용이 달라질 수 있습니다.\n실사확인후 포장보완이 더 필요한경우 추가요청 가능\n포장보완 이후 실사확인후 결제시 포스트윙은 출고이후 파손에 대해 책임지지 않습니다.", ["NO_INSPECT"]],
+    ["BUNDLE_SHIP", "묶음배송(합배송)", 1000, 0, "포장옵션", "주문건 2건이내 무료 2건이상시 건당 1000원부과\n*합포장 박스규격초과시 박스비용 추가비용 발생합니다.\n출고대기 이후로 불가능 또는 묶음수수료 건당 2000원 추가발생", []],
     ["OPT35", "뽁뽁이포장(소)", 800, 1, "포장옵션", "*M당 금액입니다(높이40cm)", ["NO_INSPECT", "OPT36", "OPT37"]],
     ["OPT37", "뽁뽁이포장(대)", 1000, 1, "포장옵션", "*M당 금액입니다(높이70cm)", ["NO_INSPECT", "OPT35", "OPT36"]],
     ["OPT61", "공기주입 에어캡(소)", 2000, 1, "포장옵션", "*높이 30cm이며 M당 금액입니다.", ["NO_INSPECT", "OPT62", "OPT63"]],
@@ -879,6 +879,18 @@
     var s = d.settings; if (!s || !s.addons || s.addonPack1) return;
     s.addons.forEach(function (a) { if (a.code === 'PACK_ASIS') { a.pick = false; a.def = false; } if (a.code === 'REPACK' && (a.name === '포장보완' || a.name === '포장 보완(에어캡)')) a.name = '포장보완 요청'; });
     s.addonPack1 = true; if (d.rev) PW.save();
+  });
+  /* 포장옵션 2차(대표 시안 12/6): 묶음배송 → 묶음배송(합배송), 포장보완 요청 설명 세 줄. 한 번만, 옛 기본 값일 때만 */
+  PW.ensure(function (d) {
+    PW.applyAddonSet(d);
+    var s = d.settings; if (!s || !s.addons || s.addonPack2) return;
+    var sp = function (t) { return String(t || '').replace(/\s+/g, ''); };
+    var OLD = '난이도에 따라 비용이 달라질 수 있습니다. 실사확인후 포장보완이 더 필요한경우 추가요청 가능 포장보완 이후 실사확인후 결제시 포스트윙은 출고이후 파손에 대해 책임지지 않습니다.';
+    s.addons.forEach(function (a) {
+      if (a.code === 'BUNDLE_SHIP' && a.name === '묶음배송') a.name = '묶음배송(합배송)';
+      if (a.code === 'REPACK' && sp(a.desc) === sp(OLD)) a.desc = '난이도에 따라 비용이 달라질 수 있습니다.\n실사확인후 포장보완이 더 필요한경우 추가요청 가능\n포장보완 이후 실사확인후 결제시 포스트윙은 출고이후 파손에 대해 책임지지 않습니다.';
+    });
+    s.addonPack2 = true; if (d.rev) PW.save();
   });
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
