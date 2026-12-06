@@ -243,6 +243,7 @@
       '<input type="text" id="tfId" placeholder="주문번호" aria-label="주문번호"><input type="text" id="tfOrd" placeholder="쇼핑몰오더No" aria-label="쇼핑몰오더No">' +
       '<select id="tfHas" aria-label="트래킹유무"><option value="">= 트래킹유무</option><option value="Y">트래킹 있음</option><option value="N">트래킹 없음</option></select>' +
       '<button type="submit" class="btn btn--xs">검색</button></form><div id="trkBody"></div>');
+    (function () { var bx = m.classList && m.classList.contains('modal__box') ? m : (m.querySelector && m.querySelector('.modal__box')) || (m.closest && m.closest('.modal__box')); if (bx) bx.style.width = 'min(1100px, 100%)'; })();   /* 표가 가로로 밀리지 않게 넓게 */
     function list() {
       return all.filter(function (r) {
         var d = r.o.created.slice(0, 10);
