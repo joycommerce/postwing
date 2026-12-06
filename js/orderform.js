@@ -37,7 +37,7 @@
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
     '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#7CB342;border:1px solid #7CB342;color:#fff;font-weight:800;padding:9px 18px;font-size:14px;border-radius:4px}.of-packbar .btn:hover{background:#689F38;border-color:#689F38}.of-packbar b{color:#E03131}.of-foldbar{border-top:0;padding-top:0;margin-top:0}.of-fold{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}.of-fold[hidden]{display:none}' +
-    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:500;font-size:12.5px;color:#888}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}.of-packg.of-packg3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}@media (max-width:900px){.of-packg,.of-packg.of-packg3{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:500;font-size:12.5px;color:#888}.of-packrow{grid-column:1/-1;display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,#fff);padding:10px 0}.of-packrow[hidden]{display:none}.of-packcat{display:flex;flex-direction:column;gap:2px;padding:4px 10px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--ink) 4%,#fff)}.of-packcat b{font-size:13.5px}.of-packcat small{font-size:12px;color:#888}.of-packrow .of-packg{grid-column:auto}@media (max-width:760px){.of-packrow{grid-template-columns:1fr}}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}.of-packg.of-packg3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}@media (max-width:900px){.of-packg,.of-packg.of-packg3{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad label input.of-ad__qty{width:64px;height:28px;accent-color:auto}.of-ad__unit{font-size:12.5px;color:#555;margin-left:2px}.of-ad__qty[hidden]+.of-ad__unit{display:none}.of-ad__qty{width:64px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
@@ -225,7 +225,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -477,6 +477,7 @@
     function groupOf(a) { if (a.group) return a.group; var g = ADDON_GROUPS.filter(function (x) { return x[1].indexOf(a.code) >= 0; })[0]; return g ? g[0] : '기타옵션'; }
     /* 포장옵션: 뽁뽁이·포장보완 요청·묶음배송만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
     var PACK_KIND = [['에어캡', /에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
+    var PACK_STRIP = [[/\s*에어캡/], [/\s*보호대/, /^모서리/], [], [/^opp/i], [/포장/], [/^박스포장/]];
     function packKind(a) { for (var i = 0; i < PACK_KIND.length; i++) if (PACK_KIND[i][1].test(a.name)) return i; return PACK_KIND.length; }
     function unitOf(desc) {
       var unit = '', text = String(desc || '').split('\n').map(function (l) {
@@ -505,7 +506,9 @@
         var units = {}, list = groups[k].map(function (a) { var u = unitOf(a.desc); if (u.unit) units[u.unit] = 1; return Object.assign({}, a, { desc: u.text, _u: u.unit }); });
         var one = k < PACK_KIND.length && Object.keys(units).length === 1 ? Object.keys(units)[0] : '';
         if (!one) list = groups[k];
-        html += '<div class="of-packh of-more" hidden>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + (one ? '<span class="of-packu">' + (one === 'M' ? 'M당 비용' : '개당 비용') + '</span>' : '') + '</div><div class="of-packg of-more" hidden>' + list.map(function (a) { return item(a, false); }).join('') + '</div>';
+        list = list.map(function (a) { var n = a.name; (PACK_STRIP[k] || []).forEach(function (r) { n = n.replace(r, ''); }); n = n.trim(); return n && n !== a.name ? Object.assign({}, a, { name: n }) : a; });
+        /* 왼쪽에 묶음 이름·단위, 오른쪽에 칸 */
+        html += '<div class="of-packrow of-more" hidden><div class="of-packcat"><b>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + '</b>' + (one ? '<small>' + (one === 'M' ? 'M당 비용' : '개당 비용') + '</small>' : '') + '</div><div class="of-packg">' + list.map(function (a) { return item(a, false); }).join('') + '</div></div>';
       });
       return html;
     }
@@ -520,13 +523,13 @@
         if (open != null && open[g] != null) box.hidden = !open[g];
         b.setAttribute('aria-expanded', String(!box.hidden));
         b.textContent = box.hidden ? g + ' 더 보기 (' + ads.length + '종) ▼' : g + ' 접기 ▲';
-        var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
+        var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return (PW.addon(x.querySelector('[data-addon]').dataset.addon) || {}).name || ''; });
         $('[data-foldsel]', bar).innerHTML = on.length ? '선택한 ' + esc(g) + ': <b>' + esc(on.join(', ')) + '</b>' : '';
       });
     }
     function packMore(open) {
       var b = $('#packMore'); if (!b) return;
-      var rest = $$('.of-more'), ads = $$('.of-packg.of-more .of-ad');
+      var rest = $$('.of-more'), ads = $$('.of-packrow .of-ad');
       if (open != null) { rest.forEach(function (x) { x.hidden = !open; }); b.setAttribute('aria-expanded', String(!!open)); b.textContent = open ? '포장재 접기 ▲' : '포장재 더 보기 (' + ads.length + '종) ▼'; }
       var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
       $('#packSel').innerHTML = on.length ? '선택한 포장재: <b>' + esc(on.join(', ')) + '</b>' : '선택한 포장재 없음';
