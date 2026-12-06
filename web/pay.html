@@ -7,14 +7,14 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12062114">
-<link rel="stylesheet" href="app.css?v=12062114">
+<link rel="stylesheet" href="styles.css?v=12062120">
+<link rel="stylesheet" href="app.css?v=12062120">
 <style>
 [hidden]{display:none!important}
 .bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .total{font-size:13px;margin:6px 0 10px}
 .clist{border-top:2px solid var(--ink)}
-.clist__h,.crow{display:grid;grid-template-columns:80px minmax(0,1fr) 110px 150px 110px;gap:10px;align-items:start;padding:14px 10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}
+.clist__h,.crow{display:grid;grid-template-columns:80px minmax(0,1fr) 110px 150px 160px;gap:10px;align-items:start;padding:14px 10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}
 .clist__h{font-weight:800;font-size:13.5px;align-items:center}
 .clist__h span:nth-child(n+3),.crow>:nth-child(n+3){text-align:center}
 .crow__ck{display:flex;gap:6px;align-items:center;font-size:13px}
@@ -25,7 +25,7 @@
 .clist__h .ch2>span{text-align:left}
 .cb{font-size:13.5px;color:#444;overflow-wrap:anywhere;padding-top:1px}
 @media(max-width:900px){.crow__m{grid-template-columns:1fr;gap:4px}.ch2{display:block}.ch2>span:not(:first-child){display:none}.cb:before{content:attr(data-l) " ";color:#999;margin-right:6px}}
-.crow__w{font-size:13px;margin-top:4px;font-weight:700}
+.crow__w{display:flex;gap:6px;justify-content:center;text-align:left;font-size:12.5px;margin-top:8px;font-weight:700;line-height:1.7}.crow__w>i{font-size:15px;margin-top:2px}.crow__w span{display:block;white-space:nowrap}
 .crow__cp{margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
 .crow__date{font-size:13px;color:var(--mute)}
 .crow__amt{color:#D32020;font-weight:800;font-variant-numeric:tabular-nums}
@@ -76,10 +76,10 @@
   <div id="pay"></div>
   <div id="history" hidden></div>
 </div></main>
-<script src="../shared/store.js?v=12062114"></script>
-<script src="../shared/api.js?v=12062114"></script>
-<script src="shell.js?v=12062114"></script>
-<script src="js/mytop.js?v=12062114"></script>
-<script src="js/pay.js?v=12062114"></script>
+<script src="../shared/store.js?v=12062120"></script>
+<script src="../shared/api.js?v=12062120"></script>
+<script src="shell.js?v=12062120"></script>
+<script src="js/mytop.js?v=12062120"></script>
+<script src="js/pay.js?v=12062120"></script>
 </body>
 </html>
