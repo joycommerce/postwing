@@ -571,11 +571,13 @@
       ctmsBadge();
     }
     /* 같이 못 켜는 것: 설정의 not 목록 + 통관옵션끼리는 하나만 */
+    /* 검수 단계(무검수·기본/일반검수·정밀검수)는 하나만: 정밀검수를 누르면 기본검수가 풀림 */
+    function insp(el) { var a = PW.addon(el.dataset.addon) || {}; return el.dataset.group === '검수옵션' && /무검수|기본검수|일반검수|정밀검수/.test(a.name || ''); }
     function exclude(t) {
       var a = PW.addon(t.dataset.addon) || {}, not = a.not || [];
       $$('[data-addon]').forEach(function (c) {
         if (c === t || !c.checked) return;
-        if (not.indexOf(c.dataset.addon) >= 0 || (t.dataset.group === '통관옵션' && c.dataset.group === '통관옵션')) { c.checked = false; var q = $('[data-addon-qty="' + c.dataset.addon + '"]'); if (q) q.hidden = true; }
+        if (not.indexOf(c.dataset.addon) >= 0 || (t.dataset.group === '통관옵션' && c.dataset.group === '통관옵션') || (insp(t) && insp(c))) { c.checked = false; var q = $('[data-addon-qty="' + c.dataset.addon + '"]'); if (q) q.hidden = true; }
       });
     }
     function readAddons() {
