@@ -515,7 +515,7 @@
       return html;
     }
     /* 통째로 접어 두는 묶음(가구옵션): [○○ 더 보기 (n종)] 단추 + 고른 것 이름 */
-    var FOLD = ['가구옵션'];
+    var FOLD = ['가구옵션', '로켓그로스작업'], FOLD_NAME = { '로켓그로스작업': '로켓 작업' };   // 단추에 쓰는 이름
     function foldHtml(g, inner) {
       return '<div class="of-packbar of-foldbar" data-fold="' + esc(g) + '"><button type="button" class="btn btn--xs" data-foldbtn="' + esc(g) + '" aria-expanded="false"></button><span data-foldsel></span></div><div class="of-fold" data-foldbox="' + esc(g) + '" hidden>' + inner + '</div>';
     }
@@ -524,9 +524,9 @@
         var g = bar.dataset.fold, box = $('[data-foldbox="' + g + '"]'), b = $('button', bar), ads = $$('.of-ad', box);
         if (open != null && open[g] != null) box.hidden = !open[g];
         b.setAttribute('aria-expanded', String(!box.hidden));
-        b.textContent = box.hidden ? g + ' 더 보기 (' + ads.length + '종) ▼' : g + ' 접기 ▲';
+        var gn = FOLD_NAME[g] || g; b.textContent = box.hidden ? gn + ' 더 보기 (' + ads.length + '종) ▼' : gn + ' 접기 ▲';
         var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return (PW.addon(x.querySelector('[data-addon]').dataset.addon) || {}).name || ''; });
-        $('[data-foldsel]', bar).innerHTML = on.length ? '선택한 ' + esc(g) + ': <b>' + esc(on.join(', ')) + '</b>' : '';
+        $('[data-foldsel]', bar).innerHTML = on.length ? '선택한 ' + esc(FOLD_NAME[g] || g) + ': <b>' + esc(on.join(', ')) + '</b>' : '';
       });
     }
     function packMore(open) {
