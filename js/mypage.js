@@ -18,6 +18,7 @@
   /* 상태 글자는 관리자와 같은 공용 이름표(MY.stLabel)로 맞춤. 위 표의 이름은 공용 이름표가 없을 때만 쓰임 */
   BOARD.forEach(function (g) { g[2].forEach(function (r) { if (r[0] === 'OLD30') r[1] = '출고완료 30일후'; else if (PW.STATUS_TABLE[r[0]]) r[1] = MY.stLabel(r[0]); }); });
   var TRK_OPEN = ['TEMP', 'REQ', 'IN_PROG', 'NOT_ARRIVED'];
+  var allOpen = (function () { try { return localStorage.getItem('pw_openall') === '1'; } catch (e) { return false; } })();
   var state = '', showOld = false, openRows = {}, openGroup = {}, crit = {};
   var qs = UI.qs('s'); if (qs && BOARD.some(function (g) { return g[2].some(function (r) { return r[0] === qs; }); })) state = qs;
 
@@ -156,6 +157,8 @@
   var lastRows = [];
   function renderList(all, rows, nOld) {
     lastRows = rows;
+    /* 「상품 전체 펼치기」를 고르면 그 뒤로도 펼친 채로(이 브라우저에 기억). 하나씩 접은 건 접힌 채로 둔다 */
+    if (allOpen) rows.forEach(function (o) { if (openRows[o.id] === undefined) openRows[o.id] = true; });
     $('#total').textContent = 'Total : ' + rows.length;
     var anyTemp = rows.some(function (o) { return o.status === 'TEMP'; });
     $('#bulkReq').hidden = !anyTemp; if ($('#pickAllBox')) { $('#pickAllBox').hidden = !anyTemp; if (!anyTemp) $('#pickAll').checked = false; }
@@ -288,11 +291,13 @@
   });
   $('#search').addEventListener('submit', function () { state = $('#sState').value; readCrit(); render(); });
   $('#sState').addEventListener('change', function () { state = $('#sState').value; readCrit(); render(); });
+  function openAllLabel() { $('#openAll').textContent = allOpen ? '상품 전체 접기' : '상품 전체 펼치기'; $('#openAll').setAttribute('aria-pressed', String(allOpen)); }
   $('#openAll').addEventListener('click', function () {
-    var anyClosed = lastRows.some(function (o) { return !openRows[o.id]; });
-    openRows = {}; if (anyClosed) lastRows.forEach(function (o) { openRows[o.id] = true; });
-    $('#openAll').textContent = anyClosed ? '상품 전체 접기' : '상품 전체 펼치기'; render();
+    allOpen = !allOpen; try { localStorage.setItem('pw_openall', allOpen ? '1' : '0'); } catch (e) {}
+    openRows = {}; if (allOpen) lastRows.forEach(function (o) { openRows[o.id] = true; });
+    openAllLabel(); render();
   });
+  openAllLabel();
   $('#csv').addEventListener('click', csv);
   $('#trkAll').addEventListener('click', trkModal);
   if ($('#pickAll')) $('#pickAll').addEventListener('change', function () { var on = $('#pickAll').checked; $$('[data-pick]', $('#list')).forEach(function (c) { c.checked = on; }); });
