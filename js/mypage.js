@@ -164,18 +164,18 @@
     if (allOpen) rows.forEach(function (o) { if (openRows[o.id] === undefined) openRows[o.id] = true; });
     $('#total').textContent = 'Total : ' + rows.length;
     var anyTemp = rows.some(function (o) { return o.status === 'TEMP'; });
-    $('#bulkReq').hidden = !anyTemp; if ($('#pickAllBox')) { $('#pickAllBox').hidden = !anyTemp; if (!anyTemp) $('#pickAll').checked = false; }
+    $('#bulkReq').hidden = !anyTemp; if ($('#pickAllBox')) $('#pickAllBox').hidden = true;
     var tail = nOld && !state ? '<div style="text-align:center;margin-top:14px"><button type="button" class="btn btn--sm btn--line" data-old>' + (showOld ? '지난 주문 접기' : '지난 주문 ' + nOld + '건 보기') + '</button></div>' : '';
     if (!all.length) { $('#list').innerHTML = '<div class="panel empty"><b>아직 신청한 건이 없습니다</b>배송대행을 신청하면 입고부터 출고까지 여기에 표시됩니다.<br><a class="btn btn--sm" href="apply.html">배송대행 신청</a></div>'; return; }
     if (!rows.length) { $('#list').innerHTML = '<div class="olist"><div class="empty"><b>검색된 주문이 없습니다</b>상태나 검색 조건을 바꿔 보십시오.<br><button type="button" class="btn btn--sm btn--line" data-reset>조건 지우기</button></div></div>' + tail; return; }
     var wm = MY.waitMap(PW.me());
-    $('#list').innerHTML = '<div class="olist"><div class="olist__h"><span>주문정보</span><span>등록일<br>처리일</span><span>상품가격</span><span>상품명</span><span>결제금액 / 운송장번호</span><span>상태</span><span aria-hidden="true"></span></div>' + rows.map(function (o) {
+    $('#list').innerHTML = '<div class="olist"><div class="olist__h"><span><label class="opick-all"><input type="checkbox" id="pickHead" aria-label="보이는 주문 전체 고르기"> 주문정보</label></span><span>등록일<br>처리일</span><span>상품가격</span><span>상품명</span><span>결제금액 / 운송장번호</span><span>상태</span><span aria-hidden="true"></span></div>' + rows.map(function (o) {
       var first = o.items[0] || {}, r = o.receiver || {}, d = o.dest || {}, dt = MY.destType(o);
       var destSub = [d.centerName, d.bookingDate ? '입고예약 ' + d.bookingDate : ''].filter(Boolean).join(' · ');
       var day = function (v) { return E(String(v || '').slice(0, 10).replace(/-/g, '.')); };
       var price = '¥' + MY.fix2(MY.sumYuan(o)), pays = chargeBadges(o, wm);
       return '<div class="orow" data-row="' + E(o.id) + '">' +
-        '<div class="oc oc-info"><div>' + (o.status === 'TEMP' ? '<input type="checkbox" data-pick="' + E(o.id) + '" aria-label="' + E(o.id) + ' 고르기"> ' : '') +
+        '<div class="oc oc-info"><div>' + '<input type="checkbox" class="opick" data-pick="' + E(o.id) + '" aria-label="' + E(o.id) + ' 고르기"> ' +
         '<a class="orow__id" href="' + orderUrl(o) + '">' + E(o.id) + '</a> <span class="oc-mute">| ' + E(MY.centerName(o)) + '(' + E(MY.methodName(o)) + ')</span></div>' +
         '<div><b>' + E(kind(o)) + '</b> <span class="oc-mute">| ' + E(MY.DEST[dt]) + (destSub ? ' · ' + E(destSub) : '') + '</span></div>' +
         '<div>' + E(r.nameKo || '') + ' <span class="oc-mute">· ' + ctmsText(o) + ' · ' + (o.autoPay ? '자동결제' : '수동결제') + '</span></div>' +
@@ -215,7 +215,9 @@
   /* ---------- CSV 다운로드 (지금 보이는 목록 그대로) ---------- */
   function csv() {
     var head = ['No', '신청구분', '주문번호', '센터', '운송방식', '출고구분', '수취인', '받을 곳', '총 수량', '총금액(위안)', '미결제(원)', '운송장번호', '입고상태', '주문상태', '처리일', '등록일'];
-    var lines = [head].concat(lastRows.map(function (o, i) {
+    var pk = $$('[data-pick]:checked', $('#list')).map(function (c) { return c.dataset.pick; });
+    var src = pk.length ? lastRows.filter(function (o) { return pk.indexOf(o.id) >= 0; }) : lastRows;
+    var lines = [head].concat(src.map(function (o, i) {
       return [i + 1, kind(o), o.id, MY.centerName(o), MY.methodName(o), o.autoPay ? '자동결제' : '수동결제', (o.receiver || {}).nameKo || '', MY.DEST[MY.destType(o)], MY.sumQty(o), MY.fix2(MY.sumYuan(o)), PW.due(o), o.krTracking || '', MY.wareState(o), isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o), o.updated || '', o.created];
     }));
     var text = '﻿' + lines.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
@@ -314,10 +316,19 @@
   openAllLabel();
   $('#csv').addEventListener('click', csv);
   $('#trkAll').addEventListener('click', trkModal);
+  function pickInfo() {
+    var all = $$('[data-pick]', $('#list')), on = all.filter(function (c) { return c.checked; }).length, h = $('#pickHead');
+    if (h) { h.checked = !!all.length && on === all.length; h.indeterminate = on > 0 && on < all.length; }
+    $('#csv').textContent = on ? '선택 ' + on + '건 다운로드' : '다운로드';
+  }
+  $('#list').addEventListener('change', function (e) {
+    if (e.target.id === 'pickHead') { var v = e.target.checked; $$('[data-pick]', $('#list')).forEach(function (c) { c.checked = v; }); }
+    if (e.target.id === 'pickHead' || e.target.hasAttribute('data-pick')) pickInfo();
+  });
   if ($('#pickAll')) $('#pickAll').addEventListener('change', function () { var on = $('#pickAll').checked; $$('[data-pick]', $('#list')).forEach(function (c) { c.checked = on; }); });
   $('#bulkReq').addEventListener('click', function () {
-    var ids = $$('[data-pick]:checked', $('#list')).map(function (c) { return c.dataset.pick; });
-    if (!ids.length) { UI.toast('접수신청할 주문 건을 선택하십시오'); return; }
+    var ids = $$('[data-pick]:checked', $('#list')).map(function (c) { return c.dataset.pick; }).filter(function (id) { var o = PW.order(id); return o && o.status === 'TEMP'; });
+    if (!ids.length) { UI.toast('접수신청할 임시저장 주문을 선택하십시오'); return; }
     var m = UI.modal('접수신청', '<p>고른 ' + ids.length + '건을 접수신청 하시겠습니까?</p><div class="actions"><button type="button" class="btn btn--sm btn--line" data-close>닫기</button><button type="button" class="btn btn--sm" id="bulkGo">접수신청</button></div>');
     $('#bulkGo', m).addEventListener('click', function () {
       var ok = 0, bad = []; ids.forEach(function (id) { var r = PW.setStatus(id, 'REQ', '회원'); if (r.ok) ok++; else bad.push(id + ' ' + (r.why || '')); });
