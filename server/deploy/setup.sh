@@ -168,6 +168,16 @@ limit_conn_zone $binary_remote_addr zone=pw_conn:10m;
 limit_req_status 429;
 limit_conn_status 429;
 NGSEC
+# 12/7: API 가 다시 켜지는 1~2초(502)·횟수 제한(429)도 화면이 읽을 수 있는 JSON + CORS 로
+cat > /etc/nginx/conf.d/postwing-cors-map.conf <<'NGMAP'
+map $http_origin $pw_cors { ~^https://(www\.)?postwing\.co\.kr$ $http_origin; default ""; }
+NGMAP
+cat > /etc/nginx/snippets/pw-errors.conf <<'NGERR'
+error_page 502 503 504 = @pw_down;
+error_page 429 = @pw_slow;
+location @pw_down { default_type application/json; add_header Access-Control-Allow-Origin $pw_cors always; add_header Access-Control-Allow-Credentials true always; add_header Vary Origin always; add_header Retry-After 2 always; return 503 "{\"ok\":false,\"why\":\"서버를 다시 켜는 중입니다. 잠시 뒤 다시 시도해 주십시오\"}"; }
+location @pw_slow { default_type application/json; add_header Access-Control-Allow-Origin $pw_cors always; add_header Access-Control-Allow-Credentials true always; add_header Vary Origin always; add_header Retry-After 5 always; return 429 "{\"ok\":false,\"why\":\"요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주십시오\"}"; }
+NGERR
 HOSTRE="^${DOMAIN//./\\.}\$"
 cat > /etc/nginx/sites-available/postwing-api <<EOF
 server {
@@ -176,6 +186,7 @@ server {
   client_max_body_size 10m;
   client_body_timeout 20s; client_header_timeout 20s; send_timeout 60s; keepalive_timeout 30s;
   limit_conn pw_conn 60;
+  include snippets/pw-errors.conf;
   proxy_http_version 1.1;
   proxy_set_header Host \$host;
   proxy_set_header X-Forwarded-For \$remote_addr;
