@@ -134,6 +134,14 @@
         b(5, 'GZ', 'SEA', 'CJ대한통운', '광저우 해운 대역', '500000500001', '500000500200'), b(6, 'YW', 'SEA', 'CJ대한통운', '이우 해운 대역', '500000600001', '500000600200'), b(7, 'YW', 'LCL', 'CJ대한통운', '이우 LCL 대역', '500000700001', '500000700100')];
     }
     if (!d.ivcLog) d.ivcLog = [];
+    // 12/7: 예전 대역(fmt 없음)은 「시작 번호 + 쓴 수」를 그대로 내줬음. 처음·끝이 끝자리 규칙에 맞는 CJ·한진 대역은 이제 맞는 번호만 내므로,
+    //       이미 내준 마지막 번호 뒤부터 이어지게 쓴 수(used)를 바꿈(같은 번호를 다시 내지 않게). 규칙과 안 맞는 대역(기본 예시 대역 등)은 예전 그대로
+    d.ivcBands.forEach(function (b) {
+      if (b.fmt) return; b.fmt = 2;
+      var sp = PW.bandSpec(b); if (sp.mode !== 'full' || !(b.used > 0)) return;
+      var last = +b.begin + b.used - 1, s = Math.floor(last / 10), r = PW.krNoRule(b.carrier); if (s * 10 + s % r.mod > last) s--;   // 예전에 내준 마지막 번호 이하의 맞는 번호까지는 쓴 것으로
+      b.usedOld = b.used; b.used = Math.max(0, Math.min(sp.total, s - sp.from + 1));
+    });
     // 관리자 계정
     if (!d.admins) {
       d.admins = [{ id: 'ad1', loginId: 'admin', name: '관리자', role: '대표', centerIds: [], use: true, created: PW.today() },
@@ -432,17 +440,24 @@
   };
 
   /* ================= 국내 운송장 대역 ================= */
-  function bandTotal(b) { return +b.end - +b.begin + 1; }
-  PW.bandInfo = function (b) { var t = bandTotal(b); return { total: t, used: b.used || 0, left: Math.max(0, t - (b.used || 0)), next: String(+b.begin + (b.used || 0)).padStart(String(b.begin).length, '0') }; };
+  /* 대역 안 i번째(0부터) 번호 */
+  function bandNo(b, sp, i) { var s = String(sp.from + i).padStart(sp.width, '0'); return sp.mode === 'raw' ? s : PW.krNoMake(b.carrier, s); }
+  PW.bandInfo = function (b) { var sp = PW.bandSpec(b), u = b.used || 0, left = Math.max(0, sp.total - u); return { total: sp.total, used: u, left: left, next: left ? bandNo(b, sp, u) : '', mode: sp.mode, first: sp.total ? bandNo(b, sp, 0) : '', last: sp.total ? bandNo(b, sp, sp.total - 1) : '' }; };
+  /* 대역이 실제로 내는 번호의 처음~끝(겹침 검사용, 운송장번호 꼴) */
+  function bandRange(b) { var sp = PW.bandSpec(b); if (!sp.total) return [0, -1]; return [+bandNo(b, sp, 0), +bandNo(b, sp, sp.total - 1)]; }
   PW.addBand = function (q) {
-    var d = db(), begin = String(q.begin || '').trim(), end = String(q.end || '').trim();
+    var d = db(), begin = String(q.begin || '').replace(/[\s-]/g, ''), end = String(q.end || '').replace(/[\s-]/g, '');
     if (!PW.center(q.centerId)) return fail('센터를 골라 주십시오'); if (!q.carrier) return fail('국내 운송사를 골라 주십시오');
     if (!/^\d+$/.test(begin) || !/^\d+$/.test(end) || begin.length > 15 || end.length > 15) return fail('시작·끝 번호는 숫자만 적어 주십시오');
+    if (begin.length !== end.length) return fail('시작 번호와 끝 번호의 자릿수가 다릅니다 (' + begin.length + '자리 · ' + end.length + '자리)');
     if (+end < +begin) return fail('끝 번호가 시작 번호보다 작습니다');
-    if (d.ivcBands.some(function (b) { return b.carrier === q.carrier && b.use && !(+end < +b.begin || +begin > +b.end); })) return fail('같은 택배사에서 겹치는 대역이 이미 있습니다');
+    var nb = { carrier: q.carrier, begin: begin, end: end }, sp = PW.bandSpec(nb);
+    if (!sp.total) return fail('이 대역에는 번호가 없습니다');
+    var rg = bandRange(nb);
+    if (d.ivcBands.some(function (b) { if (b.carrier !== q.carrier || !b.use) return false; var x = bandRange(b); return !(rg[1] < x[0] || rg[0] > x[1]); })) return fail('같은 택배사에서 겹치는 대역이 이미 있습니다');
     var no = Math.max.apply(null, [0].concat(d.ivcBands.map(function (b) { return b.no; }))) + 1;
-    var b = { id: 'iv' + no, no: no, title: q.title || PW.today() + ' - 운송장대역폭 등록', centerId: q.centerId, methodId: q.methodId, carrier: q.carrier, begin: begin, end: end, used: 0, use: true, created: PW.today() };
-    d.ivcBands.push(b); d.ivcMiss = (d.ivcMiss || []).filter(function (m) { return !(m.centerId === b.centerId && m.methodId === b.methodId); }); PW.save(); return { ok: true, band: b };
+    var b = { id: 'iv' + no, no: no, title: q.title || PW.today() + ' - 운송장대역폭 등록', centerId: q.centerId, methodId: q.methodId, carrier: q.carrier, begin: begin, end: end, used: 0, use: true, fmt: 2, created: PW.today() };
+    d.ivcBands.push(b); d.ivcMiss = (d.ivcMiss || []).filter(function (m) { return !(m.centerId === b.centerId && m.methodId === b.methodId); }); PW.save(); return { ok: true, band: b, info: PW.bandInfo(b) };
   };
   /* 엑셀 붙여넣기: 한 줄에 "시작번호 끝번호" (탭·쉼표·공백). 줄마다 대역 하나 */
   PW.addBandsPaste = function (q, text) {
@@ -458,6 +473,8 @@
     var d = db(), band = d.ivcBands.filter(function (b) { return b.use && b.centerId === centerId && b.methodId === methodId && (!carrier || b.carrier === carrier) && PW.bandInfo(b).left > 0; }).sort(function (a, b) { return a.no - b.no; })[0];
     if (!band) return fail('사용할 수 있는 운송장 대역이 없습니다');
     var no = PW.bandInfo(band).next; band.used = (band.used || 0) + 1;
+    // 손으로 넣어 이미 다른 주문에 있는 번호는 건너뜀(같은 운송장이 두 주문에 붙지 않게). 건너뛴 번호도 쓴 수에 들어감
+    while (no && PW.krTrackingUsed && PW.krTrackingUsed(no, orderId)) { var nx = PW.bandInfo(band).next; if (!nx) return pickTracking(centerId, methodId, carrier, orderId); no = nx; band.used++; }
     d.ivcLog.push({ at: PW.now(), bandId: band.id, no: no, carrier: band.carrier, orderId: orderId || '' }); if (d.ivcLog.length > 500) d.ivcLog.shift();
     return { ok: true, no: no, tracking: no, carrier: band.carrier, bandId: band.id };
   }

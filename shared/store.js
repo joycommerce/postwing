@@ -53,6 +53,42 @@
   /* 화면에 보이는 이름은 아름처럼 경동택배·대신택배 */
   PW.KR_CARRIER_NAME = { '경동화물': '경동택배', '대신화물': '대신택배' };
   PW.krCarrierName = function (c) { return PW.KR_CARRIER_NAME[c] || c || ''; };
+  /* 국내 택배 운송장번호의 끝자리 검사 숫자(체크숫자) 규칙 — 12/7 조사.
+     택배사 공식 문서에는 규칙이 공개돼 있지 않음. 롯데 12자리「앞 11자리 ÷ 7 의 나머지 = 끝자리」는 공개 조회 프로그램(delivery-tracker)이 실제로 검사하고,
+     CJ·한진도 같은 꼴로 널리 알려져 있으나 공식 확인 전(sure:false). 그래서 강제하지 않고:
+       · 대역: 택배사가 준 처음·끝 번호가 둘 다 이 규칙에 맞을 때만(우연히 맞을 확률 1/49) 「끝자리 맞는 번호만」 배정, 아니면 받은 번호를 1씩 그대로(예전과 같음)
+       · 손으로 넣는 번호: 운송장등록 팝업에서 규칙과 다르면 한 번 더 묻기만 함 */
+  PW.KR_NO_RULES = {
+    'CJ대한통운': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(널리 알려진 규칙, CJ 공식 확인 전)' },
+    '한진택배': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(추정, 한진 공식 확인 전)' }
+  };
+  PW.krNoRule = function (carrier) { return PW.KR_NO_RULES[carrier] || null; };
+  /* 일련번호(끝자리 뺀 앞자리, 글자) → 검사 숫자를 붙인 운송장번호 */
+  PW.krNoMake = function (carrier, serial) { var r = PW.krNoRule(carrier); serial = String(serial); return r ? serial + String(+serial % r.mod) : serial; };
+  /* 운송장번호 검사 → {ok, why, rule}. 규칙이 없는 택배사·규칙과 자릿수가 다른 번호는 통과(판단하지 않음) */
+  PW.krNoCheck = function (carrier, no) {
+    var r = PW.krNoRule(carrier), n = String(no == null ? '' : no).replace(/[\s-]/g, '');
+    if (!r || !n || !/^\d+$/.test(n) || r.full.indexOf(n.length) < 0) return { ok: true, rule: false };
+    var c = String(+n.slice(0, -1) % r.mod);
+    if (n.slice(-1) !== c) return { ok: false, rule: true, why: PW.krCarrierName(carrier) + ' 운송장번호의 끝자리(검사 숫자)가 흔히 쓰는 규칙과 다릅니다 (' + no + ' → 끝자리 ' + c + ' 예상). 잘못 친 번호인지 확인해 주십시오' };
+    return { ok: true, rule: true };
+  };
+  /* 대역 읽기 → {mode, from, to, total, width}
+     · 'full'  : 처음·끝 번호가 둘 다 끝자리 규칙에 맞는 대역 → 그 사이의 끝자리 맞는 번호만(일련번호 = 앞 11자리 하나에 한 장)
+     · 'serial': 끝자리를 뺀 일련번호(11자리)로 적은 대역 → 일련번호마다 끝자리를 붙여 씀
+     · 'raw'   : 그 밖(규칙 없는 택배사, 규칙과 맞지 않는 대역) → 받은 번호를 1씩 늘려 그대로(예전과 같음)
+     used = 이 대역에서 쓴(건너뛴 것 포함) 번호 수 */
+  PW.bandSpec = function (b) {
+    var r = PW.krNoRule(b.carrier), bg = String(b.begin), en = String(b.end), L = bg.length, raw = { mode: 'raw', from: +bg, to: +en, total: Math.max(0, +en - +bg + 1), width: L };
+    if (!r || L !== en.length) return raw;
+    if (r.full.indexOf(L) >= 0) {
+      if (!PW.krNoCheck(b.carrier, bg).rule || !PW.krNoCheck(b.carrier, bg).ok || !PW.krNoCheck(b.carrier, en).ok) return raw;
+      var f = Math.floor(+bg / 10), t = Math.floor(+en / 10);
+      return { mode: 'full', from: f, to: t, total: Math.max(0, t - f + 1), width: L - 1 };
+    }
+    if (r.full.indexOf(L + 1) >= 0) return { mode: 'serial', from: +bg, to: +en, total: Math.max(0, +en - +bg + 1), width: L };
+    return raw;
+  };
   PW.VOL_DIVISOR = 5000;
 
   /* ================= 도구 ================= */

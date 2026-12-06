@@ -644,6 +644,7 @@
       const noChg = PW.norm(b[0]) !== PW.norm(no) || b[0] !== no || (b[1] || PARCEL[0]) !== car, dateChg = b[2] !== date;
       if (!noChg && !dateChg) { ADM.closeModal(body); return ADM.toast('바뀐 내용이 없습니다'); }
       const ck = krOk(o, 'no'); if (!ck.ok) return ADM.toast(ck.why, true);
+      const cd = noChg && PW.krNoCheck ? PW.krNoCheck(car, no) : { ok: true }; if (!cd.ok && !confirm(cd.why + '\n\n그래도 이 번호로 저장하시겠습니까?')) return;   // 끝자리(검사 숫자) 틀림 — 잘못 친 번호일 가능성
       // 출고일자는 결제완료 뒤 주문에만(공용 PW.canKr 'date'). 그 전 주문은 번호만 저장하고 까닭을 알림. 번호가 그대로인데 날짜만 넣으려 했으면 저장할 것이 없음
       const dk = dateChg && date ? krOk(o, 'date') : { ok: true };
       if (!dk.ok && !noChg) return ADM.toast(dk.why, true);
@@ -796,7 +797,7 @@
     const d = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2); return realDate(d) ? d : null;
   }
   /* 운송장번호·출고일자를 넣을 수 있는 주문인지는 운송장등록 팝업과 같은 공용 기준(PW.canKr): 번호는 결제 전·출고보류 주문도 됨, 신청취소·재고·반품 주문은 거부 / 출고일자는 결제완료 뒤 주문에만 */
-  P.ivcUpload = () => uploadPop({ title: '운송장 업로드', sampleBtn: '운송장 업로드 샘플 다운로드', head: ['주문번호', '운송장번호', '출고일자'], sample: ['PW2600002', '684021937722', PW.today()], file: '운송장_업로드_샘플.xlsx',
+  P.ivcUpload = () => uploadPop({ title: '운송장 업로드', sampleBtn: '운송장 업로드 샘플 다운로드', head: ['주문번호', '운송장번호', '출고일자'], sample: ['PW2600002', '684021937723', PW.today()], file: '운송장_업로드_샘플.xlsx',
     apply(r) {
       const o = PW.order((r[0] || '').toUpperCase()), no = r[1] || '', date = dateCell(r[2]);
       if (!r[0]) return '주문번호 없음'; if (!o) return '없는 주문번호'; if (!no) return '운송장번호 없음'; if (date == null) return '출고일자 꼴이 다르거나 없는 날짜 (예: 2026-01-31)';
