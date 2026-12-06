@@ -97,6 +97,8 @@
 
   function init(opt) {
     var me = PW.me(); if (!me) return;
+    /* 간편 가입이라 휴대폰·영문이름이 비었으면 신청서 대신 회원정보 수정으로(직꾸) */
+    if (!String(me.phone || '').replace(/\D/g, '') || !String(me.nameEn || '').trim()) { alert(!String(me.phone || '').replace(/\D/g, '') ? '휴대폰 번호를 입력하신 후 신청서를 작성해주십시오.' : '영문이름을 입력하신 후 신청서를 작성해주십시오.'); location.replace('member.html'); return; }
     var S = PW.db.settings, buy = opt.mode === 'buy', page = buy ? 'buy.html' : 'apply.html';
     var root = $(opt.root || '#formRoot');
     if (!$('#ofCss')) { var st = document.createElement('style'); st.id = 'ofCss'; st.textContent = CSS; document.head.appendChild(st); }

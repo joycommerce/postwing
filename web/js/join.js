@@ -1,6 +1,6 @@
 /* 간편 회원가입 → 사서함 번호 발급 → 자동 로그인
-   사업자: 아이디·비밀번호·대표자 이름·상호·영문 이름·휴대폰·이메일 + 사업자등록증 파일 1개(직원이 관리자 회원 정보에서 보고 등록·미등록 처리)
-   개인: 이름·영문 이름·휴대폰·이메일만. 개인통관고유부호·배송지·담당자는 첫 신청 때 받는다 */
+   사업자: 아이디·비밀번호·대표자 이름·상호·이메일 + 사업자등록증 파일 1개(직원이 관리자 회원 정보에서 보고 등록·미등록 처리)
+   개인: 이름·이메일만. 영문 이름·휴대폰은 첫 신청서 열 때 회원정보 수정에서 받음(직꾸). 개인통관고유부호·배송지·담당자는 첫 신청 때 받는다 */
 (function () {
   'use strict';
   var $ = UI.$, $$ = UI.$$, f = $('#f');
@@ -138,19 +138,17 @@
     chk(req('pw', function (v) { return !(PW.pwWhy && PW.pwWhy(v)); }, (PW.pwWhy && PW.pwWhy('x')) || '비밀번호는 6~20자로 적어 주십시오.'));
     chk(req('pw2', function (v) { return v === $('#pw').value; }, '비밀번호가 서로 다릅니다. 같은 비밀번호를 한 번 더 적어 주십시오.'));
     chk(req('name'));
-    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z .'-]*$/.test(v); }, '영문 이름은 영문자로 적어 주십시오. 예: HONG GILDONG'));
-    chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return /^[\d\-+ ]+$/.test(v) && d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오.'));
     chk(req('email', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }, '이메일 주소 모양이 맞지 않습니다. 예: name@example.com'));
     if (k === 'biz') chk(req('ceo'));
     if (k === 'biz' && !doc) { UI.fieldError($('#doc'), '사업자등록증 파일을 올려 주십시오.'); ok = false; }
     if (!ts.every(function (c) { return c.checked; })) { top.textContent = '필수 약관 세 가지에 모두 동의해 주십시오.'; top.hidden = false; ok = false; }
     if (!ok) { var first = $('[aria-invalid="true"]', f); if (first) first.focus(); else top.scrollIntoView({ block: 'center' }); return; }
 
-    var dupWhy = PW.registerWhy ? PW.registerWhy({ loginId: idv, phone: $('#phone').value.trim(), email: $('#email').value.trim() }) : '';
-    if (dupWhy) { var dupEl = /휴대폰/.test(dupWhy) ? $('#phone') : /이메일/.test(dupWhy) ? $('#email') : $('#loginId'); UI.fieldError(dupEl, dupWhy + '. 가입 여부를 확인바랍니다.'); dupEl.focus(); return; }
+    var dupWhy = PW.registerWhy ? PW.registerWhy({ loginId: idv, email: $('#email').value.trim() }) : '';
+    if (dupWhy) { var dupEl = /이메일/.test(dupWhy) ? $('#email') : $('#loginId'); UI.fieldError(dupEl, dupWhy + '. 가입 여부를 확인바랍니다.'); dupEl.focus(); return; }
     var nm = $('#name').value.trim();
     var m = PW.register({
-      loginId: idv, name: nm, bizName: k === 'biz' ? nm : null, ceo: k === 'biz' ? $('#ceo').value.trim() : '', nameEn: $('#nameEn').value.trim().toUpperCase(), phone: $('#phone').value.trim(), email: $('#email').value.trim(),
+      loginId: idv, name: nm, bizName: k === 'biz' ? nm : null, ceo: k === 'biz' ? $('#ceo').value.trim() : '', nameEn: '', phone: '', email: $('#email').value.trim(),
       kind: k, bizNo: '', pccc: '', zip: '', addr: '', manager: '', shops: [],
       pw: $('#pw').value, smsOk: true, kakaoOk: true, recommender: $('#rec').value.trim()
     });
