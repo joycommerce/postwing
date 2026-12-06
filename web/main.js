@@ -45,10 +45,11 @@ if (CARD) root.dataset.card = CARD;
 function setTheme(t) {
   root.dataset.theme = t;
   btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
-  history.replaceState(null, '', '?theme=' + t + (CARD ? '&card=' + CARD : '') + location.hash);
 }
 btns.forEach(b => b.addEventListener('click', () => setTheme(b.dataset.t)));
-setTheme(new URLSearchParams(location.search).get('theme') || 'sky');
+/* 사이트는 늘 기본(파랑). 예전 시안 주소(?theme=red 등)로 들어와도 기본으로 보이고 주소에서 뺌 */
+setTheme('sky');
+if (/[?&]theme=/.test(location.search)) { const q = new URLSearchParams(location.search); q.delete('theme'); history.replaceState(null, '', (q.toString() ? '?' + q : location.pathname) + location.hash); }
 
 // 펼침 메뉴: 아래 메뉴를 누르면 닫힘
 document.querySelectorAll('.nav__item').forEach(it => {
