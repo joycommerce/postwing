@@ -27,7 +27,24 @@
     var list = Array.prototype.slice.call(scope.querySelectorAll('a.pw-zoom')).map(function (x) { return x.getAttribute('href'); });
     var cur = Math.max(0, list.indexOf(a.getAttribute('href'))), many = list.length > 1;
     var box = document.createElement('div'); box.className = 'pw-zoombox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '사진 크게 보기');
-    box.innerHTML = '<button type="button" class="zb-x" aria-label="닫기">×</button><img alt="크게 본 사진"><span class="zb-tip">사진을 누르면 새 창에서 크게 봅니다</span>' +
+    /* 실사 팝업창: 화면에 맞춰 크게, 사진을 누르면 원래 크기로, ←/→ 로 넘김 */
+    function popShots(urls, at) {
+      urls = urls.map(function (u) { return new URL(u, location.href).href; });
+      var W = Math.min(screen.availWidth - 60, 1400), H = screen.availHeight - 60;
+      var w = window.open('', 'pwshot', 'width=' + W + ',height=' + H + ',left=' + Math.max(0, (screen.availWidth - W) / 2) + ',top=20,resizable=yes,scrollbars=yes');
+      if (!w) { location.href = urls[at]; return; }
+      w.document.open();
+      w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>실사 사진</title><style>html,body{margin:0;height:100%;background:#111;color:#fff;font:14px sans-serif}#v{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto}#v img{max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in}#v.big{display:block}#v.big img{max-width:none;max-height:none;cursor:zoom-out}button{position:fixed;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;cursor:pointer}#p{left:14px}#n{right:14px}#c{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:3px 12px;border-radius:12px}</style></head><body><div id="v"><img alt="실사 사진"></div><button id="p" aria-label="이전">&#8249;</button><button id="n" aria-label="다음">&#8250;</button><span id="c"></span></body></html>');
+      w.document.close();
+      var d = w.document, v = d.getElementById('v'), im = v.firstChild, i = at;
+      function go(k) { i = (k + urls.length) % urls.length; im.src = urls[i]; v.classList.remove('big'); d.getElementById('c').textContent = (i + 1) + ' / ' + urls.length; }
+      d.getElementById('p').hidden = d.getElementById('n').hidden = urls.length < 2;
+      d.getElementById('p').onclick = function () { go(i - 1); }; d.getElementById('n').onclick = function () { go(i + 1); };
+      im.onclick = function () { v.classList.toggle('big'); };
+      d.onkeydown = function (e) { if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === 'ArrowRight') go(i + 1); else if (e.key === 'Escape') w.close(); };
+      go(at); w.focus();
+    }
+    box.innerHTML = '<button type="button" class="zb-x" aria-label="닫기">×</button><img alt="크게 본 사진"><span class="zb-tip">사진을 누르면 팝업창으로 크게 봅니다</span>' +
       (many ? '<button type="button" class="zb-nav zb-prev" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button><button type="button" class="zb-nav zb-next" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="zb-n"></span>' : '');
     var img = box.querySelector('img'), num = box.querySelector('.zb-n');
     function show(k) { cur = (k + list.length) % list.length; img.classList.remove('is-in'); void img.offsetWidth; img.src = list[cur]; img.classList.add('is-in'); if (num) num.textContent = (cur + 1) + ' / ' + list.length; }
@@ -40,7 +57,7 @@
     box.addEventListener('click', function (ev) {
       if (ev.target.closest('.zb-prev')) return show(cur - 1);
       if (ev.target.closest('.zb-next')) return show(cur + 1);
-      if (ev.target === img) { window.open(list[cur], '_blank', 'noopener'); return; }   /* 사진을 누르면 새 창에서 원본 크기로 */
+      if (ev.target === img) { popShots(list, cur); return; }   /* 사진을 누르면 따로 뜨는 팝업창에서 크게 */
       close();
     });
     var sx = null;
