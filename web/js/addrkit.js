@@ -106,7 +106,7 @@
   }
 
   /* ---------- 주소록 ---------- */
-  var TYPES = { HOME: '직접 입력 (B2C)', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
+  var TYPES = { HOME: '직접 입력', ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고' };
   function book() { var me = PW.me(); me.addrBook = me.addrBook || []; return me.addrBook; }
   function full(a) { return [a.addr, a.det].filter(Boolean).join(', '); }
   function edit(a0, done) {

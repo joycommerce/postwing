@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var E = UI.esc, $ = UI.$, $$ = UI.$$;
-  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
+  var DEST = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력' };
   var CSS = '.my-title{text-align:center;margin:0 0 26px}.my-title h1{display:inline-block;font-size:21px;font-weight:800;letter-spacing:-.03em;padding-top:14px;position:relative}' +
     '.my-title h1::before{content:"";position:absolute;top:0;left:50%;width:30px;height:3px;margin-left:-15px;background:var(--ink)}' +
     '.my-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:20px}' +

@@ -4,7 +4,7 @@
   var $ = UI.$, esc = UI.esc;
   var me = PW.me(); if (!me) return;
   $('#side').innerHTML = UI.side();
-  var TYPES = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력 (B2C)' };
+  var TYPES = { ROCKET: '쿠팡 로켓그로스', NAVER: '네이버 N배송(3PL)', '3PL': '3PL·자사 창고', HOME: '직접 입력' };
   /* 다른 탭이 저장하면 공용 저장소가 다시 읽혀 회원 객체가 새로 만들어진다 — 매번 PW.me() 를 다시 읽는다 */
   function book() { me = PW.me() || me; me.addrBook = me.addrBook || []; return me.addrBook; }
 
