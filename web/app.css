@@ -408,3 +408,7 @@ body[data-page] .biz{justify-content:center}
 .qj__note{display:flex;gap:8px;margin:14px 0 0;font-size:13px;color:var(--mute);line-height:1.55}
 .qj__note i{color:var(--accent);font-size:16px;margin-top:2px;flex:none}
 @media (max-width:480px){.qj__two{grid-template-columns:minmax(0,1fr)}.qj__h{font-size:26px}}
+/* 12/6: 맨 위 회원 줄(util)도 머리말처럼 스크롤 내려도 붙어 있게 */
+.util{position:sticky;top:0;z-index:40}
+.util~.top,.util+.top{top:var(--utilh,38px)}
+.side,.two-col>aside{top:calc(96px + var(--utilh,0px))}
