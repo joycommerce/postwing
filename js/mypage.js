@@ -172,8 +172,8 @@
         '<div>' + E(r.nameKo || '') + ' <span class="oc-mute">· ' + ctmsText(o) + ' · ' + (o.autoPay ? '자동결제' : '수동결제') + '</span></div>' +
         ((o.prevOrderIds || []).length ? '<div class="oc-mute">이전 주문번호 : ' + E(o.prevOrderIds.join(', ')) + '</div>' : '') +
         '<div class="oc-m oc-mute">' + day(o.created) + ' 등록 · ' + price + '</div>' +
-        '<button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button>' +
-        (o.status !== 'TEMP' ? ' <button type="button" class="btn btn--xs orow__show" data-photos="' + E(o.id) + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>' : '') + '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button>' +
+        (o.status !== 'TEMP' ? '<button type="button" class="btn btn--xs orow__show" data-photos="' + E(o.id) + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>' : '') + '</div></div>' +
         '<div class="oc oc-date">' + day(o.created) + '<br>' + day(o.updated || o.created) + '</div>' +
         '<div class="oc oc-price">' + price + '<small>' + MY.sumQty(o) + ' 개</small></div>' +
         '<div class="oc oc-name">' + thumb(first) + '<span>' + E(MY.itemName(first)) + (o.items.length > 1 ? '<small>외 ' + (o.items.length - 1) + '건</small>' : '') + '</span></div>' +
