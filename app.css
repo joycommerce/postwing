@@ -412,3 +412,7 @@ body[data-page] .biz{justify-content:center}
 .util{position:sticky;top:0;z-index:40}
 .util~.top,.util+.top{top:var(--utilh,38px)}
 .side,.two-col>aside{top:calc(96px + var(--utilh,0px))}
+
+/* 12/6: 새 창(?pop=1)으로 연 조회 화면은 내용만 */
+.is-pop .util,.is-pop .top,.is-pop .band,.is-pop .foot,.is-pop .kfab,.is-pop .quickbar,.is-pop .skip{display:none!important}
+.is-pop main{padding-top:16px}

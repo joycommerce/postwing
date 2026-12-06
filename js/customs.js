@@ -9,7 +9,8 @@
   function stage(o) { return o.status === 'EXTRA_WAIT' && (o.charges || []).some(function (c) { return c.type === 'CUSTOMS' && c.state === 'WAIT'; }) ? 1 : 3; }
   function show(o) {
     var s = stage(o);
-    $('#res').innerHTML = '<section class="panel"><h2 class="panel__title">운송장번호 ' + esc(o.krTracking) + '</h2>' +
+    var tu = window.PWTrack && PWTrack.url(o.krCarrier, o.krTracking);
+    $('#res').innerHTML = '<section class="panel"><h2 class="panel__title">운송장번호 ' + esc(o.krTracking) + (tu ? ' <a class="btn btn--xs btn--red" style="margin-left:10px" href="' + esc(tu) + '" data-pop="pwtrk">국내 운송장 조회</a>' : '') + '</h2>' +
       '<dl class="dl"><dt>신청구분</dt><dd>' + esc(PW.orderKind ? PW.orderKind(o) : '배송대행') + '</dd><dt>주문번호</dt><dd><a href="order.html?id=' + encodeURIComponent(o.id) + '">' + esc(o.id) + '</a></dd>' +
       '<dt>운송방식</dt><dd>' + esc((PW.METHODS[o.methodId] || {}).name || '') + '</dd><dt>수량</dt><dd>' + o.items.reduce(function (s, i) { return s + (+i.qty || 0); }, 0) + '개</dd>' +
       '<dt>금액</dt><dd>¥' + (Math.round(o.items.reduce(function (s, i) { return s + (+i.qty || 0) * (+i.price || 0); }, 0) * 100) / 100).toFixed(2) + '</dd>' +
