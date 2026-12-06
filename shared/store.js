@@ -995,7 +995,7 @@
       addons: [
         { code: 'INSPECT', name: '일반검수', price: 1000, perQty: true, pick: true },
         { code: 'INSPECT_PRO', name: '정밀검수', price: 3000, perQty: true, pick: true },
-        { code: 'PHOTO', name: '실사 촬영', price: 1000, perQty: true, pick: true },
+        { code: 'PHOTO', name: '추가 촬영', price: 1000, perQty: true, pick: true },
         { code: 'REPACK', name: '포장보완 요청', price: 2000, perQty: false, pick: true },
         { code: 'UNBOX', name: '신발·의류 박스 제거', price: 1000, perQty: true, pick: true },
         { code: 'LABEL_OFF', name: '영수증·라벨 제거', price: 500, perQty: true, pick: true },
@@ -1090,8 +1090,8 @@
   /* 확장 파일: 브라우저에서는 store.js 한 줄만 넣으면 아래 파일들이 차례로 따라 불린다(같은 폴더). node 에서는 따로 require */
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
-    var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062237"><\/script>'); });
-    document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
+    var src0 = document.currentScript.src.split('#')[0], qv = src0.indexOf('?') >= 0 ? src0.slice(src0.indexOf('?')) : '', base = src0.split('?')[0].replace(/[^\/]*$/, '');   // store.js?v=… 의 버전을 확장 파일에도 붙여 옛 파일을 캐시에서 쓰지 않게
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12062248' + qv + '"><\/script>'); });
+    document.write('<script src="' + base + 'customs.js' + qv + '"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
