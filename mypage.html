@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12061947">
-<link rel="stylesheet" href="app.css?v=12061947">
+<link rel="stylesheet" href="styles.css?v=12061948">
+<link rel="stylesheet" href="app.css?v=12061948">
 <style>
 [hidden]{display:none!important}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:20px}
@@ -87,7 +87,7 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .orow__btns{justify-content:flex-start}
 }
 /* 주문 줄 배치: 주문정보 · 등록일/처리일 · 상품가격 · 상품명 · 결제금액/운송장번호 · 상태 */
-.olist__h,.orow{grid-template-columns:minmax(230px,1.5fr) 96px 104px minmax(110px,1.1fr) minmax(170px,1.2fr) 150px;gap:14px;align-items:center;padding:14px 12px}
+.olist__h,.orow{grid-template-columns:minmax(230px,1.5fr) 96px 104px minmax(110px,1.1fr) minmax(170px,1.2fr) 110px 140px;gap:14px;align-items:center;padding:14px 12px}
 .olist__h span:last-child{text-align:left}
 .oc{font-size:13.5px;min-width:0;line-height:1.55}
 .oc-info{display:grid;gap:2px}
@@ -103,15 +103,15 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
 .oc-pay .orow__trk{color:#E8590C;font-size:14px}
 .oc-state{display:grid;gap:3px;justify-items:start}
 .oc-st{color:#C62828;font-size:14px}
-.oc-state .orow__btns{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;margin-top:6px;width:100%}
-.oc-state .orow__btns .btn{justify-content:center;background:color-mix(in srgb,var(--ink) 78%,#fff);color:#fff}
-.oc-state .orow__btns .btn.is-pay{background:var(--accent)}
-.oc-state .orow__btns .btn.is-err{background:#C62828}
-.oc-state .orow__btns .btn.is-copy{background:#2B9C8F}
-.oc-state .orow__btns .btn.is-edit{background:#F08C00}
+.oc-act .orow__btns{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;margin:0;width:100%}
+.oc-act .orow__btns .btn{justify-content:center;background:color-mix(in srgb,var(--ink) 78%,#fff);color:#fff}
+.oc-act .orow__btns .btn.is-pay{background:var(--accent)}
+.oc-act .orow__btns .btn.is-err{background:#C62828}
+.oc-act .orow__btns .btn.is-copy{background:#2B9C8F}
+.oc-act .orow__btns .btn.is-edit{background:#F08C00}
 .orow__show{margin:6px 0 0;justify-self:start;background:color-mix(in srgb,var(--ink) 78%,#fff);color:#fff;box-shadow:none}
 @media (max-width:1100px){
-  .olist__h,.orow{grid-template-columns:minmax(200px,1.4fr) minmax(100px,1fr) minmax(150px,1.1fr) 140px}
+  .olist__h,.orow{grid-template-columns:minmax(200px,1.4fr) minmax(100px,1fr) minmax(150px,1.1fr) 100px 130px}
   .olist__h span:nth-child(2),.olist__h span:nth-child(3),.oc-date,.oc-price{display:none}
   .olist__h span:nth-child(4){display:block}
   .oc-m{display:block}
@@ -129,8 +129,8 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .orow__more td::before,.trk-tbl td::before{content:attr(data-th);position:absolute;left:10px;top:5px;width:96px;font-weight:700;color:var(--mute);font-size:12.5px}
   .orow__pic{width:auto}.orow__pic img{margin:0}.inl{min-width:0}
   .orow{grid-template-columns:minmax(0,1fr);gap:8px}.orow__more{min-width:0}
-  .oc-state .orow__btns{flex-direction:row;flex-wrap:wrap}
-  .oc-state .orow__btns .btn{flex:1 1 auto}
+  .oc-act .orow__btns{flex-direction:row;flex-wrap:wrap}
+  .oc-act .orow__btns .btn{flex:1 1 auto}
 }
 </style>
 </head>
@@ -163,11 +163,11 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   </div>
   <div id="list"></div>
 </div></main>
-<script src="../shared/store.js?v=12061947"></script>
-<script src="../shared/api.js?v=12061947"></script>
-<script src="shell.js?v=12061947"></script>
-<script src="js/mytop.js?v=12061947"></script>
-<script src="js/xlsx-lite.js?v=12061947"></script>
-<script src="js/mypage.js?v=12061947"></script>
+<script src="../shared/store.js?v=12061948"></script>
+<script src="../shared/api.js?v=12061948"></script>
+<script src="shell.js?v=12061948"></script>
+<script src="js/mytop.js?v=12061948"></script>
+<script src="js/xlsx-lite.js?v=12061948"></script>
+<script src="js/mypage.js?v=12061948"></script>
 </body>
 </html>

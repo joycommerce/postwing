@@ -160,7 +160,7 @@
     if (!all.length) { $('#list').innerHTML = '<div class="panel empty"><b>아직 신청한 건이 없습니다</b>배송대행을 신청하면 입고부터 출고까지 여기에 표시됩니다.<br><a class="btn btn--sm" href="apply.html">배송대행 신청</a></div>'; return; }
     if (!rows.length) { $('#list').innerHTML = '<div class="olist"><div class="empty"><b>검색된 주문이 없습니다</b>상태나 검색 조건을 바꿔 보십시오.<br><button type="button" class="btn btn--sm btn--line" data-reset>조건 지우기</button></div></div>' + tail; return; }
     var wm = MY.waitMap(PW.me());
-    $('#list').innerHTML = '<div class="olist"><div class="olist__h"><span>주문정보</span><span>등록일<br>처리일</span><span>상품가격</span><span>상품명</span><span>결제금액 / 운송장번호</span><span>상태</span></div>' + rows.map(function (o) {
+    $('#list').innerHTML = '<div class="olist"><div class="olist__h"><span>주문정보</span><span>등록일<br>처리일</span><span>상품가격</span><span>상품명</span><span>결제금액 / 운송장번호</span><span>상태</span><span aria-hidden="true"></span></div>' + rows.map(function (o) {
       var first = o.items[0] || {}, r = o.receiver || {}, d = o.dest || {}, dt = MY.destType(o);
       var destSub = [d.centerName, d.bookingDate ? '입고예약 ' + d.bookingDate : ''].filter(Boolean).join(' · ');
       var day = function (v) { return E(String(v || '').slice(0, 10).replace(/-/g, '.')); };
@@ -181,8 +181,8 @@
         (o.krTracking ? '<a class="orow__trk" href="track.html?q=' + encodeURIComponent(o.id) + '" title="배송 조회">' + E(o.krTracking) + '</a>' : '') +
         ((o.subTrackings || []).length ? '<small>서브운송장 ' + o.subTrackings.map(function (t) { return '<a class="orow__trk" style="font-size:12.5px" href="track.html?q=' + encodeURIComponent(t) + '">' + E(t) + '</a>'; }).join(', ') + '</small>' : '') +
         (o.type === 'return' && o.returnInfo && o.returnInfo.tracking ? '<small>반품 운송장 <b>' + E([o.returnInfo.carrier, o.returnInfo.tracking].filter(Boolean).join(' ')) + '</b></small>' : '') + '</div>' +
-        '<div class="oc oc-state"><b class="oc-st">' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</b><small>' + E(MY.wareState(o)) + '</small>' +
-        '<div class="orow__btns">' + rowButtons(o) + '</div></div>' +
+        '<div class="oc oc-state"><b class="oc-st">' + E(isOld30(o) ? '출고완료 30일후' : MY.stLabel(o.status, o)) + '</b><small>' + E(MY.wareState(o)) + '</small></div>' +
+        '<div class="oc oc-act"><div class="orow__btns">' + rowButtons(o) + '</div></div>' +
         (openRows[o.id] ? moreRows(o) : '') + '</div>';
     }).join('') + '</div>' + tail;
   }
