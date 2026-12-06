@@ -127,7 +127,6 @@
     if (o.type !== 'buy' && o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs" href="customs.html' + (o.krTracking ? '?q=' + encodeURIComponent(o.krTracking) : '') + '"><i class="ph ph-cube" aria-hidden="true"></i> 통관조회</a>');
     b.push('<a class="btn btn--xs" href="' + orderUrl(o) + '"><i class="ph ph-eye" aria-hidden="true"></i> 주문보기</a>');
     if (hasErr(o) || o.status === 'STOCK_ERR') b.push('<a class="btn btn--xs is-err" href="' + orderUrl(o) + '#err">오류확인</a>');
-    if (o.status !== 'TEMP') b.push('<button type="button" class="btn btn--xs" data-photos="' + id + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>');
     if (MY.hasPack && MY.hasPack(o)) b.push('<button type="button" class="btn btn--xs" data-packinfo="' + id + '"><i class="ph ph-package" aria-hidden="true"></i> 포장정보</button><button type="button" class="btn btn--xs" data-packdown="' + id + '"><i class="ph ph-download-simple" aria-hidden="true"></i> 포장정보다운</button>');
     if (o.type !== 'stock' && o.type !== 'return') b.push('<a class="btn btn--xs is-copy" href="' + (o.type === 'buy' ? 'buy.html' : 'apply.html') + '?copy=' + enc + '"><i class="ph ph-copy" aria-hidden="true"></i> 복사</a>');
     if (MY.canBundle(o) || o.mergeReq) b.push('<button type="button" class="btn btn--xs" data-bundle="' + id + '">' + (o.mergeReq ? '묶음 신청 중' : '묶음') + '</button>');
@@ -173,7 +172,8 @@
         '<div>' + E(r.nameKo || '') + ' <span class="oc-mute">· ' + ctmsText(o) + ' · ' + (o.autoPay ? '자동결제' : '수동결제') + '</span></div>' +
         ((o.prevOrderIds || []).length ? '<div class="oc-mute">이전 주문번호 : ' + E(o.prevOrderIds.join(', ')) + '</div>' : '') +
         '<div class="oc-m oc-mute">' + day(o.created) + ' 등록 · ' + price + '</div>' +
-        '<button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button></div>' +
+        '<button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button>' +
+        (o.status !== 'TEMP' ? ' <button type="button" class="btn btn--xs orow__show" data-photos="' + E(o.id) + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>' : '') + '</div>' +
         '<div class="oc oc-date">' + day(o.created) + '<br>' + day(o.updated || o.created) + '</div>' +
         '<div class="oc oc-price">' + price + '<small>' + MY.sumQty(o) + ' 개</small></div>' +
         '<div class="oc oc-name">' + thumb(first) + '<span>' + E(MY.itemName(first)) + (o.items.length > 1 ? '<small>외 ' + (o.items.length - 1) + '건</small>' : '') + '</span></div>' +
