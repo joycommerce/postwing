@@ -31,9 +31,10 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
     const M = require('../src/members').makeMembers(pool, sec);
     const engine = require('../src/pwengine').makeEngine(pool, sec, M, m => console.warn('[engine] ' + m), {});
     // 엔진 첫 실행 = store.js 처음 자료에서 가짜 회원·주문·돈 기록을 비우고 설정만 저장. 사서함 번호도 같은 값으로
-    await engine.system(PW => { PW.db.seq.box = start; PW.save(); return null; });
+    // 12/7 검증: 예시 국내 운송장 대역(500000100001… 진짜 CJ 번호 아님)도 비움 — 실제 대역은 택배사 계약 뒤 화면에서 등록
+    const ivc = await engine.system(PW => { PW.db.seq.box = start; PW.db.ivcBands = []; PW.db.ivcLog = []; PW.db.ivcMiss = []; PW.save(); return PW.db.ivcBands.length; });
     const [[m]] = await pool.query('SELECT COUNT(*) n FROM members');
     const [[a]] = await pool.query('SELECT COUNT(*) n FROM admins');
-    console.log(`끝: 회원 ${m.n} · 관리자 ${a.n} · 다음 사서함 PW${start + 1}`);
+    console.log(`끝: 회원 ${m.n} · 관리자 ${a.n} · 운송장 대역 ${ivc && typeof ivc === "object" ? ivc.value : ivc} · 다음 사서함 PW${start + 1}`);
   } finally { await pool.end(); }
 })().catch(e => { console.error('실패:', e.message); process.exit(1); });

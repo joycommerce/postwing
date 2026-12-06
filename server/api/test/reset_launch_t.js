@@ -23,7 +23,7 @@ const ok = (n, c, x) => { (c ? pass++ : fail++); console.log((c ? '통과' : '�
     let threw = false; try { execFileSync('node', ['scripts/reset-launch.js'], { cwd: path.join(__dirname, '..'), env, stdio: 'pipe' }); } catch (e) { threw = true; }
     ok('--yes 없으면 멈춤', threw);
     const out = execFileSync('node', ['scripts/reset-launch.js', '--yes', '--box-start', '0'], { cwd: path.join(__dirname, '..'), env, encoding: 'utf8' });
-    ok('초기화 실행', /끝: 회원 0 · 관리자 0 · 다음 사서함 PW1/.test(out), out.trim().split('\n').pop());
+    ok('초기화 실행', /끝: 회원 0 · 관리자 0 · 운송장 대역 0 · 다음 사서함 PW1/.test(out), out.trim().split('\n').pop());
     pool = makePool(dbc);
     const [[s]] = await pool.query("SELECT val FROM seq WHERE name='box'");
     ok('seq.box = 0', Number(s.val) === 0, s.val);
