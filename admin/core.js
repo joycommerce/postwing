@@ -109,7 +109,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12061923'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12061959'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */

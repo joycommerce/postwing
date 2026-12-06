@@ -548,7 +548,7 @@
       act(root, 'new', () => popupForm({}));
       act(root, 'edit', id => popupForm(PW.siteFind('popups', id)));
       act(root, 'del', id => del('이 팝업을 지웁니다. 계속할까요?', () => { if (ok(PW.siteDelete('popups', id))) ADM.toast('지웠습니다'); }));
-      act(root, 'view', id => { const x = PW.siteFind('popups', id); ADM.modal(x.title, `<div style="min-height:${Math.min(+x.h || 300, 500)}px">${PW.safeHtml(x.body)}</div>${x.hideToday ? '<p class="note" style="text-align:right">☐ 오늘 하루 이 창을 열지 않음</p>' : ''}`, { width: Math.min(+x.w || 500, 900) }); });
+      act(root, 'view', id => { const x = PW.siteFind('popups', id); ADM.modal(x.title, `<div style="min-height:${Math.min(+x.h || 300, 500)}px">${PW.safeHtml(x.body)}</div>${x.link && x.linkText && PW.safeUrl(x.link, 'rel') ? `<p style="text-align:center"><a class="btn fill" href="${esc(PW.safeUrl(x.link, 'rel'))}" target="_blank" rel="noopener">${esc(x.linkText)}</a></p>` : ''}${x.hideToday ? '<p class="note" style="text-align:right">☐ 오늘 하루 이 창을 열지 않음</p>' : ''}`, { width: Math.min(+x.w || 500, 900) }); });
     }
   });
   function popupForm(x) {
@@ -557,9 +557,10 @@
       ['제목', `<input class="st-in" name="title" value="${esc(x.title)}">`, '기간', `<input type="date" name="from" value="${esc(x.from)}"> ~ <input type="date" name="to" value="${esc(x.to)}">`],
       ['사용여부', `<select name="use">${ADM.opts([['1', '사용'], ['0', '중지']], x.use ? '1' : '0')}</select>`, '사이즈', `<input type="text" name="w" value="${x.w}" style="width:70px"> x <input type="text" name="h" value="${x.h}" style="width:70px">`],
       ['좌표설정', `<input type="text" name="x" value="${x.x}" style="width:70px"> * <input type="text" name="y" value="${x.y}" style="width:70px">`, '중앙여부', chk('center', x.center)],
+      ['단추 주소', `<input class="st-in" name="link" value="${esc(x.link || '')}" placeholder="rates.html 또는 https://…">`, '단추 글자', `<input class="st-in" name="linkText" value="${esc(x.linkText || '')}" placeholder="요금 보기" maxlength="20"> <span class="note">둘 다 적으면 팝업 아래에 단추가 나옴</span>`],
       ['본문', richField('body', x.body, { height: 220, label: '팝업 본문' })], ['오늘 하루 안 보기', chk('hideToday', x.hideToday, '고객이 "오늘 하루 열지 않음"을 고를 수 있게 함')]
     ], v => {
-      const rec = Object.assign({}, isNew ? {} : { id: x.id }, { title: v.title.trim(), from: v.from, to: v.to, use: v.use === '1', w: +v.w || 0, h: +v.h || 0, x: +v.x || 0, y: +v.y || 0, center: v.center, hideToday: v.hideToday, body: v.body });
+      const rec = Object.assign({}, isNew ? {} : { id: x.id }, { title: v.title.trim(), from: v.from, to: v.to, use: v.use === '1', w: +v.w || 0, h: +v.h || 0, x: +v.x || 0, y: +v.y || 0, center: v.center, hideToday: v.hideToday, body: v.body, link: String(v.link || '').trim(), linkText: String(v.linkText || '').trim() });
       if (['w', 'h', 'x', 'y'].some(k => String(v[k]).trim() !== '' && !(+v[k] >= 0))) return { ok: false, why: '사이즈·좌표는 숫자로 적어 주십시오' };
       return PW.siteSave('popups', rec);
     }, { width: 900 });
