@@ -51,11 +51,10 @@
   function noTracking(o) { return o.type !== 'buy' && TRK_OPEN.indexOf(o.status) >= 0 && o.items.some(function (i) { return !i.tracking && i.state === 'WAIT'; }); }
 
   function readCrit() {
-    var key = $('#qKey').value, qv = $('#qVal').value.trim();
-    ['qId', 'qTrk', 'qName', 'qItem', 'qKr', 'qNo'].forEach(function (k) { $('#' + k).value = k === key ? qv : ''; });
     crit = { type: $('#sType').value, auto: $('#sAuto').value, from: $('#from').value, to: $('#to').value, id: $('#qId').value.trim(), trk: $('#qTrk').value.trim(),
-      name: $('#qName').value.trim(), item: $('#qItem').value.trim().toLowerCase(), kr: $('#qKr').value.trim(), no: $('#qNo').value.trim(), dest: $('#dest').value };
+      name: $('#qName').value.trim(), ord: $('#qOrd').value.trim(), kr: $('#qKr').value.trim(), tel: $('#qTel').value.replace(/\D/g, ''), dest: $('#dest').value };
   }
+  function sq(v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); }
   function has(a, b) { return PW.norm(a).indexOf(PW.norm(b)) >= 0; }
   function searched(list) {
     var c = crit;
@@ -68,10 +67,11 @@
       if (c.dest && MY.destType(o) !== c.dest) return false;
       if (c.id && !has(o.id, c.id)) return false;
       if (c.kr && !has(o.krTracking, c.kr)) return false;
-      if (c.name && ((o.receiver || {}).nameKo + ' ' + ((o.receiver || {}).nameEn || '')).toLowerCase().indexOf(c.name.toLowerCase()) < 0) return false;
+      /* 수취인명: 띄어쓰기·대소문자 무시, 일부만 쳐도. 연락처: 숫자만 비교해 앞·중간·끝 어느 자리든 */
+      if (c.name && sq((o.receiver || {}).nameKo + '|' + ((o.receiver || {}).nameEn || '')).indexOf(sq(c.name)) < 0) return false;
+      if (c.tel && String((o.receiver || {}).phone || '').replace(/\D/g, '').indexOf(c.tel) < 0) return false;
+      if (c.ord && !o.items.some(function (i) { return has(i.shopOrderNo, c.ord); })) return false;
       if (c.trk && !o.items.some(function (i) { return (PW.itemTrackings ? PW.itemTrackings(i) : [i.tracking]).some(function (t) { return has(t, c.trk); }); })) return false;
-      if (c.item && !o.items.some(function (i) { return ((i.name || '') + ' ' + (i.nameEn || '')).toLowerCase().indexOf(c.item) >= 0; })) return false;
-      if (c.no && !o.items.some(function (i, k) { return has(MY.itemNo(o, k), c.no) || has(i.code, c.no); })) return false;
       return true;
     });
   }
