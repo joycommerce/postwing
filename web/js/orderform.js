@@ -741,7 +741,16 @@
         var made = PW.order(id);
         if (made) { if (extra.dest && !made.dest) made.dest = extra.dest; if (extra.customs !== undefined) made.customs = extra.customs; if (extra.buyQuote) made.buyQuote = extra.buyQuote; if (PW.senders && senderId) made.senderId = senderId; PW.save(); }
       }
-      if (submit || how === 'keep' || how === '0') { location.href = 'order.html?id=' + encodeURIComponent(id); return; }   // 아름: 접수대기도 저장 뒤 주문 상세로
+      if (submit || how === 'keep' || how === '0') {   // 아름: 접수대기도 저장 뒤 주문 상세로 — 서버 모드는 저장이 서버에 닿고 서버 주문번호를 받은 뒤 옮김
+        UI.toast('저장하고 있습니다. 잠시만 기다려 주십시오.');
+        var go = function (rid) {
+          var real = rid(id);
+          if (!PW.order(real)) { busy = false; UI.toast((PW.createOrder && PW.createOrder.why) || '저장하지 못했습니다. 잠시 뒤 다시 해 주십시오.'); return; }   // 서버가 거부(되돌림)
+          location.href = 'order.html?id=' + encodeURIComponent(real);
+        };
+        if (PW.afterSync) PW.afterSync(go); else go(function (x) { return x; });
+        return;
+      }
       editId = id; src = PW.order(id); rows().forEach(function (el, i) { el._base = src.items[i] || {}; });
       history.replaceState(null, '', page + '?id=' + encodeURIComponent(id));
       UI.toast(id + ' 접수대기로 저장했습니다. 주문 신청 현황에서 이어서 쓸 수 있습니다');

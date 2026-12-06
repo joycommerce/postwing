@@ -116,7 +116,8 @@
     $('#lvGo', m).addEventListener('click', function () {
       var r = PW.withdraw ? PW.withdraw(me.id, $('#lvWhy', m).value.trim()) : { ok: false, why: '탈퇴는 고객센터로 문의해 주십시오' };
       if (!r.ok) { var p = $('#lvErr', m); p.textContent = r.why || '탈퇴하지 못했습니다'; p.hidden = false; return; }
-      m.close(); PW.logout(); UI.toast('탈퇴를 신청했습니다.'); setTimeout(function () { location.href = 'index.html'; }, 900);
+      m.close(); UI.toast('탈퇴를 신청했습니다.');
+      (PW.afterSync || function (f) { f(); })(function () { PW.logout(); setTimeout(function () { location.href = 'index.html'; }, 900); });   // 서버 모드: 탈퇴 신청이 서버에 닿은 뒤 로그아웃(먼저 끊으면 신청이 401)
     });
   });
   /* 사업자 등록증(직꾸): 파일찾기 → 저장 을 누르면 바로 올림 → 관리자 회원 정보에서 「확인 대기」 */

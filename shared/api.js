@@ -170,6 +170,15 @@
     if (!api.enabled()) return done({ ok: true, on: !!((PW.db.settings || {}).joinApprove) });
     return call('GET', '/api/admin/settings/join-approve');
   };
+  /* 저장이 서버에 닿은 뒤 다음 일(다른 화면으로 옮기기·로그아웃). 서버 모드는 업무 함수가 뒤에서 차례로 가므로
+     바로 화면을 옮기면 보내던 요청이 끊기고(신청서 통관 합계·받을 곳이 빠짐), 화면에서 만든 임시 주문번호가 서버 번호와 달라
+     「주문을 찾을 수 없습니다」가 됨(12/7 실서버). fn(rid): rid(임시 번호) → 서버 번호. 로컬 모드는 바로 부름 */
+  PW.afterSync = function (fn) {
+    var s = api.srv, fired = false;
+    function go() { if (fired) return; fired = true; fn(s && s.realId ? s.realId : function (x) { return x; }); }
+    if (!s || !s.idle) return go();
+    s.idle().then(go, go); setTimeout(go, 20000);   // 서버가 늦어도 20초 뒤에는 옮김(그때 남은 요청은 아래 떠나기 확인이 지킴)
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ================= 2단계: 서버 모드에서 화면의 PW.* 업무 함수를 서버가 실행 =================
@@ -935,6 +944,12 @@
       }
     }
   }
+
+  /* 서버로 아직 못 보낸 저장이 있는데 화면을 떠나려 하면 브라우저가 한 번 묻게(보내던 요청이 끊겨 저장이 사라지는 것 막음) */
+  if (root.addEventListener) root.addEventListener('beforeunload', function (e) {
+    if (!(S.busy || S.q.length)) return;
+    e.preventDefault(); e.returnValue = ''; return '';
+  });
 
   /* 다른 사람이 바꾼 것 받기(b4: 3초마다 "그 뒤 바뀐 건"만. 서버가 기록을 못 주면 전체) — 이 화면이 서버 답을 기다리는 동안은 쉼 */
   var polling = false;
