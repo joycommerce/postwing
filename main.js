@@ -398,7 +398,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
   (function () { var t = ((PW.db.settings || {}).company || {}), tel = t.csTel || t.tel, a = document.getElementById('ctaTel'); if (a && tel) { a.textContent = '전화 상담 ' + tel; a.href = 'tel:' + String(tel).replace(/[^0-9+]/g, ''); } })();
   function net() {
     var map = document.getElementById('netMap'), side = document.getElementById('netSide'); if (!map || !side) return;
-    var st = PW.db.settings || {}, cs = (st.centers || []).filter(function (c) { return c.use !== false; }), arr = (st.arrive || {}).name || '국내 보세창고';
+    var st = PW.db.settings || {}, cs = (st.centers || []).filter(function (c) { return c.use !== false; }), arr = (st.arrive || {}).name || '국내 보세창고'; if (!/보세/.test(arr)) arr += ' (보세)';
     var mname = function (c) { return (c.methods || []).map(function (m) { return (PW.METHODS[m] || {}).name || m; }); };
     /* 지도 위 자리(%): 중국 동부·한국 지도 img/map-east.svg 기준 */
     var GEO = [['위해', 64.8, 18.7], ['상해', 62.4, 44.9], ['상하이', 62.4, 44.9], ['이우', 57.4, 52.9], ['광주', 33.1, 78.6], ['광저우', 33.1, 78.6]], HUB = [81.1, 18.9];
