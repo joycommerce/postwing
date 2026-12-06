@@ -16,7 +16,7 @@ cp "$ROOT"/admin/m/* "$D/admin/m/"
 cp "$ROOT"/shared/*.js "$D/shared/"
 # 브라우저가 옛 파일을 기억하지 않게 주소에 시각을 붙임
 V="$(date +%m%d%H%M)"
-sed -i -E "s#(src|href)=\"((\.\./shared/|\.\./\.\./shared/|js/|core|admin|m\.)[^\"?]*\.(js|css))\"#\1=\"\2?v=$V\"#g" "$D/admin/index.html" "$D/admin/m/index.html"
+sed -i -E "s#(src|href)=\"((\.\./shared/|\.\./\.\./shared/|js/|core|admin|m\.)[^\"?]*\.(js|css))(\?v=[^\"]*)?\"#\1=\"\2?v=$V\"#g" "$D/admin/index.html" "$D/admin/m/index.html"
 # 확장 파일(store.*.js)과 화면 전용 꾸밈도 새 판을 받게
 sed -i -E "s#(document\.write\('<script src=\"' \+ base \+ 'store\.' \+ n \+ '\.js)#\1?v=$V#" "$D/shared/store.js"
 sed -i -E "s#l\.href = 'css/' \+ name \+ '\.css'#l.href = 'css/' + name + '.css?v=$V'#" "$D/admin/core.js"

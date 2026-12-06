@@ -611,7 +611,7 @@
       return `<div class="mem-split"><div class="mem-bk"><div class="search mem-tight"><div class="mem-col">${sizeF(p, 10)}</div><div class="mem-col">${lab('시작일 ~ 종료일', `<input type="date" name="from" value="${esc(from)}"><input type="date" name="to" value="${esc(to)}">`)}</div>
         ${lab('상태', sel('state', p, Object.entries(PW.BANK_STATE).map(([k, v]) => [k, v]), '전체'))}${lab('완료여부', sel('done', p, [['N', '미완료'], ['Y', '완료']], '전체'))}${lab('계좌번호', inp('account', p))}${lab('입금인', inp('depositor', p, 'w-l'))}${lab('금액', inp('amount', p))}
         <div class="mem-col">${goBtn}<button class="btn green" data-xls>엑셀 다운로드</button></div></div>
-        ${tbl(['No', '입금일', '계좌번호', '입금인', '금액', '완료여부', '상태', '처리일', '-'], body || empty(9))}${pg.html}<div class="btnrow"><button class="btn" id="bkNew">입금 내역 추가(목업)</button></div></div><div>${right}</div></div>`;
+        ${tbl(['No', '입금일', '계좌번호', '입금인', '금액', '완료여부', '상태', '처리일', '-'], body || empty(9))}${pg.html}${PW.api && PW.api.enabled && PW.api.enabled() ? '' : '<div class="btnrow"><button class="btn" id="bkNew">입금 내역 추가(목업)</button></div>'}</div><div>${right}</div></div>`;
     },
     after(p, root) {
       bind(root);
@@ -628,7 +628,7 @@
       };
       $$('[data-link]', root).forEach(b => (b.onclick = () => link([b.dataset.link])));
       const lm = $('#linkMany', root); if (lm) lm.onclick = () => link(checked(root));
-      $('#bkNew', root).onclick = () => {
+      if ($('#bkNew', root)) $('#bkNew', root).onclick = () => {
         const body = ADM.modal('■ 입금 내역 추가(목업)', `<table class="form mem-arum"><tr><th>입금인</th><td><input id="bkN"></td></tr><tr><th>금액</th><td><input id="bkA" type="number" min="1"> 원</td></tr></table><div class="modal__foot"><button class="btn fill" id="bkS">저 장</button><button class="btn" data-close>닫 기</button></div>`, { width: 460 });
         $('#bkS', body).onclick = () => { if (ADM.say(PW.addBankIn({ depositor: $('#bkN', body).value, amount: $('#bkA', body).value }))) { ADM.toast('입금 내역을 추가했습니다'); ADM.closeModal(body); } };
       };
