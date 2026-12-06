@@ -239,11 +239,10 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const key = [me.id, bal, ask, nd, due, note, ntKey].join('|');
     if (myKey === key) return; myKey = key;
     const st = (href, name, val, cls) => '<a class="mybox__st' + (cls ? ' ' + cls : '') + '" href="' + href + '"><span>' + name + '</span><b>' + val + '</b></a>';
-    /* 윗줄: 왼쪽 이름·아이디 / 오른쪽 사서함 번호·「사서함」(두 줄씩 높이 맞춤, 12/6 시안 ②) */
+    /* 윗줄 「이름(아이디)님 환영합니다」, 그 아래 사서함 줄 → 예치금(12/6 대표 시안) */
     el.innerHTML = '<div class="mybox__card"><div class="mybox__top">' +
-      '<p class="mybox__hi">' + esc(me.name) + '님 환영합니다<small>' + esc(me.loginId || '') + '</small></p>' +
-      '<a class="mybox__box" href="address.html"><b>' + esc(me.box || '-') + '</b><small>사서함</small></a></div>' +
-      '<div class="mybox__grid">' + st('deposit.html', '예치금', '₩' + bal, 'is-wide') + st('note.html', '쪽지', note + '건', note ? 'is-due' : '') + st('help.html#inquiry', '주문문의', ask + '건') +
+      '<p class="mybox__hi">' + esc(me.name) + (me.loginId ? '(' + esc(me.loginId) + ')' : '') + '님 환영합니다</p></div>' +
+      '<div class="mybox__grid">' + st('address.html', '사서함', esc(me.box || '-'), 'is-wide') + st('deposit.html', '예치금', '₩' + bal, 'is-wide') + st('note.html', '쪽지', note + '건', note ? 'is-due' : '') + st('help.html#inquiry', '주문문의', ask + '건') +
       st('nodata.html', '노데이터', nd + '건') + st('pay.html', '미결제', due + '건', due ? 'is-due' : '') + '</div>' +
       '<div class="mybox__two"><a class="btn btn--sm" href="mypage.html">마이페이지</a><button class="btn btn--ghost btn--sm" type="button" id="mbOut">로그아웃</button></div></div>' + go;
     $('mbOut').onclick = () => { PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); };
