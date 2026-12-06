@@ -14,7 +14,7 @@
     '.pop-cap{margin:0 0 10px;font-size:14px}.pop-shots th.pop-item{width:190px;white-space:normal;text-align:center;font-weight:500;vertical-align:top}.pop-item b,.pop-item span{display:block}.pop-item span{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}.pop-item img{width:110px;height:110px;object-fit:cover;border-radius:6px;margin:8px auto 0;display:block;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff)}.pop-shots .pop-photos{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.pop-shots .pop-photos img{aspect-ratio:1;object-fit:cover}.pop-none{color:var(--mute);font-size:13px}' +
     '@media (max-width:640px){.my-3{gap:8px}.my-3 a span{display:none}body[data-page] .my-band{grid-template-columns:repeat(6,minmax(0,1fr))}.my-band .stat{grid-column:span 2}.my-band .stat:nth-child(n+4){grid-column:span 3}.my-band .stat:nth-child(odd){border-left:1px solid color-mix(in srgb,#fff 16%,transparent)}.my-band .stat:nth-child(1),.my-band .stat:nth-child(4){border-left:0}.my-band .stat:nth-child(3){border-top:0}}';
   CSS += '.pw-zoom{cursor:zoom-in;display:block}.pw-zoombox{position:fixed;inset:0;z-index:9999;background:rgba(8,14,30,.86);display:grid;place-items:center;padding:24px;cursor:zoom-out}.pw-zoombox img{max-width:100%;max-height:calc(100vh - 48px);border-radius:6px;background:#fff;box-shadow:0 20px 70px rgba(0,0,0,.5)}.pw-zoombox .zb-x{position:fixed;top:14px;right:18px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#111;font-size:22px;cursor:pointer}' +
-    '.pw-zoombox img{cursor:default;max-width:min(calc(100vw - 150px),1000px)}.pw-zoombox img.is-in{animation:zbIn .28s ease}@keyframes zbIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}' +
+    '.pw-zoombox img{cursor:zoom-in;width:min(calc(100vw - 150px),900px);max-width:min(calc(100vw - 150px),1000px);height:auto;max-height:calc(100vh - 80px);object-fit:contain}.pw-zoombox .zb-tip{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;opacity:.75;pointer-events:none}.pw-zoombox img.is-in{animation:zbIn .28s ease}@keyframes zbIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}' +
     '.zb-nav{position:fixed;top:50%;transform:translateY(-50%);width:56px;height:56px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:28px;display:grid;place-items:center;cursor:pointer;transition:background .15s,transform .1s}.zb-nav:hover{background:rgba(255,255,255,.3)}.zb-nav:active{transform:translateY(-50%) scale(.92)}.zb-prev{left:max(12px,calc(50% - 560px))}.zb-next{right:max(12px,calc(50% - 560px))}' +
     '.zb-n{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:700;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:999px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -27,7 +27,7 @@
     var list = Array.prototype.slice.call(scope.querySelectorAll('a.pw-zoom')).map(function (x) { return x.getAttribute('href'); });
     var cur = Math.max(0, list.indexOf(a.getAttribute('href'))), many = list.length > 1;
     var box = document.createElement('div'); box.className = 'pw-zoombox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '사진 크게 보기');
-    box.innerHTML = '<button type="button" class="zb-x" aria-label="닫기">×</button><img alt="크게 본 사진">' +
+    box.innerHTML = '<button type="button" class="zb-x" aria-label="닫기">×</button><img alt="크게 본 사진"><span class="zb-tip">사진을 누르면 새 창에서 크게 봅니다</span>' +
       (many ? '<button type="button" class="zb-nav zb-prev" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button><button type="button" class="zb-nav zb-next" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="zb-n"></span>' : '');
     var img = box.querySelector('img'), num = box.querySelector('.zb-n');
     function show(k) { cur = (k + list.length) % list.length; img.classList.remove('is-in'); void img.offsetWidth; img.src = list[cur]; img.classList.add('is-in'); if (num) num.textContent = (cur + 1) + ' / ' + list.length; }
@@ -40,7 +40,7 @@
     box.addEventListener('click', function (ev) {
       if (ev.target.closest('.zb-prev')) return show(cur - 1);
       if (ev.target.closest('.zb-next')) return show(cur + 1);
-      if (ev.target === img) return;
+      if (ev.target === img) { window.open(list[cur], '_blank', 'noopener'); return; }   /* 사진을 누르면 새 창에서 원본 크기로 */
       close();
     });
     var sx = null;
