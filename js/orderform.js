@@ -83,7 +83,7 @@
       '운송 중 파손 가능성이 있는 상품(유리, 도자기, TV, 가구, 전자기기 등 부피가 큰 제품)은 고객님 요청 시 특수포장으로 접수해 드리며, 운송 중 파손에 대해서는 포스트윙에서 책임지지 않으니 신청 시 주의를 부탁드립니다.',
       '국내 택배에서 정한 규격, 무게를 넘으면 추가 운임이 부과됩니다.',
       '국내 배송은 일반 택배로 진행되며 택배사 규정상 한 상품의 부피가 가로+세로+높이 합 140cm 초과, 한 변의 길이 80cm 초과, 중량 20kg 초과인 경우 중량화물 운송사에 위탁되어 배송됩니다.<br>박스 총 중량이 20kg을 넘는 경우 포스트윙이 임의로 멀티박스를 진행하여 택배사에 인계하며 추가 비용 3,000원(추가 박스당, VAT 별도)이 발생합니다.',
-      '정밀검수, 포장보완 옵션을 선택하지 않은 상품의 경우 파손에 대해서는 포스트윙에서 책임지지 않으니 신청 시 주의를 부탁드립니다.'
+      '정밀검수, 포장보완 요청 옵션을 선택하지 않은 상품의 경우 파손에 대해서는 포스트윙에서 책임지지 않으니 신청 시 주의를 부탁드립니다.'
     ];
   }
   var MEMOS = ['배송 전 연락 바랍니다', '부재 시 휴대폰으로 연락주세요', '부재 시 경비실에 맡겨주세요', '부재 시 집 앞에 놔주세요', '택배함에 맡겨주세요'];
@@ -225,7 +225,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -475,7 +475,7 @@
     /* ---------- 부가서비스 ---------- */
     function addonList() { return S.addons.filter(function (a) { return a.use !== false && (a.pick || a.auto === 'biz'); }); }
     function groupOf(a) { if (a.group) return a.group; var g = ADDON_GROUPS.filter(function (x) { return x[1].indexOf(a.code) >= 0; })[0]; return g ? g[0] : '기타옵션'; }
-    /* 포장옵션: 앞의 3개(바로포장·포장보완·묶음배송)만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
+    /* 포장옵션: 뽁뽁이·포장보완 요청·묶음배송만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
     var PACK_KIND = [['에어캡', /에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
     function packKind(a) { for (var i = 0; i < PACK_KIND.length; i++) if (PACK_KIND[i][1].test(a.name)) return i; return PACK_KIND.length; }
     function unitOf(desc) {
@@ -487,7 +487,7 @@
     }
     function packHtml(list, item) {
       /* 늘 펼쳐 두는 줄: 뽁뽁이(기본 포장재) + 포장보완·묶음배송. 뽁뽁이는 단위를 설명 앞에 붙임 */
-      var HEAD = /뽁뽁이|포장\s*보완|묶음배송|바로포장/;
+      var HEAD = /뽁뽁이|포장\s*보완|묶음배송/;
       var head = list.filter(function (a) { return HEAD.test(a.name); }), rest = list.filter(function (a) { return !HEAD.test(a.name); });
       head.sort(function (x, y) { return (/뽁뽁이/.test(y.name) ? 1 : 0) - (/뽁뽁이/.test(x.name) ? 1 : 0); });
       var html = '<div class="of-packg">' + head.map(function (a) {
@@ -539,7 +539,7 @@
         }).join('') + '</tbody></table></div>');
       };
     }
-    /* 위해·광저우 센터 + 받을 곳 직접 입력(해외 직구 판매자): 새 신청서의 기본 선택을 자동결제·기본검수·목록통관·바로포장으로.
+    /* 위해·광저우 센터 + 받을 곳 직접 입력(해외 직구 판매자): 새 신청서의 기본 선택을 자동결제·기본검수·목록통관으로.
        고객이 부가서비스·결제 방식을 한 번이라도 손대면 더 바꾸지 않음. 조건에서 벗어나면 원래 기본값으로 되돌림 */
     var optTouched = false, whOn = false;
     function whDefaults() {
@@ -549,7 +549,7 @@
       whOn = true;
       var ap = $('input[name=autoPay][value="1"]'); if (ap) ap.checked = true;
       var key = function (n) { return String(n || '').replace(/\s+/g, ''); };
-      ['기본검수', '목록통관', '바로포장'].forEach(function (nm) {
+      ['기본검수', '목록통관'].forEach(function (nm) {
         if (nm === '목록통관' && kind === 'biz') return;
         var a = addonList().filter(function (x) { return key(x.name) === nm; })[0]; if (!a) return;
         var el = $('[data-addon="' + a.code + '"]'); if (!el || el.checked) return;
