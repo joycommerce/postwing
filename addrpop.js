@@ -79,6 +79,39 @@
     document.addEventListener('keydown', key);
     draw(); document.body.appendChild(el); el.querySelector('[data-x]').focus();
   }
+  /* 오른쪽 아래 떠 있는 [카카오톡 상담] 단추. 채널 주소는 관리자 회사 정보(settings.company.kakao) → 없으면 KAKAO_URL.
+     둘 다 없으면 누를 때 1:1 문의로 안내한다. */
+  var KAKAO_URL = '';
+  (function kakaoFab() {
+    var s2 = document.createElement('style');
+    s2.textContent =
+      '.kfab{position:fixed;right:24px;bottom:24px;z-index:8000;display:inline-flex;align-items:center;gap:8px;height:56px;padding:0 22px 0 16px;border-radius:999px;background:#FEE500;color:#191919;font:inherit;font-size:15px;font-weight:800;text-decoration:none;border:0;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s}' +
+      '.kfab:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.22)}.kfab:active{transform:translateY(0)}' +
+      '.kfab:focus-visible{outline:3px solid #191919;outline-offset:3px}' +
+      '.kfab svg{width:26px;height:26px;flex:none}' +
+      '.kfab__tip{position:fixed;right:24px;bottom:92px;z-index:8000;width:260px;background:#fff;color:var(--ink,#111);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.2);padding:16px;font-size:14px;line-height:1.55}' +
+      '.kfab__tip a{font-weight:800}' +
+      '@media (max-width:900px){.kfab{right:16px;bottom:16px;width:56px;padding:0;justify-content:center}.kfab span{display:none}.kfab__tip{right:16px;bottom:84px}}' +
+      '@media print{.kfab{display:none}}';
+    document.head.appendChild(s2);
+    function url() { var u = ((PW.db && PW.db.settings && PW.db.settings.company) || {}).kakao || KAKAO_URL; return /^https?:\/\//i.test(u) ? u : ''; }
+    function draw() {
+      var old = document.querySelector('.kfab'); if (old) old.remove();
+      var u = url(), a = document.createElement(u ? 'a' : 'button');
+      a.className = 'kfab'; a.setAttribute('aria-label', '카카오톡 상담');
+      if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } else a.type = 'button';
+      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3.2C6.6 3.2 2.2 6.6 2.2 10.9c0 2.7 1.8 5.1 4.5 6.5l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1.9.1 1.4.1 5.4 0 9.8-3.4 9.8-7.8S17.4 3.2 12 3.2z"/></svg><span>카카오톡 상담</span>';
+      if (!u) a.onclick = function () {
+        var t = document.querySelector('.kfab__tip'); if (t) { t.remove(); return; }
+        t = document.createElement('div'); t.className = 'kfab__tip'; t.setAttribute('role', 'status');
+        t.innerHTML = '카카오톡 상담 채널을 준비하고 있습니다. 지금은 <a href="help.html#inquiry">1:1 문의</a>로 남겨 주시면 답해 드립니다.';
+        document.body.appendChild(t);
+      };
+      document.body.appendChild(a);
+    }
+    if (document.body) draw(); else document.addEventListener('DOMContentLoaded', draw);
+    if (PW.on) PW.on(function () { var a = document.querySelector('.kfab'); if (!a || (a.tagName === 'A') !== !!url()) draw(); });
+  })();
   window.PWAddr = { open: open };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-addrpop]'); if (b) { e.preventDefault(); open(); } });
 })();
