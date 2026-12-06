@@ -37,7 +37,7 @@
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
     '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#fff;border:1px solid var(--accent);color:var(--accent);font-weight:700;padding:7px 14px}.of-packbar b{color:#E03131}' +
-    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}@media (max-width:900px){.of-packg{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:600;font-size:12.5px;color:#E03131}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}@media (max-width:900px){.of-packg{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad label input.of-ad__qty{width:64px;height:28px;accent-color:auto}.of-ad__unit{font-size:12.5px;color:#555;margin-left:2px}.of-ad__qty[hidden]+.of-ad__unit{display:none}.of-ad__qty{width:64px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
@@ -478,13 +478,24 @@
     /* 포장옵션: 앞의 3개(바로포장·포장보완·묶음배송)만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
     var PACK_KIND = [['뽁뽁이·에어캡', /뽁뽁이|에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
     function packKind(a) { for (var i = 0; i < PACK_KIND.length; i++) if (PACK_KIND[i][1].test(a.name)) return i; return PACK_KIND.length; }
+    function unitOf(desc) {
+      var unit = '', text = String(desc || '').split('\n').map(function (l) {
+        if (/M당/.test(l)) unit = 'M'; else if (/개당/.test(l)) unit = unit || '개';
+        return l.replace(/^\s*\*\s*/, '').replace(/\s*이며\s*M당\s*금액입니다\.?/, '').replace(/M당\s*금액입니다\.?/, '').replace(/개당\s*비용입니다\.?/, '').replace(/^\((.*)\)$/, '$1').trim();
+      }).filter(Boolean).join('\n');
+      return { unit: unit, text: text };
+    }
     function packHtml(list, item) {
       var head = list.slice(0, 3), rest = list.slice(3), html = head.map(function (a) { return item(a, false); }).join('');
       html += '<div class="of-packbar"><button type="button" class="btn btn--xs" id="packMore" aria-expanded="false"></button><span id="packSel"></span></div>';
       var groups = {};
       rest.forEach(function (a) { var k = packKind(a); (groups[k] = groups[k] || []).push(a); });
       Object.keys(groups).sort(function (x, y) { return x - y; }).forEach(function (k) {
-        html += '<div class="of-packh of-more" hidden>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + '</div><div class="of-packg of-more" hidden>' + groups[k].map(function (a) { return item(a, false); }).join('') + '</div>';
+        /* 'M당 금액입니다'·'개당비용입니다'는 품목 제목 옆에 한 번만, 칸마다 되풀이하지 않음 */
+        var units = {}, list = groups[k].map(function (a) { var u = unitOf(a.desc); if (u.unit) units[u.unit] = 1; return Object.assign({}, a, { desc: u.text, _u: u.unit }); });
+        var one = Object.keys(units).length === 1 ? Object.keys(units)[0] : '';
+        if (!one) list = groups[k];
+        html += '<div class="of-packh of-more" hidden>' + esc(k < PACK_KIND.length ? PACK_KIND[k][0] : '파렛트·기타') + (one ? '<span class="of-packu">' + (one === 'M' ? 'M당 비용' : '개당 비용') + '</span>' : '') + '</div><div class="of-packg of-more" hidden>' + list.map(function (a) { return item(a, false); }).join('') + '</div>';
       });
       return html;
     }
@@ -507,7 +518,7 @@
       function adHtml(a, g, more) {
             var c = on[a.code] != null || (fresh && a.def);
             return '<div class="of-ad' + (more ? ' of-more' : '') + '"' + (more ? ' hidden' : '') + '><label><input type="checkbox" data-addon="' + esc(a.code) + '" data-group="' + esc(g) + '"' + (c ? ' checked' : '') + '><span>' + esc(a.name.replace(/\s+통관$/, '통관')) + ' <span class="of-red">(₩' + Number(a.price).toLocaleString('ko-KR') + ')</span></span>' +
-              (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '><span class="of-ad__unit">' + (/M당|1M|미터/i.test(a.desc || '') ? 'M' : '개') + '</span>' : '') + '</label>' +
+              (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '><span class="of-ad__unit">' + ((a._u ? a._u === 'M' : /M당|1M|미터/i.test(a.desc || '')) ? 'M' : '개') + '</span>' : '') + '</label>' +
               (a.desc ? '<small style="white-space:pre-line">' + esc(a.desc) + '</small>' : '') + '</div>';
       }
       packMore(false);
