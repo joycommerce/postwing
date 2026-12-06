@@ -112,11 +112,18 @@
       box.innerHTML = head + '<div class="clist"><div class="empty"><b>결제할 비용이 없습니다</b>센터에서 무게를 재거나 구매 견적이 나오면 여기에 표시됩니다.<br><a class="btn btn--sm btn--line" href="mypage.html">주문 신청 현황</a></div></div>';
       return;
     }
+    /* 주문 한 줄 요약: 받는 사람(영문) | 상품가격 | 상품명 외 n건 */
+    function brief(o) {
+      var r = o.receiver || {}, its = o.items || [], yuan = its.reduce(function (t, i) { return t + (+i.qty || 0) * (+i.price || 0); }, 0);
+      var who = (r.nameKo || '') + (r.nameEn ? ' (' + r.nameEn + ')' : ''), nm = its.length ? (its[0].name || its[0].nameEn || '상품') + (its.length > 1 ? ' 외 ' + (its.length - 1) + '건' : '') : '';
+      var parts = [who, its.length ? '¥' + yuan.toFixed(2) : '', nm].filter(Boolean);
+      return parts.length ? '<div class="crow__brief">' + parts.map(E).join('<i aria-hidden="true">|</i>') + '</div>' : '';
+    }
     var free = list.filter(function (x) { return !x.wait; });
     var rows = list.map(function (x, i) {
       var c = x.c, o = x.o;
       return '<div class="crow"><label class="crow__ck"><input type="checkbox" data-pick="' + E(c.id) + '"' + (picked[c.id] && !x.wait ? ' checked' : '') + (x.wait ? ' disabled' : '') + ' aria-label="' + E(o.id) + ' ' + E(MY.chargeName(c)) + ' 고르기">' + (i + 1) + '</label>' +
-        '<div><div class="crow__t"><span>' + E(MY.chargeName(c)) + '</span><a href="order.html?id=' + encodeURIComponent(o.id) + '">주문번호 : ' + E(o.id) + '</a>' + (x.wait ? ' <span class="chip chip--wait" style="margin:0 0 0 6px">입금대기중</span>' : '') + '</div>' + weight(x) + couponLine(x) + pointLine(x) +
+        '<div><div class="crow__t"><span>' + E(MY.chargeName(c)) + '</span><a href="order.html?id=' + encodeURIComponent(o.id) + '">주문번호 : ' + E(o.id) + '</a>' + (x.wait ? ' <span class="chip chip--wait" style="margin:0 0 0 6px">입금대기중</span>' : '') + '</div>' + brief(o) + weight(x) + couponLine(x) + pointLine(x) +
         (c.paidPart ? '<div class="crow__cp">예치금으로 먼저 낸 금액 ' + UI.won(c.paidPart) + '</div>' : '') + '</div>' +
         '<div class="crow__date">' + E(String(c.created || o.updated || '').slice(0, 10).replace(/-/g, '.')) + '</div>' +
         '<div class="crow__amt">' + (c.discount || c.pointUsed > 0 ? '<small>' + UI.won(grossOf(c)) + '</small>' : '') + UI.won(rest(c)) + '</div>' +
