@@ -37,7 +37,7 @@
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
     '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#fff;border:1px solid var(--accent);color:var(--accent);font-weight:700;padding:7px 14px}.of-packbar b{color:#E03131}' +
-    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:600;font-size:12.5px;color:#E03131}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}@media (max-width:900px){.of-packg{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+    '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:600;font-size:12.5px;color:#E03131}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}.of-packg.of-packg3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}@media (max-width:900px){.of-packg,.of-packg.of-packg3{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
     '.of-ad label input.of-ad__qty{width:64px;height:28px;accent-color:auto}.of-ad__unit{font-size:12.5px;color:#555;margin-left:2px}.of-ad__qty[hidden]+.of-ad__unit{display:none}.of-ad__qty{width:64px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);text-align:right;margin-left:4px}' +
@@ -489,12 +489,14 @@
       /* 늘 펼쳐 두는 줄: 뽁뽁이(기본 포장재) + 포장보완·묶음배송. 뽁뽁이는 단위를 설명 앞에 붙임 */
       var HEAD = /뽁뽁이|포장\s*보완|묶음배송/;
       var head = list.filter(function (a) { return HEAD.test(a.name); }), rest = list.filter(function (a) { return !HEAD.test(a.name); });
-      head.sort(function (x, y) { return (/뽁뽁이/.test(y.name) ? 1 : 0) - (/뽁뽁이/.test(x.name) ? 1 : 0); });
-      var html = '<div class="of-packg">' + head.map(function (a) {
-        if (!/뽁뽁이/.test(a.name)) return item(a, false);
+      /* 첫 줄 뽁뽁이(소·중·대), 둘째 줄 묶음배송·포장보완 — 한 줄 3칸 */
+      var SZ = { '소': 1, '중': 2, '대': 3 }, sz = function (a) { var m = a.name.match(/\((소|중|대)\)/); return m ? SZ[m[1]] : 9; };
+      var bub = head.filter(function (a) { return /뽁뽁이/.test(a.name); }).sort(function (x, y) { return sz(x) - sz(y); });
+      var etc = head.filter(function (a) { return !/뽁뽁이/.test(a.name); }).sort(function (x, y) { return (/묶음/.test(y.name) ? 1 : 0) - (/묶음/.test(x.name) ? 1 : 0); });
+      var html = '<div class="of-packg of-packg3">' + bub.map(function (a) {
         var u = unitOf(a.desc);
         return item(Object.assign({}, a, { desc: (u.unit ? (u.unit === 'M' ? 'M당 비용' : '개당 비용') + (u.text ? ' · ' : '') : '') + u.text, _u: u.unit }), false);
-      }).join('') + '</div>';
+      }).join('') + '</div><div class="of-packg of-packg3">' + etc.map(function (a) { return item(a, false); }).join('') + '</div>';
       html += '<div class="of-packbar"><button type="button" class="btn btn--xs" id="packMore" aria-expanded="false"></button><span id="packSel"></span></div>';
       var groups = {};
       rest.forEach(function (a) { var k = packKind(a); (groups[k] = groups[k] || []).push(a); });
