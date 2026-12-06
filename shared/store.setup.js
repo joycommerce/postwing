@@ -785,7 +785,7 @@
     ["NO_INSPECT", "무검수", 0, 0, "검수옵션", "도착하자마자 빠른 출고를 원할시", ["INSPECT", "INSPECT_PRO", "PHOTO"]],
     ["INSPECT", "기본검수", 0, 0, "검수옵션", "운송장 상 품목 확인", ["NO_INSPECT"], 1],
     ["INSPECT_PRO", "정밀검수", 1000, 0, "검수옵션", "기본 제공 : 개봉 후 촬영 5컷\n오염,찢김,파손,기스 등 검수\n* 개당비용이며 제품 난이도에 따라 추가 요청", []],
-    ["PHOTO", "실사촬영", 1000, 0, "검수옵션", "*여러 장 각도별 사진 필요시 체크 (개당비용)\nex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요", []],
+    ["PHOTO", "실사촬영", 1000, 0, "검수옵션", "* 여러 장 각도별 특별 촬영 요청시 체크 (기본 5장)\n센터 요청사항 ex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요", []],
     ["LIST_CUSTOMS", "목록통관", 0, 0, "통관옵션", "제품금액 150달러 이하시 체크\n* 취하될시 간이통관 진행 + 과세처리 될수있습니다.", []],
     ["SIMPLE_CUSTOMS", "간이통관", 2500, 0, "통관옵션", "통관수수료 2500원\n항공  해운 보관료 2~5000원\n통관시 청구 됩니다.", []],
     ["BIZ_CUSTOMS", "사업자통관", 0, 0, "통관옵션", "*항공 통관비용\n11000 원 + 창고료30kg미만 무료 + 관부가세\n*해운 통관비용\n22000원 + 창고료 : 100kg미만 무료 + 관부가세\n*LCL 통관비용\n통관수수료 : 33000 + 관세사수수료 : 33000원 + 관부가세 + 국내용달비용 또는 화물택배비용 착불요금 발생\n통관시 통합 청구 됩니다.\n별도로 픽업 또는 원하시는 화물용달 이용가능", []],
@@ -880,17 +880,18 @@
     s.addons.forEach(function (a) { if (a.code === 'PACK_ASIS') { a.pick = false; a.def = false; } if (a.code === 'REPACK' && (a.name === '포장보완' || a.name === '포장 보완(에어캡)')) a.name = '포장보완 요청'; });
     s.addonPack1 = true; if (d.rev) PW.save();
   });
-  /* 포장옵션 2차(대표 시안 12/6): 묶음배송 → 묶음배송(합배송), 포장보완 요청 설명 세 줄. 한 번만, 옛 기본 값일 때만 */
+  /* 포장옵션 2차(대표 시안 12/6): 묶음배송 → 묶음배송(합배송), 포장보완 요청 설명 세 줄, 실사촬영 설명 두 줄. 한 번만, 옛 기본 값일 때만 */
   PW.ensure(function (d) {
     PW.applyAddonSet(d);
-    var s = d.settings; if (!s || !s.addons || s.addonPack2) return;
+    var s = d.settings; if (!s || !s.addons || s.addonPack3) return;
     var sp = function (t) { return String(t || '').replace(/\s+/g, ''); };
     var OLD = '난이도에 따라 비용이 달라질 수 있습니다. 실사확인후 포장보완이 더 필요한경우 추가요청 가능 포장보완 이후 실사확인후 결제시 포스트윙은 출고이후 파손에 대해 책임지지 않습니다.';
     s.addons.forEach(function (a) {
       if (a.code === 'BUNDLE_SHIP' && a.name === '묶음배송') a.name = '묶음배송(합배송)';
+      if (a.code === 'PHOTO' && sp(a.desc) === sp('*여러 장 각도별 사진 필요시 체크 (개당비용) ex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요')) a.desc = '* 여러 장 각도별 특별 촬영 요청시 체크 (기본 5장)\n센터 요청사항 ex.모서리부분 찍어주세요/라벨 뒷면 찍어주세요';
       if (a.code === 'REPACK' && sp(a.desc) === sp(OLD)) a.desc = '난이도에 따라 비용이 달라질 수 있습니다.\n실사확인후 포장보완이 더 필요한경우 추가요청 가능\n포장보완 이후 실사확인후 결제시 포스트윙은 출고이후 파손에 대해 책임지지 않습니다.';
     });
-    s.addonPack2 = true; if (d.rev) PW.save();
+    s.addonPack3 = true; if (d.rev) PW.save();
   });
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });
