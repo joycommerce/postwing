@@ -1,6 +1,6 @@
 /* 간편 회원가입 → 사서함 번호 발급 → 자동 로그인
    사업자: 아이디·비밀번호·대표자 이름·상호·휴대폰·이메일 + 사업자등록증 파일 1개(직원이 관리자 회원 정보에서 보고 등록·미등록 처리)
-   개인: 이름·휴대폰·이메일만. 영문 이름은 첫 신청서 열 때 회원정보 수정에서 받음(직꾸). 개인통관고유부호·배송지·담당자는 첫 신청 때 받는다 */
+   개인: 이름·영문이름·휴대폰·이메일만. 영문이름은 한글 이름을 치면 자동으로 채움(고쳐 쓸 수 있음). 사업자등록증은 「우선 가입 후 다음에」로 미룰 수 있음(회원정보 수정에서 올림). 개인통관고유부호·배송지·담당자는 첫 신청 때 받는다 */
 (function () {
   'use strict';
   var $ = UI.$, $$ = UI.$$, f = $('#f');
@@ -23,8 +23,40 @@
     $('#nameI').className = 'ph ' + (k === 'biz' ? 'ph-buildings' : 'ph-user');
     $('#note').textContent = k === 'biz' ? '사업자등록번호·주소는 첨부하신 등록증으로 확인합니다. 담당자·배송지는 첫 신청 때 받습니다.' : '개인통관고유부호·배송지는 첫 신청 때 받습니다.';
   }
-  $$('input[name=kind]').forEach(function (r) { r.addEventListener('change', applyKind); });
-  applyKind();
+  /* 영문이름: 이름 칸(사업자는 대표자 이름) 옆. 한글을 치면 성은 여권식(KIM·LEE·PARK…), 이름은 로마자 표기로 자동 채움.
+     손님이 영문이름을 직접 고치면 그 뒤로는 덮어쓰지 않음(칸을 비우면 다시 자동). 소문자·겹친 칸은 대문자·한 칸으로 고침 */
+  var CHO = ['G', 'KK', 'N', 'D', 'TT', 'R', 'M', 'B', 'PP', 'S', 'SS', '', 'J', 'JJ', 'CH', 'K', 'T', 'P', 'H'];
+  var JUNG = ['A', 'AE', 'YA', 'YAE', 'EO', 'E', 'YEO', 'YE', 'O', 'WA', 'WAE', 'OE', 'YO', 'U', 'WO', 'WE', 'WI', 'YU', 'EU', 'UI', 'I'];
+  var JONG = ['', 'K', 'K', 'K', 'N', 'N', 'N', 'T', 'L', 'K', 'M', 'L', 'L', 'L', 'P', 'L', 'M', 'P', 'P', 'T', 'T', 'NG', 'T', 'T', 'K', 'T', 'P', 'T'];
+  function rom(s) { return String(s || '').replace(/[가-힣]/g, function (ch) { var c = ch.charCodeAt(0) - 0xAC00; return CHO[Math.floor(c / 588)] + JUNG[Math.floor(c % 588 / 28)] + JONG[c % 28]; }).replace(/[^A-Za-z ]/g, '').toUpperCase(); }
+  var SUR = { '남궁': 'NAMGOONG', '황보': 'HWANGBO', '제갈': 'JEGAL', '선우': 'SUNWOO', '독고': 'DOKGO', '사공': 'SAGONG', '서문': 'SEOMUN',
+    '김': 'KIM', '이': 'LEE', '박': 'PARK', '최': 'CHOI', '정': 'JUNG', '강': 'KANG', '조': 'CHO', '윤': 'YOON', '장': 'JANG', '임': 'LIM', '한': 'HAN', '오': 'OH', '서': 'SEO', '신': 'SHIN',
+    '권': 'KWON', '황': 'HWANG', '안': 'AHN', '송': 'SONG', '류': 'RYU', '유': 'YOO', '홍': 'HONG', '전': 'JEON', '고': 'KO', '문': 'MOON', '양': 'YANG', '손': 'SON', '배': 'BAE', '백': 'BAEK',
+    '허': 'HEO', '남': 'NAM', '심': 'SHIM', '노': 'NOH', '하': 'HA', '곽': 'KWAK', '성': 'SUNG', '차': 'CHA', '주': 'JOO', '우': 'WOO', '구': 'KOO', '나': 'NA', '민': 'MIN', '진': 'JIN',
+    '지': 'JI', '엄': 'UM', '채': 'CHAE', '원': 'WON', '천': 'CHUN', '방': 'BANG', '공': 'KONG', '현': 'HYUN', '함': 'HAM', '변': 'BYUN', '염': 'YEOM', '여': 'YEO', '추': 'CHOO', '도': 'DO',
+    '소': 'SO', '석': 'SEOK', '선': 'SUN', '설': 'SEOL', '마': 'MA', '길': 'GIL', '연': 'YEON', '위': 'WI', '표': 'PYO', '명': 'MYUNG', '기': 'KI', '반': 'BAN', '왕': 'WANG', '금': 'KEUM',
+    '옥': 'OK', '육': 'YOOK', '인': 'IN', '맹': 'MAENG', '제': 'JE', '모': 'MO', '탁': 'TAK', '국': 'KOOK', '은': 'EUN', '편': 'PYUN', '용': 'YONG', '봉': 'BONG', '경': 'KYUNG', '예': 'YE' };
+  function enName(ko) {
+    var s = String(ko || '').replace(/\s+/g, ''); if (!/^[가-힣]+$/.test(s)) return rom(ko).replace(/\s+/g, ' ').trim();
+    var sn = s.length >= 4 && SUR[s.slice(0, 2)] ? s.slice(0, 2) : s.slice(0, 1), giv = s.slice(sn.length);
+    return ((SUR[sn] || rom(sn)) + (giv ? ' ' + rom(giv) : '')).trim();
+  }
+  function enFix(v) { return String(v || '').replace(/[^A-Za-z .'-]/g, '').replace(/\s+/g, ' ').replace(/^\s+/, '').toUpperCase(); }
+  var enHand = false;
+  function enSrc() { return kind() === 'biz' ? $('#ceo') : $('#name'); }
+  function enAuto() { if (!enHand) { $('#nameEn').value = enName(enSrc().value); if ($('#nameEn').value) UI.fieldError($('#nameEn'), ''); } }
+  ['ceo', 'name'].forEach(function (id) { $('#' + id).addEventListener('input', function () { if (enSrc().id === id) enAuto(); }); });
+  $('#nameEn').addEventListener('input', function () { var v = enFix(this.value); if (v !== this.value) this.value = v; enHand = !!v.trim(); if (!enHand) enAuto(); });
+  $('#nameEn').addEventListener('blur', function () { this.value = this.value.trim(); });
+  /* 대표자 이름(사업자)·이름(개인) 칸을 영문이름 왼쪽으로 옮김 */
+  function enPlace() { var row = $('#enRow'), cell = $('#enCell'), ceoF = $('#ceo').closest('.f'), nameF = $('#name').closest('.f');
+    if (kind() === 'biz') { row.insertBefore(ceoF, cell); row.parentNode.insertBefore(nameF, row.nextSibling); }
+    else { row.insertBefore(nameF, cell); row.parentNode.insertBefore(ceoF, row); }
+    enAuto(); }
+  /* 사업자등록증: 「우선 가입 후 다음에」를 고르면 파일 없이 가입(회원정보 수정에서 올림) */
+  $('#docLater').addEventListener('change', function () { UI.fieldError($('#doc'), ''); if (!doc) $('#docName').textContent = this.checked ? '가입 후 회원정보 수정에서 올릴 수 있습니다' : '사진 또는 PDF 파일 1개'; });
+  $$('input[name=kind]').forEach(function (r) { r.addEventListener('change', function () { applyKind(); enPlace(); }); });
+  applyKind(); enPlace();
 
   /* 사업자등록증: 사진·PDF 한 개, 6MB 까지 */
   var doc = null, MAX = 6 * 1024 * 1024;
@@ -35,7 +67,7 @@
     if (!/^image\/|^application\/pdf$/.test(file.type)) { this.value = ''; UI.fieldError(this, '사진 또는 PDF 파일만 올릴 수 있습니다.'); return; }
     if (file.size > MAX) { this.value = ''; UI.fieldError(this, '파일은 6MB 까지 올릴 수 있습니다.'); return; }
     var rd = new FileReader();
-    rd.onload = function () { doc = { name: file.name, type: file.type, data: String(rd.result) }; nameEl.textContent = file.name; box.classList.add('is-on'); };
+    rd.onload = function () { doc = { name: file.name, type: file.type, data: String(rd.result) }; nameEl.textContent = file.name; $('#docLater').checked = false; box.classList.add('is-on'); };
     rd.readAsDataURL(file);
   });
 
@@ -138,10 +170,11 @@
     chk(req('pw', function (v) { return !(PW.pwWhy && PW.pwWhy(v)); }, (PW.pwWhy && PW.pwWhy('x')) || '비밀번호는 6~20자로 적어 주십시오.'));
     chk(req('pw2', function (v) { return v === $('#pw').value; }, '비밀번호가 서로 다릅니다. 같은 비밀번호를 한 번 더 적어 주십시오.'));
     chk(req('name'));
+    chk(req('nameEn', function (v) { return /^[A-Za-z][A-Za-z .'-]*$/.test(v); }, '영문이름은 영문자로 적어 주십시오. 예: HONG GILDONG'));
     chk(req('phone', function (v) { var d = v.replace(/\D/g, ''); return /^[\d\-+ ]+$/.test(v) && d.length >= 9 && d.length <= 11; }, '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오.'));
     chk(req('email', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }, '이메일 주소 모양이 맞지 않습니다. 예: name@example.com'));
     if (k === 'biz') chk(req('ceo'));
-    if (k === 'biz' && !doc) { UI.fieldError($('#doc'), '사업자등록증 파일을 올려 주십시오.'); ok = false; }
+    if (k === 'biz' && !doc && !$('#docLater').checked) { UI.fieldError($('#doc'), '사업자등록증 파일을 올려 주십시오.'); ok = false; }
     if (!ts.every(function (c) { return c.checked; })) { top.textContent = '필수 약관 세 가지에 모두 동의해 주십시오.'; top.hidden = false; ok = false; }
     if (!ok) { var first = $('[aria-invalid="true"]', f); if (first) first.focus(); else top.scrollIntoView({ block: 'center' }); return; }
 
@@ -149,7 +182,7 @@
     if (dupWhy) { var dupEl = /휴대폰/.test(dupWhy) ? $('#phone') : /이메일/.test(dupWhy) ? $('#email') : $('#loginId'); UI.fieldError(dupEl, dupWhy + '. 가입 여부를 확인바랍니다.'); dupEl.focus(); return; }
     var nm = $('#name').value.trim();
     var m = PW.register({
-      loginId: idv, name: nm, bizName: k === 'biz' ? nm : null, ceo: k === 'biz' ? $('#ceo').value.trim() : '', nameEn: '', phone: $('#phone').value.trim(), email: $('#email').value.trim(),
+      loginId: idv, name: nm, bizName: k === 'biz' ? nm : null, ceo: k === 'biz' ? $('#ceo').value.trim() : '', nameEn: enFix($('#nameEn').value).trim(), phone: $('#phone').value.trim(), email: $('#email').value.trim(),
       kind: k, bizNo: '', pccc: '', zip: '', addr: '', manager: '', shops: [],
       pw: $('#pw').value, smsOk: true, kakaoOk: true, recommender: $('#rec').value.trim()
     });

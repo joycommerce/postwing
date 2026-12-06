@@ -9,6 +9,10 @@
   function inp(id, val, type, attr) { return '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(val == null ? '' : val) + '"' + (attr ? ' ' + attr : '') + '>'; }
   function row(label, html, wide, req) { return '<dt>' + label + (req ? ' <span class="req">*</span>' : '') + '</dt><dd' + (wide ? ' class="is-wide"' : '') + '>' + html + '</dd>'; }
 
+  function bizNow() {
+    var d = me.bizDoc, st = PW.BIZ_STATE && PW.bizState ? PW.BIZ_STATE[PW.bizState(me)] : '';
+    return d && d.name ? '올린 파일 : ' + esc(d.name) + (st && me.kind === 'biz' ? ' (' + esc(st) + ')' : '') : me.bizFile ? '올린 파일 : ' + esc(me.bizFile) : '';
+  }
   function render() {
     me = PW.me(); var biz = me.kind === 'biz';
     $('#base').innerHTML =
@@ -16,14 +20,15 @@
       row(biz ? '상호' : '이름', inp('name', me.name), 0, 1) + row('영문이름', inp('nameEn', me.nameEn), 0, 1) +
       row('비밀번호', '<button type="button" class="btn btn--xs btn--ink" id="pwBtn">비밀번호변경</button>') + row('휴대폰', inp('phone', me.phone, 'tel'), 0, 1) +
       row('이메일', inp('email', me.email, 'email', 'placeholder="name@example.com"')) + row('마지막 로그인', esc(me.lastLogin || '')) +
-      row('수신동의(필수)', '<label><input type="checkbox" id="smsOk"' + (me.smsOk === false ? '' : ' checked') + '> SMS/카카오 알림톡 : 지속적인 현황을 알 수 있습니다(견적, 입고, 출고, 배송, 오류)</label>', 1);
+      row('추천인코드', esc(me.recommender || '')) +
+      row('수신동의(필수)', '<label><input type="checkbox" id="smsOk"' + (me.smsOk === false ? '' : ' checked') + '> SMS/카카오 알림톡 : 지속적인 현황을 알 수 있습니다(견적, 입고, 출고, 배송, 오류)</label>') +
+      row('사업자 등록증', '<label class="btn btn--xs btn--line mf-file">파일찾기<input type="file" id="bizFile" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" aria-label="사업자등록증 파일" hidden></label> <span class="mf-max">파일 최대 크기 : 6 MB</span> <button type="button" class="btn btn--xs" id="bizSave">저장</button> <small id="bizFileName">' + bizNow() + '</small>', 1);
     var h = row('회원 구분', (biz ? '사업자' : '개인') + ' · ' + esc(PW.gradeName ? PW.gradeName(me.grade) : '') + ' <small>가입일 ' + esc(String(me.joined || '').slice(0, 10)) + '</small>');
     if (biz) {
       h += row('사업자등록번호', inp('bizNo', me.bizNo, 'text', 'placeholder="000-00-00000"')) +
         row('상호', inp('bizName', me.bizName || '')) + row('대표자명', inp('ceo', me.ceo || '')) + row('업태', inp('bizType', me.bizType || '')) + row('종목', inp('bizItem', me.bizItem || '')) + row('담당자 휴대폰', inp('managerPhone', me.managerPhone || '', 'tel')) +
         row('영문 상호', inp('bizNameEn', me.bizNameEn || me.nameEn, 'text', 'placeholder="예: MONO LIVING CO., LTD."')) + row('담당자', inp('manager', me.manager || '')) +
         row('영문 주소', inp('bizAddrEn', me.bizAddrEn || '', 'text', 'placeholder="인보이스에 적는 영문 사업장 주소"'), 1) +
-        row('사업자등록증', '<input type="file" id="bizFile" accept=".pdf,.jpg,.jpeg,.png" aria-label="사업자등록증 파일"><small id="bizFileName">' + (me.bizFile ? '올린 파일 : ' + esc(me.bizFile) : '아직 올린 파일이 없습니다') + '</small>', 1) +
         row('세금계산서 이메일', inp('taxEmail', me.taxEmail || me.email, 'email'), 1);
     } else {
       h += row('개인통관고유부호', inp('pccc', me.pccc, 'text', 'placeholder="P123456789012"'));
@@ -62,7 +67,6 @@
     if (biz) {
       patch.bizNo = $('#bizNo').value.trim(); patch.manager = $('#manager').value.trim(); patch.bizNameEn = $('#bizNameEn').value.trim(); patch.bizAddrEn = $('#bizAddrEn').value.trim(); patch.taxEmail = $('#taxEmail').value.trim();
       ['bizName', 'ceo', 'bizType', 'bizItem', 'managerPhone'].forEach(function (k) { if ($('#' + k)) patch[k] = $('#' + k).value.trim(); });
-      var f = $('#bizFile').files && $('#bizFile').files[0]; if (f) patch.bizFile = f.name;
     } else patch.pccc = $('#pccc').value.trim().toUpperCase();
     if (!window.confirm('수정하시겠습니까?')) return;
     var r;
@@ -115,7 +119,24 @@
       m.close(); PW.logout(); UI.toast('탈퇴를 신청했습니다.'); setTimeout(function () { location.href = 'index.html'; }, 900);
     });
   });
-  $('#f').addEventListener('change', function (e) { if (e.target.id === 'bizFile' && e.target.files[0]) $('#bizFileName').textContent = '고른 파일 : ' + e.target.files[0].name + ' (정보수정을 누르면 저장됩니다)'; });
+  /* 사업자 등록증(직꾸): 파일찾기 → 저장 을 누르면 바로 올림 → 관리자 회원 정보에서 「확인 대기」 */
+  var bizPick = null;
+  $('#f').addEventListener('change', function (e) {
+    if (e.target.id !== 'bizFile') return;
+    var file = e.target.files && e.target.files[0]; bizPick = null; if (!file) return;
+    if (!/^image\/|^application\/pdf$/.test(file.type)) { e.target.value = ''; UI.toast('사진 또는 PDF 파일만 올릴 수 있습니다.'); return; }
+    if (file.size > 6 * 1024 * 1024) { e.target.value = ''; UI.toast('파일은 6MB 까지 올릴 수 있습니다.'); return; }
+    var rd = new FileReader();
+    rd.onload = function () { bizPick = { name: file.name, type: file.type, data: String(rd.result) }; $('#bizFileName').textContent = '고른 파일 : ' + file.name + ' (저장을 누르면 올라갑니다)'; };
+    rd.readAsDataURL(file);
+  });
+  $('#f').addEventListener('click', function (e) {
+    if (!e.target.closest('#bizSave')) return;
+    if (!bizPick) { UI.toast('사업자등록증 파일을 골라 주십시오.'); return; }
+    var r = PW.setBizDoc ? PW.setBizDoc(me.id, bizPick, '회원') : { ok: false, why: '' };
+    if (!r.ok) { UI.toast('저장하지 못했습니다. ' + (r.why || '')); return; }
+    bizPick = null; me = PW.me(); $('#bizFileName').textContent = bizNow(); UI.toast('사업자등록증을 올렸습니다.');
+  });
 
   render();
 })();
