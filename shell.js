@@ -162,3 +162,9 @@
   bindHeader();
   PW.on(function () { UI.refreshHeader(); });               // 다른 탭(관리자)이 저장하면 머리 숫자 갱신
 })();
+/* 회원 줄 높이를 재서 머리말이 그 아래에 붙게(--utilh) */
+(function () {
+  function fit() { var u = document.querySelector('.util'); if (u) document.documentElement.style.setProperty('--utilh', u.offsetHeight + 'px'); }
+  if (document.readyState !== 'loading') setTimeout(fit, 0); else document.addEventListener('DOMContentLoaded', fit);
+  window.addEventListener('load', fit); window.addEventListener('resize', fit);
+})();
