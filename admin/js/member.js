@@ -186,6 +186,45 @@
 
   /* 회원정보 수정(Mem_W) — 위쪽은 아름 그대로, 아래에 포스트윙에만 있는 칸을 덧붙임 */
   const DOMAINS = ['chol.com', 'dreamwiz.com', 'empal.com', 'freechal.com', 'gmail.com', 'hanafos.com', 'hanmail.net', 'hanmir.com', 'hitel.net', 'intizen.com', 'lycos.co.kr', 'netian.com', 'paran.com', 'naver.com', 'hotmail.com', 'nate.com', 'korea.com', 'yahoo.co.kr'];
+  /* ---------- 사업자등록증 확인(간편 가입의 사업자 회원: 등록증 파일만 받고 직원이 보고 등록·미등록) ---------- */
+  const BIZ_CLS = { NONE: 'muted', WAIT: 'red', OK: 'blue', NO: 'red' };
+  const bizBadge = m => { const st = PW.bizState(m); return st ? `<b class="${BIZ_CLS[st]}">${esc(PW.BIZ_STATE[st])}</b>` : ''; };
+  const docUrl = d => new Promise(ok => {
+    const s = String((d && d.data) || '');
+    if (!/^data:/.test(s)) return ok(s);
+    fetch(s).then(r => r.blob()).then(b => ok(URL.createObjectURL(b))).catch(() => ok(''));
+  });
+  function bizBox(el, id) {
+    const draw = () => {
+      const m = memberOf(id), st = PW.bizState(m), d = m.bizDoc || {}, v = k => esc(m[k] || '');
+      if (m.kind !== 'biz') { el.innerHTML = ''; return; }
+      const isImg = /^image\//.test(d.type || '') || /^data:image\//.test(d.data || '');
+      el.innerHTML = `<div class="mem-sec" id="bizSec"><h4>사업자등록증 확인 — ${bizBadge(m)}${m.bizCheckedAt ? ` <span class="muted">${esc(m.bizCheckedAt)} ${esc(m.bizCheckedBy || '')}</span>` : ''}</h4>
+        <table class="form"><tr><th>올린 파일</th><td colspan="3">${d.data ? `<b>${esc(d.name || '사업자등록증')}</b> <span class="muted">${esc(d.at || '')} · ${isImg ? '사진' : 'PDF'}</span> <button type="button" class="btn" data-bz="view">보기</button> <button type="button" class="btn" data-bz="down">내려받기</button>` : '<span class="red">올린 등록증이 없습니다</span>'}
+          <label class="btn" style="margin-left:8px">대신 올리기<input type="file" accept="image/*,application/pdf" data-bz="file" style="display:none"></label></td></tr>
+        ${d.data && isImg ? `<tr><th>미리보기</th><td colspan="3"><img data-bz="img" alt="사업자등록증" style="max-width:420px;max-height:420px;border:1px solid #ddd;cursor:zoom-in"></td></tr>` : ''}
+        <tr><th class="req">사업자등록번호</th><td><input name="bzNo" value="${v('bizNo')}" placeholder="000-00-00000" maxlength="12"></td><th class="req">상호</th><td><input name="bzName" value="${esc(m.bizName || m.name || '')}"></td></tr>
+        <tr><th>대표자</th><td><input name="bzCeo" value="${v('ceo')}"></td><th>사업장 주소</th><td><input name="bzAddr" value="${esc(m.bizAddr || '')}" style="width:100%"></td></tr>
+        <tr><th>메모 · 반려 사유</th><td colspan="3"><input name="bzMemo" value="${v('bizMemo')}" style="width:100%" placeholder="미등록(반려)일 때 고객에게 보낼 사유"></td></tr>
+        ${(m.bizLog || []).length ? `<tr><th>처리 기록</th><td colspan="3" class="muted">${(m.bizLog || []).slice(-5).reverse().map(x => `${esc(x.at)} ${esc(x.by)} · ${esc(x.text)}`).join('<br>')}</td></tr>` : ''}</table>
+        <div class="btnrow right" style="margin-top:6px"><button type="button" class="btn fill" data-bz="OK">등록(확인)</button><button type="button" class="btn red" data-bz="NO">미등록(반려)</button>${st === 'OK' || st === 'NO' ? '<button type="button" class="btn" data-bz="WAIT">확인 대기로 되돌림</button>' : ''}</div></div>`;
+      const img = $('[data-bz=img]', el); if (img) docUrl(d).then(u => { img.src = u; img.onclick = () => window.open(u, '_blank'); });
+      const vw = $('[data-bz=view]', el); if (vw) vw.onclick = () => docUrl(d).then(u => { if (!u || !window.open(u, '_blank')) ADM.toast('파일을 열지 못했습니다. 팝업 허용 뒤 다시 눌러 주십시오', true); });
+      const dn = $('[data-bz=down]', el); if (dn) dn.onclick = () => docUrl(d).then(u => { if (!u) return ADM.toast('파일을 내려받지 못했습니다', true); const a = document.createElement('a'); a.href = u; a.download = d.name || ('사업자등록증_' + (m.loginId || '')); document.body.appendChild(a); a.click(); a.remove(); });
+      $('[data-bz=file]', el).onchange = e => {
+        const f = e.target.files[0]; if (!f) return;
+        if (f.size > 6 * 1024 * 1024) return ADM.toast('파일은 6MB 까지 올릴 수 있습니다', true);
+        const rd = new FileReader(); rd.onload = () => { if (ADM.say(PW.setBizDoc(id, { name: f.name, type: f.type, data: rd.result }, ADM.ME))) { ADM.toast('등록증을 올렸습니다 · 확인 대기'); draw(); } }; rd.readAsDataURL(f);
+      };
+      $$('[data-bz=OK],[data-bz=NO],[data-bz=WAIT]', el).forEach(b => (b.onclick = () => {
+        const g = n => $(`[name=${n}]`, el).value.trim(), to = b.dataset.bz;
+        if (to === 'NO' && !confirm('미등록(반려) 처리하고 고객에게 사유를 알릴까요?')) return;
+        const r = PW.setBizState(id, to, { bizNo: g('bzNo'), bizName: g('bzName'), ceo: g('bzCeo'), addr: g('bzAddr'), memo: g('bzMemo') }, ADM.ME);
+        if (ADM.say(r)) { ADM.toast(to === 'OK' ? '사업자 회원으로 등록했습니다 · 고객에게 알림' : to === 'NO' ? '미등록(반려) 처리했습니다 · 고객에게 사유 알림' : '확인 대기로 되돌렸습니다'); draw(); const ex = $('[name=bizNo]', el.parentNode); if (ex && to === 'OK') ex.value = memberOf(id).bizNo || ''; const bs = $('#mgBizSt', el.parentNode); if (bs) bs.innerHTML = bizBadge(memberOf(id)); }
+      }));
+    };
+    draw();
+  }
   ADM.pop.member = function (id) {
     const m = PW.member(id); if (!m) return;
     const [eId, eDom] = String(m.email || '').split('@'), v = k => esc(m[k] || '');
@@ -223,17 +262,18 @@
     /* 아름에 없는 칸(포스트윙 추가): 통관·사업자·인보이스·주소 */
     $('#mgExtra', body).innerHTML = `<div class="mem-sec"><h4>추가 정보 (포스트윙)</h4><table class="form">
       <tr><th>개인/사업자</th><td><select name="kind">${ADM.opts([['person', '개인'], ['biz', '사업자']], m.kind)}</select></td><th>개인통관고유부호</th><td><input name="pccc" value="${v('pccc')}"></td></tr>
-      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증 파일</th><td><input name="bizFile" value="${esc(m.bizFile || m.bizCert || '')}" placeholder="파일 이름"></td></tr>
+      <tr><th>사업자등록번호</th><td><input name="bizNo" value="${v('bizNo')}"></td><th>사업자등록증</th><td>${m.kind === 'biz' ? '<span id="mgBizSt">' + bizBadge(m) + '</span> <span class="muted">(아래 「사업자등록증 확인」)</span>' : '<span class="muted">사업자 회원만</span>'}</td></tr>
       <tr><th>영문 상호</th><td><input name="bizNameEn" value="${v('bizNameEn')}"></td><th>세금계산서 이메일</th><td><input name="taxEmail" value="${v('taxEmail')}"></td></tr>
       <tr><th>영문 사업자 주소</th><td colspan="3"><input name="bizAddrEn" value="${v('bizAddrEn')}" style="width:500px"></td></tr>
       <tr><th>주소</th><td colspan="3"><input name="zip" value="${v('zip')}" style="width:70px"> <input name="addr" value="${v('addr')}" style="width:420px"></td></tr>
       <tr><th>영문 주소(인보이스)</th><td colspan="3"><input name="addrEn" value="${v('addrEn')}" style="width:500px"></td></tr>
       <tr><th>담당자</th><td><input name="manager" value="${esc(typeof m.manager === 'string' ? m.manager : (m.manager && m.manager.name) || '')}"></td><th>담당자 휴대폰</th><td><input name="managerPhone" value="${esc(onlyNum(m.managerPhone))}" maxlength="20" placeholder="01000000000"> <span class="muted" id="mgNtc"></span></td></tr>
       <tr><th>주로 쓰는 판매처</th><td colspan="3"><input name="shops" value="${esc((m.shops || []).join(', '))}" placeholder="쉼표로 나눔" style="width:500px"></td></tr></table>
-      <div class="btnrow right" style="margin-top:6px"><button class="btn fill" id="mgSave2">추가 정보 저장</button></div></div>`;
+      <div class="btnrow right" style="margin-top:6px"><button class="btn fill" id="mgSave2">추가 정보 저장</button></div></div><div id="mgBiz"></div>`;
+    bizBox($('#mgBiz', body), id);
     $('#mgSave2', body).onclick = () => {
       const ex = $('#mgExtra', body);
-      const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizFile: g('bizFile', ex), bizNameEn: g('bizNameEn', ex), taxEmail: g('taxEmail', ex), bizAddrEn: g('bizAddrEn', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };
+      const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizNameEn: g('bizNameEn', ex), taxEmail: g('taxEmail', ex), bizAddrEn: g('bizAddrEn', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };
       const cur = memberOf(id), mp = onlyNum(g('managerPhone', ex));
       if (mp !== onlyNum(cur.managerPhone)) patch.managerPhone = hyphen(mp);   // 회원 전화가 휴대폰이 아니면(사업자 대표번호) 알림이 이 번호로 나감
       if (ADM.say(PW.updateMember(id, patch, ADM.ME))) { ADM.toast('추가 정보를 저장했습니다'); ntc(); }
@@ -389,7 +429,7 @@
 
   /* ================= 회원목록 / 탈퇴회원 ================= */
   function memberFilter(p, left) {
-    return PW.db.members.filter(m => !!m.left === left && (!p.grade || m.grade === +p.grade) && has(m.loginId, p.id) && has(m.name, p.name) && has(m.box, p.box) && has(String(m.phone).replace(/-/g, ''), String(p.phone || '').replace(/-/g, ''))).reverse();
+    return PW.db.members.filter(m => !!m.left === left && (!p.grade || m.grade === +p.grade) && (!p.mkind || (m.kind === 'biz' ? 'biz' : 'person') === p.mkind) && (!p.biz || PW.bizState(m) === p.biz) && has(m.loginId, p.id) && has(m.name, p.name) && has(m.box, p.box) && has(String(m.phone).replace(/-/g, ''), String(p.phone || '').replace(/-/g, ''))).reverse();
   }
   function memberScreen(left) {
     return {
@@ -398,10 +438,10 @@
         const all = memberFilter(p, left), pg = pager(all, p, 10);
         const rows = pg.rows.map(m => `<tr><td class="l"><label><input type="checkbox" class="ck" value="${m.id}"> <b>${esc(mcode(m))}</b></label></td>
           <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(String(m.phone || '').replace(/\D/g, ''))}</td>
-          <td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
+          <td>${m.kind === 'biz' ? '사업자<br>' + bizBadge(m) : '개인'}</td><td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
           <td class="l">${left ? `<span class="muted">${m.finalLeft ? '최종탈퇴' : '탈퇴'} ${esc(String(m.leftAt || '').slice(0, 10))}${m.leftReason ? ' · ' + esc(m.leftReason) : ''}</span>` : `<button class="btn" data-act="edit" data-id="${m.id}">수정</button> <button class="btn red" data-act="leave" data-id="${m.id}">탈퇴</button>`}</td></tr>`).join('');
-        return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${goBtn}</div>
-          ${tbl([ckAll('회원코드'), '회원이름', '아이디', '사서함번호', '휴대폰번호', '예치금(￦)', '마지막 접속일', '가입일', '-'], rows || empty(9))}
+        return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${lab('구분', sel('mkind', p, [['person', '개인'], ['biz', '사업자']], '= 선택'))}${lab('사업자등록증', sel('biz', p, [['WAIT', '확인 대기'], ['OK', '등록'], ['NO', '미등록'], ['NONE', '등록증 없음']], '= 선택'))}${goBtn}</div>
+          ${tbl([ckAll('회원코드'), '회원이름', '아이디', '사서함번호', '휴대폰번호', '구분<br>사업자등록증', '예치금(￦)', '마지막 접속일', '가입일', '-'], rows || empty(10))}
           <div class="btnrow between"><div class="btnrow">${left
             ? '<button class="btn" id="reGo">탈퇴취소</button><button class="btn red" id="finGo">최종탈퇴</button><button class="btn green" data-xls>엑셀다운로드</button>'
             : `<select id="gradeTo">${ADM.opts(gradeOpts(), '', '= 등급선택')}</select><button class="btn" id="gradeGo">등급변경</button><button class="btn" id="noteSel">선택 회원에게 알림메시지</button><button class="btn green" data-xls>엑셀다운로드</button>`}</div></div>${pg.html}`;
@@ -416,7 +456,7 @@
         const ns = $('#noteSel', root); if (ns) ns.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); ADM.pop.noteSend(ids[0]); };
         const re = $('#reGo', root); if (re) re.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원의 탈퇴를 취소하시겠습니까?')) return; batch(ids, id => PW.restoreMember(id, ADM.ME), n => `${n}명의 탈퇴를 취소했습니다. 다시 로그인할 수 있습니다`); };
         const fi = $('#finGo', root); if (fi) fi.onclick = () => { const ids = checked(root); if (!ids.length) return ADM.toast('회원을 선택해 주십시오', true); if (!confirm('선택 회원을 최종 탈퇴시키시겠습니까?')) return; batch(ids, id => PW.finalLeaveMember(id, ADM.ME), n => `${n}명을 최종 탈퇴 처리했습니다`); };
-        $('[data-xls]', root).onclick = () => ADM.download(left ? '탈퇴회원.csv' : '회원목록.csv', [['회원코드', '이름', '영문이름', '아이디', '등급', '사서함', '휴대폰', '이메일', '예치금', '포인트', '가입일', '마지막접속']].concat(memberFilter(p, left).map(m => [mcode(m), m.name, m.nameEn, m.loginId, lvl(m.grade), m.box, m.phone, m.email, m.balance, m.point, m.joined, m.lastLogin])));
+        $('[data-xls]', root).onclick = () => ADM.download(left ? '탈퇴회원.csv' : '회원목록.csv', [['회원코드', '이름', '영문이름', '아이디', '등급', '사서함', '휴대폰', '이메일', '구분', '사업자등록증', '사업자등록번호', '예치금', '포인트', '가입일', '마지막접속']].concat(memberFilter(p, left).map(m => [mcode(m), m.name, m.nameEn, m.loginId, lvl(m.grade), m.box, m.phone, m.email, m.kind === 'biz' ? '사업자' : '개인', PW.BIZ_STATE[PW.bizState(m)] || '', m.bizNo || '', m.balance, m.point, m.joined, m.lastLogin])));
       }
     };
   }

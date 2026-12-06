@@ -1091,7 +1091,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var base = document.currentScript.src.replace(/[^\/]*$/, '');
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12061311"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12061858"><\/script>'); });
     document.write('<script src="' + base + 'customs.js"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
