@@ -586,7 +586,7 @@
       var r = errOnly && PW.customerResolveError ? PW.customerResolveError(o.id, 'return', info) : PW.requestReturn(o.id, idxs, info, '회원');
       if (!r.ok) { UI.toast('반품을 신청하지 못했습니다. ' + (r.why || '')); return; }
       m.close(); UI.toast('반품을 신청했습니다 (' + r.id + ')');
-      setTimeout(function () { location.href = 'order.html?id=' + encodeURIComponent(r.id); }, 700);
+      var go = function (rid) { location.href = 'order.html?id=' + encodeURIComponent(rid(r.id)); }; if (PW.afterSync) PW.afterSync(go); else setTimeout(function () { go(function (x) { return x; }); }, 700);   // 서버 모드: 새 반품 주문의 서버 번호를 받은 뒤
     });
   }
   /* 반품 주문의 반송지(판매자 주소) 수정 — 반품신청 단계에서만(공용 PW.canEdit 'returnInfo') */
@@ -699,7 +699,7 @@
       ask('주문삭제', E(o.id) + ' 건을 삭제하시겠습니까? 삭제한 주문은 목록에서 사라집니다.', '주문삭제', true, function () {
         var r = PW.deleteOrder ? PW.deleteOrder(o.id, '회원') : { ok: false, why: '' };
         if (!r.ok) { UI.toast('삭제하지 못했습니다. ' + (r.why || '')); return; }
-        UI.toast('주문을 삭제했습니다'); setTimeout(function () { location.href = 'mypage.html'; }, 600);
+        UI.toast('주문을 삭제했습니다'); (PW.afterSync || function (f) { setTimeout(f, 600); })(function () { location.href = 'mypage.html'; });
       });
     },
     stockCancel: function (o) {
@@ -713,7 +713,7 @@
         if (!c.ok) { UI.toast('삭제하지 못했습니다. ' + (c.why || '')); return; }
         var r = PW.deleteOrder ? PW.deleteOrder(o.id, '회원') : { ok: false, why: '' };
         if (!r.ok) { UI.toast('신청취소로 옮겼습니다. ' + (r.why || '')); return; }
-        UI.toast('주문을 삭제했습니다'); setTimeout(function () { location.href = 'mypage.html'; }, 600);
+        UI.toast('주문을 삭제했습니다'); (PW.afterSync || function (f) { setTimeout(f, 600); })(function () { location.href = 'mypage.html'; });
       });
     },
     copyOrder: function (o) {
