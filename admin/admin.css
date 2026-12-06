@@ -27,6 +27,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top__counts b{color:#FFD24A}
 .top__right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .top__m{border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 8px;margin-left:8px}
+.top__home{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 8px;margin-left:auto;white-space:nowrap;flex:none}
+.top__home:hover{background:rgba(255,255,255,.12)}
+.top__home + .top__right{margin-left:14px}
 
 /* 큰 메뉴 */
 .gnb{display:flex;background:#fff;border-bottom:1px solid var(--line)}
