@@ -51,6 +51,8 @@
   function noTracking(o) { return o.type !== 'buy' && TRK_OPEN.indexOf(o.status) >= 0 && o.items.some(function (i) { return !i.tracking && i.state === 'WAIT'; }); }
 
   function readCrit() {
+    var key = $('#qKey').value, qv = $('#qVal').value.trim();
+    ['qId', 'qTrk', 'qName', 'qItem', 'qKr', 'qNo'].forEach(function (k) { $('#' + k).value = k === key ? qv : ''; });
     crit = { type: $('#sType').value, auto: $('#sAuto').value, from: $('#from').value, to: $('#to').value, id: $('#qId').value.trim(), trk: $('#qTrk').value.trim(),
       name: $('#qName').value.trim(), item: $('#qItem').value.trim().toLowerCase(), kr: $('#qKr').value.trim(), no: $('#qNo').value.trim(), dest: $('#dest').value };
   }
@@ -112,7 +114,7 @@
   function chargeBadges(o, wm) {
     return (o.charges || []).filter(function (c) { return c.state === 'WAIT' || c.state === 'PAID'; }).map(function (c) {
       var st = c.state === 'PAID' ? '결제완료' : wm[o.id] ? '입금대기중' : '미입금';
-      return '<button type="button" class="badge" data-charge="' + E(o.id) + '|' + E(c.id) + '">' + E(MY.chargeName(c)) + (c.state === 'PAID' ? '' : ' (<em>' + st + '</em>)') + ' ' + UI.won(c.amount) + '</button>';
+      return '<button type="button" class="badge" data-charge="' + E(o.id) + '|' + E(c.id) + '">' + E(MY.chargeName(c)) + '<br>' + UI.won(c.amount) + '</button>';
     }).join('');
   }
   function rowButtons(o) {
@@ -289,6 +291,17 @@
     if (STOCK_FLOW[s.dataset.state]) { location.href = 'stock.html?flow=' + STOCK_FLOW[s.dataset.state] + '#list'; return; }
     state = state === s.dataset.state ? '' : s.dataset.state; $('#sState').value = state; render();
   });
+  /* 기간 단추: 오늘·1주일·1개월·3개월·전체 → 시작일·종료일을 채우고 바로 찾기 */
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  UI.$$('.srch__days button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = b.dataset.days, now = new Date();
+      $('#from').value = n === 'all' ? '' : ymd(new Date(now.getTime() - (+n) * 864e5)); $('#to').value = n === 'all' ? '' : ymd(now);
+      UI.$$('.srch__days button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      readCrit(); render();
+    });
+  });
+  ['#from', '#to'].forEach(function (q) { $(q).addEventListener('change', function () { UI.$$('.srch__days button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); }); });
   $('#search').addEventListener('submit', function () { state = $('#sState').value; readCrit(); render(); });
   $('#sState').addEventListener('change', function () { state = $('#sState').value; readCrit(); render(); });
   function openAllLabel() { $('#openAll').textContent = allOpen ? '상품 전체 접기' : '상품 전체 펼치기'; $('#openAll').setAttribute('aria-pressed', String(allOpen)); }
