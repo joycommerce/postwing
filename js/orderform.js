@@ -223,7 +223,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -495,9 +495,27 @@
         }).join('') + '</tbody></table></div>');
       };
     }
+    /* 위해 센터 + 받을 곳 직접 입력(해외 직구 판매자): 새 신청서의 기본 선택을 자동결제·기본검수·목록통관·바로포장으로.
+       고객이 부가서비스·결제 방식을 한 번이라도 손대면 더 바꾸지 않음. 조건에서 벗어나면 원래 기본값으로 되돌림 */
+    var optTouched = false, whOn = false;
+    function whDefaults() {
+      if (src || cp || optTouched) return;
+      var c = PW.center(centerId) || {}, want = /위해/.test(c.name || '') && dest.type === 'HOME';
+      if (!want) { if (whOn) { whOn = false; drawAddons(); syncBizAddon(); } return; }
+      whOn = true;
+      var ap = $('input[name=autoPay][value="1"]'); if (ap) ap.checked = true;
+      var key = function (n) { return String(n || '').replace(/\s+/g, ''); };
+      ['기본검수', '목록통관', '바로포장'].forEach(function (nm) {
+        if (nm === '목록통관' && kind === 'biz') return;
+        var a = addonList().filter(function (x) { return key(x.name) === nm; })[0]; if (!a) return;
+        var el = $('[data-addon="' + a.code + '"]'); if (!el || el.checked) return;
+        el.checked = true; exclude(el); var q = $('[data-addon-qty="' + a.code + '"]'); if (q) q.hidden = false;
+      });
+      recalc();
+    }
     /* 통관구분이 사업자면 사업자통관을 켜고, 개인이면 끔 */
     function syncBizAddon() {
-      addonList().forEach(function (a) { if (a.auto !== 'biz') return; var c = $('[data-addon="' + a.code + '"]'); if (c) c.checked = kind === 'biz'; });
+      addonList().forEach(function (a) { if (a.auto !== 'biz') return; var c = $('[data-addon="' + a.code + '"]'); if (!c) return; var was = c.checked; c.checked = kind === 'biz'; if (c.checked && !was) exclude(c); });
     }
     /* 같이 못 켜는 것: 설정의 not 목록 + 통관옵션끼리는 하나만 */
     function exclude(t) {
@@ -656,6 +674,7 @@
     document.body.insertAdjacentHTML('beforeend', '<datalist id="ofShops">' + ['taobao', '1688', 'tmall', 'JD', 'pinduoduo'].map(function (s) { return '<option value="' + s + '">'; }).join('') + '</datalist>');
     drawCenter(); drawDestPick(); drawDestFields(); drawAddons();
     fillReceiver(r0); setMemo(r0.memo || ''); $('#r_no').value = noByKind[kind]; drawKind(); if (ctmsChk && kind === 'person') setCtms('ok');
+    whDefaults();
     $('#centerMemo').value = (src || cp) ? (src || cp).centerMemo || '' : '';
     var first = src && src.items.length ? src.items : (cp && cp.items.length ? cp.items : null);
     var trk0 = !buy && !first ? String(UI.qs('trk') || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 40) : '';   // 노데이터 화면의 「이 송장으로 배송대행 신청」
@@ -678,9 +697,10 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); });
     form.addEventListener('change', function (e) {
       var t = e.target;
-      if (t.name === 'center') { centerId = t.value; drawCenter(); drawKind(); }
+      if (t.name === 'center') { centerId = t.value; drawCenter(); drawKind(); whDefaults(); }
       else if (t.name === 'method') { methodId = t.value; drawKind(); }
-      else if (t.name === 'dest') { dest.type = t.value; drawDestFields(); }
+      else if (t.name === 'dest') { dest.type = t.value; drawDestFields(); whDefaults(); }
+      else if (t.name === 'autoPay') optTouched = true;
       else if (t.name === 'domestic') dest.domestic = t.value;
       else if (t.name === 'kind') { noByKind[kind] = $('#r_no').value.trim(); kind = t.value; $('#r_no').value = noByKind[kind]; UI.fieldError($('#r_no'), ''); setCtms(''); drawKind(); }
       else if (t.id === 'r_memoSel') { $('#r_memo').value = t.value; $('#r_memo').readOnly = !!t.value; if (!t.value) $('#r_memo').focus(); }
@@ -704,6 +724,7 @@
       else if (t.dataset.k === 'price' || t.dataset.k === 'cnShip') t.value = (Math.round(Math.max(0, num(t.value)) * 100) / 100).toFixed(2);
       else if (t.dataset.k === 'img') thumb(t.closest('.it'));
       else if (t.dataset.addon) {
+        optTouched = true;
         var q = $('[data-addon-qty="' + t.dataset.addon + '"]'); if (q) q.hidden = !t.checked;
         if (t.checked) exclude(t);
         syncBizAddon();
