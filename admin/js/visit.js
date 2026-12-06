@@ -12,7 +12,7 @@
     '일별 방문자·페이지뷰': '每日访客·浏览量', '시간대별 페이지뷰': '按时段浏览量', '유입 경로': '来源渠道', '검색엔진': '搜索引擎', '검색어': '搜索关键词', '유입 사이트': '来源网站', '검색엔진·SNS': '搜索引擎·SNS', '5분 안': '5分钟内',
     '많이 본 페이지': '热门页面', '기기': '设备', '브라우저': '浏览器', '운영체제': '操作系统', '최근 접속 목록': '最近访问记录', '시각': '时间', '페이지': '页面', '유입': '来源',
     '직접': '直接访问', '외부 사이트': '外部网站', '사이트 안 이동': '站内跳转', '모바일': '手机', '태블릿': '平板', '엑셀 내려받기': '下载Excel', '기간': '期间', '회원만': '仅会员',
-    '7일': '7天', '30일': '30天', '불러오는 중…': '加载中…', '자료가 없습니다': '暂无数据', '쪽·유입·회원': '页面·来源·会员', '유입 구분': '来源类型', '기타': '其他',
+    '7일': '7天', '예: 211.234': '例: 211.234', '30일': '30天', '불러오는 중…': '加载中…', '자료가 없습니다': '暂无数据', '쪽·유입·회원': '页面·来源·会员', '유입 구분': '来源类型', '기타': '其他',
     '서버 관리자 로그인 때만 보입니다.': '仅在服务器管理员登录时显示。', '서버 계정으로 로그인': '用服务器账号登录', '서버에 연결하지 못했습니다.': '无法连接服务器。',
     '네이버': 'Naver', '구글': 'Google', '카카오': 'Kakao', '카카오톡': 'KakaoTalk', '네이버앱': 'Naver App', '웨일': 'Whale', '삼성 인터넷': 'Samsung Internet', '인스타그램': 'Instagram', '페이스북': 'Facebook', '유튜브': 'YouTube', '바이두': '百度', '야후': 'Yahoo',
     'IP 는 대표 계정만 전체가 보입니다': '仅代表账号可查看完整IP', '가입 회원': '注册会员', '시간': '小时'
@@ -48,8 +48,8 @@
   /* ---------- 그리기 도구 ---------- */
   function bars(title, labels, series, opt) {
     opt = opt || {};
-    const n = labels.length || 1, W = Math.max(640, n * (series.length * 10 + 8) + 70), H = 200, L = 46, T = 10, B = 26, ph = H - T - B, pw = W - L - 10;
-    let max = Math.max(4, ...series.flatMap(s => s.vals)); const mag = Math.pow(10, Math.floor(Math.log10(max))); max = [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= max);
+    const n = labels.length || 1, W = Math.max(1100, n * (series.length * 10 + 8) + 70), H = 200, L = 46, T = 10, B = 26, ph = H - T - B, pw = W - L - 10;
+    let max = Math.max(4, ...series.flatMap(s => s.vals)); const mag = Math.pow(10, Math.floor(Math.log10(max))); max = [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= max); max = Math.ceil(max / 4) * 4;   // 눈금 4칸이 정수로
     let g = '';
     for (let i = 0; i <= 4; i++) { const y = T + ph - (ph * i) / 4; g += `<line x1="${L}" y1="${y}" x2="${W - 10}" y2="${y}" stroke="#E3E6EC"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#666">${num((max * i) / 4)}</text>`; }
     const slot = pw / n, bw = Math.min(14, (slot - 3) / series.length), step = Math.ceil(n / Math.max(1, Math.floor(pw / 46)));
@@ -120,7 +120,7 @@
           l.rows.map(r => `<tr><td class="mono">${esc(r.at.slice(5))}</td><td class="mono"><button class="st-link" data-ip="${esc(r.ip)}" data-noi18n>${esc(r.ip)}</button></td><td class="l">${pageCell(r.path)}</td><td class="l">${srcCell(r)}</td>
             <td>${esc(r.device)} <span class="muted">${esc(r.browser)} · ${esc(r.os)}</span></td><td>${r.member ? `<b data-noi18n>${esc(r.member.loginId)}</b> <span class="muted" data-noi18n>${esc(r.member.box)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">자료가 없습니다</td></tr>'}</tbody></table></div>${pg.html}`;
       }
-      const lsearch = `<div class="search"><label>IP<input data-s="ip" value="${esc(p.ip || '')}" placeholder="211.234"></label><label>쪽·유입·회원<input data-s="q" value="${esc(p.q || '')}" class="w-l"></label>
+      const lsearch = `<div class="search"><label>IP<input data-s="ip" value="${esc(p.ip || '')}" placeholder="예: 211.234"></label><label>쪽·유입·회원<input data-s="q" value="${esc(p.q || '')}" class="w-l"></label>
         <label>유입 구분<select data-s="src">${ADM.opts(Object.keys(SRC).map(k => [k, SRC[k]]), p.src || '', '전체')}</select></label><label class="vs-chk"><span><input type="checkbox" data-s="mem" value="1" ${p.mem ? 'checked' : ''}> 회원만</span></label>
         <label>page<select data-s="size">${ADM.opts(['30', '50', '100'], String(p.size || 30))}</select></label><button class="btn fill js-search">검색</button><button class="btn green" data-act="xls">엑셀 내려받기</button></div>`;
       return `${top}${bar}${g1}${g2}${boxes}<h3 class="sec" style="margin-top:24px">최근 접속 목록${l && l.ok ? ` <small class="muted">${num(l.total)}</small>` : ''}</h3>${lsearch}${list}`;
