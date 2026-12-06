@@ -101,7 +101,7 @@
     var box = String(m.box || ''), who = m.name || box;
     $('#formView').hidden = true;
     var v = $('#doneView'); v.hidden = false;
-    var wr = v.closest('.joinw'); if (wr) wr.style.maxWidth = 'none';
+    var wr = v.closest('.qj, .joinw'); if (wr) wr.style.maxWidth = 'none';
     v.innerHTML = '<section class="wc">' +
       '<div class="wc-hero"><div class="wc-art" aria-hidden="true"><i class="ph-duotone ph-airplane-tilt"></i><i class="ph-duotone ph-package"></i><span class="wc-ok"><i class="ph-bold ph-check"></i></span></div>' +
       '<div><span class="wc-badge">회원가입 완료</span><h1 class="wc-h"><b>' + E(who) + '</b>님, 반가워요.<br>포스트윙에서 중국 배송대행을 시작해 볼까요?</h1>' +
