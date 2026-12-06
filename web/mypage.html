@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12062148">
-<link rel="stylesheet" href="app.css?v=12062148">
+<link rel="stylesheet" href="styles.css?v=12062152">
+<link rel="stylesheet" href="app.css?v=12062152">
 <style>
 [hidden]{display:none!important}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);margin-bottom:20px}
@@ -25,8 +25,9 @@
 .todo div>span{min-width:0}
 .srch{border:1px solid color-mix(in srgb,var(--ink) 16%,#fff);background:#F7F8FA;padding:12px 14px;display:grid;gap:8px;margin-bottom:14px}
 .srch__row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.srch .srch__row>select{flex:0 1 150px;width:auto}
-.srch__days{display:inline-flex;margin-left:auto}
+.srch .srch__row>select{flex:0 1 140px;width:auto}
+.srch__days{display:inline-flex}.srch__dates{margin-left:auto}
+.srch__fields{flex-wrap:nowrap}.srch__fields label{display:flex;align-items:center;gap:5px;flex:1 1 0;min-width:0;font-size:13px;color:#444;white-space:nowrap}.srch__fields label input{flex:1;min-width:60px}
 .srch__days button{font:inherit;font-size:13px;min-height:32px;padding:0 12px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);background:#fff;color:#444;cursor:pointer;margin-left:-1px}
 .srch__days button:first-child{border-radius:3px 0 0 3px;margin-left:0}.srch__days button:last-child{border-radius:0 3px 3px 0}
 .srch__days button:hover{background:#EEF2F7}
@@ -85,7 +86,7 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   .board__h .ph-caret-down{display:block;margin-left:auto}
   .board__g:not(.is-open) .board__r{display:none}
   .board__g:last-child:not(.is-open) .board__h{border-bottom:0}
-  .srch .srch__row>select{flex:1 1 45%}.srch__days{margin-left:0;flex:1 1 100%}.srch__days button{flex:1}.srch__dates{flex:1 1 100%}.srch .srch__dates input{flex:1;width:auto}
+  .srch__fields{flex-wrap:wrap}.srch__fields label{flex:1 1 45%}.srch__dates{margin-left:0}.srch .srch__row>select{flex:1 1 45%}.srch__days{margin-left:0;flex:1 1 100%}.srch__days button{flex:1}.srch__dates{flex:1 1 100%}.srch .srch__dates input{flex:1;width:auto}
   .olist__h{display:none}
   .orow{grid-template-columns:72px minmax(0,1fr)}
   .orow__no{grid-column:1/-1;padding:0}
@@ -167,15 +168,18 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
       <select id="sState" aria-label="주문상태"><option value="">= 주문상태</option></select>
       <select id="sAuto" aria-label="출고구분"><option value="">= 출고구분</option><option value="1">자동결제</option><option value="2">수동결제</option></select>
       <select id="dest" aria-label="받을 곳"><option value="">= 받을 곳</option></select>
-      <span class="srch__days" role="group" aria-label="기간"><button type="button" data-days="0">오늘</button><button type="button" data-days="7">1주일</button><button type="button" data-days="30">1개월</button><button type="button" data-days="90">3개월</button><button type="button" data-days="all">전체</button></span>
       <span class="srch__dates"><input type="date" id="from" aria-label="시작일" title="시작일"><i>~</i><input type="date" id="to" aria-label="종료일" title="종료일"></span>
+      <span class="srch__days" role="group" aria-label="기간"><button type="button" data-days="0">오늘</button><button type="button" data-days="7">1주일</button><button type="button" data-days="30">1개월</button><button type="button" data-days="90">3개월</button><button type="button" data-days="all">전체</button></span>
     </div>
-    <div class="srch__row">
-      <select id="qKey" aria-label="검색 항목" class="srch__key"><option value="qId">주문번호</option><option value="qTrk">트래킹번호</option><option value="qName">수취인명</option><option value="qItem">상품명</option><option value="qKr">운송장번호</option><option value="qNo">상품번호</option></select>
-      <input type="text" id="qVal" class="srch__q" placeholder="검색어를 입력하세요" aria-label="검색어">
+    <div class="srch__row srch__fields">
+      <label>주문번호<input type="text" id="qId"></label>
+      <label>트래킹번호<input type="text" id="qTrk"></label>
+      <label>수취인명<input type="text" id="qName"></label>
+      <label>오더넘버<input type="text" id="qOrd"></label>
+      <label>운송장번호<input type="text" id="qKr"></label>
+      <label>수취인연락처<input type="text" id="qTel" inputmode="numeric" placeholder="끝·중간 번호만 쳐도 됨"></label>
       <button type="submit" class="btn btn--sm srch__go" id="goSearch">검색 <i class="ph ph-magnifying-glass" aria-hidden="true"></i></button>
     </div>
-    <span hidden><input id="qId"><input id="qTrk"><input id="qName"><input id="qItem"><input id="qKr"><input id="qNo"></span>
   </form>
   <div class="bar">
     <button type="button" class="btn btn--xs btn--line" id="openAll">상품 전체 펼치기</button>
@@ -186,11 +190,11 @@ button.badge:hover{background:color-mix(in srgb,var(--ink) 12%,#fff)}
   </div>
   <div id="list"></div>
 </div></main>
-<script src="../shared/store.js?v=12062148"></script>
-<script src="../shared/api.js?v=12062148"></script>
-<script src="shell.js?v=12062148"></script>
-<script src="js/mytop.js?v=12062148"></script>
-<script src="js/xlsx-lite.js?v=12062148"></script>
-<script src="js/mypage.js?v=12062148"></script>
+<script src="../shared/store.js?v=12062152"></script>
+<script src="../shared/api.js?v=12062152"></script>
+<script src="shell.js?v=12062152"></script>
+<script src="js/mytop.js?v=12062152"></script>
+<script src="js/xlsx-lite.js?v=12062152"></script>
+<script src="js/mypage.js?v=12062152"></script>
 </body>
 </html>
