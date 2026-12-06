@@ -828,7 +828,8 @@ html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
 .mybox__ntt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mybox__nt small{flex:none;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
 .mybox__pin{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:800;vertical-align:1px}
-.mybox__nt li a.is-new,.mybox__nt li a.is-new small{color:#A3142E;font-weight:700}
+.mybox__nt li a.is-new,.mybox__nt li a.is-new small{color:#A3142E;font-weight:600}
+.mybox__tag{font-weight:700}
 .mybox__nte{font-size:13.5px;color:var(--mute);padding:8px 0 10px;margin:0}
 @media (min-width:901px){
   .home .hero .mybox__nt{background:color-mix(in srgb,#0B1630 38%,transparent);border-color:color-mix(in srgb,#fff 28%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:20px;padding:18px 22px 12px;color:#fff}
@@ -836,7 +837,7 @@ html .top__in>.addrbtn+.addrbtn{margin-left:-16px}
   .home .hero .mybox__nt li+li{border-top-color:color-mix(in srgb,#fff 18%,transparent)}
   .home .hero .mybox__nt li a{color:#fff}
   .home .hero .mybox__pin{background:#7A1630;color:#fff}
-  .home .hero .mybox__nt li a.is-new,.home .hero .mybox__nt li a.is-new small{color:#D23A5A}
+  .home .hero .mybox__nt li a.is-new,.home .hero .mybox__nt li a.is-new small{color:#E8798D}
   .home .hero .mybox__nte{color:color-mix(in srgb,#fff 72%,transparent)}
 }
 

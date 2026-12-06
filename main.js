@@ -177,11 +177,11 @@ document.querySelectorAll('.nav__item').forEach(it => {
     if (top) { top.textContent = me ? '로그아웃' : '로그인'; top.href = me ? '#' : 'login.html'; top.onclick = me ? (e => { e.preventDefault(); PW.logout(); all(); const n = document.getElementById('ndPop'); if (n) n.remove(); }) : null; }
     /* 로그인 칸 아래: 공지사항 최근 5건(고정 공지 먼저). 누르면 고객센터 공지에서 그 글이 펼쳐짐 */
     const nts = PW.publicPosts('notice', { member: me }).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.created).localeCompare(String(a.created))).slice(0, 5);
-    /* 새 글: 가장 최근에 올린 공지 1건이 7일 안이면 제목을 버건디 빨강으로. 말머리 「공지」는 맨 윗줄에만 */
+    /* 새 글: 가장 최근에 올린 공지 1건이 7일 안이면 제목을 버건디 빨강으로. 앞에 [신규] */
     const newest = nts.reduce((m, p) => (!m || String(p.created) > String(m.created) ? p : m), null);
     const isNew = p => p === newest && String(p.created).slice(0, 10) >= PW.dateAdd(PW.today(), -7);
     const go = '<section class="mybox__nt" aria-labelledby="mbNtH"><div class="mybox__nth"><h2 id="mbNtH">공지사항</h2><a href="help.html#notice" aria-label="공지사항 전체 보기">전체 보기<i class="ph ph-caret-right" aria-hidden="true"></i></a></div>' +
-      (nts.length ? '<ul>' + nts.map((p, i) => '<li><a' + (isNew(p) ? ' class="is-new"' : '') + ' href="help.html#notice-' + encodeURIComponent(p.id || '') + '"><span class="mybox__ntt">' + (p.pinned && i === 0 ? '<b class="mybox__pin">공지</b>' : '') + esc(p.title) + (isNew(p) ? '<span class="sr"> (새 글)</span>' : '') + '</span>' +
+      (nts.length ? '<ul>' + nts.map((p, i) => '<li><a' + (isNew(p) ? ' class="is-new"' : '') + ' href="help.html#notice-' + encodeURIComponent(p.id || '') + '"><span class="mybox__ntt">' + (isNew(p) ? '<b class="mybox__tag">[신규]</b> ' : '') + esc(p.title) + '</span>' +
         '<small>' + esc(String(p.created).slice(5, 10).replace('-', '/')) + '</small></a></li>').join('') + '</ul>'
         : '<p class="mybox__nte">등록된 공지가 없습니다.</p>') + '</section>';
     const ntKey = nts.map(p => p.id + p.title).join('|');
