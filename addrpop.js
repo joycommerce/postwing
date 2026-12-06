@@ -98,7 +98,7 @@
       '.kfab__tip{width:260px;background:#fff;color:var(--ink,#111);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.2);padding:16px;font-size:14px;line-height:1.55}' +
       '.kfab__tip a{font-weight:800}' +
       '@media (min-width:1640px){body:has(.quickbar) .kdock__go{display:none}}' +
-      '@media (max-width:900px){.kdock{right:16px;bottom:16px;gap:8px}.kfab,.kdock__go{width:52px;height:52px;padding:0;justify-content:center}.kfab span,.kdock__go span{display:none}}' +
+      '@media (max-width:900px){.kdock{right:16px;bottom:16px;gap:8px}.kdock__go{display:none}.kfab,.kdock__go{width:52px;height:52px;padding:0;justify-content:center}.kfab span,.kdock__go span{display:none}}' +
       '@media print{.kdock{display:none}}';
     document.head.appendChild(s2);
     function url() { var u = ((PW.db && PW.db.settings && PW.db.settings.company) || {}).kakao || KAKAO_URL; return /^https?:\/\//i.test(u) ? u : ''; }
