@@ -613,7 +613,7 @@ function makeEngine(pool, sec, M, log, opts) {
     const member = PW.member(who.id);
     if (!member) throw new P.Deny('로그인이 필요합니다');
     return {
-      me: who.id, member, db: d, now: () => PW.now(),
+      me: who.id, member, db: d, now: () => PW.now(), findTrk: v => PW.findByTracking(v),
       owner: v => own.get(v),
       ownOrder(id) { const o = id && PW.order(id); if (!o) throw new P.Deny('주문 없음: ' + (id || '')); if (o.memberId !== who.id) throw new P.Deny('다른 회원의 주문은 다룰 수 없습니다'); return o; },
       ownRow(coll, id) { const r = (d[coll] || []).filter(x => x.id === id)[0]; if (!r) throw new P.Deny('자료 없음'); if (r.memberId !== who.id) throw new P.Deny('다른 회원의 자료는 다룰 수 없습니다'); return r; }

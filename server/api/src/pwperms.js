@@ -73,7 +73,12 @@ function pick(obj, keys) { const o = {}; keys.forEach(k => { if (obj && obj[k] !
 
 const CUSTOMER = {
   createOrder: { fix(a, c) { a[0] = Object.assign({}, a[0], { memberId: c.me, actor: '회원' }); if (Array.isArray(a[0].items)) a[0].items = a[0].items.map(it => { const x = Object.assign({}, it); ITEM_DENY.forEach(k => { delete x[k]; }); return x; });   // 9차(s2): 입고 칸·담당자는 고객이 못 넣음
-    if (a[0].type && !['delivery', 'buy', 'stock', 'return'].includes(a[0].type)) throw new Deny('신청 종류가 맞지 않습니다'); } },
+    if (a[0].type && !['delivery', 'buy', 'stock', 'return'].includes(a[0].type)) throw new Deny('신청 종류가 맞지 않습니다');
+    // 12/7: 이미 다른 주문에 있는 트래킹번호로는 새 신청서를 받지 않음(화면 검사를 건너뛴 요청도) — 문구는 신청서 화면(orderform.js)과 같게, 남의 주문번호는 보이지 않음
+    if (a[0].type !== 'return' && Array.isArray(a[0].items) && c.findTrk) a[0].items.forEach(it => {
+      const hit = it && it.tracking ? c.findTrk(it.tracking) : null; if (!hit) return;
+      throw new Deny(hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : hit.order.memberId === c.me ? '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')' : '다른 주문 건에서 입고된 트래킹번호입니다. 문제 시 1:1문의로 연락 주십시오.');
+    }); } },
   updateOrder: { own: [0], actor: 2, fix(a) { keysOnly(a[1], ORDER_PATCH_OK, '주문'); } },
   setStatus: { own: [0], actor: 2, fix(a) { if (!['REQ', 'CANCEL'].includes(a[1])) throw new Deny('고객은 접수신청·신청취소만 할 수 있습니다'); a.length = 3; } },
   deleteOrder: { own: [0], actor: 1 },

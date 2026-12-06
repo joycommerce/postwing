@@ -91,6 +91,11 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
       receiver: { kind: 'person', nameKo: '김셋째', nameEn: 'KIM THIRD', phone: '010-7171-8282', pccc: 'P987654321098', zip: '04001', addr: '서울 마포구 월드컵북로 77, 1203호', memo: '' },
       items: [{ shop: 'Taobao', tracking: 'R9TRK0001', carrier: '中通(ZTO)', name: '수납 바구니', nameEn: 'Storage basket', category: '생활용품', qty: 2, price: 30 }], addons: [] };
     r = await A.fn('member', 'createOrder', draft, true); const oid = r.body.result;
+    // 12/7: 같은 트래킹번호로 두 번째 신청서 → 서버가 거부(내 주문은 번호 안내, 남의 주문은 번호 숨김)
+    r = await A.fn('member', 'createOrder', draft, true);
+    check('같은 트래킹번호 두 번째 신청 → 거부(내 주문 번호 안내)', !r.body.ok && /이미 등록된 트래킹번호/.test(r.body.why || '') && (r.body.why || '').includes(oid), r.body.why);
+    r = await B.fn('member', 'createOrder', Object.assign({}, draft, { items: [Object.assign({}, draft.items[0], { tracking: 'r9trk-0001' })] }), true);
+    check('남이 같은 트래킹번호(대소문자·하이픈 달라도) → 거부, 남의 주문번호 숨김', !r.body.ok && /다른 주문 건/.test(r.body.why || '') && !(r.body.why || '').includes(oid), r.body.why);
     r = await AD.fn('admin', 'scanInbound', { tracking: 'R9TRK0001', weight: 1.1, worker: '관리자', photos: ['/api/files/' + fa] });
     S = await AD.state('admin'); let ao = S.db.orders.find(o => o.id === oid);
     if (!JSON.stringify(ao).includes(fa)) { ao.items[0].photos = ['/api/files/' + fa]; r = await AD.save('admin', [{ coll: 'orders', id: oid, row: ao, prev: fnv(JSON.stringify(S.db.orders.find(o => o.id === oid))) }]); }
