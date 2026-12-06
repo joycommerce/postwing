@@ -107,8 +107,8 @@
     }
     FAQ.forEach(function (f, i) { P('faq', { cls: FAQ_BY_TITLE[f[1]] || FAQ_MOVE[f[0]], title: f[1], body: f[2], created: '2026-11-25 09:' + pad(i), updated: '2026-11-25 09:' + pad(i), views: 20 + i * 7 }); });
     P('notice', { title: '포스트윙 오픈 안내', body: '중국 현지 입고부터 보세창고, 통관, 쿠팡 로켓그로스·네이버 N배송 직출고까지 포스트윙이 한 곳에서 맡습니다. 회원가입을 하시면 중국 창고 사서함 주소가 바로 나옵니다.', created: '2026-11-25 10:00', views: 58 });
-    P('notice', { title: '결제대행 수수료 0% 오픈 특가', body: '오픈을 기념해 타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 특가 기간은 따로 공지합니다.', created: '2026-11-28 10:00', views: 41, pinned: true });
-    P('notice', { title: '시안 안내', body: '지금 보시는 화면은 가짜 자료로 움직이는 시안입니다. 입력한 내용은 이 브라우저에만 저장되며 실제 접수는 되지 않습니다. 실제 오픈 때 요금과 출항 일정이 확정됩니다.', created: '2026-11-30 09:00', views: 12, pinned: true });
+    P('notice', { title: 'OEM/ODM 제조 대행', cls: '안내', body: '중국 공장을 통한 OEM(주문자 상표 생산)·ODM(제조자 설계 생산) 제조 대행을 맡습니다. 공장 찾기, 견본 확인, 생산 진행, 검수부터 한국 입고까지 포스트윙이 이어서 처리합니다. 만들고 싶은 상품과 수량을 1:1문의로 남겨 주시면 상담해 드립니다.', created: '2026-11-28 10:00', views: 41, pinned: true });
+    P('notice', { title: '결제대행 수수료 0%', cls: '이벤트', body: '오픈을 기념해 타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 구매대행 신청서에서 결제대행을 고르시면 수수료 없이 진행됩니다. 특가 기간은 따로 공지합니다.', created: '2026-11-30 09:00', views: 12, pinned: true });
     var rv = P('review', { title: '소량인데도 꼼꼼하게 합포장해 주셨어요', body: '타오바오에서 세 곳에 나눠 산 상품을 한 박스로 받았습니다. 입고 사진이 와서 안심이었습니다.', author: '김민지', authorId: 'm1', created: ago(6, 11, 0), views: 14 });
     rv.comments.push({ id: u('c'), author: '관리자', text: '좋은 후기 감사합니다.', at: ago(5, 9, 30), admin: true });
     P('review', { title: '사업자 통관 빨랐습니다', body: '쿠팡 로켓그로스로 바로 입고되어 재포장 비용이 줄었습니다.', author: '(주)모노리빙', authorId: 'm3', created: ago(3, 15, 10), views: 9 });
@@ -201,6 +201,20 @@
     b.seq = (b.seq || 0) + 1;
     db.posts.push({ id: _().uid('p'), board: 'notice', no: b.seq, cls: '', state: '', title: '쿠팡 로켓그로스 · 네이버 N배송 출고 안내', body: ROCKET_NOTICE, html: true, author: '관리자', authorId: '', memberId: '', views: 0, pinned: true, use: true, files: [], comments: [], created: '2026-11-30 10:00', updated: '2026-11-30 10:00' });
     db.noticeRocket1 = true; PW.save();
+  });
+  /* 공지사항 머릿글(첫 화면 공지 제목 앞 네모 상자): 한 번만 — 머릿글을 켜고 빠진 분류만 더함, 처음 공지 4건은 머릿글이 비었을 때만 채움 */
+  var NOTICE_CLS = ['안내', '공지', '휴무', '이벤트'];
+  var NOTICE_CLS_BY_TITLE = { '포스트윙 오픈 안내': '안내', '결제대행 수수료 0%': '이벤트', 'OEM/ODM 제조 대행': '안내', '쿠팡 로켓그로스 · 네이버 N배송 출고 안내': '공지' };
+  /* 처음 공지 2건 바꿈(대표 지시 12/6): 「결제대행 수수료 0% 오픈 특가」 → 「OEM/ODM 제조 대행」, 「시안 안내」 → 「결제대행 수수료 0%」 (이 차례로 — 같은 제목이 겹치지 않게) */
+  var NOTICE_RENAME = [['결제대행 수수료 0% 오픈 특가', 'OEM/ODM 제조 대행', '안내', '중국 공장을 통한 OEM(주문자 상표 생산)·ODM(제조자 설계 생산) 제조 대행을 맡습니다. 공장 찾기, 견본 확인, 생산 진행, 검수부터 한국 입고까지 포스트윙이 이어서 처리합니다. 만들고 싶은 상품과 수량을 1:1문의로 남겨 주시면 상담해 드립니다.'], ['시안 안내', '결제대행 수수료 0%', '이벤트', '오픈을 기념해 타오바오·1688 판매자 대금 결제대행 수수료를 받지 않습니다. 구매대행 신청서에서 결제대행을 고르시면 수수료 없이 진행됩니다. 특가 기간은 따로 공지합니다.']];
+  PW.ensure(function (db) {
+    if (db._noticeCls1 || !db.boards || !db.posts) return;
+    var b = db.boards.filter(function (x) { return x.code === 'notice'; })[0]; if (!b) return;
+    b.useClass = true; b.classes = Array.isArray(b.classes) ? b.classes : [];
+    NOTICE_CLS.forEach(function (c) { if (b.classes.indexOf(c) < 0) b.classes.push(c); });
+    NOTICE_RENAME.forEach(function (r) { db.posts.forEach(function (p) { if (p.board === 'notice' && p.title === r[0] && !p.html) { p.title = r[1]; p.cls = r[2]; p.body = r[3]; p.updated = PW.now ? PW.now() : p.updated; } }); });
+    db.posts.forEach(function (p) { if (p.board === 'notice' && !p.cls && NOTICE_CLS_BY_TITLE[p.title]) p.cls = NOTICE_CLS_BY_TITLE[p.title]; });
+    db._noticeCls1 = true; PW.save();
   });
 
   /* ================= 링크·본문 걸러 내기 =================
