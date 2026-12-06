@@ -1594,4 +1594,16 @@
     });
     db._shopOrderNo1 = true; PW.save();
   });
+  /* test2 출고완료 예시 첫 상품: 긴 옵션명·실사 6장(대표 지시 12/6 — 긴 글자·사진 4장 넘을 때 화면 확인용) — 한 번만, 브라우저 샘플 자료만 */
+  PW.ensure(function (db) {
+    if (db._m2Long1 || typeof db._m2OutDone1 !== 'string' || typeof document === 'undefined') return;
+    var o = PW.order(db._m2OutDone1), it = o && o.items[0], BOX = 'https://postwing.co.kr/img/sample/box';
+    if (it && o.memberId === 'm2') {
+      it.color = '红色,黑色 / 빨강, 파랑색 혼합 2세트'; it.size = '大号 L (가로 30cm)';
+      var pk = db.packages.filter(function (p) { return p.orderId === o.id && PW.norm(p.tracking) === PW.norm(it.tracking); })[0];
+      var six = [1, 2, 3, 4, 5, 1].map(function (k) { return BOX + k + '.svg'; });
+      if (pk) { pk.photos = six; it.photos = []; } else it.photos = six;
+    }
+    db._m2Long1 = true; PW.save();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
