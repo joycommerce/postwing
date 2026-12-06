@@ -39,7 +39,7 @@ form.addEventListener('submit', e => {
 // 색 시안 고르기 (?theme=sky 처럼 주소로도 지정)
 const root = document.documentElement;
 const btns = document.querySelectorAll('.themes button');
-/* 로그인·공지 칸 시안 미리보기 (?card=1 어두운 유리, ?card=3 밝은 서리 유리). 주소에 없으면 기본 모양 */
+/* 로그인·공지 칸 시안 미리보기 (?card=3 밝은 서리 유리). 주소에 없으면 기본(어두운 유리) */
 const CARD = (new URLSearchParams(location.search).get('card') || '').replace(/[^0-9]/g, '');
 if (CARD) root.dataset.card = CARD;
 function setTheme(t) {
