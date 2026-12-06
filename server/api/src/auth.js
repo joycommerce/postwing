@@ -6,7 +6,8 @@ const COOKIE = { member: 'pw_sid', admin: 'pw_asid' };
 
 function parseCookies(h) {
   const out = {};
-  String(h || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); });
+  // 12/7 보안: 깨진 % 글자가 든 쿠키도 500 이 아니라 "없는 쿠키"로(decodeURIComponent 오류를 삼킴)
+  String(h || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) { const v = p.slice(i + 1).trim(); let d; try { d = decodeURIComponent(v); } catch (e) { d = ''; } out[p.slice(0, i).trim()] = d; } });
   return out;
 }
 

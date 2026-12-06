@@ -685,7 +685,7 @@ function makeEngine(pool, sec, M, log, opts) {
       const d = PW.db, c = who.kind === 'member' ? custCtx(who) : null;
       for (const it of items || []) {
         const coll = String(it.coll || ''), id = String(it.id || '');
-        if (!coll || !id || /^(__|@)/.test(coll)) throw new P.Deny('자료 이름이 맞지 않습니다');
+        if (!coll || !id || !/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(coll) || /^__/.test(coll) || coll in Object.prototype) throw new P.Deny('자료 이름이 맞지 않습니다');   // 12/7 보안: constructor·toString 같은 물려받은 이름은 자료가 아님(500 막음)
         const arr = d[coll] = Array.isArray(d[coll]) ? d[coll] : [];
         const idx = arr.findIndex(x => x && String(x.id) === id), cur = idx >= 0 ? arr[idx] : null;
         const view = cur ? viewRow(who, coll, cur) : null, seen = cur ? JSON.stringify(view) : 'null';
@@ -704,6 +704,7 @@ function makeEngine(pool, sec, M, log, opts) {
       }
       for (const x of kvs || []) {
         const k = String(x.k || '');
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(k) || /^__/.test(k) || k in Object.prototype) throw new P.Deny('설정 이름이 맞지 않습니다');   // 12/7 보안
         if (x.prev !== undefined && fnv(JSON.stringify(viewKv(who, k, d[k]) === undefined ? null : viewKv(who, k, d[k]))) !== x.prev) { const e = new P.Deny('다른 화면에서 먼저 바뀐 설정입니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }
         P.checkSaveKv(who, k, d[k], x.del ? undefined : x.v);
         if (Array.isArray(d[k]) && isRows(k, d[k])) throw new P.Deny('자료 이름이 맞지 않습니다');
@@ -746,12 +747,16 @@ function makeEngine(pool, sec, M, log, opts) {
   }
 
   /* 9차(GPT): 고객이 받을 수 있는 파일 — 그 고객에게 보이는 자료(내 회원·내 주문·내 글·공개 글·공개 자료)에 파일 번호가 들어 있을 때만 */
-  function fileVisible(memberId, fid) {
+  /* 12/7 보안: 다른 회원이 올린 파일은 그 회원의 자료(그 회원이 쓴 공개 글 등)나 관리자가 만든 공개 자료에 걸려 있을 때만 —
+     내 장바구니·내 글에 남의 파일 번호를 적어 넣어 받아 가지 못하게(owner: files 표의 올린 사람) */
+  function fileVisible(memberId, fid, owner) {
     const d = rawDb(), who = { kind: 'member', id: memberId };
+    const otherMember = owner && owner.owner_type === 'member' && String(owner.owner_id) !== String(memberId) ? String(owner.owner_id) : '';
     for (const k of Object.keys(d)) {
       if (!Array.isArray(d[k])) continue;
       for (const r of d[k]) {
         if (!r || typeof r !== 'object') continue;
+        if (otherMember && !PUBLIC_ROWS.includes(k) && !(r.memberId === otherMember || r.authorId === otherMember || (k === 'members' && r.id === otherMember))) continue;
         const mine = r.memberId === memberId || r.authorId === memberId || (k === 'members' && r.id === memberId);
         if (!mine && k !== 'posts' && !PUBLIC_ROWS.includes(k)) continue;
         const t = JSON.stringify(r); if (t.indexOf(fid) < 0) continue;

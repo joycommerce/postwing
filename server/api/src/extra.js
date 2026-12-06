@@ -193,7 +193,7 @@ function mountExtra(app, ctx) {
     const [rows] = await pool.execute('SELECT mime, owner_type, owner_id FROM files WHERE id = ?', [id]);
     if (!rows[0]) return fail(res, 404, '없는 파일입니다');
     // 9차(GPT): 고객은 자기가 올린 파일이나 자기에게 보이는 자료(내 주문 사진·내 글·공개 글)에 걸린 파일만
-    if (who.type === 'member' && !(rows[0].owner_type === 'member' && String(rows[0].owner_id) === String(who.id)) && !(engine.fileVisible && engine.fileVisible(who.id, id))) return fail(res, 404, '없는 파일입니다');
+    if (who.type === 'member' && !(rows[0].owner_type === 'member' && String(rows[0].owner_id) === String(who.id)) && !(engine.fileVisible && engine.fileVisible(who.id, id, rows[0]))) return fail(res, 404, '없는 파일입니다');
     const buf = await store.get(id);
     if (!buf) return fail(res, 404, '없는 파일입니다');
     res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=86400', 'Cross-Origin-Resource-Policy': 'same-site', 'Content-Disposition': 'inline' });

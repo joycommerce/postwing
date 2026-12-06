@@ -273,6 +273,22 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     check('관리자 직접 저장이 감사 기록에', Number(a3.n) >= 1, a3.n);
     const [al] = await pool.query("SELECT detail FROM audit_log WHERE action LIKE 'pw.%'");
     check('감사 기록에 휴대폰·통관부호 평문 없음', !JSON.stringify(al).includes('7171-8282') && !JSON.stringify(al).includes('P987654321098'));
+
+    console.log('\n[6] 12/7 운영 서버 보안 점검: 깨진 쿠키 · 깊은 인자 · 물려받은 자료 이름 · 남의 파일 번호 적어 넣기');
+    r = await client(base).get('/api/admin/me', { Cookie: 'pw_asid=%E0%A4%A' }); check('깨진 % 쿠키 → 500 아니고 401', r.status === 401, r.status);
+    r = await client(base).get('/api/me', { Cookie: 'pw_sid=%' }); check('깨진 % 고객 쿠키 → 401', r.status === 401, r.status);
+    let deep = 'x'; for (let i = 0; i < 3000; i++) deep = [deep];
+    r = await A.fn('member', 'viewPost', deep); check('3000겹 인자 → 400(500 아님)', r.status === 400, r.status);
+    r = await A.save('member', [{ coll: 'x', id: 'y', row: { id: 'y', v: deep } }]); check('3000겹 직접 저장 → 400', r.status === 400, r.status);
+    r = await G.get('/api/health'); check('깊은 인자 뒤 서버 살아 있음', r.status === 200, r.status);
+    for (const c of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) { r = await A.save('member', [{ coll: c, id: 'x', row: { id: 'x' } }]); check('직접 저장 자료 이름 ' + c + ' → 403(500 아님)', r.status === 403, r.status); }
+    r = await AD.save('admin', [], [{ k: 'constructor', v: {} }]); check('관리자 설정 이름 constructor → 403', r.status === 403, r.status);
+    r = await B.post('/api/files', { data: png }); const fb2 = r.body.id;
+    r = await A.fn('member', 'updateMember', ma, { cart: [{ img: '/api/files/' + fb2 }] });
+    check('준비: A 가 자기 장바구니에 B 파일 번호를 적음', r.status === 200, r.body && r.body.why);
+    r = await A.get('/api/files/' + fb2); check('A 가 자기 자료에 적은 B 의 파일 → 404', r.status === 404, r.status);
+    r = await B.get('/api/files/' + fb2); check('B 는 자기 파일 그대로 받음', r.status === 200, r.status);
+    r = await A.get('/api/files/' + fa); check('A 는 자기 주문에 걸린 관리자 사진 여전히 받음', r.status === 200, r.status);
   } catch (e) { check('시험 중 예외 없음', false, String(e && e.stack || e)); }
   finally { try { if (server) await new Promise(ok => server.close(ok)); if (pool) await pool.end(); } catch (e) { /* 없음 */ } await mdb.stop(); }
   const n = results.filter(x => x.ok).length;

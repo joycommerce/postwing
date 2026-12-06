@@ -101,6 +101,7 @@ function mountPw(app, ctx) {
     else if (who.kind === 'member') { if (!own(P.CUSTOMER, fn)) { await auth.audit('member', who.id, 'pw.call.denied', fn, req); return fail(res, 403, '고객 화면에서 부를 수 없는 기능입니다 (' + fn + ')', { denied: true }); } }
     else if (!own(P.GUEST, fn)) return fail(res, 401, '로그인이 필요합니다', { denied: true });
     const args = Array.isArray(b.args) ? b.args : [];
+    if (tooDeep(args) || tooDeep(b.seen)) return fail(res, 400, '자료 꼴이 너무 깊습니다');   // 12/7 보안: 깊은 인자(수천 겹 배열)로 엔진이 스택 넘침(500) 나지 않게
     if (who.kind === 'admin') { const c2 = P.adminArgsCan(who.perms, fn, args); if (!c2.ok) { await auth.audit('admin', who.id, 'pw.call.denied', fn, req, { why: c2.why }); return fail(res, 403, c2.why, { denied: true }); } }
     // 관리자 계정은 admins 표(로그인·권한) 길로만 — 화면 「관리자권한관리」는 /api/admin/admins 를 부름(shared/api.js)
     if ((fn === 'rowSave' || fn === 'rowDelete') && args[0] === 'admins') return fail(res, 403, '관리자 계정은 관리자권한관리(서버 계정)로만 바꿉니다', { denied: true });
@@ -144,6 +145,7 @@ function mountPw(app, ctx) {
     const b = req.body || {}, who = await whoOf(req, scopeOf(b.scope));
     if (who.kind === 'guest') return fail(res, 401, '로그인이 필요합니다', { denied: true });
     const items = Array.isArray(b.items) ? b.items : [], kvs = Array.isArray(b.kv) ? b.kv : [];
+    if (tooDeep(items) || tooDeep(kvs)) return fail(res, 400, '자료 꼴이 너무 깊습니다');
     try {
       const r = await engine.save(who, items, kvs);
       if (who.kind === 'admin') await auth.audit('admin', who.id, 'pw.save', '', req, { rows: items.slice(0, 20).map(x => String((x && x.coll) || '') + ':' + String((x && x.id) || '').slice(0, 40)), kv: kvs.slice(0, 10).map(x => String((x && x.k) || (x && x.key) || '')) });   // 9차(GPT): 관리자 직접 저장도 기록(무엇을 고쳤는지 번호만)
@@ -155,5 +157,11 @@ function mountPw(app, ctx) {
 
 const MONEY_FNS = ['adjustDeposit', 'deleteDepositReq', 'adjustPoint', 'pay', 'payMixed', 'cancelPay', 'addCharge', 'cancelCharge', 'confirmDeposit', 'requestDeposit', 'requestRefund', 'completeRefund', 'rejectRefund',
   'issueCoupon', 'cancelCoupon', 'applyCoupon', 'unapplyCoupon', 'usePoint', 'unusePoint', 'addBankIn', 'linkBankIn', 'setBankState', 'chargeReset', 'refundBuyItem', 'cancelBuyItem'];
+/* 12/7 보안: 인자 깊이(겹) 검사 — 되부름 없이 셈(깊은 자료 자체로 스택이 넘치지 않게). 화면 자료는 10겹 안팎 */
+function tooDeep(v, max) {
+  max = max || 40; const st = [[v, 0]];
+  while (st.length) { const [x, d] = st.pop(); if (x == null || typeof x !== 'object') continue; if (d >= max) return true; for (const k in x) if (Object.prototype.hasOwnProperty.call(x, k)) st.push([x[k], d + 1]); }
+  return false;
+}
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // 9차(s2): valueOf·constructor 같은 물려받은 이름은 권한표에 없는 것
-module.exports = { mountPw };
+module.exports = { mountPw, tooDeep };
