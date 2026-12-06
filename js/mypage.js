@@ -136,8 +136,8 @@
   function moreRows(o) {
     var edit = PW.canCustomerEdit ? PW.canCustomerEdit(o) : { items: TRK_OPEN.indexOf(o.status) >= 0 };
     /* 실사 사진: 상품 줄마다 바로 보임(누르면 크게 · 좌우 넘김) — 실사보기 단추 대신 */
-    function shots(l) { l = (l || []).filter(Boolean); return l.length ? '<div class="om-shots">' + l.map(function (u) { return '<a class="pw-zoom" href="' + E(u) + '"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="om-none">아직 없음</span>'; }
-    return '<div class="orow__more"><table><thead><tr><th class="om-no">번호</th><th class="om-img">상품 이미지</th><th>상품명</th><th class="om-cs">색상<br>사이즈</th><th class="om-shot">실사</th><th>트래킹번호<br>오더번호</th><th>단가(¥) × 수량 (합계)</th><th>입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
+    function shots(l) { l = (l || []).filter(Boolean); return l.length ? '<div class="om-shots">' + l.map(function (u) { return '<a class="pw-zoom" href="' + E(u) + '"><img src="' + E(u) + '" alt="실사 사진" loading="lazy"></a>'; }).join('') + '</div>' : '<span class="om-none">없음</span>'; }
+    return '<div class="orow__more"><table><thead><tr><th class="om-no">번호</th><th class="om-img">상품 이미지</th><th>상품명</th><th class="om-cs">색상<br>사이즈</th><th class="om-shot">실사 촬영</th><th>트래킹번호<br>오더번호</th><th>단가(¥) × 수량 (합계)</th><th>입고상태</th></tr></thead><tbody>' + o.items.map(function (it, i) {
       var can = edit.items && it.state === 'WAIT' && o.type !== 'buy';
       var subs = (it.subTrackings || []).length ? '<br><small>Sub : ' + E(it.subTrackings.join(', ')) + '</small>' : '';
       var im = PW.safeUrl ? PW.safeUrl(it.img, 'img') : it.img;
@@ -146,7 +146,7 @@
         '<td class="orow__pic" data-th="상품 이미지">' + (im ? '<a class="pw-zoom" href="' + E(im) + '"><img src="' + E(im) + '" alt="' + E(MY.itemName(it)) + '" loading="lazy"></a>' : '<i class="ph ph-image" aria-hidden="true"></i>') + '</td>' +
         '<td data-th="상품명">' + E(MY.itemName(it)) + (it.nameEn && it.name && it.nameEn !== it.name ? '<br><small>' + E(it.nameEn) + '</small>' : '') + '</td>' +
         '<td data-th="색상 / 사이즈">' + E(it.color || '-') + '<br>' + E(it.size || '-') + '</td>' +
-        '<td class="om-shot" data-th="실사">' + shots(MY.photosOf ? MY.photosOf(o, it) : []) + '</td>' +
+        '<td class="om-shot" data-th="실사 촬영">' + shots(MY.photosOf ? MY.photosOf(o, it) : []) + '</td>' +
         '<td data-th="트래킹번호 / 오더번호">' + (can ? '<span class="inl"><input type="text" value="' + E(it.tracking) + '" placeholder="트래킹번호" aria-label="트래킹번호" data-k="trk"><button type="button" class="btn btn--xs" data-save="trk|' + E(o.id) + '|' + i + '">저장</button></span>' : it.tracking ? '<button type="button" class="trkcopy" data-copytrk="' + E(it.tracking) + '" title="누르면 트래킹번호를 복사합니다">' + E(it.tracking) + ' <i class="ph ph-copy" aria-hidden="true"></i></button>' : '') + subs +
         (can ? ' <a class="btn btn--xs btn--line" style="margin-top:4px" href="' + orderUrl(o) + '&sub=' + i + '#items">트래킹추가</a>' : '') + '<br>' +
         (can ? '<span class="inl"><input type="text" value="' + E(it.shopOrderNo) + '" placeholder="오더번호" aria-label="오더번호" data-k="ord"><button type="button" class="btn btn--xs" data-save="ord|' + E(o.id) + '|' + i + '">저장</button></span>' : E(it.shopOrderNo)) + '</td>' +
@@ -178,7 +178,7 @@
         '<div>' + E(r.nameKo || '') + ' <span class="oc-mute">· ' + ctmsText(o) + ' · ' + (o.autoPay ? '자동결제' : '수동결제') + '</span></div>' +
         ((o.prevOrderIds || []).length ? '<div class="oc-mute">이전 주문번호 : ' + E(o.prevOrderIds.join(', ')) + '</div>' : '') +
         '<div class="oc-m oc-mute">' + day(o.created) + ' 등록 · ' + price + '</div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품접기' : '상품보기') + '</button>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--xs orow__show" data-open="' + E(o.id) + '" aria-expanded="' + !!openRows[o.id] + '">' + (openRows[o.id] ? '상품·실사 접기' : '상품·실사 보기') + '</button>' +
         ((o.photos || []).length ? '<button type="button" class="btn btn--xs orow__show" data-photos="' + E(o.id) + '"><i class="ph ph-camera" aria-hidden="true"></i> 실사보기</button>' : '') + '</div></div>' +
         '<div class="oc oc-date">' + day(o.created) + '<br>' + day(o.updated || o.created) + '</div>' +
         '<div class="oc oc-price">' + price + '<small>' + MY.sumQty(o) + ' 개</small></div>' +
