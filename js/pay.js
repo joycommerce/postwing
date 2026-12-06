@@ -50,7 +50,7 @@
   }
   function bankObjs() {
     var b = (PW.db.settings.banks || []).filter(function (x) { return x.use !== false && x.use !== 'N'; });
-    return b.length ? b.map(function (x) { return { id: x.id || '', text: x.bank + ' ' + x.no + ' ' + x.holder }; }) : [{ id: '', text: PW.db.settings.company.bank }];
+    return b.length ? b.map(function (x) { return { id: x.id || '', text: x.bank + ' ' + x.no + ' ' + x.holder, no: String(x.no || '') }; }) : [{ id: '', text: PW.db.settings.company.bank, no: (String(PW.db.settings.company.bank || '').match(/\d[\d\- ]{5,}\d/) || [''])[0] }];
   }
   function banks() { return bankObjs().map(function (b) { return b.text; }); }
 
@@ -136,7 +136,7 @@
       '<div class="notes"><span>여러 건을 한꺼번에 결제하실 경우에는 해당 건을 모두 클릭해 주시면 됩니다.</span><span>결제대기 건은 모든 포장, 배송비 계측이 마무리된 것이므로 재포장이나 합배송/묶음배송이 불가능합니다.</span></div>' +
       '<div class="paybox"><div class="paybox__l">' +
       '<div class="seg" role="radiogroup" aria-label="결제 수단"><label><input type="radio" name="method" value="bank"' + (method === 'bank' ? ' checked' : '') + '><span>무통장입금</span></label><label' + (noCard() ? ' title="카드 결제는 PG 계약 뒤 열립니다"' : '') + '><input type="radio" name="method" value="card"' + (noCard() ? ' disabled' : method === 'card' ? ' checked' : '') + '><span>카드결제' + (noCard() ? '(준비 중)' : '') + '</span></label></div>' +
-      '<div class="bank">입금계좌 : ' + banks().map(function (b) { return '<span>' + E(b) + '</span>'; }).join('') + '</div>' +
+      '<div class="bank">입금계좌 : ' + bankObjs().map(function (b) { var n = b.no.replace(/\D/g, ''); return '<span>' + E(b.text) + '</span>' + (n ? '<button type="button" class="btn btn--xs btn--line" data-copyno="' + E(n) + '"><i class="ph ph-copy" aria-hidden="true"></i> 계좌 복사</button>' : ''); }).join('') + '</div>' +
       '<div class="pay2"><div class="with-btn"><input type="number" id="depUse" min="0" step="100" inputmode="numeric" value="' + s.dep + '" aria-label="예치금 사용액"><button type="button" class="btn btn--sm btn--ink" id="useAll">예치금 전액 사용</button></div>' +
       '<div class="with-btn"><input type="text" id="depositor" value="' + E(depositor) + '" placeholder="입금자명" aria-label="입금자명" autocomplete="off"><button type="button" class="btn btn--sm btn--ink" id="useName">회원명으로 사용</button></div></div>' +
       '<small style="color:var(--mute)">보유 예치금 ' + UI.won(me.balance) + ' · 예치금 사용액이 결제금액과 같으면 바로 결제완료, 모자라면 나머지는 무통장 입금 확인 뒤 결제가 끝납니다.' + (method === 'card' ? ' 카드결제는 시안에서 결제창 없이 바로 완료 처리됩니다.' : '') + '</small>' +
@@ -294,6 +294,11 @@
     else if (e.target.id === 'depUse') { dep = Math.round(+e.target.value || 0); refreshSum(); }
   });
   box.addEventListener('click', function (e) {
+    var cpb = e.target.closest('[data-copyno]');
+    if (cpb) { var t = cpb.dataset.copyno, ok = function () { UI.toast && UI.toast('계좌번호를 복사했습니다. (' + t + ')'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { var i = document.createElement('textarea'); i.value = t; document.body.appendChild(i); i.select(); try { document.execCommand('copy'); } catch (x) {} i.remove(); ok(); });
+      else { var i2 = document.createElement('textarea'); i2.value = t; document.body.appendChild(i2); i2.select(); try { document.execCommand('copy'); } catch (x) {} i2.remove(); ok(); }
+      return; }
     var t = e.target, x;
     if ((x = t.closest('[data-n]'))) { var n = +x.dataset.n, k = 0; dues(PW.me()).forEach(function (y) { picked[y.c.id] = !y.wait && k < n; if (!y.wait) k++; }); render(); }
     else if (t.closest('#useAll')) { var s0 = sums(dues(PW.me())); if (!s0.n) { UI.toast('결제할 비용을 먼저 선택해 주십시오'); return; } dep = s0.max; var s1 = refreshSum(); $('#depUse').value = s1.dep; if (s1.dep < s1.sum) UI.toast('예치금이 ' + UI.won(s1.sum - s1.dep) + ' 모자랍니다. 나머지는 무통장입금으로 결제됩니다'); }
