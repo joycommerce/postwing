@@ -113,7 +113,7 @@ function createApp(cfg, poolArg) {
         await conn.execute(`INSERT INTO members (id, login_id, pw_hash, pw_at, box, kind, name, name_en, phone_enc, phone_hmac, email, pccc_enc, biz_no, ceo, biz_name, biz_type, biz_item,
             manager, manager_phone_enc, zip, addr_enc, shops, grade, balance, point, approved, sms_ok, kakao_ok, email_ok, terms_at, privacy_at, joined_at)
           VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON),1,0,0,?,?,?,?,NOW(),NOW(),NOW())`,
-          [id, v.loginId, pwHash, box, v.kind, v.name, v.nameEn, sec.enc(v.phone, 'members.phone'), sec.hmac(v.phoneDigits), v.email, sec.enc(v.pccc, 'members.pccc'), v.bizNo,
+          [id, v.loginId, pwHash, box, v.kind, v.name, v.nameEn, sec.enc(v.phone, 'members.phone'), v.phoneDigits ? sec.hmac(v.phoneDigits) : null, v.email, sec.enc(v.pccc, 'members.pccc'), v.bizNo,
             v.ceo, v.bizName, v.bizType, v.bizItem, v.manager, sec.enc(v.managerPhone, 'members.manager_phone'), v.zip, sec.enc(v.addr, 'members.addr'), JSON.stringify(v.shops),
             joinApprove ? 0 : 1, v.smsOk ? 1 : 0, v.kakaoOk ? 1 : 0, v.emailOk ? 1 : 0]);
         // 사용 중인 회원가입 쿠폰 자동 발급 (PW.register 와 같음)

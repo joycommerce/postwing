@@ -343,7 +343,7 @@ function makeEngine(pool, sec, M, log, opts) {
   async function writeMember(conn, m) {
     const body = Object.assign({}, m); strip(body);
     const vals = [s(m.name, 100), s(m.nameEn, 100), s(m.email, 190).toLowerCase(), m.kind === 'biz' ? 'biz' : 'person', s(m.bizNo, 12), s(m.ceo, 100), s(m.bizName, 100), s(m.bizType, 100), s(m.bizItem, 100),
-      s(m.manager, 100), sec.enc(m.managerPhone || '', 'members.manager_phone'), sec.enc(m.phone || '', 'members.phone'), sec.hmac(digits(m.phone)), sec.enc(m.pccc || '', 'members.pccc'), s(m.zip, 10),
+      s(m.manager, 100), sec.enc(m.managerPhone || '', 'members.manager_phone'), sec.enc(m.phone || '', 'members.phone'), digits(m.phone) ? sec.hmac(digits(m.phone)) : null, sec.enc(m.pccc || '', 'members.pccc'), s(m.zip, 10),
       sec.enc(m.addr || '', 'members.addr'), Math.max(0, Math.min(127, +m.grade || 1)), Math.round(+m.balance || 0), Math.round(+m.point || 0), m.approved === false ? 0 : 1,
       m.smsOk === false ? 0 : 1, m.kakaoOk === false ? 0 : 1, m.emailOk === false ? 0 : 1, m.memo == null ? null : String(m.memo), m.left ? 1 : 0, m.finalLeft ? 1 : 0,
       encB(JSON.stringify(body), 'members.pw_body')];

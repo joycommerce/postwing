@@ -224,6 +224,32 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     const zs = (await BZ.state('member')).db.members[0] || {};
     check('고객 화면에 등록·번호 보임', zs.bizState === 'OK' && zs.bizNo === '123-45-67890', [zs.bizState, zs.bizNo]);
 
+    console.log('\n[9] 간편 가입(직꾸 방식): 영문 이름·휴대폰 없이 가입 · 회원정보 수정 필수는 영문 이름·휴대폰');
+    const E1 = client(base), E2 = client(base);
+    r = await E1.post('/api/members/register', person({ loginId: 'r9easy01', nameEn: '', phone: '', email: 'easy1@example.com', pccc: '', zip: '', addr: '' }));
+    check('영문 이름·휴대폰 없이 가입 → 201', r.status === 201, [r.status, r.body && r.body.why]);
+    const me1 = (r.body.member || {}).id;
+    r = await E2.post('/api/members/register', person({ loginId: 'r9easy02', nameEn: '', phone: '', email: 'easy2@example.com', pccc: '', zip: '', addr: '' }));
+    check('빈 휴대폰 두 번째 가입도 중복으로 막히지 않음 → 201', r.status === 201, [r.status, r.body && r.body.why]);
+    const [[ph0]] = await pool.query('SELECT COUNT(*) n FROM members WHERE login_id IN (?, ?) AND phone_hmac IS NULL', ['r9easy01', 'r9easy02']);
+    check('빈 휴대폰은 phone_hmac NULL', Number(ph0.n) === 2, ph0.n);
+    r = await G.post('/api/members/register', person({ loginId: 'r9easy03', nameEn: '홍길동', phone: '', email: 'easy3@example.com', pccc: '' }));
+    check('영문 이름을 적었는데 한글이면 400', r.status === 400 && (r.body || {}).field === 'nameEn', [r.status, r.body]);
+    r = await G.post('/api/members/register', person({ loginId: 'r9easy04', nameEn: '', phone: '12-3', email: 'easy4@example.com', pccc: '' }));
+    check('휴대폰을 적었는데 모양 틀리면 400', r.status === 400 && (r.body || {}).field === 'phone', [r.status, r.body]);
+    r = await E1.fn('member', 'updateMember', me1, { nameEn: '', phone: '010-3434-5656' });
+    check('고객 수정: 영문 이름 비우면 거부', ((r.body || {}).result || {}).ok === false, r.body);
+    r = await E1.fn('member', 'updateMember', me1, { nameEn: 'EASY ONE', phone: '' });
+    check('고객 수정: 휴대폰 비우면 거부', ((r.body || {}).result || {}).ok === false, r.body);
+    r = await E1.fn('member', 'updateMember', me1, { nameEn: 'EASY ONE', phone: '010-3434-5656', pccc: 'P12' });
+    check('고객 수정: 통관부호 모양 틀리면 거부', ((r.body || {}).result || {}).ok === false, r.body);
+    r = await E1.fn('member', 'updateMember', me1, { nameEn: 'EASY ONE', phone: '010-3434-5656', pccc: '', bizNo: '', zip: '', addr: '' });
+    check('고객 수정: 영문 이름·휴대폰만 적고 나머지 빈 칸 → 됨', ((r.body || {}).result || {}).ok === true, r.body);
+    const [[ph1]] = await pool.query('SELECT COUNT(*) n FROM members WHERE login_id = ? AND phone_hmac IS NOT NULL', ['r9easy01']);
+    check('휴대폰을 넣으면 phone_hmac 채워짐', Number(ph1.n) === 1, ph1.n);
+    r = await AD.fn('admin', 'updateMember', (await AD.state('admin')).db.members.find(m => m.loginId === 'r9easy02').id, { memo: '관리자 메모', nameEn: '', phone: '' });
+    check('관리자 수정: 간편 가입 회원(영문 이름·휴대폰 빈 칸)도 저장됨', ((r.body || {}).result || {}).ok === true, r.body);
+
     console.log('\n[5] 감사 기록: 돈 기능 성공 · 관리자 직접 저장');
     const [[a1]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.adjustDeposit' AND target = ?", [ma]);
     const [[a2]] = await pool.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'pw.money.requestRefund'");
