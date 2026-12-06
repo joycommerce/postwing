@@ -560,8 +560,15 @@
       recalc();
     }
     /* 통관구분이 사업자면 사업자통관을 켜고, 개인이면 끔 */
+    /* 금액정보의 통관 표시(아름·네오티와 같게): 통관옵션 체크와 무관하게 금액(달러 한도)·품목으로 목록/일반, 사업자 통관구분이면 사업자통관 */
+    function ctmsBadge(t) {
+      var b = $('#ctmsBox'); if (!b) return; t = t || totals();
+      var biz = kind === 'biz';
+      b.textContent = biz ? '사업자통관' : t.list ? '목록통관' : '일반통관'; b.className = 'of-ctmsbox' + (biz || !t.list ? ' is-gen' : '');
+    }
     function syncBizAddon() {
       addonList().forEach(function (a) { if (a.auto !== 'biz') return; var c = $('[data-addon="' + a.code + '"]'); if (!c) return; var was = c.checked; c.checked = kind === 'biz'; if (c.checked && !was) exclude(c); });
+      ctmsBadge();
     }
     /* 같이 못 켜는 것: 설정의 not 목록 + 통관옵션끼리는 하나만 */
     function exclude(t) {
@@ -594,7 +601,7 @@
       var t = totals();
       $('#t_qty').textContent = t.qty.toLocaleString('ko-KR'); $('#t_cny').textContent = t.cny.toFixed(2); $('#t_usd').textContent = t.usd.toFixed(2);
       if (buy) { $('#t_cn').textContent = t.cn.toFixed(2); $('#t_krw').textContent = t.krw.toLocaleString('ko-KR'); }
-      var b = $('#ctmsBox'); b.textContent = t.list ? '목록통관' : '일반통관'; b.className = 'of-ctmsbox' + (t.list ? '' : ' is-gen');
+      var b = $('#ctmsBox'); ctmsBadge(t);
       var fx = $('#t_fxc'); fx.hidden = !(t.fxCustoms > 0);
       if (t.fxCustoms > 0) fx.textContent = '관부가세 계산 기준(관세청 고시환율 ¥1 = ' + t.fxCustoms + '원) : ₩' + t.customsKrw.toLocaleString('ko-KR');
       airWarn();
