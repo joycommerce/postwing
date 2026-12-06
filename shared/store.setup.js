@@ -848,7 +848,7 @@
   ];
   PW.applyAddonSet = function (d) {
     var s = (d || PW.db).settings; if (!s || !s.addons || s.addonSet === 'zk1') return false;
-    var old = {}, fresh = !(d || PW.db).rev; s.addons.forEach(function (a) { old[a.code] = a; });
+    var old = {}, fresh = !(d || PW.db).rev || PW._fresh === true; s.addons.forEach(function (a) { old[a.code] = a; });
     var out = PW.ADDON_SET.map(function (r) {
       var a = old[r[0]], isNew = !a; if (isNew) a = { code: r[0], pick: true, auto: '' }; delete old[r[0]];
       if (isNew || fresh) { a.name = r[1]; a.price = r[2]; a.perQty = !!r[3]; a.group = r[4]; a.desc = r[5]; a.not = r[6]; a.def = !!r[7]; }
@@ -908,6 +908,22 @@
     var s = d.settings; if (!s || !s.addons || s.addonBizDesc1) return;
     s.addons.forEach(function (a) { if (a.code === 'BIZ_CUSTOMS') a.desc = "항공 · 해운 · LCL 통관비용\n+ 통관수수료 : 33,000원\n+ 관세사 : 33,000\n+ 관·부가세 : 실비\n+ 국내 도착 후 운임 : 착불(용달 · 화물택배)\n* 직접 픽업 또는 배차 가능\n* 통관시 합산 청구 됩니다."; });
     s.addonBizDesc1 = true; if (d.rev) PW.save();
+  });
+  /* 부가서비스 요금 브라우저마다 다르던 오류(대표 지시 12/6 "회원마다 부가서비스 가격은 똑같아야 된다"):
+     처음 자료인데도 앞의 다른 채우기가 저장해 rev 가 올라가 「쓰던 자료」로 보여, store.js 옛 기본 이름·요금이 남았음.
+     옛 기본값(요금·수량마다가 옛 기본과 같음)이 그대로인 항목만 PW.ADDON_SET 값으로 맞춤 — 관리자가 바꾼 값은 그대로. 한 번만 */
+  var OLD_BASE = { INSPECT: [1000, true], INSPECT_PRO: [3000, true], PHOTO: [1000, true], REPACK: [2000, false], UNBOX: [1000, true], LABEL_OFF: [500, true], MULTIBOX: [3000, true], ISLAND: [3000, false], BIZ_CUSTOMS: [5000, false] };
+  var OLD_NAMES = { INSPECT: ['일반검수'], UNBOX: ['신발·의류 박스 제거'], LABEL_OFF: ['영수증·라벨 제거'], MULTIBOX: ['멀티박스(박스 추가)'], ISLAND: ['도서산간'], BIZ_CUSTOMS: ['사업자 통관'] };
+  PW.ensure(function (d) {
+    PW.applyAddonSet(d);
+    var s = d.settings; if (!s || !s.addons || s.addonFix1) return;
+    var SET = {}; PW.ADDON_SET.forEach(function (r) { SET[r[0]] = r; });
+    s.addons.forEach(function (a) {
+      var o = OLD_BASE[a.code], r = SET[a.code]; if (!r) return;
+      if (o && +a.price === o[0] && !!a.perQty === o[1] && (+a.price !== r[2] || !!a.perQty !== !!r[3])) { a.price = r[2]; if (!(a.code === 'INSPECT_PRO' && a.perQty)) a.perQty = !!r[3]; }
+      if (OLD_NAMES[a.code] && OLD_NAMES[a.code].indexOf(a.name) >= 0) a.name = r[1];
+    });
+    s.addonFix1 = true; if (d.rev) PW.save();
   });
   PW.ensure(function (d) { try { PW.applyAddonSet(d); if (!d.settings.menuOff) d.settings.menuOff = ['mall']; if (!d.settings.addonDef) { d.settings.addonDef = 1; d.settings.addons.forEach(function (x) { if (x.code === 'INSPECT') x.def = true; }); }
     (d.pages || []).forEach(function (pg) { if (pg.slug === 'footer' && (pg.body === '<p>© 주식회사 포스트윙. All rights reserved.</p>' || pg.body === '<p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>')) pg.body = '<p>포스트윙은 관세법 등 관련 규정을 준수하고 불법 물품을 취급하지 않으며, 분할배송에 의한 가격 허위신고(15만원 이하로 임의 조정) 등 구매자의 불법 사항 요청에는 일체 협조하지 않습니다. 또한 자가사용 목적을 제외한 판매용·사업 용도로 구입한 상품은 사업자 명의로 배송 신청을 하셔야 하며, 허위신고로 발생하는 불이익은 책임지지 않습니다.</p><p>© Since 2018 주식회사 포스트윙. All rights reserved.</p>'; }); } catch (e) { console.error(e); } });

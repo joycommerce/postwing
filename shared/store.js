@@ -993,15 +993,16 @@
         { centerId: 'WH', methodId: 'LCL', base: 22000, per: 33000, min: 0.1, step: 0.1 }
       ],
       addons: [
-        { code: 'INSPECT', name: '일반검수', price: 1000, perQty: true, pick: true },
-        { code: 'INSPECT_PRO', name: '정밀검수', price: 3000, perQty: true, pick: true },
-        { code: 'PHOTO', name: '해주세요', price: 1000, perQty: true, pick: true },
-        { code: 'REPACK', name: '포장보완 요청', price: 2000, perQty: false, pick: true },
-        { code: 'UNBOX', name: '신발·의류 박스 제거', price: 1000, perQty: true, pick: true },
-        { code: 'LABEL_OFF', name: '영수증·라벨 제거', price: 500, perQty: true, pick: true },
-        { code: 'MULTIBOX', name: '멀티박스(박스 추가)', price: 3000, perQty: true, pick: false },
-        { code: 'ISLAND', name: '도서산간', price: 3000, perQty: false, pick: false },
-        { code: 'BIZ_CUSTOMS', name: '사업자 통관', price: 5000, perQty: false, pick: false }
+        // 이름·요금·수량마다는 store.setup.js PW.ADDON_SET 과 같게(12/6 — 처음 자료가 브라우저마다 옛 값으로 남던 오류)
+        { code: 'INSPECT', name: '기본검수', price: 0, perQty: false, pick: true },
+        { code: 'INSPECT_PRO', name: '정밀검수', price: 1000, perQty: true, pick: true },
+        { code: 'PHOTO', name: '해주세요', price: 1000, perQty: false, pick: true },
+        { code: 'REPACK', name: '포장보완 요청', price: 0, perQty: false, pick: true },
+        { code: 'UNBOX', name: '택배박스 제거', price: 0, perQty: false, pick: true },
+        { code: 'LABEL_OFF', name: '영수증 및 라벨 제거', price: 0, perQty: false, pick: true },
+        { code: 'MULTIBOX', name: '멀티박스', price: 2000, perQty: true, pick: false },
+        { code: 'ISLAND', name: '도서산간[지역별상이]', price: 3000, perQty: false, pick: false },
+        { code: 'BIZ_CUSTOMS', name: '사업자통관', price: 0, perQty: false, pick: false }
       ],
       grades: [{ no: 1, name: '일반', from: 0, to: 9, buyFee: 8 }, { no: 2, name: '우수', from: 10, to: 49, buyFee: 6 }, { no: 3, name: 'VIP', from: 50, to: 999999, buyFee: 5 }],
       fx: { CNY: 195 },
