@@ -340,8 +340,16 @@
     PW.gen += 1; snapBase();
   }
   function pullSync(boot) {
-    var j = sx('GET', '/api/pw/state?scope=' + SCOPE + (boot ? '&boot=1' : '') + (PW.API_FULL ? '&full=1' : ''));   // API_FULL: 전체 받기(견줘 재기·내보내기용)
-    if (!j.ok) { if (boot) { install({ v: 2, rev: 0, settings: PW.db.settings, members: [], orders: [] }); takeWho(null); snapBase(); } say(j.why || OFF); return false; }
+    var url = '/api/pw/state?scope=' + SCOPE + (boot ? '&boot=1' : '') + (PW.API_FULL ? '&full=1' : ''), j = sx('GET', url);   // API_FULL: 전체 받기(견줘 재기·내보내기용)
+    /* 12/7 실서버: 서버를 다시 켜는 1~2초(nginx 502·연결 끊김)에 화면을 열면 손님 화면으로 떨어지고 화면 스크립트가 멈추던 것 → 잠깐 쉬고 두 번 더 */
+    for (var tries = 0; boot && !j.ok && (j.offline || j.status >= 502) && tries < 2; tries++) { var t0 = Date.now(); while (Date.now() - t0 < 800) { /* 잠깐 기다림(처음 자료 받기는 원래 동기) */ } j = sx('GET', url); }
+    if (!j.ok) {
+      if (boot) {   // 빈 자료로라도 화면이 뜨게: 처음 자료의 모든 칸 자리는 두고(배열은 비움) 설정만 유지
+        var empty = { v: 2, rev: 0 }; Object.keys(PW.db || {}).forEach(function (k) { var v = PW.db[k]; empty[k] = Array.isArray(v) ? [] : v; });
+        install(empty); takeWho(null); snapBase(); S.bootFail = true;
+      }
+      say(j.why || OFF); return false;
+    }
     applyState(j, !!boot); return true;
   }
   /* 전체 다시 받기(비동기) — 줄이 비었을 때만 넣음(먼저 보인 결과가 서버 답보다 앞서 덮이지 않게) */
