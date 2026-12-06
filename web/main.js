@@ -207,8 +207,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
         if (f && f.approved === false) return fail('승인되지 않은 계정입니다. 승인 뒤 다시 로그인해 주십시오.');
         if (f && f.left) return fail('탈퇴를 신청한 계정입니다. 고객센터로 문의해 주십시오.');
         if (f && PW.checkPassword && !PW.checkPassword(f.id, $('mbPw').value)) { $('mbPw').value = ''; return fail('아이디 또는 비번이 틀립니다.'); }
+        const keep = $('mbSave').checked;
         if (!PW.login(id, $('mbPw').value)) return fail('아이디 또는 비번이 틀립니다.');
-        if ($('mbSave').checked) localStorage.setItem('pw_saveid', id); else localStorage.removeItem('pw_saveid');
+        if (keep) localStorage.setItem('pw_saveid', id); else localStorage.removeItem('pw_saveid');
         all(); ndPop();
       });
       return;
