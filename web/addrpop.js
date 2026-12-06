@@ -1,5 +1,16 @@
 /* 머리 줄의 [배송대행 주소보기] 단추와 「나의 배송대행지」 팝업.
    홈(index.html)과 안쪽 화면(shell.js) 둘 다 이 파일 하나를 쓴다. 누르는 곳: [data-addrpop] */
+/* 휴대폰 브라우저에서 「데스크톱 사이트」를 켜면(주소창 메뉴) 브라우저는 PC 인 척(Android·Mobile 없는 이름)만 하고
+   화면 폭은 휴대폰 그대로라 우리 반응형 화면이 휴대폰 모양으로 나온다. 그때만 화면 폭을 PC(1440)로 잡아 PC 화면을 보여 준다. */
+(function () {
+  try {
+    var ua = navigator.userAgent, touch = navigator.maxTouchPoints > 0, narrow = Math.min(screen.width, screen.height) < 600;
+    if (touch && narrow && !/Android|Mobile|iPhone|iPod/i.test(ua)) {
+      var m = document.querySelector('meta[name=viewport]');
+      if (m && m.content.indexOf('width=1440') < 0) m.setAttribute('content', 'width=1440');
+    }
+  } catch (e) { /* 그대로 둠 */ }
+})();
 (function () {
   'use strict';
   if (window.PWAddr || typeof PW === 'undefined') return;
