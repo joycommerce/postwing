@@ -36,7 +36,7 @@
     '.of-opt{display:grid;grid-template-columns:130px minmax(0,1fr);margin:-16px -18px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}' +
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
-    '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#7CB342;border:1px solid #7CB342;color:#fff;font-weight:800;padding:9px 18px;font-size:14px;border-radius:4px}.of-packbar .btn:hover{background:#689F38;border-color:#689F38}.of-packbar b{color:#E03131}' +
+    '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#7CB342;border:1px solid #7CB342;color:#fff;font-weight:800;padding:9px 18px;font-size:14px;border-radius:4px}.of-packbar .btn:hover{background:#689F38;border-color:#689F38}.of-packbar b{color:#E03131}.of-foldbar{border-top:0;padding-top:0;margin-top:0}.of-fold{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}.of-fold[hidden]{display:none}' +
     '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:500;font-size:12.5px;color:#888}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}.of-packg.of-packg3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}@media (max-width:900px){.of-packg,.of-packg.of-packg3{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
@@ -509,6 +509,21 @@
       });
       return html;
     }
+    /* 통째로 접어 두는 묶음(가구옵션): [○○ 더 보기 (n종)] 단추 + 고른 것 이름 */
+    var FOLD = ['가구옵션'];
+    function foldHtml(g, inner) {
+      return '<div class="of-packbar of-foldbar" data-fold="' + esc(g) + '"><button type="button" class="btn btn--xs" data-foldbtn="' + esc(g) + '" aria-expanded="false"></button><span data-foldsel></span></div><div class="of-fold" data-foldbox="' + esc(g) + '" hidden>' + inner + '</div>';
+    }
+    function foldSync(open) {
+      $$('[data-fold]').forEach(function (bar) {
+        var g = bar.dataset.fold, box = $('[data-foldbox="' + g + '"]'), b = $('button', bar), ads = $$('.of-ad', box);
+        if (open != null && open[g] != null) box.hidden = !open[g];
+        b.setAttribute('aria-expanded', String(!box.hidden));
+        b.textContent = box.hidden ? g + ' 더 보기 (' + ads.length + '종) ▼' : g + ' 접기 ▲';
+        var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
+        $('[data-foldsel]', bar).innerHTML = on.length ? '선택한 ' + esc(g) + ': <b>' + esc(on.join(', ')) + '</b>' : '';
+      });
+    }
     function packMore(open) {
       var b = $('#packMore'); if (!b) return;
       var rest = $$('.of-more'), ads = $$('.of-packg.of-more .of-ad');
@@ -523,7 +538,7 @@
       $('#opts').innerHTML = '<dt>예치금 결제</dt><dd><div class="seg" role="radiogroup" aria-label="예치금 결제" style="grid-column:1 / -1"><label><input type="radio" name="autoPay" value="1"' + (auto ? ' checked' : '') + '><span>자동결제</span></label>' +
         '<label><input type="radio" name="autoPay" value="0"' + (auto ? '' : ' checked') + '><span>수동결제</span></label></div></dd>' +
         names.filter(function (g) { return by[g]; }).map(function (g) {
-          return '<dt>' + esc(g) + (g === '포장옵션' ? '<small class="of-optnote">난이도에 따라 비용이 달라질 수 있습니다. 실사 확인 후 포장보완이 더 필요하면 추가 요청할 수 있습니다.</small><button type="button" class="btn btn--xs" id="packGuide">포장옵션 그림보기</button>' : '') + '</dt><dd>' + (g === '포장옵션' && by[g].length > 4 ? packHtml(by[g], function (a, more) { return adHtml(a, g, more); }) : by[g].map(function (a) { return adHtml(a, g, false); }).join('')) + '</dd>';
+          return '<dt>' + esc(g) + (g === '포장옵션' ? '<small class="of-optnote">난이도에 따라 비용이 달라질 수 있습니다. 실사 확인 후 포장보완이 더 필요하면 추가 요청할 수 있습니다.</small><button type="button" class="btn btn--xs" id="packGuide">포장옵션 그림보기</button>' : '') + '</dt><dd>' + (g === '포장옵션' && by[g].length > 4 ? packHtml(by[g], function (a, more) { return adHtml(a, g, more); }) : FOLD.indexOf(g) >= 0 ? foldHtml(g, by[g].map(function (a) { return adHtml(a, g, false); }).join('')) : by[g].map(function (a) { return adHtml(a, g, false); }).join('')) + '</dd>';
         }).join('');
       function adHtml(a, g, more) {
             var c = on[a.code] != null || (fresh && a.def);
@@ -531,7 +546,8 @@
               (a.perQty ? '<input type="number" class="of-ad__qty" data-addon-qty="' + esc(a.code) + '" min="1" step="1" value="' + esc(on[a.code] || 1) + '" aria-label="' + esc(a.name) + ' 수량"' + (c ? '' : ' hidden') + '><span class="of-ad__unit">' + ((a._u ? a._u === 'M' : /M당|1M|미터/i.test(a.desc || '')) ? 'M' : '개') + '</span>' : '') + '</label>' +
               (a.desc ? '<small style="white-space:pre-line">' + esc(a.desc) + '</small>' : '') + '</div>';
       }
-      packMore(false);
+      packMore(false); foldSync({});
+      $$('[data-foldbtn]').forEach(function (b) { b.onclick = function () { var o = {}; o[b.dataset.foldbtn] = b.getAttribute('aria-expanded') !== 'true'; foldSync(o); }; });
       if ($('#packMore')) $('#packMore').onclick = function () { packMore(this.getAttribute('aria-expanded') !== 'true'); };
       var pg = $('#packGuide');
       if (pg) pg.onclick = function () {
@@ -782,7 +798,7 @@
         optTouched = true;
         var q = $('[data-addon-qty="' + t.dataset.addon + '"]'); if (q) q.hidden = !t.checked;
         if (t.checked) exclude(t);
-        syncBizAddon(); packMore();
+        syncBizAddon(); packMore(); foldSync();
       }
       if (t.getAttribute && t.getAttribute('aria-invalid') === 'true') UI.fieldError(t, '');
       recalc();
