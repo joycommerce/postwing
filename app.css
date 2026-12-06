@@ -383,15 +383,17 @@ body[data-page] .biz{justify-content:center}
 .qj__ok:empty{display:none}
 .qj__two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .qj__opt{font-size:12.5px;color:var(--mute);margin:0 14px 0 8px;white-space:nowrap}
-.qj__file{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,#fff);border-radius:var(--r-sm);background:color-mix(in srgb,var(--accent) 4%,#fff)}
-.qj__file.is-on{border-style:solid}
-.qj__file>i{font-size:22px;color:var(--accent);flex:none}
+.qj__file{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border:1.5px dashed #EFA3B4;border-radius:var(--r-sm);background:#FFF1F4}
+.qj__file.is-on{border-style:solid;border-color:#D6456A}
+.qj__file.is-on small{color:#B8304F;font-weight:600}
+.qj__file>i{font-size:22px;color:#C8385C;flex:none}
 .qj__file>span{min-width:0}
 .qj__file b{display:block;font-size:15px}
 .qj__file small{display:block;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qj__pick{position:relative;margin-left:auto;flex:none;display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--accent);background:#fff;color:var(--accent);font-size:13.5px;font-weight:700;cursor:pointer}
+.qj__pick{position:relative;margin-left:auto;flex:none;display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;border:0;background:#D6456A;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer}
+.qj__pick:hover{background:#B8304F}
 .qj__pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.qj__pick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.qj__pick:focus-within{outline:2px solid #D6456A;outline-offset:2px}
 .qj__agree{margin-top:22px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
 .qj__all{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--tint);font-weight:800;font-size:15.5px;cursor:pointer}
 .qj__row{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);font-size:14.5px}
