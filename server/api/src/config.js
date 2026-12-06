@@ -35,7 +35,9 @@ function load() {
       password: env.DB_PASSWORD || '',
       database: env.DB_NAME || 'postwing',
       connectionLimit: +(env.DB_POOL || 10),
-      ssl: bool(env.DB_SSL, false) ? { rejectUnauthorized: true } : undefined
+      ssl: bool(env.DB_SSL, false) ? { rejectUnauthorized: true } : undefined,
+      // MySQL 8.4 기본 인증(caching_sha2)을 TLS 없이 쓸 때: 서버 공개키 파일을 미리 읽어 둠(네트워크로 받지 않음 — 바꿔치기 막음)
+      serverPublicKey: env.DB_PUBKEY_FILE && fs.existsSync(env.DB_PUBKEY_FILE) ? fs.readFileSync(env.DB_PUBKEY_FILE, 'utf8') : undefined
     },
     encKey: key32('PW_ENC_KEY'),          // 개인정보 AES-256-GCM
     hmacKey: key32('PW_HMAC_KEY'),        // 휴대폰 중복 확인용 HMAC

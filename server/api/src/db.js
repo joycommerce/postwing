@@ -5,7 +5,7 @@ const mysql = require('mysql2/promise');
 function makePool(c) {
   const pool = mysql.createPool({
     host: c.host, port: c.port, user: c.user, password: c.password, database: c.database,
-    connectionLimit: c.connectionLimit, ssl: c.ssl, charset: 'utf8mb4_0900_ai_ci',
+    connectionLimit: c.connectionLimit, ssl: c.ssl, serverPublicKey: c.serverPublicKey, charset: 'utf8mb4_0900_ai_ci',
     dateStrings: true,               // DATETIME 을 'YYYY-MM-DD HH:MM:SS' 글로 받음(화면 PW.now() 모양으로 자름)
     namedPlaceholders: false, multipleStatements: false, supportBigNumbers: true, bigNumberStrings: false
   });

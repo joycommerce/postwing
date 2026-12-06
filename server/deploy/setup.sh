@@ -60,11 +60,18 @@ if ! docker ps -a --format '{{.Names}}' | grep -qx pw-mysql; then
     -e TZ=Asia/Seoul mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci --innodb-buffer-pool-size=384M
 fi
 echo -n "MySQL 기다림"; for i in $(seq 1 60); do docker exec pw-mysql mysqladmin ping -uroot -p"$DB_ROOT_PASSWORD" --silent 2>/dev/null && break; echo -n .; sleep 2; done; echo
+# 서버 공개키를 파일로 받아 둠(TLS 없이 caching_sha2 로그인 — 키를 네트워크로 받지 않게)
+for i in $(seq 1 60); do [ -s /srv/mysql/public_key.pem ] && break; sleep 2; done
+install -m 644 /srv/mysql/public_key.pem /etc/postwing-mysql-pub.pem
+grep -q '^DB_PUBKEY_FILE=' "$ENVF" || echo 'DB_PUBKEY_FILE=/etc/postwing-mysql-pub.pem' >> "$ENVF"
+set -a; . "$ENVF"; set +a
 
 echo "== 5. 프로그램 받기 · 표 만들기"
 id postwing >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin postwing
 if [ -d "$APP/.git" ]; then git -C "$APP" pull -q; else git clone -q --depth 1 "$REPO" "$APP"; fi
-cd "$APP/server/api" && npm ci --omit=dev -q && node scripts/migrate.js
+cd "$APP/server/api" && npm ci --omit=dev -q
+# 도커 MySQL 은 처음 켤 때 임시로 한 번 떴다가 다시 시작함 → 표 만들기가 될 때까지 다시 시도
+for i in $(seq 1 30); do node scripts/migrate.js && break; echo "MySQL 준비 중 — 다시 시도 $i"; sleep 4; done
 chown -R postwing:postwing "$APP" /srv/postwing-files
 
 echo "== 6. API 서비스(서버가 켜지면 자동 시작 · 죽으면 다시 시작)"

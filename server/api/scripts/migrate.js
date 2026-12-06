@@ -7,7 +7,7 @@ const mysql = require('mysql2/promise');
 
 async function migrate(db, log) {
   log = log || console.log;
-  const c = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password, database: db.database, ssl: db.ssl, multipleStatements: true, charset: 'utf8mb4_0900_ai_ci' });
+  const c = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password, database: db.database, ssl: db.ssl, serverPublicKey: db.serverPublicKey, multipleStatements: true, charset: 'utf8mb4_0900_ai_ci' });
   try {
     await c.query("SET time_zone = '+09:00'");
     await c.query('CREATE TABLE IF NOT EXISTS schema_migrations (file VARCHAR(100) NOT NULL PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
