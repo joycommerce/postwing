@@ -805,6 +805,12 @@
       hook(A, 'logout', function (orig) { return function () { sx('POST', '/api/admin/logout', {}); pullSync(false); return orig.apply(this, arguments); }; });
       /* b4: 화면을 그리기 전에 주소의 검색 조건을 보고, 첫 화면에 안 받은 옛 주문·기록이 필요하면 서버에서 그 몫만 받음(받으면 다시 그림) */
       hook(A, 'render', function (orig) { return function () { try { autoMore(A); } catch (e) { /* 검색 조건 없음 */ } return orig.apply(this, arguments); }; });
+      /* 12/7 운영 QA: 지금 관리자 = 서버 로그인 계정(엔진의 관리자 사본에 아직 없거나 이름이 겹쳐도 등급·아이디가 맞게) */
+      hook(A, 'admin', function (orig) { return function () {
+        var w = S.who; if (w.kind !== 'admin') return orig.apply(this, arguments);
+        var row = ((PW.db && PW.db.admins) || []).filter(function (a) { return a.id === w.id; })[0];
+        return row || { id: w.id, loginId: w.loginId || '', name: w.name, role: w.role, centerIds: w.centerIds || [], use: true };
+      }; });
       hook(A, 'canMenu', function () { return function (menu) { if (menu === '오늘 할 일') return true; var p = S.who.perms || []; return S.who.kind === 'admin' && (p[0] === '*' || p.indexOf(menu) >= 0); }; });
       hook(A, 'start', function (orig) { return function () {
         // 작업자 모바일에서 [로그아웃] 하고 넘어온 것(로그아웃 표시가 있는데 서버 로그인은 살아 있음) → 서버 로그인도 끊음
