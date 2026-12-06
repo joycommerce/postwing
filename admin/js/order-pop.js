@@ -232,7 +232,7 @@
   /* 아름 OrderChargeMulti_W: 입고완료 주문만 · 이미 배송비용이 있으면 "리셋 후 다시 측정" · 결제건이 있으면 "결제취소 후 다시" · 적용무게는 자동으로 고르되 손으로도 고름 */
   /* 아름 배송비용·부가서비스 팝업의 항목 순서. 여기에 없는 우리 항목은 뒤로 (기본검수 = 아름 일반검수 자리) */
   const ARUM_SVC = ['일반검수', '정밀검수', '박스성형', '포장보완', '멀티박스', '신발박스 제거', '의류박스 제거', '영수증 및 라벨 제거', '통관수수료', '간이통관', '간이통관(본인선택)', '사업자통관', '도서산간[지역별상이]'];
-  const svcRank = a => { const k = ARUM_SVC.indexOf(a.code === 'MULTIBOX' ? '멀티박스' : a.name === '기본검수' ? '일반검수' : a.name); return k < 0 ? 99 : k; };
+  const svcRank = a => { const k = ARUM_SVC.indexOf(a.code === 'MULTIBOX' ? '멀티박스' : a.name === '기본검수' ? '일반검수' : a.name === '포장보완 요청' ? '포장보완' : a.name); return k < 0 ? 99 : k; };
   const SHIP_OK = ['IN_PROG', 'IN_DONE', 'PACK', 'ERR_IGN'];
   const MSG_OLD = '이미 배송비용 책정된 주문 건 입니다. 배송비용 리셋 후 다시 측정하시기 바랍니다.', MSG_PAID = '결제건이 있어 비용을 저장할 수 없습니다. 입금대기중 또는 결제완료 건은 결제취소 후 다시 하십시오.';
   P.shipCharge = function (id) {
