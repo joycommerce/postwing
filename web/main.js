@@ -191,9 +191,12 @@ document.querySelectorAll('.nav__item').forEach(it => {
       el.innerHTML = '<form class="mybox__card" id="mbForm" novalidate><h2 class="mybox__h">로그인</h2>' +
         '<input id="mbId" autocomplete="username" placeholder="아이디" aria-label="아이디">' +
         '<input id="mbPw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">' +
+        '<div class="mybox__row"><label class="mybox__save"><input type="checkbox" id="mbSave"> 아이디 저장</label>' +
+        '<div class="mybox__links"><a href="join.html">회원가입</a><a href="find.html">아이디 · 비밀번호 찾기</a></div></div>' +
         '<p class="mybox__msg" id="mbMsg" role="alert" hidden></p>' +
-        '<button class="btn" type="submit">로그인</button>' +
-        '<div class="mybox__links"><a href="join.html">회원가입</a><a href="find.html">아이디 · 비밀번호 찾기</a></div></form>' + go;
+        '<button class="btn" type="submit">로그인</button></form>' + go;
+      /* 아이디 저장: 이 브라우저에만 아이디를 남겨 다음에 미리 채움 */
+      const svId = localStorage.getItem('pw_saveid'); if (svId) { $('mbId').value = svId; $('mbSave').checked = true; }
       $('mbForm').addEventListener('submit', e => {
         e.preventDefault();
         const id = $('mbId').value.trim(), msg = $('mbMsg');
@@ -205,6 +208,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
         if (f && f.left) return fail('탈퇴를 신청한 계정입니다. 고객센터로 문의해 주십시오.');
         if (f && PW.checkPassword && !PW.checkPassword(f.id, $('mbPw').value)) { $('mbPw').value = ''; return fail('아이디 또는 비번이 틀립니다.'); }
         if (!PW.login(id, $('mbPw').value)) return fail('아이디 또는 비번이 틀립니다.');
+        if ($('mbSave').checked) localStorage.setItem('pw_saveid', id); else localStorage.removeItem('pw_saveid');
         all(); ndPop();
       });
       return;
