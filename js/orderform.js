@@ -225,7 +225,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -476,7 +476,7 @@
     function addonList() { return S.addons.filter(function (a) { return a.use !== false && (a.pick || a.auto === 'biz'); }); }
     function groupOf(a) { if (a.group) return a.group; var g = ADDON_GROUPS.filter(function (x) { return x[1].indexOf(a.code) >= 0; })[0]; return g ? g[0] : '기타옵션'; }
     /* 포장옵션: 앞의 3개(바로포장·포장보완·묶음배송)만 펼쳐 두고, 포장재는 품목별로 묶어 접어 둠 */
-    var PACK_KIND = [['뽁뽁이·에어캡', /뽁뽁이|에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
+    var PACK_KIND = [['에어캡', /에어캡/], ['모서리 보호', /코너|모서리/], ['발포지·노끈', /발포지|노끈/], ['OPP', /^opp/i], ['폴리백·마대', /폴리백|마대/], ['박스', /박스포장/]];
     function packKind(a) { for (var i = 0; i < PACK_KIND.length; i++) if (PACK_KIND[i][1].test(a.name)) return i; return PACK_KIND.length; }
     function unitOf(desc) {
       var unit = '', text = String(desc || '').split('\n').map(function (l) {
@@ -486,7 +486,15 @@
       return { unit: unit, text: text };
     }
     function packHtml(list, item) {
-      var head = list.slice(0, 3), rest = list.slice(3), html = head.map(function (a) { return item(a, false); }).join('');
+      /* 늘 펼쳐 두는 줄: 뽁뽁이(기본 포장재) + 포장보완·묶음배송. 뽁뽁이는 단위를 설명 앞에 붙임 */
+      var HEAD = /뽁뽁이|포장\s*보완|묶음배송|바로포장/;
+      var head = list.filter(function (a) { return HEAD.test(a.name); }), rest = list.filter(function (a) { return !HEAD.test(a.name); });
+      head.sort(function (x, y) { return (/뽁뽁이/.test(y.name) ? 1 : 0) - (/뽁뽁이/.test(x.name) ? 1 : 0); });
+      var html = '<div class="of-packg">' + head.map(function (a) {
+        if (!/뽁뽁이/.test(a.name)) return item(a, false);
+        var u = unitOf(a.desc);
+        return item(Object.assign({}, a, { desc: (u.unit ? (u.unit === 'M' ? 'M당 비용' : '개당 비용') + (u.text ? ' · ' : '') : '') + u.text, _u: u.unit }), false);
+      }).join('') + '</div>';
       html += '<div class="of-packbar"><button type="button" class="btn btn--xs" id="packMore" aria-expanded="false"></button><span id="packSel"></span></div>';
       var groups = {};
       rest.forEach(function (a) { var k = packKind(a); (groups[k] = groups[k] || []).push(a); });
@@ -501,7 +509,7 @@
     }
     function packMore(open) {
       var b = $('#packMore'); if (!b) return;
-      var rest = $$('.of-more'), ads = $$('.of-packg .of-ad');
+      var rest = $$('.of-more'), ads = $$('.of-packg.of-more .of-ad');
       if (open != null) { rest.forEach(function (x) { x.hidden = !open; }); b.setAttribute('aria-expanded', String(!!open)); b.textContent = open ? '포장재 접기 ▲' : '포장재 더 보기 (' + ads.length + '종) ▼'; }
       var on = ads.filter(function (x) { return x.querySelector('[data-addon]').checked; }).map(function (x) { return x.querySelector('label > span').firstChild.textContent.trim(); });
       $('#packSel').innerHTML = on.length ? '선택한 포장재: <b>' + esc(on.join(', ')) + '</b>' : '선택한 포장재 없음';
