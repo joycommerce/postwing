@@ -44,7 +44,6 @@
       return '<p class="mnav__group">' + n[1] + '</p>' + n[3].map(function (c) { return '<a href="' + c[1] + '">' + c[0] + '</a>'; }).join('');
     }).join('') + (off.indexOf('s1688') < 0 ? '<p class="mnav__group">1688 구매대행</p><a href="s1688.html">상품 검색</a><a href="cart.html#1688">장바구니</a>' : '') + (me ? '<a href="#" data-logout>로그아웃</a>' : '<p class="mnav__group">회원</p><a href="login.html">로그인</a><a href="join.html">회원가입</a>');
     var title = (document.title.split('|')[0] || '').trim();
-    var kakao = ((PW.db && PW.db.settings && PW.db.settings.company) || {}).kakao || ''; if (!/^https?:\/\//i.test(kakao)) kakao = '';
     var grp = NAV.filter(function (n) { return n[0] === cur; })[0];
     /* 윗줄(아름 차례): 즐겨찾기 | 이름(등급) | 노데이터 N | 미결제 N | 예치금 | 쪽지 N(펼침) | 나의 해외주소 | 로그아웃. 좁은 화면은 이름·미결제·예치금·쪽지만 */
     var nd = 0, nt = 0;
@@ -73,7 +72,7 @@
       '<nav id="mnav" class="mnav" aria-label="모바일 메뉴" hidden>' + m + '</nav></header>' +
       '<div class="band"><div class="wrap band__in"><a href="index.html" aria-label="처음으로"><i class="ph ph-house" aria-hidden="true"></i></a>' +
       (grp ? '<a href="' + grp[2] + '">' + grp[1] + '</a>' : '') + '<span>' + esc(title) + '</span></div></div>' +
-      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>등록</a><a href="stock.html">재고 관리<br>신청</a>' + (kakao ? '<a href="' + esc(kakao) + '" target="_blank" rel="noopener">카카오톡<br>상담</a>' : '') + '</nav>';
+      '<nav class="quickbar" aria-label="바로 가기"><a href="apply.html">배송대행<br>신청</a><a href="buy.html">구매대행<br>신청</a><a href="bulk.html">엑셀 대량<br>등록</a><a href="stock.html">재고 관리<br>신청</a></nav>';
   }
   function footer() {
     var co = (PW.db && PW.db.settings && PW.db.settings.company) || {};
