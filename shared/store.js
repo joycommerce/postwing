@@ -1092,7 +1092,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var src0 = document.currentScript.src.split('#')[0], qv = src0.indexOf('?') >= 0 ? src0.slice(src0.indexOf('?')) : '', base = src0.split('?')[0].replace(/[^\/]*$/, '');   // store.js?v=… 의 버전을 확장 파일에도 붙여 옛 파일을 캐시에서 쓰지 않게
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12070203' + qv + '"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12070211' + qv + '"><\/script>'); });
     document.write('<script src="' + base + 'customs.js' + qv + '"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
