@@ -153,10 +153,22 @@
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     /* 9차(s2): 잔액·포인트·쿠폰은 장부가 남는 기능(예치금 적립/차감·포인트·쿠폰 발급)으로만, 아이디·id 는 바꾸지 않음(사서함은 아름처럼 관리자가 고침) — 넘어와도 버림 */
     patch = Object.assign({}, patch || {}); ['id', 'balance', 'point', 'coupons', 'loginId', 'pwHash', 'created'].forEach(function (k) { delete patch[k]; });
+    /* 회원정보 수정 필수(대표 지시 12/6 간편 가입): 고객 본인은 영문 이름·휴대폰만 필수. 관리자는 빈 칸으로 둘 수 있음(간편 가입 회원의 다른 칸을 고칠 때 막히지 않게).
+       사업자번호·통관부호·우편번호는 적었을 때만 모양 검사 */
+    var self = actor === '회원';
+    if (patch.nameEn !== undefined) {
+      var ne = String(patch.nameEn || '').trim();
+      if (!ne && self) return { ok: false, why: '영문 이름을 적어 주십시오' };
+      if (ne && !/^[A-Za-z][A-Za-z .'-]*$/.test(ne)) return { ok: false, why: '영문 이름은 영문자로 적어 주십시오. 예: HONG GILDONG' };
+    }
+    if (patch.bizNo !== undefined && String(patch.bizNo).trim() && !/^\d{3}-?\d{2}-?\d{5}$/.test(String(patch.bizNo).trim())) return { ok: false, why: '사업자등록번호는 000-00-00000 모양으로 적어 주십시오' };
+    if (patch.pccc !== undefined && String(patch.pccc).trim() && !/^P\d{12}$/i.test(String(patch.pccc).trim())) return { ok: false, why: '개인통관고유부호는 P와 숫자 12자리입니다. 예: P123456789012' };
+    if (patch.zip !== undefined && String(patch.zip).trim() && !/^\d{5}$/.test(String(patch.zip).trim())) return { ok: false, why: '우편번호는 숫자 5자리입니다' };
     if (patch.phone !== undefined) {
-      var ph = PW.norm(patch.phone);
-      if (!ph) return { ok: false, why: '휴대폰 번호를 적어 주십시오' };
-      if (PW.db.members.some(function (x) { return x.id !== m.id && PW.norm(x.phone) === ph; })) return { ok: false, why: '이미 있는 휴대폰 번호입니다' };
+      var ph = PW.norm(patch.phone), phd = String(patch.phone || '').replace(/\D/g, '');
+      if (!ph && self) return { ok: false, why: '휴대폰 번호를 적어 주십시오' };
+      if (ph && (phd.length < 9 || phd.length > 11)) return { ok: false, why: '휴대폰 번호를 숫자 9자리에서 11자리로 적어 주십시오' };
+      if (ph && PW.db.members.some(function (x) { return x.id !== m.id && PW.norm(x.phone) === ph; })) return { ok: false, why: '이미 있는 휴대폰 번호입니다' };
     }
     if (patch.box !== undefined) {
       var bx = PW.norm(patch.box);
