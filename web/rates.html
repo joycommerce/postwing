@@ -7,8 +7,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
-<link rel="stylesheet" href="styles.css?v=12061951">
-<link rel="stylesheet" href="app.css?v=12061951">
+<link rel="stylesheet" href="styles.css?v=12061953">
+<link rel="stylesheet" href="app.css?v=12061953">
 <style>
   .calc-box{border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px;background:var(--bg)}
   .calc-box+.calc-box{margin-top:12px}
@@ -62,6 +62,7 @@
   .old{color:var(--mute);text-decoration:line-through;opacity:.7}
   .calc-total-note{font-size:13.5px;color:var(--mute);margin-top:10px}
   @media (max-width:640px){.dims{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rate-rule--top{margin:0 0 4px;padding:14px 18px 14px 34px;background:var(--tint);border-radius:var(--r-md)}
 </style>
 </head>
 <body data-page="rates">
@@ -74,22 +75,21 @@
     <a class="btn" href="apply.html">배송대행 신청</a>
   </div>
 
-  <div class="note note--warn" role="note"><i class="ph ph-warning" aria-hidden="true"></i><span>시안 표시: 요금은 확정 전 임시값입니다. 실제 서비스 요금은 확정 후 이 화면에 반영됩니다.</span></div>
+  <ul class="rate-rule rate-rule--top" id="rt-rule" aria-label="운임 계산 기준"></ul>
 
 
   <!-- 요율표 -->
   <section style="margin-top:20px" id="table" class="panel" aria-labelledby="rt-h">
     <h2 class="panel__title" id="rt-h">국제 운임표 <small id="rt-center"></small></h2>
     <div class="tabs rt-tabs" role="tablist" id="rt-tabs" aria-label="센터와 운송방식"></div>
-    <ul class="rate-rule" id="rt-rule"></ul>
     <div class="rate-grid" id="rt-grid"></div>
   </section>
 
 
 </div></main>
-<script src="../shared/store.js?v=12061951"></script>
-<script src="../shared/api.js?v=12061951"></script>
-<script src="shell.js?v=12061951"></script>
-<script src="js/rates.js?v=12061951"></script>
+<script src="../shared/store.js?v=12061953"></script>
+<script src="../shared/api.js?v=12061953"></script>
+<script src="shell.js?v=12061953"></script>
+<script src="js/rates.js?v=12061953"></script>
 </body>
 </html>
