@@ -23,7 +23,7 @@
     if (!r || !r.ok) { $('#res').innerHTML = '<div class="note note--err"><span>일치하는 회원이 없습니다. ' + (tab === 'id' ? '성명과 전화번호' : '아이디와 전화번호') + '를 다시 확인해 주십시오.</span></div>'; return; }
     $('#res').innerHTML = tab === 'id'
       ? '<div class="note"><span>가입하신 아이디는 <b>' + esc(r.masked) + '</b> 입니다.' + (r.sent ? ' 전체 아이디는 문자로 보냈습니다.' : '') + '</span></div><p style="margin-top:12px"><a class="btn btn--line" href="login.html">로그인</a></p>'
-      : '<div class="note"><span>' + (r.sent ? '비밀번호를 다시 설정하는 주소를 문자로 보냈습니다. 10분 안에 열어 주십시오.' : '문자를 보내지 못했습니다. 수신 설정이나 휴대폰 번호를 확인해 주십시오.') + '</span></div>' + (r.token ? '<p style="margin-top:8px;font-size:13px;color:var(--mute)">시안: 실제 문자는 나가지 않아 아래 단추로 대신 엽니다.</p><p style="margin-top:8px"><a class="btn btn--line" href="find.html?reset=' + encodeURIComponent(r.token) + '#pw">비밀번호 다시 설정</a></p>' : '');
+      : '<div class="note"><span>' + (r.sent ? '비밀번호를 다시 설정하는 주소를 문자로 보냈습니다. 10분 안에 열어 주십시오.' : r.mock ? '문자 발송을 준비하고 있습니다. 고객센터로 연락 주시면 비밀번호 다시 설정을 도와 드립니다.' : '문자를 보내지 못했습니다. 수신 설정이나 휴대폰 번호를 확인해 주십시오.') + '</span></div>' + (r.token ? '<p style="margin-top:8px;font-size:13px;color:var(--mute)">시안: 실제 문자는 나가지 않아 아래 단추로 대신 엽니다.</p><p style="margin-top:8px"><a class="btn btn--line" href="find.html?reset=' + encodeURIComponent(r.token) + '#pw">비밀번호 다시 설정</a></p>' : '');
   });
   /* 문자로 받은 주소(find.html?reset=...)로 열면 새 비밀번호 칸 */
   var token = UI.qs('reset');
