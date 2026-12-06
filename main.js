@@ -182,7 +182,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const newest = nts.reduce((m, p) => (!m || String(p.created) > String(m.created) ? p : m), null);
     const isNew = p => p === newest && String(p.created).slice(0, 10) >= PW.dateAdd(PW.today(), -7);
     const go = '<section class="mybox__nt" aria-labelledby="mbNtH"><div class="mybox__nth"><h2 id="mbNtH">공지사항</h2><a href="help.html#notice" aria-label="공지사항 전체 보기">전체 보기<i class="ph ph-caret-right" aria-hidden="true"></i></a></div>' +
-      (nts.length ? '<ul>' + nts.map((p, i) => '<li><a' + (isNew(p) ? ' class="is-new"' : '') + ' href="help.html#notice-' + encodeURIComponent(p.id || '') + '"><span class="mybox__ntt">' + (p.cls ? '<b class="mybox__pin' + (isNew(p) ? '' : ' mybox__pin--off') + '">' + esc(p.cls) + '</b>' : isNew(p) ? '<b class="mybox__pin">신규</b>' : '') + esc(p.title) + '</span>' +
+      (nts.length ? '<ul>' + nts.map((p, i) => '<li><a' + (isNew(p) ? ' class="is-new"' : '') + ' href="help.html#notice-' + encodeURIComponent(p.id || '') + '"><span class="mybox__ntt">' + (isNew(p) ? '<b class="mybox__pin">' + esc(p.cls || '신규') + '</b>' : '') + esc(p.title) + '</span>' +
         '<small>' + esc(String(p.created).slice(5, 10).replace('-', '/')) + '</small></a></li>').join('') + '</ul>'
         : '<p class="mybox__nte">등록된 공지가 없습니다.</p>') + '</section>';
     const ntKey = nts.map(p => p.id + p.title + (p.cls || '')).join('|');
