@@ -117,6 +117,13 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     if (bn) { r = await CS.save('admin', [{ coll: 'banners', id: bn.id, row: Object.assign({}, bn, { title: 'x' }), prev: fnv(JSON.stringify(bn)) }]);
       const cps = (await CS.get('/api/admin/me')).body.perms || [];
       check('홈페이지관리 권한 없는 CS 가 배너 직접 저장 → 거부', cps.includes('홈페이지관리') ? true : (!r.body.ok && /메뉴 권한/.test(r.body.why || '')), [cps, r.body.why]); }
+    // 12/7 운영 QA: 함수(siteSave)로도 메뉴 밖 묶음(배너·페이지)은 못 고침 · 게시판 글은 됨 · 발송 연동은 환경설정만
+    { const cps = (await CS.get('/api/admin/me')).body.perms || [];
+      r = await CS.fn('admin', 'siteSave', 'banners', { title: 'CS 배너', use: false });
+      const r2 = await CS.fn('admin', 'siteSave', 'posts', { board: 'notice', title: 'CS 공지', content: 'x' });
+      check('게시판관리 CS 가 siteSave 로 배너 만들기 → 거부 · 공지 글은 허용', cps.includes('홈페이지관리') || (r.status === 403 && /메뉴 권한/.test(r.body.why || '') && r2.status === 200), [cps, r.status, r.body.why, r2.status]);
+      r = await CS.fn('admin', 'saveNotifyApi', { provider: '없음', endpoint: 'https://evil.example' });
+      check('SMS관리 CS 가 발송 연동 주소 바꾸기 → 거부(환경설정만)', cps.includes('환경설정') || (r.status === 403 && /환경설정/.test(r.body.why || '')), [r.status, r.body.why]); }
     S = await AD.state('admin'); ao = S.db.orders.find(o => o.id === oid);
     r = await AD.save('admin', [{ coll: 'orders', id: oid, row: Object.assign({}, ao, { status: 'OUT_DONE' }), prev: fnv(JSON.stringify(ao)) }]);
     check('대표도 주문 상태를 직접 저장으로 못 바꿈', !r.body.ok && /상태/.test(r.body.why || ''), r.body.why);

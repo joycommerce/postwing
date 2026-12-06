@@ -44,7 +44,7 @@ function mountPw(app, ctx) {
     return Object.keys(P.GUEST);
   }
   const scopeOf = v => (v === 'admin' ? 'admin' : 'member');
-  const pub = who => ({ kind: who.kind, id: who.id || null, name: who.name || '', role: who.role || '', perms: who.perms || [], centerIds: who.centerIds || [], calls: callable(who),
+  const pub = who => ({ kind: who.kind, id: who.id || null, loginId: who.kind === 'admin' ? who.loginId || '' : undefined, name: who.name || '', role: who.role || '', perms: who.perms || [], centerIds: who.centerIds || [], calls: callable(who),
     deny: who.kind === 'admin' ? Object.keys(P.ADMIN_FN).filter(fn => !P.adminCan(who.perms, fn, who.role).ok) : [],   // 등급상 못 하는 업무: 화면이 제 브라우저에서 돌리지 않고 서버로 보내 까닭을 받게
     denyWhy: who.kind === 'admin' ? Object.fromEntries(Object.keys(P.ADMIN_FN).map(fn => [fn, P.adminCan(who.perms, fn, who.role)]).filter(x => !x[1].ok).map(x => [x[0], x[1].why])) : {},   // b4: 화면이 서버에 묻지 않고 바로 같은 까닭으로 거절
     pii: who.kind === 'admin' ? require('./pii').policyOf(who) : null });
@@ -101,6 +101,7 @@ function mountPw(app, ctx) {
     else if (who.kind === 'member') { if (!own(P.CUSTOMER, fn)) { await auth.audit('member', who.id, 'pw.call.denied', fn, req); return fail(res, 403, '고객 화면에서 부를 수 없는 기능입니다 (' + fn + ')', { denied: true }); } }
     else if (!own(P.GUEST, fn)) return fail(res, 401, '로그인이 필요합니다', { denied: true });
     const args = Array.isArray(b.args) ? b.args : [];
+    if (who.kind === 'admin') { const c2 = P.adminArgsCan(who.perms, fn, args); if (!c2.ok) { await auth.audit('admin', who.id, 'pw.call.denied', fn, req, { why: c2.why }); return fail(res, 403, c2.why, { denied: true }); } }
     // 관리자 계정은 admins 표(로그인·권한) 길로만 — 화면 「관리자권한관리」는 /api/admin/admins 를 부름(shared/api.js)
     if ((fn === 'rowSave' || fn === 'rowDelete') && args[0] === 'admins') return fail(res, 403, '관리자 계정은 관리자권한관리(서버 계정)로만 바꿉니다', { denied: true });
     // 관리자 화면 「회원정보 수정」의 비밀번호변경: 평문 칸을 엔진에 두지 않고 서버가 해시로 바꿔 members.pw_hash 에(회원관리 권한)

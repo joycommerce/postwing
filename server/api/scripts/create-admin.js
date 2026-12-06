@@ -29,6 +29,8 @@ function askHidden(q) {
     const h = await hashPassword(pw);
     const [r] = await pool.execute('UPDATE admins SET pw_hash = ?, name = ?, role = ? WHERE login_id = ?', [h, name, role, login]);
     if (!r.affectedRows) await pool.execute("INSERT INTO admins (id, login_id, pw_hash, name, role, center_ids, use_yn, created_at) VALUES (?,?,?,?,?,JSON_ARRAY(),1,NOW())", [uid('ad'), login, h, name, role]);
+    // 돌고 있는 API 서버(업무 엔진)가 새 계정을 읽게 자료 번호를 올림(관리자권한관리 목록·화면 등급 표시) — 표가 아직 없으면 넘어감
+    try { await pool.execute('UPDATE pw_rev SET rev = rev + 1 WHERE id = 1'); } catch (e) { /* 2단계 표 없음 */ }
     console.log((r.affectedRows ? '바꿈: ' : '만듦: ') + login + ' (' + role + ')');
   } finally { await pool.end(); }
 })().catch(e => { console.error('실패:', e.message); process.exit(1); });

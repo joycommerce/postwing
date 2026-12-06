@@ -173,6 +173,21 @@ const SAVE_MENU = {
   banners: ['홈페이지관리'], recoms: ['홈페이지관리'], shopCats: ['홈페이지관리'], shopSites: ['홈페이지관리'], events: ['홈페이지관리'], popups: ['홈페이지관리'], pages: ['홈페이지관리'],
   mallCats: ['미니몰'], mall: ['미니몰']
 };
+/* 12/7 운영 QA: 홈페이지·게시판·미니몰 공용 함수(siteSave 등)는 메뉴 하나만 있으면 다른 묶음(배너·페이지·상품)까지 고칠 수 있었음
+   → 인자의 자료 묶음마다 직접 저장과 같은 메뉴(SAVE_MENU)가 있어야 함. 발송 연동(대행사·주소·토큰·발신번호)은 직접 저장 규칙과 같게 환경설정만 */
+const COLL_FNS = ['siteSave', 'siteDelete', 'siteSort', 'siteCopy'];
+const NOTIFY_API_KEYS = ['provider', 'endpoint', 'token', 'sender', 'fallbackSms', 'siteUrl'];
+function adminArgsCan(perms, fn, args) {
+  perms = perms || []; args = Array.isArray(args) ? args : [];
+  if (perms[0] === '*') return { ok: true };
+  if (COLL_FNS.includes(fn)) {
+    const coll = String(args[0] || ''), need = (Object.prototype.hasOwnProperty.call(SAVE_MENU, coll) && SAVE_MENU[coll]) || ['환경설정'];
+    if (!need.some(m => perms.includes(m))) return { ok: false, why: '이 자료(' + coll + ')를 고칠 메뉴 권한이 없습니다 (' + need.join('·') + ')' };
+  }
+  if (fn === 'saveNotifyApi' && args[0] && typeof args[0] === 'object' && NOTIFY_API_KEYS.some(k => args[0][k] !== undefined) && !perms.includes('환경설정'))
+    return { ok: false, why: '발송 연동(대행사·주소·발신번호)은 환경설정 권한이 있어야 바꿀 수 있습니다' };
+  return { ok: true };
+}
 function checkSaveRow(who, coll, cur, next, c) {
   if (who.kind === 'admin') {
     if (MONEY_COLLS.includes(coll)) throw new Deny('돈 기록(' + coll + ')은 화면에서 바로 고칠 수 없습니다 — 서버 함수로만');
@@ -235,4 +250,4 @@ function checkSaveKv(who, k, before, after) {
   });
 }
 
-module.exports = { CONFLICT_FNS, WORKER_MONEY_OK, changedKeys, Deny, ADMIN_MENU, ADMIN_FN, MONEY_FNS, CUSTOMER, GUEST, adminCan, checkCustomer, checkSaveRow, checkSaveKv };
+module.exports = { CONFLICT_FNS, WORKER_MONEY_OK, changedKeys, Deny, ADMIN_MENU, ADMIN_FN, MONEY_FNS, CUSTOMER, GUEST, adminCan, adminArgsCan, checkCustomer, checkSaveRow, checkSaveKv };
