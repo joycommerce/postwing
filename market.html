@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주문 자동처리 | 포스트윙</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css?v=12081200">
+<link rel="stylesheet" href="app.css?v=12081200">
+<style>
+[hidden]{display:none!important}
+.side-layout>*{min-width:0}
+.mk-head{font-size:17px;font-weight:800;margin:0 0 12px}
+.mk-head.is-ok{color:var(--mute);font-weight:700}
+.mk-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:16px}
+.mk-tile{display:grid;gap:2px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-radius:4px;background:#fff;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
+.mk-tile b{font-size:22px;font-variant-numeric:tabular-nums}
+.mk-tile span{font-size:13px;color:var(--mute)}
+.mk-tile.is-bad{border-color:#E9A2A2;background:#FFF5F5}.mk-tile.is-bad b{color:#C62828}
+.mk-tile.is-todo{border-color:#F1DFA9;background:#FFF8E6}
+.mk-todo{display:grid;gap:4px;margin-bottom:16px;font-size:13.5px}
+.mk-todo div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 10px;background:#FFF8E6;border:1px solid #F1DFA9;border-radius:3px}
+.mk-todo div.is-bad{background:#FFF5F5;border-color:#E9A2A2}
+.mk-todo span{min-width:0;overflow-wrap:anywhere}
+.mk-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.mk-bar select,.mk-bar input{font:inherit;font-size:13.5px;min-height:34px;padding:5px 9px;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;background:#fff}
+.mk-bar .sp{margin-left:auto}
+.mk-tbl td small{display:block;color:var(--mute)}
+.mk-tbl td .why{color:#C62828;font-size:12.5px}
+.mk-btns{display:flex;gap:4px;flex-wrap:wrap}
+.mk-card{border:1px solid color-mix(in srgb,var(--ink) 14%,#fff);border-radius:4px;padding:14px 16px;margin-bottom:14px;background:#fff}
+.mk-card h3{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mk-card .f{margin-bottom:8px}
+.mk-card .f input,.mk-card .f select{width:100%}
+.mk-card .f input[type=checkbox]{width:auto;margin-right:6px}
+.mk-card .f label{display:block}
+.mk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.mk-sum{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin:6px 0 10px}
+.mk-sum b{font-variant-numeric:tabular-nums}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.minus{color:#C62828}
+@media(max-width:640px){.mk-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-page="market" data-auth="required">
+<main id="main" class="page"><div class="wrap">
+  <div class="side-layout"><div id="side"></div><div>
+    <div id="myHead"></div>
+    <div id="deny" hidden></div>
+    <div id="app" hidden>
+      <div class="tabs" role="tablist" id="tabs">
+        <button type="button" data-t="home" aria-selected="true">현황</button>
+        <button type="button" data-t="orders" aria-selected="false">수집 주문</button>
+        <button type="button" data-t="maps" aria-selected="false">매칭표</button>
+        <button type="button" data-t="margin" aria-selected="false">마진</button>
+        <button type="button" data-t="link" aria-selected="false">마켓 연동</button>
+      </div>
+      <div id="view"></div>
+    </div>
+  </div></div>
+</div></main>
+<script src="../shared/store.js?v=12081200"></script>
+<script src="../shared/api.js?v=12081200"></script>
+<script src="shell.js?v=12081200"></script>
+<script src="js/mytop.js?v=12081200"></script>
+<script src="js/market.js?v=12081200"></script>
+</body>
+</html>

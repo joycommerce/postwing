@@ -228,9 +228,10 @@
           ['통관품목', ctmsItem(it)],
           ['단가 * 수량', '¥' + MY.fix2(it.price) + ' * ' + E(it.qty) + ' = <span class="red">¥' + MY.fix2(sum) + '</span>'],
           ['색상/사이즈', E([it.color, it.size].filter(Boolean).join(' / '))],
-          ['입고상태', st],
+          ['입고상태', st]
+        ].concat(o.type === 'buy' && it.buyStep && PW.buyStepLabel ? [['구매진행', E(PW.buyStepLabel(it.buyStep))]] : []).concat([   // 자동구매 진행(관리자 작업 상태를 손님 말로 — store.buyauto.js)
           ['상품메모', E(it.memo) + (it.barcode ? (it.memo ? ' · ' : '') + '바코드 ' + E(it.barcode) : ''), true]
-        ]) + '</div>';
+        ])) + '</div>';
     }).join('');
     return sec('상품정보', body, (errs.length ? '<button type="button" class="btn btn--xs" data-act="errIgnoreSel">선택 상품 오류무시</button> ' : '') + (r.items && o.type !== 'return' ? '<button type="button" class="btn btn--xs btn--line" data-act="addItem"><i class="ph ph-plus-square" aria-hidden="true"></i> 상품 추가</button>' : ''), ' id="items"');
   }
