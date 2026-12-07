@@ -458,6 +458,7 @@ function makeEngine(pool, sec, M, log, opts) {
       return c;
     }
     if (coll === 'coupons') { const c = clone(row); delete c.issuedTo; return c; }
+    if (coll === 'buyJobs') return null;   // 자동구매 작업(플랫폼 금액·주문번호)은 관리자만 — 손님 화면은 상품 줄의 buyStep 만 읽음
     if (PUBLIC_ROWS.includes(coll)) return clone(row);
     return me && row.memberId === me ? clone(row) : null;
   }

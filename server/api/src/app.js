@@ -15,6 +15,7 @@ const { mountExtra } = require('./extra');
 const { mountBank } = require('./bank');
 const { mountVisits } = require('./visits');
 const { mountMarket } = require('./market');
+const { mountBuyer } = require('./buyer');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
@@ -325,6 +326,8 @@ function createApp(cfg, poolArg) {
   /* ---------- 통장 거래내역: 은행 조회 API(키가 없으면 미연결로만) ---------- */
   app.locals.engine = engine;
   app.locals.bank = mountBank(app, { engine, wrap, fail, needAdmin, auth, env: cfg.env || process.env });
+  /* ---------- 자동구매 일꾼(대표님 PC 의 tools/buyer — 구매 작업 가져가기·결과 보고). 토큰은 환경변수 BUYER_TOKEN ---------- */
+  mountBuyer(app, { engine, wrap, fail, auth, slow, pool, env: cfg.env || process.env });
   /* ---------- 접속 통계(관리자 > 통계관리 > 접속 통계) ---------- */
   visits.mountAdmin({ needAdmin, wrap, fail });
   app.locals.visits = visits;

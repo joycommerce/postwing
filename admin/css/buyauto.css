@@ -1,0 +1,12 @@
+/* 자동구매(admin/js/buyauto.js) */
+.ba-pay { margin: 0 0 8px; padding: 10px 12px; border: 1px solid #f3b6c8; background: #fff5f8; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ba-pay b { font-size: 15px; margin-right: 6px; }
+.ba-issue { margin: 0 0 8px 20px; padding: 0; }
+.ba-issue li { margin: 2px 0; }
+.ba-ok { margin: 0 0 8px; color: #2a7a3b; font-weight: 600; }
+.ba-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.ba-chips a { padding: 3px 10px; border: 1px solid #ccd; border-radius: 12px; text-decoration: none; color: inherit; }
+.ba-chips a.on { background: #24467a; color: #fff; border-color: #24467a; }
+.ba-set { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.ba-btns { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+tr.ba-warn td { background: #fff4e5; }

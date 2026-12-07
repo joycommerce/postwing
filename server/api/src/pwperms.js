@@ -18,7 +18,9 @@ const ADMIN_MENU = {
     'requestStock', 'setStockProState', 'shipFromStock', 'cancelStockShip', 'adjustStock', 'updateStock', 'deleteStock', 'setDestInfo', 'setDestDoc', 'setItemBarcode', 'setReceiver',
     'setPcccResult', 'cancelBuyItem', 'buyToShip', 'requestMerge', 'cancelMerge', 'copyOrder', 'deleteOrder', 'setAdminMemo', 'setBoxCount', 'setAutoPay', 'setCustomsType', 'setDestWork',
     'requestPayNotice', 'freeRackIfEmpty', 'deleteScan', 'savePacking', 'markItemError', 'saveSender', 'setSenderAlways', 'delSender', 'addFavHs', 'delFavHs', 'stockBulkRegister',
-    'useCoupon', 'unuseCoupon', 'usePoint', 'unusePoint', 'requestDeposit', 'cancelDeposit', 'confirmDeposit', 'answerInquiry', 'nextKrTracking', 'sendNote', 'orderNotice'],
+    'useCoupon', 'unuseCoupon', 'usePoint', 'unusePoint', 'requestDeposit', 'cancelDeposit', 'confirmDeposit', 'answerInquiry', 'nextKrTracking', 'sendNote', 'orderNotice',
+    // 자동구매(store.buyauto.js): 구매 작업 가져가기·결과 보고(일꾼 길 /api/buyer/* 도 같은 함수) · 다시 담기·수동 완료·작업 취소·설정
+    'buyTake', 'buyWatchList', 'buyReport', 'buyRetry', 'buyManualDone', 'buyCancelJob', 'buyClearWarn', 'buyAutoScan', 'buyAutoSet'],
   회원관리: ['adjustDeposit', 'confirmDeposit', 'cancelDeposit', 'deleteDepositReq', 'requestDeposit', 'updateMember', 'leaveMember', 'restoreMember', 'finalLeaveMember', 'upgradeMember', 'addPoint',
     'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'importBankTx', 'autoMatchBank', 'setBankAuto', 'setBizState', 'setBizDoc', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
     'answerInquiry', 'issueCoupon', 'mkSetStudent', 'mkSetOpenAll', 'mkRetry', 'mkSkip', 'mkSetPccc', 'mkFollow'],   // mk*: 주문 자동처리(수강생 켜기·실패 건 다시 보내기 — store.market.js)
@@ -60,7 +62,7 @@ function adminCan(perms, fn, role) {
    own: 주문 id 자리(그 주문이 내 것이어야 함) · me: 회원 id 자리(나로 바꿔 넣음) · actor: 담당자 자리('회원'으로) · fix(args, c): 그 밖의 검사·정리 */
 const ORDER_PATCH_OK = ['items', 'centerId', 'methodId', 'centerMemo', 'addons', 'autoPay', 'dest', 'receiver', 'taxInvoice', 'customs', 'buyQuote', 'memo', 'type', 'customsType', 'boxCount', 'senderId'];
 const ITEM_FIELD_OK = ['shopOrderNo', 'tracking', 'carrier', 'shop', 'name', 'nameEn', 'category', 'hs', 'qty', 'price', 'color', 'size', 'url', 'img', 'option', 'memo', 'customsId', 'barcode', 'proNo'];
-const ITEM_DENY = ['state', 'rack', 'arrived', 'arrivedAt', 'weight', 'photos', 'err', 'errKind', 'errAt', 'inQty', 'scan', 'scanAt', 'discard', 'stockTaken', 'log'];
+const ITEM_DENY = ['state', 'rack', 'arrived', 'arrivedAt', 'weight', 'photos', 'err', 'errKind', 'errAt', 'inQty', 'scan', 'scanAt', 'discard', 'stockTaken', 'log', 'buyStep'];   // buyStep: 자동구매 진행(서버만 씀)
 const MEMBER_PATCH_OK = ['name', 'nameEn', 'phone', 'email', 'zip', 'addr', 'pccc', 'bizNo', 'manager', 'managerPhone', 'ceo', 'bizName', 'bizType', 'bizItem', 'bizNameEn', 'bizAddrEn',
   'taxEmail', 'bizFile', 'smsOk', 'kakaoOk', 'emailOk', 'shops', 'regPros', 'addrBook', 'senders', 'favHs', 'cart'];
 const POST_BOARDS = ['review', 'suggest', 'qna'];
@@ -185,7 +187,8 @@ const SAVE_MENU = {
   smsTexts: ['SMS관리'], smsPoints: ['SMS관리'], coupons: ['쿠폰관리', '회원관리'],
   boards: ['게시판관리'], posts: ['게시판관리', '대행종합관리', '홈페이지관리'], reviews: ['게시판관리', '홈페이지관리'],
   banners: ['홈페이지관리'], recoms: ['홈페이지관리'], shopCats: ['홈페이지관리'], shopSites: ['홈페이지관리'], events: ['홈페이지관리'], popups: ['홈페이지관리'], pages: ['홈페이지관리'],
-  mallCats: ['미니몰'], mall: ['미니몰'], mkOrders: ['회원관리'], mkMaps: ['회원관리']
+  mallCats: ['미니몰'], mall: ['미니몰'], mkOrders: ['회원관리'], mkMaps: ['회원관리'],
+  buyJobs: ['대행종합관리']   // 자동구매 작업(store.buyauto.js) — 화면은 함수로만 고치지만 직접 저장 규칙도 같은 메뉴로
 };
 /* 12/7 운영 QA: 홈페이지·게시판·미니몰 공용 함수(siteSave 등)는 메뉴 하나만 있으면 다른 묶음(배너·페이지·상품)까지 고칠 수 있었음
    → 인자의 자료 묶음마다 직접 저장과 같은 메뉴(SAVE_MENU)가 있어야 함. 발송 연동(대행사·주소·토큰·발신번호)은 직접 저장 규칙과 같게 환경설정만 */
