@@ -12,7 +12,8 @@
     "start": "node src/server.js",
     "migrate": "node scripts/migrate.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node test/run.js && node test/flow.js && node test/flow3.js && node test/flow9.js && node test/flow_visits.js && node test/flow_ivc.js",
+    "test": "node test/run.js && node test/flow.js && node test/flow3.js && node test/flow9.js && node test/flow_visits.js && node test/flow_ivc.js && node test/flow_market.js",
+    "test:market": "node test/flow_market.js",
     "test:visits": "node test/flow_visits.js && node test/flow_ivc.js",
     "test:b3": "node test/flow3.js",
     "perf": "node test/perf.js",
@@ -20,6 +21,7 @@
     "test:flow": "node test/flow.js"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
     "express": "^5.3.0",
     "mysql2": "^3.26.1"
   },

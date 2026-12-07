@@ -68,6 +68,7 @@ function maskRow(coll, row, pol) {
     if ((!pol.rcvPccc || !pol.rcvContact) && Array.isArray(row.log)) row.log = row.log.map(l => (l && typeof l === 'object' ? Object.assign({}, l, { text: scrubText(l.text, pol) }) : l));
     return row;
   }
+  if (coll === 'mkOrders') { if (row.receiver) row.receiver = maskReceiver(row.receiver, pol); return row; }   // 주문 자동처리: 마켓 구매자(수취인)도 주문 수취인과 같은 규칙
   if (coll === 'refundReqs') { if (!pol.refundAcct && isStr(row.account)) row.account = tail(row.account, 4); return row; }
   if (coll === 'notices') { if (isStr(row.to)) row.to = mask.phone(row.to); return row; }
   return row;

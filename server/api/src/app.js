@@ -14,6 +14,7 @@ const { makeOutbox } = require('./outbox');
 const { mountExtra } = require('./extra');
 const { mountBank } = require('./bank');
 const { mountVisits } = require('./visits');
+const { mountMarket } = require('./market');
 
 function createApp(cfg, poolArg) {
   const pool = poolArg || makePool(cfg.db);
@@ -327,6 +328,8 @@ function createApp(cfg, poolArg) {
   /* ---------- 접속 통계(관리자 > 통계관리 > 접속 통계) ---------- */
   visits.mountAdmin({ needAdmin, wrap, fail });
   app.locals.visits = visits;
+  /* ---------- 주문 자동처리: 오픈마켓 연동 키·주문 수집·발송처리(MARKET_LIVE=1 일 때만 마켓과 통신) ---------- */
+  app.locals.market = mountMarket(app, { cfg, pool, sec, auth, engine, wrap, fail, slow, needAdmin, M, env: cfg.marketEnv || process.env, pcccCheck: cfg.pcccCheck });
 
   /* ---------- 끝 ---------- */
   app.use((req, res) => fail(res, 404, '없는 주소입니다'));

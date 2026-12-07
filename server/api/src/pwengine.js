@@ -20,7 +20,7 @@ const SHARED = path.join(__dirname, '..', '..', '..', 'shared');
 const SESSION_KEY = 'pw_v2_me';
 // 처음 켤 때 store.js 의 가짜 시험 자료(seed)에서 지울 것: 사람·주문·돈·기록. 설정·요율·게시판 틀·페이지·배너·랙 틀은 남김
 const DEMO_EMPTY = ['members', 'orders', 'packages', 'nodata', 'payments', 'ledger', 'depositReqs', 'chats', 'notices', 'merged', 'stockUses', 'deleted', 'points', 'bankIn',
-  'refundReqs', 'taxDocs', 'smsPoints', 'ivcLog', 'rackLog', 'ivcMiss', 'reviews'];
+  'refundReqs', 'taxDocs', 'smsPoints', 'ivcLog', 'rackLog', 'ivcMiss', 'reviews', 'mkOrders', 'mkMaps'];
 const PRIVATE_KEYS = ['pw', 'pwh', 'masked', 'pwReset'];   // 서버에 두지도, 화면에 주지도 않는 칸(평문 비밀번호·목업 해시)
 // 고객(손님)에게도 주는 배열(공개 자료)
 const PUBLIC_ROWS = ['banners', 'recoms', 'shopCats', 'shopSites', 'events', 'popups', 'pages', 'mallCats', 'mall', 'coupons', 'reviews'];

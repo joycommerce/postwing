@@ -268,9 +268,12 @@
       <tr><th>주소</th><td colspan="3"><input name="zip" value="${v('zip')}" style="width:70px"> <input name="addr" value="${v('addr')}" style="width:420px"></td></tr>
       <tr><th>영문 주소(인보이스)</th><td colspan="3"><input name="addrEn" value="${v('addrEn')}" style="width:500px"></td></tr>
       <tr><th>담당자</th><td><input name="manager" value="${esc(typeof m.manager === 'string' ? m.manager : (m.manager && m.manager.name) || '')}"></td><th>담당자 휴대폰</th><td><input name="managerPhone" value="${esc(onlyNum(m.managerPhone))}" maxlength="20" placeholder="01000000000"> <span class="muted" id="mgNtc"></span></td></tr>
-      <tr><th>주로 쓰는 판매처</th><td colspan="3"><input name="shops" value="${esc((m.shops || []).join(', '))}" placeholder="쉼표로 나눔" style="width:500px"></td></tr></table>
+      <tr><th>주로 쓰는 판매처</th><td colspan="3"><input name="shops" value="${esc((m.shops || []).join(', '))}" placeholder="쉼표로 나눔" style="width:500px"></td></tr>
+      ${PW.mkSetStudent ? `<tr><th>주문 자동처리</th><td colspan="3"><label><input type="checkbox" id="mgStudent" ${m.student ? 'checked' : ''}> 수강생 (켜면 마이페이지에 「주문 자동처리」가 보입니다)</label>${PW.db.settings.mkOpenAll ? ' <span class="muted">· 지금은 모든 회원에게 열려 있음</span>' : ''}</td></tr>` : ''}</table>
       <div class="btnrow right" style="margin-top:6px"><button class="btn fill" id="mgSave2">추가 정보 저장</button></div></div><div id="mgBiz"></div>`;
     bizBox($('#mgBiz', body), id);
+    const stu = $('#mgStudent', body);   // 수강생(주문 자동처리) 켜기·끄기 — 바로 저장
+    if (stu) stu.onchange = () => { if (ADM.say(PW.mkSetStudent(id, stu.checked, ADM.ME))) ADM.toast(stu.checked ? '수강생으로 켰습니다 · 주문 자동처리를 쓸 수 있습니다' : '수강생을 껐습니다'); else stu.checked = !stu.checked; };
     $('#mgSave2', body).onclick = () => {
       const ex = $('#mgExtra', body);
       const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizNameEn: g('bizNameEn', ex), taxEmail: g('taxEmail', ex), bizAddrEn: g('bizAddrEn', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };

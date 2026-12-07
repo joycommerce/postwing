@@ -6,10 +6,10 @@
   'use strict';
   /* 윗메뉴: [page, 글자, 주소, [[아래 메뉴 글자, 주소], …]] */
   var NAV = [["about", "회사소개", "about.html", [["회사소개", "about.html#company"], ["이용약관", "about.html#terms"], ["개인정보 처리방침", "about.html#privacy"], ["사이트맵", "about.html#sitemap"]]], ["guide", "이용안내", "guide.html", [["배송대행 이용 방법", "guide.html#delivery"], ["구매대행 이용 방법", "guide.html#buy"], ["로켓그로스·N배송 직출고", "guide.html#direct"], ["타오바오 주소 입력 방법", "guide.html#taobao"], ["국제운임", "rates.html"], ["부가서비스", "addons.html"], ["관·부가세 안내", "guide.html#tax"], ["수입 금지 품목", "guide.html#banned"], ["폐기·검역 안내", "guide.html#disposal"], ["교환·반품 안내", "guide.html#return"], ["재고 관리 시스템", "guide.html#stock"], ["노데이터 처리 방법", "guide.html#nodata"]]], ["apply", "배송대행", "apply.html", [["배송대행 신청", "apply.html"], ["엑셀 대량 등록", "bulk.html"]]], ["buy", "구매대행", "buy.html", [["구매대행 신청", "buy.html"], ["등록 상품 관리", "regpro.html"], ["등록 상품 엑셀 등록", "regpro.html#excel"]]], ["stock", "재고관리", "stock.html", [["재고 신청", "stock.html"], ["재고 목록", "stock.html#list"], ["엑셀 대량등록", "stock.html#bulk"]]], ["mall", "미니몰", "mall.html", [["상품 목록", "mall.html"], ["장바구니", "cart.html"]]], ["direct", "쿠팡로켓/N배송", "direct.html", [["로켓그로스 직출고 이용 방법", "direct.html#rocket"], ["N배송 직출고 이용 방법", "direct.html#nbae"]]], ["help", "고객센터", "help.html", [["공지사항", "help.html#notice"], ["자주 하는 질문", "help.html#faq"], ["이용후기", "review.html"], ["노데이터", "nodata.html"], ["통관 조회", "customs.html"], ["배송 조회", "track.html"], ["이벤트", "event.html"], ["쇼핑정보", "shopinfo.html"], ["제안하기", "suggest.html"]]], ["mypage", "마이페이지", "mypage.html", [["주문 신청 현황", "mypage.html"], ["결제 관리", "pay.html"], ["예치금", "deposit.html"], ["쿠폰", "coupon.html"], ["쪽지", "note.html"], ["1:1 문의", "help.html#inquiry"], ["알림함", "inbox.html"], ["회원정보 수정", "member.html"]]]];
-  var GROUP = { bulk: 'apply', regpro: 'buy', cart: 'mall', rates: 'guide', addons: 'guide', calc: 'guide', address: 'guide', track: 'help', review: 'help', nodata: 'help', customs: 'help', event: 'help', shopinfo: 'help', suggest: 'help', pay: 'mypage', deposit: 'mypage', coupon: 'mypage', note: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage' };
+  var GROUP = { bulk: 'apply', regpro: 'buy', cart: 'mall', rates: 'guide', addons: 'guide', calc: 'guide', address: 'guide', track: 'help', review: 'help', nodata: 'help', customs: 'help', event: 'help', shopinfo: 'help', suggest: 'help', pay: 'mypage', deposit: 'mypage', coupon: 'mypage', note: 'mypage', inbox: 'mypage', member: 'mypage', addrbook: 'mypage', order: 'mypage', market: 'mypage' };
   /* 마이페이지 옆 메뉴: [묶음 이름, [[page, 글자, 주소], …]] */
   var MY = [
-    ['주문', [['mypage', '주문 신청 현황', 'mypage.html'], ['pay', '결제 관리', 'pay.html'], ['stock', '재고 관리', 'stock.html#list'], ['nodata', '노데이터', 'nodata.html']]],
+    ['주문', [['mypage', '주문 신청 현황', 'mypage.html'], ['pay', '결제 관리', 'pay.html'], ['stock', '재고 관리', 'stock.html#list'], ['nodata', '노데이터', 'nodata.html'], ['market', '주문 자동처리', 'market.html']]],   // 주문 자동처리: 수강생·허용 회원에게만 보임(PW.mkAllowed)
     ['지갑', [['deposit', '예치금', 'deposit.html'], ['coupon', '쿠폰', 'coupon.html']]],
     ['내 정보', [['note', '쪽지', 'note.html'], ['inbox', '알림함', 'inbox.html'], ['address', '내 중국 창고 주소', 'address.html'], ['addrbook', '받는 곳 주소록', 'addrbook.html'], ['member', '회원정보 수정', 'member.html']]]
   ];
@@ -119,7 +119,7 @@
     /* 마이페이지 옆 메뉴 html */
     side: function () {
       return '<nav class="side" aria-label="마이페이지 메뉴">' + MY.map(function (g) {
-        return '<div class="side__group">' + g[0] + '</div>' + g[1].map(function (a) { return '<a href="' + a[2] + '"' + (a[0] === page ? ' aria-current="page"' : '') + '>' + a[1] + '</a>'; }).join('');
+        return '<div class="side__group">' + g[0] + '</div>' + g[1].filter(function (a) { var me0 = a[0] === 'market' && PW.me && PW.me(); return a[0] !== 'market' || !!(me0 && PW.mkAllowed && PW.mkAllowed(me0.id)); }).map(function (a) { return '<a href="' + a[2] + '"' + (a[0] === page ? ' aria-current="page"' : '') + '>' + a[1] + '</a>'; }).join('');
       }).join('') + '</nav>';
     },
     /* 칸 오류 표시: UI.fieldError(input, '글') / 글이 없으면 지움 */

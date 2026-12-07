@@ -21,11 +21,11 @@ const ADMIN_MENU = {
     'useCoupon', 'unuseCoupon', 'usePoint', 'unusePoint', 'requestDeposit', 'cancelDeposit', 'confirmDeposit', 'answerInquiry', 'nextKrTracking', 'sendNote', 'orderNotice'],
   회원관리: ['adjustDeposit', 'confirmDeposit', 'cancelDeposit', 'deleteDepositReq', 'requestDeposit', 'updateMember', 'leaveMember', 'restoreMember', 'finalLeaveMember', 'upgradeMember', 'addPoint',
     'sendNote', 'sendNoteToGroup', 'hideNotice', 'addBankIn', 'linkBankIn', 'setBankState', 'importBankTx', 'autoMatchBank', 'setBankAuto', 'setBizState', 'setBizDoc', 'completeRefund', 'rejectRefund', 'requestRefund', 'setTaxDone', 'setTaxDoc', 'setJoinApprove',
-    'answerInquiry', 'issueCoupon'],
+    'answerInquiry', 'issueCoupon', 'mkSetStudent', 'mkSetOpenAll', 'mkRetry', 'mkSkip', 'mkSetPccc', 'mkFollow'],   // mk*: 주문 자동처리(수강생 켜기·실패 건 다시 보내기 — store.market.js)
   쿠폰관리: ['issueCoupon', 'cancelCoupon', 'addCouponDef', 'toggleCouponDef', 'deleteCouponDef', 'issueCouponDef', 'registerCoupon'],
   SMS관리: ['sendNotice', 'sendSms', 'resendNotice', 'saveNotifyTpl', 'addNotifyTpl', 'removeNotifyTpl', 'saveSmsText', 'removeSmsText', 'addSmsPoint', 'saveNotifyApi', 'sendNote', 'sendNoteToGroup'],
   환경설정: ['rowSave', 'rowDelete', 'syncFx', 'saveGrade', 'deleteGrade', 'saveCenter', 'deleteCenter', 'sortCenters', 'saveRateRange', 'deleteRates', 'addBand', 'addBandsPaste',
-    'toggleBand', 'deleteBand', 'applyAddonSet', 'applyRateSet', 'setMenu', 'setJoinApprove', 'scheduleSave', 'scheduleDelete', 'scheduleClose'],
+    'toggleBand', 'deleteBand', 'applyAddonSet', 'applyRateSet', 'setMenu', 'setJoinApprove', 'scheduleSave', 'scheduleDelete', 'scheduleClose', 'mkSetOpenAll'],
   랙관리: ['rackLogAdd', 'rackBySize', 'setRack', 'moveRack', 'clearRack', 'assignRackAuto', 'addRacks', 'addRackMore', 'updateRackGroup', 'deleteRackGroup', 'resetRackGroup', 'freeRack', 'freeRackIfEmpty'],
   게시판관리: ['siteSave', 'siteDelete', 'siteSort', 'siteCopy', 'addComment', 'delComment', 'setPostState', 'setInquiryState', 'replyInquiry', 'delInquiryAnswer', 'deleteInquiry',
     'addInquiryComment', 'viewPost', 'viewInquiry', 'addInquiry', 'editInquiry'],   // 12/7 운영 QA: 관리자 1:1문의 글쓰기·고치기도 서버에서(회원 줄 통째 직접 저장이 다른 화면 변경과 부딪혀 409 로 사라지던 것)
@@ -133,8 +133,17 @@ const CUSTOMER = {
     r.authorId = c.me; r.author = c.member.name; a[1] = r;
   } },
   siteDelete: { fix(a, c) { if (a[0] !== 'posts') throw new Deny('고객은 게시글만 지울 수 있습니다'); const p = (c.db.posts || []).filter(x => x.id === a[1])[0]; if (!p || p.authorId !== c.me) throw new Deny('내 글만 지울 수 있습니다'); } },
-  viewPost: {}
+  viewPost: {},
+  /* 주문 자동처리(store.market.js): 수강생(관리자가 켬) 또는 「모든 셀러에게 열기」일 때만. 자기 매칭표·자기 수집 주문만(me + 행 주인 검사).
+     주문 넣기(mkImport)·발송처리 꺼내기·결과(mkTakeDue·mkShipResult)는 서버만 — 고객·관리자 표 어디에도 없음 */
+  mkSaveMap: { me: [0], fix(a, c) { mkGate(c); } },
+  mkDelMap: { me: [0], fix(a, c) { mkGate(c); } },
+  mkSetPccc: { me: [0], actor: 3, fix(a, c) { mkGate(c); a[2] = pick(a[2], ['nameKo', 'pccc', 'confirm']); } },
+  mkSkip: { me: [0], actor: 3, fix(a, c) { mkGate(c); } },
+  mkRetry: { me: [0], actor: 2, fix(a, c) { mkGate(c); } },
+  mkSetConf: { me: [0], actor: 2, fix(a, c) { mkGate(c); a[1] = pick(a[1], ['auto', 'centerId', 'methodId', 'autoPay', 'feeRate']); } }
 };
+function mkGate(c) { if (!(c.member && c.member.student === true) && !(c.db.settings && c.db.settings.mkOpenAll)) throw new Deny('주문 자동처리는 수강생·허용 회원만 쓸 수 있습니다'); }
 const GUEST = { viewPost: {} };
 MONEY_FNS.forEach(f => { if (CUSTOMER[f]) throw new Error('돈을 만드는 함수가 고객 표에 있음: ' + f); });
 
@@ -176,7 +185,7 @@ const SAVE_MENU = {
   smsTexts: ['SMS관리'], smsPoints: ['SMS관리'], coupons: ['쿠폰관리', '회원관리'],
   boards: ['게시판관리'], posts: ['게시판관리', '대행종합관리', '홈페이지관리'], reviews: ['게시판관리', '홈페이지관리'],
   banners: ['홈페이지관리'], recoms: ['홈페이지관리'], shopCats: ['홈페이지관리'], shopSites: ['홈페이지관리'], events: ['홈페이지관리'], popups: ['홈페이지관리'], pages: ['홈페이지관리'],
-  mallCats: ['미니몰'], mall: ['미니몰']
+  mallCats: ['미니몰'], mall: ['미니몰'], mkOrders: ['회원관리'], mkMaps: ['회원관리']
 };
 /* 12/7 운영 QA: 홈페이지·게시판·미니몰 공용 함수(siteSave 등)는 메뉴 하나만 있으면 다른 묶음(배너·페이지·상품)까지 고칠 수 있었음
    → 인자의 자료 묶음마다 직접 저장과 같은 메뉴(SAVE_MENU)가 있어야 함. 발송 연동(대행사·주소·토큰·발신번호)은 직접 저장 규칙과 같게 환경설정만 */
