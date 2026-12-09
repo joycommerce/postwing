@@ -1,7 +1,7 @@
 /* 포스트윙 — 주소 도구 (신청서·주문 상세·주소록·엑셀 대량 등록이 함께 씀)
    AddrKit.roman('홍길동') → 'HONGGILDONG' / AddrKit.enAddr('서울 강남구 테헤란로 152') → '152, Teheran-ro, Gangnam-gu, Seoul'
-   AddrKit.search(검색어) → [{zip, addr, addrEn}] (시안: 바깥 주소 검색 대신 모의 도로명 목록)
-   AddrKit.openZip(function ({zip, addr, addrEn}) {…}) 우편번호 검색 팝업(100건/쪽)
+   AddrKit.search(검색어) → [{zip, addr, addrEn}] (예시 도로명 목록 — 실제 검색 스크립트를 못 받을 때만 씀)
+   AddrKit.openZip(function ({zip, addr, addrEn}) {…}) 우편번호 검색 팝업(카카오 우편번호 서비스, 못 받으면 예시 목록)
    AddrKit.openBook({onPick: function (a) {…}, self: true}) 배송지목록 팝업([선택][수정][삭제] + [배송지 신규 등록])
    AddrKit.edit(주소록 줄 | null, function (저장된 줄) {…}) 배송지 등록·수정 팝업
    주소록 한 줄(me.addrBook): {id, type, label, name, nameEn, ctmsKind, ctmsNo, phone, zip, addr, det, addrEn, detEn, memo, base} */
@@ -78,9 +78,40 @@
   document.head.appendChild(st);
 
   var PER = 100;
+  /* 실제 주소 검색(12/9 운영 점검): 카카오(다음) 우편번호 서비스 공식 스크립트 — 무료·키 없음(https://postcode.map.daum.net/guide).
+     스크립트를 못 받으면(인터넷 막힘 등) 아래 예시 목록 검색으로 대신함 */
+  var DAUM_SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js', daumWait = null;
+  function loadDaum() {
+    if (window.daum && window.daum.Postcode) return Promise.resolve(true);
+    if (daumWait) return daumWait;
+    daumWait = new Promise(function (ok) {
+      var s = document.createElement('script'), t = setTimeout(function () { ok(false); }, 8000);
+      s.src = DAUM_SRC; s.async = true;
+      s.onload = function () { clearTimeout(t); ok(!!(window.daum && window.daum.Postcode)); };
+      s.onerror = function () { clearTimeout(t); daumWait = null; ok(false); };
+      document.head.appendChild(s);
+    });
+    return daumWait;
+  }
   function openZip(cb) {
+    loadDaum().then(function (on) { if (on) openDaum(cb); else openZipMock(cb); });
+  }
+  function openDaum(cb) {
+    var m = UI.modal('우편번호 검색', '<div id="zipDaum" style="height:min(470px,70vh);border:1px solid var(--line,#E2E5EA)"></div><p class="ak-note">도로명·건물명·지번으로 찾은 뒤 주소를 누르면 채워집니다.</p>');
+    new window.daum.Postcode({
+      width: '100%', height: '100%',
+      oncomplete: function (d) {
+        var ko = d.roadAddress || d.jibunAddress || d.address || '';
+        if (d.roadAddress && d.buildingName && d.apartment === 'Y') ko += ' (' + d.buildingName + ')';   // 아파트는 건물 이름을 붙여 배송 기사가 찾기 쉽게
+        var en = d.roadAddressEnglish || d.addressEnglish || enAddr(d.roadAddress || ko);
+        m.close(); cb({ zip: String(d.zonecode || ''), addr: ko, addrEn: en });
+      }
+    }).embed($('#zipDaum', m));
+    return m;
+  }
+  function openZipMock(cb) {
     var m = UI.modal('도로명 주소 검색', '<div class="ak-top"><div class="f"><input type="text" id="zipQ" placeholder="예) 판교역로 235, 제주 첨단로" aria-label="도로명 검색어"></div><button type="button" class="btn btn--sm btn--ink" id="zipGo">우편번호 검색</button></div>' +
-      '<div id="zipList"><p class="ak-msg">도로명을 입력하여 검색해주십시오.</p></div><p class="ak-note">시안: 바깥 주소 검색 연결 전이라 모의 도로명 주소 ' + db().length.toLocaleString('ko-KR') + '곳에서 찾습니다.</p>');
+      '<div id="zipList"><p class="ak-msg">도로명을 입력하여 검색해주십시오.</p></div><p class="ak-note">주소 검색 서비스에 연결하지 못해 예시 도로명 주소 ' + db().length.toLocaleString('ko-KR') + '곳에서 찾습니다. 주소가 없으면 잠시 뒤 다시 열어 주십시오.</p>');
     var hit = [], pg = 1;
     function draw() {
       var pages = Math.max(1, Math.ceil(hit.length / PER)), part = hit.slice((pg - 1) * PER, pg * PER), i, h = '';

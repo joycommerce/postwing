@@ -33,7 +33,7 @@
     var me = PW.me();
     var cur = GROUP[page] || page;
     /* 관리자가 꺼 둔 메뉴는 감춘다(settings.menuOff) */
-    var off = (PW.db && PW.db.settings && PW.db.settings.menuOff) || [];
+    var off = ((PW.db && PW.db.settings && PW.db.settings.menuOff) || []).concat(['s1688']);   // 1688 상품검색은 예시 상품뿐이라 준비될 때까지 메뉴에서 뺌(12/9 운영 점검)
     NAV = NAV.filter(function (n) { return off.indexOf(n[0]) < 0; });
     var nav = NAV.map(function (n) {
       return '<div class="nav__item"><a class="nav__top" href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : '') + '>' + n[1] + '<i class="ph ph-caret-down" aria-hidden="true"></i></a>' +
