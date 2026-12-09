@@ -481,7 +481,12 @@
   function pump() {
     if (S.busy) return;
     var it = S.q.shift();
-    if (!it) { var w = idleWait; idleWait = []; w.forEach(function (f) { f(); }); if (anyMarks(S.direct) && S.depth === 0) flush(); return; }
+    if (!it) {
+      /* 줄이 비었을 때 남은 직접 저장(부르기 답을 기다리느라 미뤄 둔 것)을 먼저 보내고, 그것까지 끝난 뒤에 "다 됐다"를 알림.
+         (12/9 운영 점검: 신청서 접수 뒤 화면을 옮기는 순간 미뤄 둔 저장이 줄에 들어가 「사이트에서 나가시겠습니까」가 뜨고 저장이 끊길 수 있었음) */
+      if (anyMarks(S.direct) && S.depth === 0) { flush(); if (S.busy || S.q.length) return; }
+      var w = idleWait; idleWait = []; w.forEach(function (f) { f(); }); return;
+    }
     S.busy = true; S.cur = it;
     var p = it.kind === 'call' ? sendCall(it) : sendSave(it);
     p.catch(function (e) { if (root.console) console.error('[서버 줄] ', e); }).then(function () { S.busy = false; S.cur = null; S.answered++; pump(); });
