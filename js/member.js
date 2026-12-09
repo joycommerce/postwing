@@ -33,7 +33,7 @@
     } else {
       h += row('개인통관고유부호', inp('pccc', me.pccc, 'text', 'placeholder="P123456789012"'));
     }
-    h += row('우편번호', inp('zip', me.zip, 'text', 'maxlength="5" inputmode="numeric" style="max-width:140px"'), 1) + row('주소', inp('addr', me.addr), 1) +
+    h += row('우편번호', inp('zip', me.zip, 'text', 'maxlength="5" inputmode="numeric" style="max-width:140px"') + (window.AddrKit ? ' <button type="button" class="btn btn--xs btn--ink" id="zipBtn">우편번호 검색</button>' : ''), 1) + row('주소', inp('addr', me.addr), 1) +
       row('주로 쓰는 판매처', SHOPS.map(function (s) { return '<label><input type="checkbox" name="shop" value="' + esc(s) + '"' + ((me.shops || []).indexOf(s) >= 0 ? ' checked' : '') + '> ' + esc(s) + '</label>'; }).join(''), 1);
     $('#more').innerHTML = h;
   }
@@ -87,6 +87,11 @@
   });
 
   /* 비밀번호 변경 */
+  /* 우편번호 검색(신청서·주소록과 같은 실제 주소 검색 팝업, 12/9 운영 점검) */
+  $('#f').addEventListener('click', function (e) {
+    if (!e.target.closest('#zipBtn') || !window.AddrKit) return;
+    AddrKit.openZip(function (z) { $('#zip').value = z.zip; $('#addr').value = z.addr + ' '; UI.fieldError($('#zip'), ''); $('#addr').focus(); });
+  });
   $('#f').addEventListener('click', function (e) {
     if (!e.target.closest('#pwBtn')) return;
     var m = UI.modal('비밀번호 변경', '<div class="form-grid">' +

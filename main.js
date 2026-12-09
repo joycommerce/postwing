@@ -335,8 +335,9 @@ document.querySelectorAll('.nav__item').forEach(it => {
 (function () {
   try {
     var off = (window.PW && PW.db && PW.db.settings && PW.db.settings.menuOff) || ['mall'];   // 홈은 store.js 만 읽으므로 기본값을 여기에도 둔다
+    off = off.concat(['s1688']);   // 1688 상품검색은 예시 상품뿐이라 준비될 때까지 홈에서도 뺌(12/9 운영 점검)
     var PAGE = { mall: 'mall.html', s1688: 's1688.html' }, NAME = { mall: '미니몰', s1688: '1688 구매대행' };
-    var hide = function (el) { if (el) el.hidden = true; };
+    var hide = function (el) { if (el) { el.hidden = true; el.style.display = 'none'; } };   // .addrbtn 처럼 display 를 정한 단추는 hidden 만으로 안 숨음
     off.forEach(function (k) {
       var href = PAGE[k]; if (!href) return;
       document.querySelectorAll('.nav__item').forEach(function (it) { var t = it.querySelector('.nav__top'); if (t && t.getAttribute('href') === href) hide(it); });

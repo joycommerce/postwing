@@ -3,6 +3,11 @@
 (function () {
   'use strict';
   var $ = UI.$, esc = UI.esc, S = PW.db.settings;
+  /* 준비 중(12/9 운영 점검): 아래 상품은 예시 20개뿐이라 손님에게 보이지 않게 함. 1688 파트너 연결 뒤 이 줄을 지움 */
+  if (!/[?&]preview=1/.test(location.search)) {
+    $('#view').innerHTML = '<div class="panel"><div class="empty" style="padding:40px 12px"><b>1688 상품검색은 준비 중입니다</b>1688·타오바오에서 고른 상품은 <a href="buy.html">구매대행 신청서</a>에 상품 주소를 붙여 넣어 신청해 주십시오.<div class="actions" style="justify-content:center;margin-top:16px"><a class="btn" href="buy.html">구매대행 신청하기</a><a class="btn btn--line" href="index.html">홈으로</a></div></div></div>';
+    return;
+  }
   /* [분류, 한글 이름, 중국어 이름, 기본 단가(위안), 최소 주문, 월 판매량, 재구매율(%), 배송(0 없음·1 당일·24·48), HIT, 색상, 사이즈, 판매자] */
   var RAW = [
     ['의류', '여성 가을 니트 가디건 루즈핏', '女秋季针织开衫宽松外套', 38.5, 2, 9120, 31.4, 24, 1, ['베이지', '블랙', '그레이'], ['M', 'L', 'XL'], '광저우 의류 공장'],
