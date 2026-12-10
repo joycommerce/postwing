@@ -31,7 +31,7 @@ const ok = (n, c, x) => { (c ? pass++ : fail++); console.log((c ? '통과' : '�
     const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: 'ignore' });
     try {
       for (let i = 0; i < 50; i++) { try { const r = await fetch('http://localhost:8799/api/health'); if (r.ok) break; } catch (e) { /* 아직 */ } await new Promise(r => setTimeout(r, 200)); }
-      const join = (id) => fetch('http://localhost:8799/api/members/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787' },
+      const join = (id) => fetch('http://localhost:8799/api/members/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8790' },
         body: JSON.stringify({ loginId: id, pw: 'Abcd1234!x', pw2: 'Abcd1234!x', name: 'PW TEST ' + id, email: id + '@example.com', kind: 'person', agreeTerms: true, agreePrivacy: true }) }).then(r => r.json()).then(r => (r.member && r.member.box) || r);
       const want = [['pwtfirst', 'PW2'], ['admin', 'PW0'], ['postwing', 'PW1'], ['joycommerce', 'PW888'], ['pwtsecond', 'PW3'], ['joycorp', 'PW777'], ['pwtthird', 'PW4']];
       for (const [id, box] of want) { const got = await join(id); ok('가입 ' + id + ' → ' + box, got === box, got); }

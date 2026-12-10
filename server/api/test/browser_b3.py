@@ -1,4 +1,4 @@
-"""3단계(b3) 화면 시험: 진짜 MySQL + API 서버(8788) + 화면(8787)
+"""3단계(b3) 화면 시험: 진짜 MySQL + API 서버(8788) + 화면(8790, 127.0.0.1 만)
  - 관리자 화면 개인정보 가림 · [개인정보 보기](대표) · 두 관리자 충돌 경고
  - 작업자 모바일(admin/m/) 서버 로그인 → 입고 스캔·랙 → 포장·청구 → 출고, 관리자 화면에 보임
  - 관리자 66화면 서버 모드 오류 0 · 주요 저장(설정·게시판·쿠폰·문자(모의)·랙·노데이터 매칭·재고) → 새 브라우저에서 서버 값 확인
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 API_DIR = os.path.join(ROOT, 'server', 'api')
 OUT = os.path.join(ROOT, 'tools', 'out', 'qa', 'r7', 'b3_server'); os.makedirs(OUT, exist_ok=True)
-WEB = 'http://localhost:8787'; API = 'http://localhost:8788'
+WEB = 'http://localhost:8790'; API = 'http://localhost:8788'
 res = []
 def ok(name, cond, extra=''):
     res.append(bool(cond)); print(('통과' if cond else '실패'), '|', name, '|', str(extra)[:220], flush=True)
@@ -34,7 +34,7 @@ for _ in range(100):
     time.sleep(0.1)
 web = None
 if not up(WEB + '/admin/'):
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8787'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8790', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         if up(WEB + '/admin/'): break
         time.sleep(0.1)

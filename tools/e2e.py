@@ -1,8 +1,8 @@
 """통합 시험: 고객 신청서 접수(화면) → 관리자 입고·운임 청구(자료 함수, 관리자 탭) → 고객 결제(화면) → 출고 → 고객 화면 확인.
-python tools/e2e.py  (시험 서버 8787 필요). 끝에 '통합 시험: N/N 통과'."""
+python tools/e2e.py  (시험 서버 필요: python -m http.server 8790 --bind 127.0.0.1, 끝나면 끔). 끝에 '통합 시험: N/N 통과'."""
 import os, sys
 from playwright.sync_api import sync_playwright
-B='http://localhost:8787'; OUT=os.path.join(os.path.dirname(__file__),'out','e2e'); os.makedirs(OUT,exist_ok=True)
+B='http://localhost:8790'; OUT=os.path.join(os.path.dirname(__file__),'out','e2e'); os.makedirs(OUT,exist_ok=True)
 res=[]
 def ok(name,cond,extra=''):
     res.append(bool(cond)); print(('통과' if cond else '실패'),'|',name,'|',extra,flush=True)

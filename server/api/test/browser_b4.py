@@ -1,4 +1,4 @@
-"""4단계(b4) 화면 시험: 진짜 MySQL + API 서버 + 화면(8787)
+"""4단계(b4) 화면 시험: 진짜 MySQL + API 서버 + 화면(8790, 127.0.0.1 만)
  A. 관리자 PC 팝업 전수: ADM.pop 의 팝업을 하나씩 열고, 팝업 안 단추를 하나씩 눌러(단추마다 새 주문·새 팝업) 서버 답을 기다린 뒤
     "화면 자료 = 서버 자료"(건마다 JSON 같음)인지 봄 — 화면에만 남고 서버에 안 남은 것·서버가 거부했는데 화면이 안 돌아간 것을 잡음
  B. 고객 화면 직접 저장 곳(PW.save) — 주소록·장바구니·환불 신청·문의·알림 읽음·쪽지·회원정보·노데이터·신청서
@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 API_DIR = os.path.join(ROOT, 'server', 'api')
 OUT = os.path.join(ROOT, 'tools', 'out', 'qa', 'r7', 'b4_server'); os.makedirs(OUT, exist_ok=True)
-WEB = 'http://localhost:8787'; API = 'http://localhost:8788'; API30 = 'http://localhost:8789'
+WEB = 'http://localhost:8790'; API = 'http://localhost:8788'; API30 = 'http://localhost:8789'
 DO30 = '--no-30k' not in sys.argv
 res = []
 def ok(name, cond, extra=''):
@@ -41,7 +41,7 @@ for _ in range(100):
     time.sleep(0.1)
 web = None
 if not up(WEB + '/admin/'):
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8787'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8790', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         if up(WEB + '/admin/'): break
         time.sleep(0.1)

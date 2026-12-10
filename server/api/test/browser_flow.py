@@ -1,4 +1,4 @@
-"""2단계 화면 시험: 진짜 MySQL + API 서버(node src/server.js, 포트 8788) + 화면(python -m http.server 8787)
+"""2단계 화면 시험: 진짜 MySQL + API 서버(node src/server.js, 포트 8788) + 화면(python -m http.server 8790 --bind 127.0.0.1)
 고객 브라우저와 관리자 브라우저를 서로 다른 context(쿠키·저장소 따로)로 열어 전 과정을 화면에서 이어 봄.
 실행: PYTHONIOENCODING=utf-8 python -X utf8 server/api/test/browser_flow.py
    비밀 키·시험 관리자 비밀번호는 이 실행 동안 메모리에서만 무작위로 만들어 하위 프로세스 환경변수로만 넘김(파일·출력에 남기지 않음)
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 API_DIR = os.path.join(ROOT, 'server', 'api')
 OUT = os.path.join(ROOT, 'tools', 'out', 'qa', 'r7', 'b2_server'); os.makedirs(OUT, exist_ok=True)
-WEB = 'http://localhost:8787'; API = 'http://localhost:8788'
+WEB = 'http://localhost:8790'; API = 'http://localhost:8788'
 res = []
 def ok(name, cond, extra=''):
     res.append(bool(cond)); print(('통과' if cond else '실패'), '|', name, '|', str(extra)[:200], flush=True)
@@ -37,7 +37,7 @@ def start_api():
 api = start_api()
 web = None
 if not up(WEB + '/admin/'):
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8787'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8790', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         if up(WEB + '/admin/'): break
         time.sleep(0.1)

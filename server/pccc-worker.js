@@ -5,7 +5,7 @@
          ② wrangler secret put UNIPASS_KEY  (인증키는 코드·저장소에 적지 않음)
          ③ wrangler deploy  → 나온 주소를 shared/customs.js 의 API 자리에 넣음
    상태: 미시험(인증키가 아직 없음). 키가 나오면 실제 응답으로 태그 이름(tCnt, errMsgCn)을 확인할 것. */
-const ALLOW = ['https://postwing.co.kr', 'https://www.postwing.co.kr', 'http://localhost:8787'];
+const ALLOW = ['https://postwing.co.kr', 'https://www.postwing.co.kr', 'http://localhost:8790'];
 const cors = o => ({ 'Access-Control-Allow-Origin': ALLOW.includes(o) ? o : ALLOW[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' });
 const json = (body, status, o) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(o) } });
 const tag = (xml, name) => { const m = xml.match(new RegExp('<' + name + '>([\s\S]*?)</' + name + '>')); return m ? m[1].trim() : ''; };
