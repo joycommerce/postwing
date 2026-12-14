@@ -122,8 +122,11 @@
     // 처음 자료일 때 한 번만 넣는다(settings._coSeed). 빈 값은 '관리자가 비운 것'이므로 다시 채우지 않는다(대표자를 비우고 저장하면 7칸이 가짜 값으로 바뀌던 오류)
     if (!s._coSeed) {
       s._coSeed = true;
-      if (!co.ceo && !co.bizNo && !co.addr && !co.tel && !co.email && !co.csTel && !co.csHours) { co.ceo = '대표자명'; co.bizNo = '000-00-00000'; co.addr = '서울특별시 ○○구 ○○로 00'; co.tel = '02-000-0000'; co.email = 'help@postwing.example'; co.csTel = '1600-0000'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
+      if (!co.ceo && !co.bizNo && !co.addr && !co.tel && !co.email && !co.csTel && !co.csHours) { co.ceo = '대표자명'; co.bizNo = '416-88-03059'; co.addr = '경기도 김포시'; co.tel = '02-000-0000'; co.email = 'help@postwing.example'; co.csTel = '1600-0000'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
     }
+    // 12/14 대표 지시: 사업자번호·주소 자리 값(000-00-00000 · 서울특별시 ○○구)이 남아 있으면 실제 값으로
+    if (co.bizNo === '000-00-00000') co.bizNo = '416-88-03059';
+    if (/○○/.test(co.addr || '')) co.addr = '경기도 김포시';
     // 국내 운송장 대역
     if (s.autoIvc === undefined) s.autoIvc = { on: true, carrier: '' };
     if (s.buyFeePromo === undefined) s.buyFeePromo = true;   // 9차(s7): 결제대행 수수료 0% 오픈 특가(고객 화면 안내와 같게) — 끄면 등급 수수료
