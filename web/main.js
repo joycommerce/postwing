@@ -143,7 +143,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
 
   /* 바닥 글: 회사 정보가 설정돼 있으면 그것을 */
   function foot() {
-    const co = S().company || {}, rows = [['상호', co.name || '주식회사 포스트윙'], ['대표자', co.ceo || '김지은'], ['사업자등록번호', co.bizNo || '000-00-00000'], ['통신판매업 신고번호', co.ecomNo || '등록 예정'], ['주소', co.addr || '등록 예정']];
+    const co = S().company || {}, rows = [['상호', co.name || '주식회사 포스트윙'], ['대표자', co.ceo || '김지은'], ['사업자등록번호', co.bizNo || '416-88-03059'], ['통신판매업 신고번호', co.ecomNo || '등록 예정'], ['주소', co.addr || '경기도 김포시']];
     if (co.tel || co.csTel) rows.push(['전화', co.csTel || co.tel]);
     $('homeBiz').innerHTML = rows.map(r => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('');
     const old = document.querySelector('.foot__copy'), h = String(PW.pageHtml('footer') || '').trim();
