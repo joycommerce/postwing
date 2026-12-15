@@ -29,24 +29,13 @@
     return { rows: rows.slice((page - 1) * size, page * size), page, pages, total,
       html: `<div class="pager"><button data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹</button>${nums}<button data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button><span class="pager__n">${ADM.pageText(total, page, pages)}</span></div>` };
   };
-  /* 엑셀(xlsx) 파일 만들기 — 외부 부품 없이 zip(무압축) 안에 시트 xml 을 넣는다. rows = [[칸,…],…] 첫 줄이 머리글. 숫자는 숫자 칸으로 */
-  ADM.xlsx = function (rows) {
-    const te = new TextEncoder(), col = i => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
-    const x = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const cell = (v, ci, ri) => { const r = col(ci) + (ri + 1); if (v == null || v === '') return ''; return typeof v === 'number' && isFinite(v) ? `<c r="${r}"><v>${v}</v></c>` : `<c r="${r}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`; };
-    const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/', RT = NS + 'officeDocument/2006/relationships';
-    const sheet = H + `<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetData>` + rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('') + '</sheetData></worksheet>';
-    const files = [
-      ['[Content_Types].xml', H + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
-      ['_rels/.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', H + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${RT}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-      ['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
-      ['xl/worksheets/sheet1.xml', sheet]];
-    const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
-    const crc = d => { let c = 0xFFFFFFFF; for (const b of d) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  /* zip(무압축) 묶기 — 엑셀(xlsx)·여러 파일 내려받기 공통. files = [[이름, 글|Uint8Array], …] → Uint8Array 조각들(Blob 에 그대로 넣음) */
+  const ZIP_T = (() => { const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; } return T; })();
+  const zipParts = files => {
+    const te = new TextEncoder(), crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = ZIP_T[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
     const parts = [], cen = []; let pos = 0;
     files.forEach(([name, text]) => {
-      const nb = te.encode(name), d = te.encode(text), c = crc(d), h = new DataView(new ArrayBuffer(30));
+      const nb = te.encode(name), d = typeof text === 'string' ? te.encode(text) : text, c = crc(d), h = new DataView(new ArrayBuffer(30));
       h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nb.length, true);
       parts.push(new Uint8Array(h.buffer), nb, d);
       const g = new DataView(new ArrayBuffer(46));
@@ -55,8 +44,38 @@
     });
     const csz = cen.reduce((a, y) => a + y.length, 0), end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csz, true); end.setUint32(16, pos, true);
-    return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    return [...parts, ...cen, new Uint8Array(end.buffer)];
   };
+  /* 파일 여러 개를 zip 하나로: ADM.zipBlob([[이름, Uint8Array|Blob|글], …]) → Promise<Blob>(Blob 은 읽어서 넣어야 해서 비동기) */
+  ADM.zipBlob = async function (files) {
+    const list = [];
+    for (const [name, v] of files || []) list.push([String(name), v instanceof Blob ? new Uint8Array(await v.arrayBuffer()) : v instanceof Uint8Array ? v : String(v == null ? '' : v)]);
+    return new Blob(zipParts(list), { type: 'application/zip' });
+  };
+  /* 엑셀(xlsx) 시트 여러 장 · 병합 칸: ADM.xlsxBook([{name, rows:[[칸…]…], merges:['A1:Y1', …], cols:[너비…]}]) → Blob. 숫자는 숫자 칸으로, 빈 값은 칸을 만들지 않음 */
+  ADM.xlsxBook = function (sheets) {
+    const col = i => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+    const x = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const cell = (v, ci, ri) => { const r = col(ci) + (ri + 1); if (v == null || v === '') return ''; return typeof v === 'number' && isFinite(v) ? `<c r="${r}"><v>${v}</v></c>` : `<c r="${r}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`; };
+    const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/', RT = NS + 'officeDocument/2006/relationships';
+    sheets = (sheets && sheets.length ? sheets : [{ rows: [] }]).map((sh, i) => Object.assign({}, sh, { name: (String(sh.name || 'Sheet' + (i + 1)).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31).trim() || 'Sheet' + (i + 1)) }));
+    const used = {}; sheets.forEach((sh, i) => { let n = sh.name, k = 2; while (used[n.toLowerCase()]) n = sh.name.slice(0, 28) + ' ' + k++; used[n.toLowerCase()] = 1; sh.name = n; });
+    const sheetXml = sh => {
+      const cols = (sh.cols || []).map((w, i) => (w ? `<col min="${i + 1}" max="${i + 1}" width="${+w}" customWidth="1"/>` : '')).join('');
+      const mg = (sh.merges || []).filter(m => /^[A-Z]+\d+:[A-Z]+\d+$/.test(m));
+      return H + `<worksheet xmlns="${NS}spreadsheetml/2006/main">` + (cols ? `<cols>${cols}</cols>` : '') + '<sheetData>' + (sh.rows || []).map((r, ri) => `<row r="${ri + 1}">${(r || []).map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('') + '</sheetData>'
+        + (mg.length ? `<mergeCells count="${mg.length}">${mg.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') + '</worksheet>';
+    };
+    const files = [
+      ['[Content_Types].xml', H + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>'],
+      ['_rels/.rels', H + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', H + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${RT}"><sheets>` + sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="${NS}package/2006/relationships">` + sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${RT}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') + '</Relationships>']]
+      .concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)]));
+    return new Blob(zipParts(files), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  };
+  /* 엑셀(xlsx) 파일 만들기(시트 1장, 이름 Sheet1). rows = [[칸,…],…] 첫 줄이 머리글. 숫자는 숫자 칸으로 — 예전 호출 그대로 */
+  ADM.xlsx = function (rows) { return ADM.xlsxBook([{ name: 'Sheet1', rows: rows || [] }]); };
   /* 엑셀로 내려받기(아름과 같이 엑셀 파일 .xlsx). rows = [[칸,…],…] 첫 줄이 머리글. 이름이 .csv 로 와도 .xlsx 로 바꿔 내려준다 */
   ADM.download = function (name, rows) {
     name = String(name || '내려받기').replace(/\.(csv|xls)$/i, '') ; if (!/\.xlsx$/i.test(name)) name += '.xlsx';

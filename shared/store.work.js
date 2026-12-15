@@ -180,6 +180,160 @@
   };
 
   /* =========================================================
+     2-1. 위해 매니페스트 · 인보이스/패킹(매니·인패킹) — 아름·네오티 엑셀 양식의 칸 자리·글자 그대로(정답지: 「위해 매니페스트 양식」 시트, INVOICE·PACKING·PACKING PRO 시트)
+     상태는 바꾸지 않는다(아름 fnExcelDown 과 같음). 돌려주는 시트 = {name, rows:[[칸…]…], merges:['A1:Y1', …]} — 관리자 ADM.xlsxBook 에 그대로 넣는다
+     표시(마크): 회원 단위로 묶음. 회원에 m.mark 가 있으면 그것, 없으면 사서함번호(m.box), 그것도 없으면 아이디
+     opt = { shipDate:'YYYY-MM-DD'(선적예정일, 기본 오늘), departDate:'YYYY-MM-DD'(광주출발날짜, 없으면 빈칸), shipper:'글'(없으면 설정 company.shipperEn, 그것도 없으면 빈칸) }
+     ========================================================= */
+  var INP = {
+    r2: function (x) { return Math.round((+x || 0) * 100) / 100; },
+    comma: function (n, dec) { var s = (+n || 0).toFixed(dec || 0), p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.'); },
+    md: function (d) { d = String(d || ''); return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(5, 7) + '월' + d.slice(8, 10) + '일' : ''; },
+    wday: function (d, zh) { d = String(d || ''); if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return ''; var k = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay(); return zh ? '星期' + '日一二三四五六'.charAt(k) : '일월화수목금토'.charAt(k) + '요일'; }
+  };
+  PW.markOf = function (m) { m = m || {}; return String(m.mark || m.box || m.loginId || m.id || '').trim(); };
+  /* 주문 묶음 → 회원(마크)별 [{mark, member, orders:[…]}] — 넘겨준 순서대로 */
+  var inpGroups = function (orderIds) {
+    var by = {}, out = [];
+    (orderIds || []).map(function (id) { return typeof id === 'string' ? PW.order(id) : id; }).filter(Boolean).forEach(function (o) {
+      var m = PW.member(o.memberId) || { id: o.memberId }, k = m.id || o.memberId || '';
+      if (!by[k]) { by[k] = { mark: PW.markOf(m), member: m, orders: [] }; out.push(by[k]); }
+      if (by[k].orders.indexOf(o) < 0) by[k].orders.push(o);
+    });
+    return out;
+  };
+  /* 주문의 박스(포장 명세 → 없으면 o.boxes → 없으면 상품 전체를 담은 박스 1개). 담은 상품이 하나도 없으면 첫 박스에 상품 전체를 담은 것으로 본다 */
+  var inpBoxes = function (o) {
+    var pk = PW.packOf(o), live = function (i) { var it = o.items[i]; return it && it.state !== 'DISCARD'; };
+    var all = o.items.map(function (it, k) { return { idx: k, qty: +it.qty || 0 }; }).filter(function (x) { return live(x.idx) && x.qty > 0; });
+    var boxes = (pk.boxes.length ? pk.boxes : [{ no: 1, items: [], w: 0, l: 0, wd: 0, h: 0 }]).map(function (b) { return { no: b.no, w: +b.w || 0, l: +b.l || 0, wd: +b.wd || 0, h: +b.h || 0, items: (b.items || []).filter(function (x) { return live(x.idx) && +x.qty > 0; }) }; });
+    if (!boxes.some(function (b) { return b.items.length; })) boxes[0].items = all;
+    return { boxes: boxes, pallets: pk.pallets || [] };
+  };
+  var inpItem = function (o, idx) {
+    var it = o.items[idx] || {}, ci = cItem(it) || {};
+    return { code: it.proNo ? String(it.proNo) : o.id + '-' + (idx + 1), line: o.id + '-' + (idx + 1), en: it.nameEn || ci.nameEn || '', cn: it.nameCn || ci.nameCn || '', ko: it.name || ci.name || '',
+      hs: String(it.hs || ci.hs || '').replace(/\D/g, ''), price: +it.price || 0, url: it.url || '', img: it.img || '' };
+  };
+  /* 회원(마크) 하나의 합계: 박스 수·무게·CBM(박스마다 소수 둘째 자리로 반올림한 값의 합 — PACKING PRO 의 方数 합과 같게)·파렛트 수 */
+  var inpSum = function (g) {
+    var s = { ct: 0, kg: 0, cbm: 0, pallet: 0, pcs: 0, amt: 0 };
+    g.orders.forEach(function (o) {
+      var b = inpBoxes(o); s.pallet += b.pallets.length;
+      b.boxes.forEach(function (x) { s.ct++; s.kg += x.w; s.cbm += INP.r2(PW.cbm(x)); x.items.forEach(function (y) { s.pcs += +y.qty || 0; s.amt += (+y.qty || 0) * ((o.items[y.idx] || {}).price || 0); }); });
+    });
+    s.kg = INP.r2(s.kg); s.cbm = INP.r2(s.cbm); s.amt = INP.r2(s.amt); return s;
+  };
+  PW.MANIFEST_WH_HEAD = ['광주출발날짜', 'SHIPPER', 'CONSIGNEE', '표시', '빠레트', '颜色', '배송 업체', 'C/T', 'KG', 'CBM', '내용물 (연락처)', '中文品名', '결재방식', '담당자 연락처', '청구금액(해운비)', '청구금액 (비엘비)', '청구금액 (CO)', '추가금액', 'BAF', '주소', '运单号件数', '发货地', '出货星期', '发货方抬头', '收货方地址'];
+  var inpShipper = function (opt) { return opt && opt.shipper != null && String(opt.shipper).trim() !== '' ? String(opt.shipper).trim() : String(((PW.db.settings || {}).company || {}).shipperEn || '').trim(); };
+  var consigneeOf = function (m) { return String(m.bizNameEn || m.nameEn || m.bizName || m.name || '').trim(); };
+  var enAddrOf = function (m) { return String(m.bizAddrEn || m.addrEn || '').trim(); };
+  /* 위해 매니페스트(시트 1장, 25칸 A~Y). 1줄 제목 · 2줄 선적예정일·요일 · 3줄 머리글 · 마크마다 1줄 · 맨 아래 TOTAL(빠레트·C/T·KG·CBM 합)
+     채우는 칸: 광주출발날짜(opt.departDate, 첫 줄에만·아래로 합침) · SHIPPER(opt.shipper 또는 설정, 첫 줄·합침) · CONSIGNEE(회원 영문 상호 → 영문 이름) · 표시(마크)
+       · 빠레트(파렛트 수, 0 이면 빈칸) · C/T(박스 수) · KG(박스 무게 합) · CBM(박스 CBM 합) · 내용물(한글 품명) · 中文品名 · 담당자 연락처(담당자 휴대폰 → 회원 전화)
+       · 주소(회원 우편번호·주소) · 出货星期(선적예정일의 요일, 첫 줄·합침) · 收货方地址(회원 영문 사업자 주소 → 영문 주소)
+     빈칸으로 두는 칸과 까닭:
+       颜色·배송 업체 — 위해 창고가 짐에 붙이는 색 표시·국내 배송 업체를 정하는 자료가 우리 주문에 없음
+       결재방식 — 정답지는 「한국」(한국 쪽 결제)인데 우리 자료에 결제 지역을 가르는 칸이 없음
+       청구금액(해운비)·(비엘비)·(CO)·추가금액·BAF — 선사·포워더가 매기는 금액이라 출고 전에는 정해지지 않음(포스트윙 고객 청구액과 다름)
+       运单号件数·发货地·发货方抬头 — 선사 운송장 번호·발송지·발송인 명의는 선적 때 정해짐(정답지도 빈칸) */
+  PW.shipManifestRows = function (orderIds, opt) {
+    opt = opt || {}; var shipDate = opt.shipDate || PW.today(), groups = inpGroups(orderIds), N = PW.MANIFEST_WH_HEAD.length;
+    var blank = function () { var r = []; for (var i = 0; i < N; i++) r.push(''); return r; };
+    var t1 = blank(); t1[0] = 'M  A  N  I  F  E  S  T';
+    var t2 = blank(); t2[0] = '선적예정일:'; t2[1] = INP.md(shipDate); t2[2] = INP.wday(shipDate);
+    var rows = [t1, t2, PW.MANIFEST_WH_HEAD.slice()], tot = { pallet: 0, ct: 0, kg: 0, cbm: 0 };
+    groups.forEach(function (g, gi) {
+      var s = inpSum(g), m = g.member, ko = [], cn = [];
+      g.orders.forEach(function (o) { o.items.forEach(function (it, i) { if (it.state === 'DISCARD') return; var x = inpItem(o, i); if (x.ko && ko.indexOf(x.ko) < 0) ko.push(x.ko); if (x.cn && cn.indexOf(x.cn) < 0) cn.push(x.cn); }); });
+      var r = blank();
+      if (gi === 0) { r[0] = INP.md(opt.departDate); r[1] = inpShipper(opt); r[22] = INP.wday(shipDate, true); }
+      r[2] = consigneeOf(m); r[3] = g.mark; r[4] = s.pallet || ''; r[7] = s.ct; r[8] = s.kg || ''; r[9] = s.cbm || '';
+      r[10] = ko.join(', '); r[11] = cn.join(', '); r[13] = String(m.managerPhone || m.phone || '').trim();
+      r[19] = [m.zip ? '(' + m.zip + ')' : '', m.addr || ''].filter(Boolean).join(' '); r[24] = enAddrOf(m);
+      rows.push(r); tot.pallet += s.pallet; tot.ct += s.ct; tot.kg += s.kg; tot.cbm += s.cbm;
+    });
+    var t = blank(); t[0] = 'TOTAL'; t[4] = tot.pallet; t[7] = tot.ct; t[8] = INP.r2(tot.kg); t[9] = INP.r2(tot.cbm); rows.push(t);
+    var merges = ['A1:Y1', 'M2:Y2'], n = groups.length;
+    if (n > 1) ['A', 'B', 'U', 'V', 'W'].forEach(function (c) { merges.push(c + '4:' + c + (3 + n)); });
+    return { name: '위해 매니페스트 양식', rows: rows, merges: merges, marks: groups.map(function (g) { return g.mark; }), total: { pallet: tot.pallet, ct: tot.ct, kg: INP.r2(tot.kg), cbm: INP.r2(tot.cbm) } };
+  };
+  /* 인보이스·패킹(마크마다 엑셀 1개, 시트 3장 INVOICE · PACKING · PACKING PRO) → [{mark, memberId, orderIds, invoice, packing, pro, total}]
+     INVOICE·PACKING 위쪽 서식(1~19줄)은 정답지 자리 그대로: ① Shipper(opt·설정) ⑧ 선적예정일 + 주문번호 ② 회원 영문 상호·사업자번호 / 영문 주소 / 전화·이메일
+       ③ SAME AS ABOVE ④ Port of loading(주문 센터 주소) ⑤ INCHON,KOREA ⑦ Sailing on or about(G16, 선적예정일)
+     품목 줄(20줄부터): 주문 상품 줄마다 Mark · 품번(小码) · 영문 품명 · HS CODE · 인증보유 · 수량 「N PCS」 · 단가 「x(￥)」 · 금액 「y(￥)」(PACKING 은 수량까지)
+       — 수량은 박스에 담은 수량 합(포장 명세가 없으면 신청 수량)
+     그 아래 TOTAL 줄, 한 줄 띄고 비용 줄(이 마크 주문에 청구된 국제 배송비용과 그 부가서비스 줄, 금액 「n(￦)」)
+     PACKING PRO: 박스마다 箱号(주문번호-박스번호)·小码·品番(주문번호-상품줄)·英文名·中文名·数量·体积(cm 「L * W * H」)·方数(CBM)·重量(kg)·链接·이미지 링크.
+       같은 박스의 둘째 상품 줄부터 箱号·体积·方数·重量 칸을 비우고 위 칸과 합침. 맨 아래 数量·方数·重量 합
+     빈칸으로 두는 칸과 까닭: 인증보유(KC 등 인증 보유 여부 자료 없음) · ⑨ L/C · ⑩ L/C issuing bank · ⑪ Remarks · ⑥ Carrier(선적 때 정해짐, 정답지도 빈칸) · Shipper(설정이 없으면) */
+  PW.INVOICE_HEAD = ['⑫ Mark and numbers', '⑬ Description of Goods', 'HS CODE', '인증보유', '⑭ Quantity', '⑮ unit-prics', '⑯ Amount'];
+  PW.PACKING_PRO_HEAD = ['箱号(화물)', '小码(품번)', '品番(품번)', '英文名(영문명)', '中文名(중문명)', '数量(수량)', '体积(부피 cm)', '方数(CBM)', '重量(중량 kg)', '链接(URL)', '链接(URL)'];
+  PW.inPackBooks = function (orderIds, opt) {
+    opt = opt || {}; var shipDate = opt.shipDate || PW.today(), shipper = inpShipper(opt);
+    return inpGroups(orderIds).map(function (g) {
+      var m = g.member, s = inpSum(g), lines = [], fees = [], feeBy = {}, ports = [];
+      var addFee = function (name, amt) { name = String(name || '').trim(); if (!name) return; if (!(name in feeBy)) { feeBy[name] = fees.length; fees.push([name, 0]); } fees[feeBy[name]][1] += Math.round(+amt || 0); };
+      g.orders.forEach(function (o) {
+        var c = PW.center ? PW.center(o.centerId) : null; if (c && c.addr && ports.indexOf(c.addr) < 0) ports.push(c.addr);
+        var q = {}; inpBoxes(o).boxes.forEach(function (b) { b.items.forEach(function (x) { q[x.idx] = (q[x.idx] || 0) + (+x.qty || 0); }); });
+        o.items.forEach(function (it, i) { if (q[i] > 0) { var x = inpItem(o, i); x.qty = q[i]; lines.push(x); } });
+        (o.charges || []).forEach(function (ch) { if (ch.type !== 'SHIP' || (ch.state !== 'WAIT' && ch.state !== 'PAID')) return; addFee('배송비용', ch.calc ? ch.calc.ship : ch.amount); (ch.lines || []).forEach(function (l) { addFee(l.name, l.amount); }); });
+      });
+      var make = function (kind) {
+        var inv = kind === 'INVOICE', rows = [], merges = [], L = function () { return ['', '', '', '', '', '', '', '', '', '', '', '']; }, put = function (r, c, v) { while (rows.length < r) rows.push(L()); rows[r - 1]['ABCDEFGHIJKL'.indexOf(c)] = v; };
+        put(1, 'A', inv ? 'COMMERCIAL INVOICE' : 'PACKING LIST');
+        put(2, 'A', '① Shipper / Exporter'); put(2, 'G', '⑧ No. & date of invoice');
+        put(3, 'A', shipper); put(3, 'G', inv ? shipDate + '   ' + g.orders.map(function (o) { return o.id; }).join(', ') : shipDate);
+        put(4, 'G', '⑨ No. & date of L/C');
+        put(6, 'A', '② For account & risk of Messers'); put(6, 'G', '⑩ L/C issuing bank');
+        put(7, 'A', [consigneeOf(m), m.bizNo || ''].filter(Boolean).join(' '));
+        put(8, 'A', enAddrOf(m));
+        put(9, 'G', '⑪ Remarks');
+        put(10, 'A', [String(m.managerPhone || m.phone || '').replace(/\D/g, ''), m.email || ''].filter(Boolean).join('   '));
+        put(11, 'A', '③ Notify party'); put(12, 'A', 'SAME AS ABOVE');
+        put(13, 'A', '④ Port of loading'); put(13, 'D', '⑤ Final destination');
+        put(14, 'A', ports.join(' / ')); put(14, 'D', 'INCHON,KOREA');
+        put(15, 'A', '⑥ Carrier'); put(15, 'D', '⑦ Sailing on or about');
+        put(16, 'G', shipDate);
+        put(17, 'A', '⑫ Mark and numbers'); put(17, 'D', '⑬ Description of Goods'); put(17, 'G', 'HS CODE');
+        if (inv) { put(17, 'H', '인증보유'); put(17, 'I', '⑭ Quantity'); put(17, 'J', '⑮ unit-prics'); put(17, 'K', '⑯ Amount'); }
+        else { put(17, 'H', '⑭ Quantity'); put(17, 'I', '⑮ Gross-Weight'); put(17, 'K', '⑯ Measurement'); }
+        put(18, 'A', 'of PKGS'); put(18, 'D', String(s.pcs));
+        if (inv) { put(18, 'I', String(s.ct)); put(18, 'K', INP.comma(s.amt, 2)); } else { put(18, 'H', String(s.ct)); put(18, 'I', s.kg); put(18, 'K', s.cbm); }
+        put(19, 'A', '');
+        merges.push('A2:F2', 'A3:F3', 'G3:L3', 'G4:L4', 'A5:F5', 'G5:L5', 'G6:L6', 'A7:F7', 'G7:L7', 'A8:F8', 'G8:L8', 'A9:F9', 'G9:L9', 'A10:F10', 'G10:L10', 'A11:F11', 'G12:L12', 'A13:C13', 'A14:C14', 'D14:F14', 'G14:L14', 'A15:C15', 'A16:F16', 'G16:I16', 'J16:L16', 'D17:F17', 'K17:L17', 'A18:C18', 'D18:F18', 'B19:K19');
+        if (!inv) merges.push('I17:J17', 'I18:J18');
+        var r = 20;
+        lines.forEach(function (x) {
+          put(r, 'B', g.mark); put(r, 'C', x.code); put(r, 'D', x.en); put(r, 'G', x.hs);
+          if (inv) { put(r, 'I', x.qty + ' PCS'); put(r, 'J', INP.r2(x.price) + '(￥)'); put(r, 'K', INP.r2(x.qty * x.price) + '(￥)'); } else put(r, 'H', x.qty + ' PCS');
+          merges.push('D' + r + ':F' + r, 'K' + r + ':L' + r); if (!inv) merges.push('I' + r + ':J' + r); r++;
+        });
+        put(r, 'B', 'TOTAL'); put(r, 'C', s.ct + ' CTNS');
+        if (inv) { put(r, 'I', s.pcs + ' PCS'); put(r, 'K', INP.comma(s.amt, 2) + '(￥)'); } else { put(r, 'H', s.pcs + ' PCS'); put(r, 'I', s.kg + ' kg'); put(r, 'K', s.cbm + ' CBM'); }
+        merges.push('D' + r + ':F' + r); r += 2;
+        fees.forEach(function (f) { put(r, 'B', f[0]); put(r, 'F', INP.comma(f[1]) + '(￦)'); merges.push('B' + r + ':E' + r, 'F' + r + ':H' + r, 'I' + r + ':L' + r); r++; });
+        return { name: kind, rows: rows, merges: merges };
+      };
+      var pro = [PW.PACKING_PRO_HEAD.slice()], pm = [], tq = 0, tc = 0, tw = 0;
+      g.orders.forEach(function (o) {
+        inpBoxes(o).boxes.forEach(function (b) {
+          var start = pro.length + 1, cbm = INP.r2(PW.cbm(b)); tc += cbm; tw += b.w;
+          (b.items.length ? b.items : [{ idx: -1, qty: 0 }]).forEach(function (y, k) {
+            var x = y.idx >= 0 ? inpItem(o, y.idx) : { code: '', line: '', en: '', cn: '', url: '', img: '' }; tq += +y.qty || 0;
+            pro.push([k ? '' : PW.boxMark(o, b.no), x.code, x.line, x.en, x.cn, +y.qty || 0, k ? '' : b.l + ' * ' + b.wd + ' * ' + b.h, k ? '' : cbm, k ? '' : INP.r2(b.w), x.url, x.img]);
+          });
+          var end = pro.length; if (end > start) ['A', 'G', 'H', 'I'].forEach(function (c) { pm.push(c + start + ':' + c + end); });
+        });
+      });
+      pro.push(['', '', '', '', '', tq, '', INP.r2(tc), INP.r2(tw), '', '']);
+      return { mark: g.mark, memberId: g.member.id || '', orderIds: g.orders.map(function (o) { return o.id; }), invoice: make('INVOICE'), packing: make('PACKING'), pro: { name: 'PACKING PRO', rows: pro, merges: pm },
+        total: { ct: s.ct, pcs: s.pcs, kg: s.kg, cbm: s.cbm, amt: s.amt } };
+    });
+  };
+
+  /* =========================================================
      3. 실사 오류 표준 8종 + 상품별 오류 기록 (네오티 실사등록 TrkPhoto_W 오류내용 이름 그대로)
      ========================================================= */
   PW.ERR_KINDS = ['수량오류', '색상오류', '상품/부품부족', '파손오류', '트래킹번호중복', '제품불일치', '포장불량', '사이즈오류'];

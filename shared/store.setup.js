@@ -1,7 +1,7 @@
 /* 포스트윙 공용 자료 — 설정 확장: 회원등급·센터·요율표·계좌·환율·품목·운송장 대역·부가서비스·관리자·랙 (store.js 뒤에 자동으로 불림)
    이 파일이 더하는 칸(settings): grades[].couponAmt/couponCnt/pointRate/use · centers[].code/unit/use/addr/tel/zip · arrive.(code·addr·tel·zip·methods·use)
      rates[].grade/max · banks · fxCustoms · fxHist · customs{listLimitUsd,usdCny} · customsCats · customsItems[{cat,name,nameEn,nameCn,hs,listOk,airBan,use}] · categories(이름 배열, customsCats 에서 만듦)
-     coupangCenters · naverCenters · threePlCenters · addons[].desc/auto · island · parcelExtra · rolePerms · autoIvc · company(상호·사업자·고객센터)
+     coupangCenters · naverCenters · threePlCenters · addons[].desc/auto · island · parcelExtra · rolePerms · autoIvc · company(상호·사업자·고객센터·shipperEn 인보이스 Shipper)
    db 에 더하는 칸: ivcBands · ivcLog · admins · rackLog · (racks[].use/created) */
 (function (root) {
   'use strict';
@@ -118,7 +118,7 @@
     // 권한표
     if (!s.rolePerms) s.rolePerms = { '대표': PW.ADMIN_MENUS.slice(), 'CS': ['대행종합관리', '미니몰', '회원관리', '게시판관리', 'SMS관리', '쿠폰관리'], '센터장': ['대행종합관리', '회원관리', '랙관리', '통계관리'], '작업자': ['대행종합관리', '랙관리'] };
     // 기본 정보
-    var co = s.company; ['ceo', 'bizNo', 'ecomNo', 'addr', 'tel', 'email', 'csTel', 'csHours', 'csKakao'].forEach(function (k) { if (co[k] === undefined) co[k] = ''; });
+    var co = s.company; ['ceo', 'bizNo', 'ecomNo', 'addr', 'tel', 'email', 'csTel', 'csHours', 'csKakao', 'shipperEn'].forEach(function (k) { if (co[k] === undefined) co[k] = ''; });   // shipperEn: 인보이스·위해 매니페스트의 Shipper(영문, 매니·인패킹 창에서도 저장)
     // 처음 자료일 때 한 번만 넣는다(settings._coSeed). 빈 값은 '관리자가 비운 것'이므로 다시 채우지 않는다(대표자를 비우고 저장하면 7칸이 가짜 값으로 바뀌던 오류)
     if (!s._coSeed) {
       s._coSeed = true;

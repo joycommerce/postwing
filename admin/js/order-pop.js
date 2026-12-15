@@ -903,6 +903,54 @@
     return rows;
   };
 
+  /* ================= 매니·인패킹 (위해 매니페스트 + 마크별 인보이스·패킹, zip 하나) =================
+     아름 fnExcelDown 처럼 고른 주문(없으면 그 탭 목록 전체)을 엑셀로만 내려받고 상태는 바꾸지 않는다.
+     칸 자리·글자는 공용 PW.shipManifestRows · PW.inPackBooks(shared/store.work.js) 가 정함 */
+  const fileSafe = s => String(s || '').replace(/[\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || '마크없음';
+  P.inPack = function (ids) {
+    const list = arr(ids).map(PW.order).filter(Boolean);
+    if (!list.length) return ADM.toast('매니·인패킹 대상 주문이 없습니다 · 결제완료·출고대기 0건');
+    if (typeof PW.shipManifestRows !== 'function' || typeof ADM.xlsxBook !== 'function') return ADM.toast('매니·인패킹 기능을 불러오지 못했습니다. 화면을 새로 고쳐 주십시오', true);
+    const co = PW.db.settings.company || {}, saved = String(co.shipperEn || ''), marks = {};
+    list.forEach(o => { marks[PW.markOf(PW.member(o.memberId) || { id: o.memberId })] = 1; });
+    const body = pop('매니·인패킹', 520);
+    const mbox = body.closest('.modal__box'); if (mbox) { mbox.style.maxWidth = 'calc(100vw - 24px)'; mbox.style.boxSizing = 'border-box'; }   // 휴대폰 폭(390)에서도 창이 화면 안에
+    body.innerHTML = `<table class="form op-c op-inpack" style="width:100%;table-layout:fixed"><colgroup><col style="width:92px"><col></colgroup>
+        <tr><th>대상</th><td class="l"><b>주문 ${num(list.length)}건</b> · 마크 ${num(Object.keys(marks).length)}개</td></tr>
+        <tr><th>선적예정일</th><td class="l"><input type="date" data-ship value="${esc(PW.today())}" aria-label="선적예정일"></td></tr>
+        <tr><th>출발일</th><td class="l"><input type="date" data-dep value="" aria-label="출발일(광주출발날짜)"></td></tr>
+        <tr><th>Shipper</th><td class="l"><input type="text" data-shipper value="${esc(saved)}" maxlength="200" placeholder="영문 상호·주소" style="width:100%;box-sizing:border-box">
+          <label class="op-chk op-plainlab" data-keepwrap style="display:none"><input type="checkbox" data-keep checked> 설정(기본정보)에 저장</label></td></tr>
+      </table>
+      <p class="muted op-inpack__note">위해매니페스트 1개 + 마크마다 인보이스·패킹 1개를 zip 하나로 받습니다. 주문 상태는 바뀌지 않습니다.</p>
+      ${FOOT('내려받기')}`;
+    const inp = $('[data-shipper]', body), wrap = $('[data-keepwrap]', body);
+    const keepOn = () => inp.value.trim() !== saved.trim();
+    inp.oninput = () => { wrap.style.display = keepOn() ? '' : 'none'; };
+    $('[data-save]', body).onclick = async () => {
+      const shipDate = $('[data-ship]', body).value, departDate = $('[data-dep]', body).value, shipper = inp.value.trim();
+      if (!realDate(shipDate)) return ADM.toast('선적예정일을 골라 주십시오', true);
+      if (departDate && !realDate(departDate)) return ADM.toast('출발일을 다시 골라 주십시오', true);
+      const now = arr(ids).map(PW.order).filter(Boolean); if (!now.length) return ADM.toast('대상 주문을 찾지 못했습니다. 목록을 새로 고쳐 주십시오', true);
+      const opt = { shipDate, departDate, shipper }, ymd = shipDate.replace(/-/g, '');
+      const man = PW.shipManifestRows(now.map(o => o.id), opt), books = PW.inPackBooks(now.map(o => o.id), opt);
+      man.cols = [12, 22, 24, 12, 7, 6, 9, 6, 8, 8, 26, 22, 9, 15, 11, 11, 11, 9, 7, 34, 10, 8, 9, 11, 34];
+      const iCols = [10, 12, 14, 16, 8, 8, 13, 9, 11, 11, 11, 8], used = {};
+      const files = [['위해매니페스트_' + ymd + '.xlsx', ADM.xlsxBook([man])]];
+      books.forEach(b => {
+        let n = '인패킹_' + fileSafe(b.mark) + '_' + ymd, k = 2; while (used[n]) n = '인패킹_' + fileSafe(b.mark) + '_' + ymd + '_' + k++; used[n] = 1;
+        files.push([n + '.xlsx', ADM.xlsxBook([Object.assign({ cols: iCols }, b.invoice), Object.assign({ cols: iCols }, b.packing), Object.assign({ cols: [16, 14, 16, 24, 18, 8, 16, 8, 10, 40, 40] }, b.pro)])]);
+      });
+      const name = '매니인패킹_' + ymd + '.zip', zip = await ADM.zipBlob(files);
+      if (keepOn() && $('[data-keep]', body).checked) { PW.db.settings.company.shipperEn = shipper; PW.save(); }
+      ADM.lastDownload = { name, blob: zip, files: files.map(f => f[0]), manifest: man, books };
+      saveBlob(name, zip);
+      ADM.closeModal(body);
+      ADM.toast('매니·인패킹 내려받음 · 주문 ' + now.length + '건 · 마크 ' + books.length + '개');
+    };
+    return body;
+  };
+
   /* ================= 4-6. 묶음 · 나눔 · 주문복사 ================= */
   const MERGEABLE = ['TEMP', 'REQ', 'IN_PROG', 'IN_DONE', 'NOT_ARRIVED', 'ERR_IN'];
   P.merge = function (ids) {

@@ -497,7 +497,7 @@
     const pager = pg.html.replace(/total count (\d+) \/ page (\d+) \/ total (\d+)/, 'total count $1 / $2 Page / $3').replace(/(total count 0 \/ 1 Page \/ )1</, '$10<');   // 아름 글자(0건이면 「total count 0 / 1 Page / 0」)
     const openAll = p.open === 'all' || !!(p.trk || p.prono), openIds = (p.open || '').split(',');
     const rows = pg.rows.map(o => row(o, openAll || openIds.indexOf(o.id) >= 0, p)).join('');
-    const mani = ['PAID', 'OUT_READY'].indexOf(p.state) >= 0 ? '<button class="btn" data-act="mani">매니패스트</button>' : '';
+    const mani = ['PAID', 'OUT_READY'].indexOf(p.state) >= 0 ? '<button class="btn" data-act="mani">매니패스트</button><button class="btn" data-act="inpack" title="위해 매니페스트 + 마크별 인보이스·패킹(zip) · 체크한 주문, 없으면 이 탭 목록 전체 · 상태는 바뀌지 않음">매니·인패킹</button>' : '';
     return `${board}
       <div class="btnrow between"><span class="btnrow"><button class="btn" data-act="scanIn">입고스캔</button></span>
         <span class="btnrow"><button class="btn" data-act="labelPrint">접수라벨출력</button><button class="btn" data-act="cargoUpload">화물운송장 업로드</button><button class="btn" data-act="ivcUpload">운송장업로드</button>${mani}</span></div>
@@ -611,6 +611,7 @@
         case 'ivcUpload': return pop('ivcUpload', '운송장대량등록');
         case 'cargoUpload': return pop('cargoUpload', '화물운송장 업로드');
         case 'mani': return pop('manifest', '매니패스트', p.method || '', checked().map(x => x.id));
+        case 'inpack': { const l = checked().length ? checked() : listOf(p); return pop('inPack', '매니·인패킹', l.map(x => x.id)); }   // 매니패스트와 같은 자리·규칙(결제완료·출고대기 탭만, 상태 변경 없음)
         case 'clr': { const inp = $(`[data-s="${el.dataset.k}"]`, root); if (inp) inp.value = ''; return; }
         case 'cnTrk': return cnTrack(el.dataset.trkNo);
         case 'excel': { const l = checked().length ? checked() : listOf(p); ADM.download('주문전체_' + PW.today() + '.xlsx', excelRows(l)); return toast('주문 ' + l.length + '건을 내려받았습니다'); }
