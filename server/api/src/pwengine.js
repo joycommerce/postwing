@@ -460,7 +460,11 @@ function makeEngine(pool, sec, M, log, opts) {
     if (coll === 'coupons') { const c = clone(row); delete c.issuedTo; return c; }
     if (coll === 'buyJobs') return null;   // 자동구매 작업(플랫폼 금액·주문번호)은 관리자만 — 손님 화면은 상품 줄의 buyStep 만 읽음
     if (PUBLIC_ROWS.includes(coll)) return clone(row);
-    return me && row.memberId === me ? clone(row) : null;
+    if (!(me && row.memberId === me)) return null;
+    const c = clone(row);
+    /* 12/16 밤샘 시험 T054: 관리자 메모와 관리자용 기록이 고객 브라우저 자료(PW.db)로 내려가던 것 — 화면에서만 가리지 않고 서버에서 뺌 */
+    if (coll === 'orders') { delete c.adminMemo; c.log = []; if (PW.publicLog) { try { c.log = PW.publicLog(row) || []; } catch (e) { c.log = []; } } }   // 먼저 비우고, 고객용으로 걸러진 기록만 넣음
+    return c;
   }
   function snapBoards() { return PW.db && PW.db.boards; }
   const trkMask = t => { const v = String(t || ''); return v.length > 4 ? '****' + v.slice(-4) : v; };

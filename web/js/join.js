@@ -81,6 +81,16 @@
   function checkId(showOk) {
     var inp = $('#loginId'), v = inp.value.trim().toLowerCase(), s = idState(v);
     UI.fieldError(inp, v && !s.ok ? s.text : '');
+    /* 서버 모드: 방문자 브라우저에는 회원 목록이 없으므로 서버에 물어본다(12/16 밤샘 시험 T004 — 쓴 아이디가 '사용할 수 있는'으로 나옴) */
+    if (s.ok && PW.api && PW.api.enabled && PW.api.enabled()) {
+      hint.textContent = '';
+      if (showOk) PW.api.checkId(v).then(function (j) {
+        if (inp.value.trim().toLowerCase() !== v) return;
+        if (j && j.available === false) { UI.fieldError(inp, /이미/.test(j.why || '') ? '이미 쓰고 있는 아이디입니다. 다른 아이디를 적어 주십시오.' : (j.why || '')); hint.textContent = ''; }
+        else if (j && j.available === true) hint.textContent = '사용할 수 있는 아이디입니다.';
+      });
+      return true;
+    }
     hint.textContent = s.ok && showOk ? '사용할 수 있는 아이디입니다.' : '';
     return s.ok;
   }

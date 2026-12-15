@@ -74,7 +74,23 @@ function keysOnly(obj, ok, what) {
 function pick(obj, keys) { const o = {}; keys.forEach(k => { if (obj && obj[k] !== undefined) o[k] = obj[k]; }); return o; }
 
 const CUSTOMER = {
-  createOrder: { fix(a, c) { a[0] = Object.assign({}, a[0], { memberId: c.me, actor: '회원' }); if (Array.isArray(a[0].items)) a[0].items = a[0].items.map(it => { const x = Object.assign({}, it); ITEM_DENY.forEach(k => { delete x[k]; }); return x; });   // 9차(s2): 입고 칸·담당자는 고객이 못 넣음
+  createOrder: { fix(a, c) {
+    /* 12/16 밤샘 시험 T094: 꼴이 틀린 신청(items 가 글자 → 500, 수량·단가 음수 접수, receiver 배열)을 400 안내로 막음 */
+    if (a[0] != null && (typeof a[0] !== 'object' || Array.isArray(a[0]))) throw new Deny('신청 내용의 꼴이 맞지 않습니다');
+    a[0] = a[0] || {};
+    if (a[0].items != null && !Array.isArray(a[0].items)) throw new Deny('상품 목록의 꼴이 맞지 않습니다');
+    if ((a[0].items || []).length > 500) throw new Deny('상품 줄이 너무 많습니다(한 신청서에 500줄까지)');
+    if (a[0].receiver != null && (typeof a[0].receiver !== 'object' || Array.isArray(a[0].receiver))) throw new Deny('받는 사람 정보의 꼴이 맞지 않습니다');
+    (a[0].items || []).forEach(it => {
+      if (!it || typeof it !== 'object' || Array.isArray(it)) throw new Deny('상품 줄의 꼴이 맞지 않습니다');
+      ['qty', 'price'].forEach(k => {
+        const v = it[k]; if (v == null || v === '') return;
+        const okType = typeof v === 'number' || (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim())), x = okType ? Number(v) : NaN;   // true·배열·공백 같은 값이 숫자로 통하지 않게(GPT 교차검증)
+        if (!(Number.isFinite(x) && x >= 0 && x <= 1e9)) throw new Deny(k === 'qty' ? '수량은 0 이상의 숫자로 적어 주십시오' : '단가는 0 이상의 숫자로 적어 주십시오');
+        if (k === 'qty' && !Number.isInteger(x)) throw new Deny('수량은 정수로 적어 주십시오(소수는 쓸 수 없습니다)');
+      });
+    });
+    a[0] = Object.assign({}, a[0], { memberId: c.me, actor: '회원' }); if (Array.isArray(a[0].items)) a[0].items = a[0].items.map(it => { const x = Object.assign({}, it); ITEM_DENY.forEach(k => { delete x[k]; }); return x; });   // 9차(s2): 입고 칸·담당자는 고객이 못 넣음
     if (a[0].type && !['delivery', 'buy', 'stock', 'return'].includes(a[0].type)) throw new Deny('신청 종류가 맞지 않습니다');
     // 12/7: 이미 다른 주문에 있는 트래킹번호로는 새 신청서를 받지 않음(화면 검사를 건너뛴 요청도) — 문구는 신청서 화면(orderform.js)과 같게, 남의 주문번호는 보이지 않음
     if (a[0].type !== 'return' && Array.isArray(a[0].items) && c.findTrk) a[0].items.forEach(it => {

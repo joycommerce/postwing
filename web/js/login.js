@@ -20,7 +20,11 @@
       fail(BAD); $('#pw').value = ''; return;
     }
     var m = PW.login(id, pw);
-    if (!m) { fail(BAD); return; }
+    if (!m) {
+      /* 서버가 알려 준 까닭(잠김·승인 전·탈퇴)은 그대로 보여 준다 — 잠긴 손님이 맞는 비밀번호를 넣고도 까닭을 모르던 것(12/16 T009) */
+      var code = PW.login.code || '';
+      fail((code === 'LOCKED' || code === 'NOT_APPROVED' || code === 'LEFT' || code === 'OFFLINE') && PW.login.why ? PW.login.why : BAD); return;
+    }
     if (typed) { try { if ($('#saveId').checked) localStorage.setItem(SAVE, id); else localStorage.removeItem(SAVE); } catch (e) { /* 저장소를 못 쓰면 저장 없이 로그인 */ } }
     go();
   }

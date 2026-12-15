@@ -691,7 +691,7 @@
         var q = function (k) { return $('[data-k="' + k + '"]', el); };
         if (el._stock) {      // 재고에서 불러온 줄: 상품정보는 재고신청 값 그대로(읽기 전용)이므로 통관품목·수량·남은 재고만 검사
           if (!it.customsId) return say(q('customsId'), '통관품목을 선택하십시오.');
-          if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)');
+          if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)'); if (q('qty') && !/^(\d+|\d{1,3}(,\d{3})+)$/.test(String(q('qty').value || '').trim())) return say(q('qty'), '수량은 1 이상의 정수로 입력하십시오(소수는 쓸 수 없습니다)');
           if (PW.checkStockLines) { var sk = PW.checkStockLines([it], { orderId: editId, memberId: me.id }); if (!sk.ok) return say(q('qty'), sk.why); }
           continue;
         }
@@ -699,7 +699,7 @@
         if (!it.customsId) return say(q('customsId'), '통관품목을 선택하십시오.');
         if (d.methodId === 'AIR' && airBan(it.customsId)) return say(q('customsId'), '항공으로 보낼 수 없는 통관품목입니다. 운송방식을 해운으로 바꾸거나 이 상품을 빼 주십시오.');
         if (!it.nameEn) return say(q('nameEn'), '상품명을 입력하십시오(영문을 입력해주십시오)');
-        if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)');
+        if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)'); if (q('qty') && !/^(\d+|\d{1,3}(,\d{3})+)$/.test(String(q('qty').value || '').trim())) return say(q('qty'), '수량은 1 이상의 정수로 입력하십시오(소수는 쓸 수 없습니다)');
         if (!(it.price >= 0.1)) return say(q('price'), '단가를 입력하십시오(단가는 최소 0.1입니다)');
         if (!it.color) return say(q('color'), '색상을 입력하십시오.');
         if (!it.size) return say(q('size'), '사이즈를 입력하십시오.');

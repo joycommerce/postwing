@@ -37,6 +37,7 @@
   /* 번호 칸 검색은 그 번호만(1 을 찾는데 10~16 이 딸려 나오지 않게) */
   const hasNo = (v, q) => !String(q || '').trim() || String(v) === String(q).trim().replace(/^0+(?=\d)/, '');
   const onlyNum = v => String(v || '').replace(/\D/g, '');
+  const telShow = v => /\*/.test(String(v || '')) ? String(v) : onlyNum(v);   // 가린 번호(010-****-1234)는 별표째 보여 줌 — 숫자만 남기면 0101234 같은 가짜 번호로 보임(12/16)
   const hyphen = d => (/^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : d);
   /* 예치금 장부 사용구분 글: 공용(PW.ledgerKindName) 하나. 구매대행 상품취소 환불은 아름 글자 「구매상품 환불」 */
   const kindName = l => (l && l.sub === 'BUY_ITEM_CANCEL' && !l.kindName ? '구매상품 환불' : PW.ledgerKindName ? PW.ledgerKindName(l) : (l && l.kind) || '');   // 앞 차수에 쌓인 줄(kindName 없음)만 화면에서 채움
@@ -231,7 +232,7 @@
     const html = `<table class="form mem-arum mem-4"><tr><th colspan="4" class="mem-head">회원 정보</th></tr>
       <tr><th class="req">이름</th><td><input name="name" value="${v('name')}" placeholder="한글이름(필수)" maxlength="40" style="width:136px"> 사서함번호 : <input name="box" value="${v('box')}" maxlength="10" style="width:96px"></td><th class="req">영문이름</th><td><input name="nameEn" value="${v('nameEn')}" placeholder="영문이름(필수)" maxlength="40" style="width:136px"></td></tr>
       <tr><th class="req">아이디</th><td><b>${esc(m.loginId)}</b></td><th class="req">회원등급 / 승인여부</th><td><select name="grade">${ADM.opts(gradeOpts(m.grade), m.grade, '= 선택')}</select> <select name="approved">${ADM.opts([['Y', '승인'], ['N', '미승인']], m.approved === false ? 'N' : 'Y')}</select></td></tr>
-      <tr><th class="req">휴대폰</th><td><input name="phone" value="${esc(onlyNum(m.phone))}" maxlength="20" style="width:136px"></td><th>비밀번호변경</th><td><input name="pw" type="password" maxlength="20" style="width:96px" autocomplete="new-password"></td></tr>
+      <tr><th class="req">휴대폰</th><td><input name="phone" value="${esc(telShow(m.phone))}" maxlength="20" style="width:136px"></td><th>비밀번호변경</th><td><input name="pw" type="password" maxlength="20" style="width:96px" autocomplete="new-password"></td></tr>
       <tr><th class="req">이메일</th><td colspan="3"><input name="emailId" value="${esc(eId || '')}" style="width:130px"> @ <input name="emailDom" value="${esc(eDom || '')}" style="width:130px"> <select id="mgDom"><option value="">직접입력</option>${DOMAINS.map(d => `<option>${d}</option>`).join('')}</select></td></tr>
       <tr><th>수신 및 이용동의</th><td colspan="3"><label><input type="checkbox" name="kakaoOk" ${m.kakaoOk === false ? '' : 'checked'}> 카카오톡 이용 동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="smsOk" ${m.smsOk === false ? '' : 'checked'}> SMS 수신동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="emailOk" ${m.emailOk === false ? '' : 'checked'}> 이메일 수신동의</label></td></tr>
       <tr><th>메모</th><td colspan="3"><textarea name="memo" rows="10" style="width:100%;min-height:150px">${v('memo')}</textarea></td></tr></table>
@@ -248,7 +249,8 @@
       const cur = memberOf(id);   // 저장 순간의 회원(다른 탭이 저장해 자료가 새로 읽혔을 수 있음)
       if (g('box') !== String(cur.box || '')) patch.box = g('box');        // 바뀐 칸만 보냄(안 바꾼 사서함·휴대폰이 중복 검사에 걸리지 않게)
       /* 휴대폰 칸은 아름처럼 숫자만 보임 — 숫자가 달라졌을 때만 보내고, 저장 꼴(010-0000-0000)은 다른 화면과 같게 맞춤 */
-      if (onlyNum(g('phone')) !== onlyNum(cur.phone)) patch.phone = hyphen(onlyNum(g('phone'))) || g('phone');
+      if (/\*/.test(g('phone')) && g('phone') !== telShow(m.phone)) return ADM.toast('휴대폰 번호를 바꾸려면 별표 없이 전체 번호를 적어 주십시오', true);   // 가린 값을 일부만 고친 것은 저장하지 않고 알림
+      if (!/\*/.test(g('phone')) && onlyNum(g('phone')) !== onlyNum(cur.phone)) patch.phone = hyphen(onlyNum(g('phone'))) || g('phone');
       if (!patch.name) return ADM.toast('이름을 입력해 주십시오', true);
       if (!patch.nameEn) return ADM.toast('영문이름을 입력해 주십시오', true);
       if (!patch.grade) return ADM.toast('회원등급을 선택해 주십시오', true);
@@ -267,7 +269,7 @@
       <tr><th>영문 사업자 주소</th><td colspan="3"><input name="bizAddrEn" value="${v('bizAddrEn')}" style="width:500px"></td></tr>
       <tr><th>주소</th><td colspan="3"><input name="zip" value="${v('zip')}" style="width:70px"> <input name="addr" value="${v('addr')}" style="width:420px"></td></tr>
       <tr><th>영문 주소(인보이스)</th><td colspan="3"><input name="addrEn" value="${v('addrEn')}" style="width:500px"></td></tr>
-      <tr><th>담당자</th><td><input name="manager" value="${esc(typeof m.manager === 'string' ? m.manager : (m.manager && m.manager.name) || '')}"></td><th>담당자 휴대폰</th><td><input name="managerPhone" value="${esc(onlyNum(m.managerPhone))}" maxlength="20" placeholder="01000000000"> <span class="muted" id="mgNtc"></span></td></tr>
+      <tr><th>담당자</th><td><input name="manager" value="${esc(typeof m.manager === 'string' ? m.manager : (m.manager && m.manager.name) || '')}"></td><th>담당자 휴대폰</th><td><input name="managerPhone" value="${esc(telShow(m.managerPhone))}" maxlength="20" placeholder="01000000000"> <span class="muted" id="mgNtc"></span></td></tr>
       <tr><th>주로 쓰는 판매처</th><td colspan="3"><input name="shops" value="${esc((m.shops || []).join(', '))}" placeholder="쉼표로 나눔" style="width:500px"></td></tr>
       ${PW.mkSetStudent ? `<tr><th>주문 자동처리</th><td colspan="3"><label><input type="checkbox" id="mgStudent" ${m.student ? 'checked' : ''}> 수강생 (켜면 마이페이지에 「주문 자동처리」가 보입니다)</label>${PW.db.settings.mkOpenAll ? ' <span class="muted">· 지금은 모든 회원에게 열려 있음</span>' : ''}</td></tr>` : ''}</table>
       <div class="btnrow right" style="margin-top:6px"><button class="btn fill" id="mgSave2">추가 정보 저장</button></div></div><div id="mgBiz"></div>`;
@@ -278,7 +280,7 @@
       const ex = $('#mgExtra', body);
       const patch = { kind: g('kind', ex), pccc: g('pccc', ex).toUpperCase(), bizNo: g('bizNo', ex), bizNameEn: g('bizNameEn', ex), taxEmail: g('taxEmail', ex), bizAddrEn: g('bizAddrEn', ex), zip: g('zip', ex), addr: g('addr', ex), addrEn: g('addrEn', ex), manager: g('manager', ex), shops: g('shops', ex).split(',').map(s => s.trim()).filter(Boolean) };
       const cur = memberOf(id), mp = onlyNum(g('managerPhone', ex));
-      if (mp !== onlyNum(cur.managerPhone)) patch.managerPhone = hyphen(mp);   // 회원 전화가 휴대폰이 아니면(사업자 대표번호) 알림이 이 번호로 나감
+      if (!/\*/.test(g('managerPhone', ex)) && mp !== onlyNum(cur.managerPhone)) patch.managerPhone = hyphen(mp);   // 회원 전화가 휴대폰이 아니면(사업자 대표번호) 알림이 이 번호로 나감
       if (ADM.say(PW.updateMember(id, patch, ADM.ME))) { ADM.toast('추가 정보를 저장했습니다'); ntc(); }
     };
     /* 알림(카카오톡·문자)이 실제로 가는 번호를 담당자 휴대폰 칸 옆에 보여 줌 */
@@ -440,7 +442,7 @@
       render(p) {
         const all = memberFilter(p, left), pg = pager(all, p, 10);
         const rows = pg.rows.map(m => `<tr><td class="l"><label><input type="checkbox" class="ck" value="${m.id}"> <b>${esc(mcode(m))}</b></label></td>
-          <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(String(m.phone || '').replace(/\D/g, ''))}</td>
+          <td><a data-mem="${m.id}" class="mem-nm"><b>${mname(m)}</b></a></td><td><b>${esc(m.loginId)}</b></td><td class="mono"><b>${esc(m.box)}</b></td><td>${esc(telShow(m.phone))}</td>
           <td>${m.kind === 'biz' ? '사업자<br>' + bizBadge(m) : PW.bizApplies(m) ? '개인<br>' + bizBadge(m) : '개인'}</td><td><b class="red">${num(m.balance)}</b></td><td>${esc(m.lastLogin || '')}</td><td class="muted">${esc(String(m.joined || ''))}</td>
           <td class="l">${left ? `<span class="muted">${m.finalLeft ? '최종탈퇴' : '탈퇴'} ${esc(String(m.leftAt || '').slice(0, 10))}${m.leftReason ? ' · ' + esc(m.leftReason) : ''}</span>` : `<button class="btn" data-act="edit" data-id="${m.id}">수정</button> <button class="btn red" data-act="leave" data-id="${m.id}">탈퇴</button>`}</td></tr>`).join('');
         return `<div class="search mem-tight">${sizeF(p, 10)}${lab('회원등급', sel('grade', p, gradeOpts(), '= 선택'))}${lab('아이디', inp('id', p, 'w-l'))}${lab('회원이름', inp('name', p))}${lab('사서함번호', inp('box', p))}${lab('휴대폰번호', inp('phone', p))}${lab('구분', sel('mkind', p, [['person', '개인'], ['biz', '사업자']], '= 선택'))}${lab('사업자등록증', sel('biz', p, [['WAIT', '확인 대기'], ['OK', '등록'], ['NO', '미등록'], ['NONE', '등록증 없음']], '= 선택'))}${goBtn}</div>

@@ -362,7 +362,7 @@
         pulling = null;
         if (j.ok && S.sent !== sent0 && (again || 0) < 3) return pull(source, (again || 0) + 1);
         if (!j.ok) { say(j.why || OFF); return false; }
-        applyState(j, false); PW.changeSource = source || 'remote'; PW._emit(); return true;
+        applyState(j, false); PW.changeSource = source || 'remote'; PW.remoteTouched = null; PW._emit(); return true;
       });
     });
     return pulling;
@@ -712,7 +712,7 @@
     var me = PW.me && PW.me();
     if (pw === undefined) { if (me && (me.loginId === loginId || me.id === loginId)) return me; PW.login.why = '비밀번호를 입력해 주십시오'; return null; }
     var j = sx('POST', '/api/auth/login', { loginId: loginId, pw: pw });
-    if (!j.ok) { PW.login.why = j.why; PW.login.code = j.code || (j.status === 429 ? 'LOCKED' : ''); return null; }
+    if (!j.ok) { PW.login.why = j.why; PW.login.code = j.code || (j.status === 429 ? 'LOCKED' : j.offline ? 'OFFLINE' : ''); return null; }
     pullSync(false); return PW.me();
   };
   PW.logout = function () { sx('POST', '/api/auth/logout', {}); try { sessionStorage.removeItem(SESSION); sessionStorage.removeItem('pw_api_me'); } catch (e) { /* 없음 */ } pullSync(false); };   // 다음 화면이 끊긴 로그인으로 열리게(동기)
@@ -981,6 +981,12 @@
       if (!j.ok || S.busy || S.q.length || S.depth > 0 || pulling) return null;
       if (j.full || j.kind !== S.who.kind || (j.id || null) !== (S.who.id || null)) return pull('remote');
       if (j.rev === S.rev) return null;
+      /* 12/16 밤샘 시험(모둠 D): 남이 바꾼 것이 '무엇'인지 관리자 화면에 알려 줌 — 새 회원 가입·새 주문만으로 열려 있는 팝업이 전부 잠기던 것을 그 팝업과 관계있는 변경일 때만 잠그게.
+         PW.remoteTouched = [{coll, id, isNew, keys:[그 건을 가리키는 글자들]}] | [{k}] */
+      PW.remoteTouched = (j.changes || []).map(function (c) {
+        if (c.coll) { var r = c.row || {}; return { coll: c.coll, id: String(c.id), isNew: !!c.row && !(S.base[c.coll] && S.base[c.coll][c.id] !== undefined), keys: [c.id, r.loginId, r.box, r.no].filter(Boolean).map(String) }; }
+        return { k: c.k || c.order || '' };
+      });
       applyChanges(j.changes, false); S.rev = j.rev;
       if ((j.changes || []).length) { PW.changeSource = 'remote'; PW._emit(); }
       return null;
