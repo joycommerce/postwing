@@ -256,7 +256,8 @@
     var t = blank(); t[0] = 'TOTAL'; t[4] = tot.pallet; t[7] = tot.ct; t[8] = INP.r2(tot.kg); t[9] = INP.r2(tot.cbm); rows.push(t);
     var merges = ['A1:Y1', 'M2:Y2'], n = groups.length;
     if (n > 1) ['A', 'B', 'U', 'V', 'W'].forEach(function (c) { merges.push(c + '4:' + c + (3 + n)); });
-    return { name: '위해 매니페스트 양식', rows: rows, merges: merges, marks: groups.map(function (g) { return g.mark; }), total: { pallet: tot.pallet, ct: tot.ct, kg: INP.r2(tot.kg), cbm: INP.r2(tot.cbm) } };
+    /* 서류 서식(관리자 ADM.xlsxBook 이 읽음): 제목·머리글·표 테두리, 가로 인쇄 한 쪽 폭 */
+    return { name: '위해 매니페스트 양식', rows: rows, merges: merges, title: ['A1'], head: ['A3:Y3'], border: ['A3:Y' + rows.length], print: { landscape: true, fitWidth: true }, marks: groups.map(function (g) { return g.mark; }), total: { pallet: tot.pallet, ct: tot.ct, kg: INP.r2(tot.kg), cbm: INP.r2(tot.cbm) } };
   };
   /* 인보이스·패킹(마크마다 엑셀 1개, 시트 3장 INVOICE · PACKING · PACKING PRO) → [{mark, memberId, orderIds, invoice, packing, pro, total}]
      INVOICE·PACKING 위쪽 서식(1~19줄)은 정답지 자리 그대로: ① Shipper(opt·설정) ⑧ 선적예정일 + 주문번호 ② 회원 영문 상호·사업자번호 / 영문 주소 / 전화·이메일
@@ -314,7 +315,8 @@
         if (inv) { put(r, 'I', s.pcs + ' PCS'); put(r, 'K', INP.comma(s.amt, 2) + '(￥)'); } else { put(r, 'H', s.pcs + ' PCS'); put(r, 'I', s.kg + ' kg'); put(r, 'K', s.cbm + ' CBM'); }
         merges.push('D' + r + ':F' + r); r += 2;
         fees.forEach(function (f) { put(r, 'B', f[0]); put(r, 'F', INP.comma(f[1]) + '(￦)'); merges.push('B' + r + ':E' + r, 'F' + r + ':H' + r, 'I' + r + ':L' + r); r++; });
-        return { name: kind, rows: rows, merges: merges };
+        merges.push('A1:L1', 'A6:F6');   // 제목을 표 가운데에 · ② 칸이 좁아 네 줄로 접히지 않게(정답지는 둘 다 한 칸)
+        return { name: kind, rows: rows, merges: merges, title: ['A1'], head: ['A17:L17'], border: ['A2:L' + rows.length], heights: { 3: 30, 7: 30, 8: 30, 14: 36 }, print: { fitWidth: true } };
       };
       var pro = [PW.PACKING_PRO_HEAD.slice()], pm = [], tq = 0, tc = 0, tw = 0;
       g.orders.forEach(function (o) {
@@ -328,7 +330,7 @@
         });
       });
       pro.push(['', '', '', '', '', tq, '', INP.r2(tc), INP.r2(tw), '', '']);
-      return { mark: g.mark, memberId: g.member.id || '', orderIds: g.orders.map(function (o) { return o.id; }), invoice: make('INVOICE'), packing: make('PACKING'), pro: { name: 'PACKING PRO', rows: pro, merges: pm },
+      return { mark: g.mark, memberId: g.member.id || '', orderIds: g.orders.map(function (o) { return o.id; }), invoice: make('INVOICE'), packing: make('PACKING'), pro: { name: 'PACKING PRO', rows: pro, merges: pm, head: ['A1:K1'], border: ['A1:K' + pro.length], print: { landscape: true, fitWidth: true } },
         total: { ct: s.ct, pcs: s.pcs, kg: s.kg, cbm: s.cbm, amt: s.amt } };
     });
   };
