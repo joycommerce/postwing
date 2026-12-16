@@ -683,6 +683,7 @@ def t73(b, ad, cu):
 
 def t74(b, ad, cu):
     ensure(ad); res = {}
+    ad.reload(); ad.wait_for_timeout(2000); ensure(ad)   # 앞 시험(T072 무렵)이 확인창을 모두 「아니오」로 바꿔 둔 것을 되돌림
     screen_open(ad, '#/dev/board', '#dAdd')
     res['board_err'] = view_err(ad)
     def add():
@@ -694,7 +695,7 @@ def t74(b, ad, cu):
     ad.locator('.dcard:has-text("PW TEST 카드 D%s") .dmove:not([disabled])' % RUN).last.click(); ad.wait_for_timeout(500)
     res['moved_toast'] = toast(ad)
     def rm():
-        ad.locator('.dcard:has-text("PW TEST 카드 D%s")' % RUN).first.dblclick(); ad.wait_for_timeout(400); ad.click('#dDel'); ad.wait_for_timeout(600)
+        ad.locator('.dcard:has-text("PW TEST 카드 D%s") .dedit' % RUN).first.click(); ad.wait_for_timeout(400); ad.click('#dDel', timeout=5000); ad.wait_for_timeout(600)
     retry(rm); res['card_gone'] = ('PW TEST 카드 D%s' % RUN) not in ad.inner_text('#view')
     screen_open(ad, '#/dev/system', '#dbOut')
     res['sys_err'] = view_err(ad); res['sys_text'] = ad.inner_text('#view')[:100].replace('\n', ' ')

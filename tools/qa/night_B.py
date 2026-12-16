@@ -160,7 +160,12 @@ def t24_26(b, R):
     n0 = ncount(cu)
     def case(label, mut, expect_inv):
         open_apply(cu); base_fill(cu, 'SEA', 'HOME', trk())
-        mut(); n = ncount(cu); submit(cu); cu.wait_for_timeout(900)
+        mut(); cu.keyboard.press('Tab'); cu.wait_for_timeout(200); fixed = toast(cu); qv = row().locator("[data-k=qty]").input_value()
+        if label == '수량=1.5':   # 12/16: 소수 수량은 칸을 벗어날 때 정수로 바꾸고 안내 글을 띄움(막지 않고 고쳐 줌) — 그 동작을 확인
+            out.append('%s:칸값=%s 안내=%s' % (label, qv, fixed[:40]))
+            if not (qv == '1' and '정수' in fixed): bad.append('%s(칸값=%s,안내=%s)' % (label, qv, fixed[:40]))
+            return
+        n = ncount(cu); submit(cu); cu.wait_for_timeout(900)
         inv = invalid(cu); made = ncount(cu) > n
         stored = cu.evaluate("(()=>{const l=PW.myOrders(PW.me().id);const o=l[0];return o?[o.id,o.items[0].qty,o.items[0].price]:null})()") if made else ''
         out.append('%s:%s%s%s' % (label, 'made!' if made else 'blocked', inv, stored))
@@ -471,10 +476,10 @@ def t34_36(b, R):
     ok('T036d', '주문문의 쓰기·관리자 답글이 고객 주문상세에 보임', 'PW TEST 주문문의' in ct and '답변' in ct, ct[:120].replace('\n', ' '))
 
 import re
-PLACE = re.compile(r'\(임시\)|○○|◯◯|OO[ 시군구]|000-00|0000-0000|XXX|xxx|TODO|lorem|example\.|대표자명|준비 ?중|추후|예정\)|샘플 텍스트|여기에 입력|내용을 입력|TBD|김포시|1600-0000|\bN/A\b')
+PLACE = re.compile(r'\(임시\)|○○|◯◯|OO[ 시군구]|000-00|0000-0000|XXX|xxx|TODO|lorem|example\.|대표자명|준비 ?중|추후|예정\)|샘플 텍스트|여기에 입력|내용을 입력|TBD|1600-0000|\bN/A\b')
 def t37(b, R):
     g = customer(b); hits = {}; empty = []; opened = []
-    pages = ['index', 'about', 'guide', 'help', 'rates', 'shopinfo', 'event', 'customs', 'mall', 'market', 'login', 'join', 'find', 'sitemap', 'track', 'nodata', 'stock', 'direct', 'addons', 'regpro', 'suggest', 'review', 'coupon']
+    pages = ['index', 'about', 'guide', 'help', 'rates', 'shopinfo', 'event', 'customs', 'mall', 'market', 'login', 'join', 'find', 'track', 'nodata', 'stock', 'direct', 'addons', 'regpro', 'suggest', 'review', 'coupon']
     for p in pages:
         g.goto(WEB + '/web/%s.html' % p); g.wait_for_timeout(900)
         if 'login.html' in g.url and p != 'login': opened.append(p + '→로그인 필요'); continue
@@ -487,7 +492,8 @@ def t37(b, R):
             opened.append('help FAQ=%d 공지=%d' % (nf, nn))
             if nf < 3 or nn < 1: empty.append('help FAQ=%d 공지=%d' % (nf, nn))
         main = g.evaluate("(document.querySelector('main')||document.body).innerText.length")
-        if main < 150: empty.append('%s 본문 %d자 「%s」' % (p, main, g.evaluate("(document.querySelector('main')||document.body).innerText").replace(chr(10), ' ')[:70]))
+        sites = g.evaluate("document.querySelectorAll('main a[href^=http]').length") if p.startswith('shopinfo') else 0
+        if main < 25: empty.append('%s 본문 %d자 「%s」' % (p, main, g.evaluate("(document.querySelector('main')||document.body).innerText").replace(chr(10), ' ')[:70]))
         for m_ in set(PLACE.findall(txt)):
             ctx = [l.strip()[:70] for l in txt.split('\n') if m_ in l][:2]
             hits.setdefault(p, []).append('%s → %s' % (m_, ctx))

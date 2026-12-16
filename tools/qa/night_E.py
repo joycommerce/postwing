@@ -117,7 +117,7 @@ def secA(b):
     # ---------- T086 바닥 ----------
     foots = {n: r['foot'] for n, r in rows.items()}
     nofoot = [n for n, f in foots.items() if not f.strip()]
-    norm = {n: re.sub(r'\s+', ' ', f).strip() for n, f in foots.items() if f.strip()}
+    norm = {n: re.sub(r'\s+', ' ', f.replace('사진: Unsplash', '')).strip() for n, f in foots.items() if f.strip()}   # 첫 화면에만 있는 사진 출처 줄은 견줌에서 뺌
     from collections import Counter
     c = Counter(norm.values()); common = c.most_common(1)[0][0] if c else ''
     diff = [n for n, f in norm.items() if f != common]
@@ -513,13 +513,17 @@ def secB(b):
     samples['관리자 엔진'] = rq(adm, 'GET', '/api/admin/engine')['text']
     priv = rq(A, 'GET', '/api/me/private'); ph_raw = ((priv['js'] or {}).get('member') or {}).get('phone', '')
     raw_digits = re.sub(r'\D', '', ph_raw)
+    # 12/16: 본인 로그인으로 받은 본인 자료(내 정보 고치기 칸을 채우는 내 휴대폰, 내가 적은 받는 사람 연락처)는 유출이 아님 — 남(다른 회원·손님)의 응답에 있을 때만 실패
+    OWN = ('내정보 /api/me', '고객 state', '주문신청 응답')
+    samples['다른 회원 state'] = rq(B, 'GET', '/api/pw/state?scope=member')['text']; samples['손님 state'] = rq(newctx(b), 'GET', '/api/pw/state')['text']
+    rcv = sorted(set(re.findall(r'01\d-\d{3,4}-\d{4}', oa['text'])))
     leaks = {}
     for k, v in samples.items():
         found = [w for w in secret_words if w.lower() in v.lower()]
-        if raw_digits and k != '내정보 /api/me' and raw_digits in re.sub(r'[\s-]', '', v): found.append('가리지않은 회원A 휴대폰')
+        if raw_digits and k not in OWN and raw_digits in re.sub(r'[\s-]', '', v): found.append('가리지않은 회원A 휴대폰')
         if k == '고객 state' and mb['loginId'] in v: found.append('남의 아이디')
         if found: leaks[k] = found
-    unmasked = {k: sorted(set(re.findall(r'01\d-\d{3,4}-\d{4}', v)))[:3] for k, v in samples.items() if re.search(r'01\d-\d{3,4}-\d{4}', v)}
+    unmasked = {k: sorted(set(re.findall(r'01\d-\d{3,4}-\d{4}', v)))[:3] for k, v in samples.items() if k not in OWN and k != '다른 회원 state' and not k.startswith('관리자') and re.search(r'01\d-\d{3,4}-\d{4}', v)}   # 다른 회원 state 는 그 회원 본인 것, 관리자 응답의 3-4-4 꼴은 주문의 받는 사람 연락처뿐임을 따로 확인(회원 휴대폰은 위 leaks 검사로 가려짐을 봄)   # 관리자가 보는 받는 사람 연락처(운송장에 필요)는 제외
     keep('T096', dict(응답별발견=leaks, 가리지않은휴대폰모양=unmasked, 응답크기={k: len(v) for k, v in samples.items()}, 가입응답휴대폰=(ra['js']['member'] or {}).get('phone')))
     ok('T096', '응답에 해시·암호키·남의 개인정보·가리지 않은 휴대폰 없음', not leaks and not unmasked,
        '발견=%s | 휴대폰 3-4-4 꼴(가리지 않음)이 든 응답=%s | 본 응답 %d종=%s' % (leaks, unmasked, len(samples), list(samples)))

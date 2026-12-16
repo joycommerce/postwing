@@ -106,7 +106,8 @@
     function cItems() { return (S.customsItems || []).filter(function (c) { return c.use !== false; }); }
     function cItem(id) { return (S.customsItems || []).filter(function (c) { return c.id === id; })[0]; }
     function cName(c) { return '[' + (c.listOk ? '목록통관' : '일반통관') + '] ' + c.cat + '> ' + c.name; }
-    function say(el, msg) { if (el && el.closest && el.closest('.f')) UI.fieldError(el, msg); UI.toast(msg); if (el && el.focus) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return false; }
+    function say(el, msg) { if (el && el.closest && el.closest('.f')) UI.fieldError(el, msg); else if (el && el.setAttribute) { el.setAttribute('aria-invalid', 'true'); var clr = function () { el.removeAttribute('aria-invalid'); document.removeEventListener('change', clr, true); }; document.addEventListener('change', clr, true); }   // 12/16: 칸 묶음(.f) 밖의 고르기 칸(운송방식 등)도 어느 칸인지 표시
+      UI.toast(msg); if (el && el.focus) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return false; }
 
     /* ---------- 이어 쓰기·고치기 ---------- */
     var editId = UI.qs('id') || '', src = editId ? PW.order(editId) : null;
@@ -807,7 +808,7 @@
       }
       else if (t.id === 'senderSel') { senderId = t.value; return; }
       else if (t.dataset.k === 'customsId') { var c = cItem(t.value), en = $('[data-k="nameEn"]', t.closest('.it')); if (c && c.nameEn) { en.value = c.nameEn; UI.fieldError(en, ''); } }
-      else if (t.dataset.k === 'qty') t.value = Math.max(0, Math.floor(num(t.value)));
+      else if (t.dataset.k === 'qty') { var q0 = num(t.value), q1 = Math.max(0, Math.floor(q0)); if (q0 !== q1 && q0 > 0) UI.toast('수량은 정수만 됩니다. ' + q1 + '(으)로 바꿨습니다.'); t.value = q1; }   // 12/16: 소수 수량을 말없이 바꾸지 않음
       else if (t.dataset.k === 'price' || t.dataset.k === 'cnShip') t.value = (Math.round(Math.max(0, num(t.value)) * 100) / 100).toFixed(2);
       else if (t.dataset.k === 'img') thumb(t.closest('.it'));
       else if (t.dataset.addon) {

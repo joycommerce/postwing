@@ -227,6 +227,9 @@ with browser() as b:
     # ---------- T013 비밀번호 바꾸기
     def t013():
         NEWPW = 'Newpw#9876'
+        # 12/16: 앞 시험(T011)이 다른 계정으로 로그인해 둔 상태라, 이 시험의 계정(LID)으로 다시 로그인한 뒤 바꿈
+        cu.context.clear_cookies(); cu.goto(WEB + '/web/login.html'); cu.wait_for_timeout(400); cu.evaluate('() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} }')
+        login_ui(cu, LID, PW0, 1800)
         cu.goto(WEB + '/web/member.html'); cu.wait_for_timeout(1000)
         cu.click('#pwBtn'); cu.wait_for_timeout(300)
         cu.fill('#pwOld', 'Wrong#old1'); cu.fill('#pwNew', NEWPW); cu.fill('#pwNew2', NEWPW); cu.click('#pwGo'); cu.wait_for_timeout(800)
@@ -234,7 +237,10 @@ with browser() as b:
         cu.fill('#pwOld', PW0); cu.click('#pwGo'); cu.wait_for_timeout(1500)
         toast = cu.evaluate("()=>(document.querySelector('.toast')||{}).textContent||''")
         cu.context.clear_cookies()
-        login_ui(cu, LID, PW0, 1200); old_ok = bool(me(cu)); e_old = err_texts(cu)
+        cu.goto(WEB + '/web/login.html'); cu.wait_for_timeout(600)
+        old_st = cu.evaluate("(a) => fetch(PW.API_BASE + '/api/auth/login', {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({loginId: a[0], pw: a[1]})}).then(r => r.status)", [LID, PW0])   # 화면에 남은 로그인 표시가 아니라 서버 답으로 판정
+        old_ok = old_st == 200; e_old = ['서버 답 %s' % old_st]
+        cu.evaluate('() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} }')
         login_ui(cu, LID, NEWPW, 1800); new_ok = bool(me(cu))
         ok('T013', '비밀번호 변경 → 옛 비번 실패·새 비번 성공', (not old_ok) and new_ok and bool(e_wrong), '틀린 현재비번=%s toast=%s 옛비번로그인=%s %s 새비번로그인=%s' % (e_wrong[:1], toast[:30], old_ok, e_old[:1], new_ok))
         globals()['PWNOW'] = NEWPW
