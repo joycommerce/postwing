@@ -153,7 +153,7 @@
   ADM.screen = function (def) { ADM.screens[def.id] = def; };
   ADM.pop = {};   // 팝업 함수 모음: ADM.pop.charge(orderId) 처럼 다른 파일에서 부름
   /* 화면 파일 전용 꾸밈: admin/css/<name>.css */
-  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12160156'; document.head.appendChild(l); };
+  ADM.css = function (name) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/' + name + '.css?v=12161044'; document.head.appendChild(l); };
   ADM.subs = menu => Object.values(ADM.screens).filter(s => s.menu === menu && !s.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   /* ---------- 길 찾기 ---------- */
@@ -1428,7 +1428,15 @@
     PW.on(() => {
       if (ADM._quiet) return;
       if (PW.changeSource !== 'remote') return ADM.refresh();
+      /* 서버 모드: 무엇이 바뀌었는지 알 때(PW.remoteTouched)는 그 팝업에 나온 건(주문번호·회원 id·아이디·사서함)이 바뀌었거나 설정이 바뀐 때만 잠근다.
+         새로 생긴 건(새 가입·새 신청)과 번호표(seq)는 열려 있는 창의 자료를 낡게 하지 않는다. 무엇이 바뀌었는지 모르면(전체 다시 받기·저장소 모드) 예전처럼 모두 잠금 (12/16 밤샘 시험 모둠 D) */
+      const tc = PW.remoteTouched, stale = s => {
+        if (!Array.isArray(tc)) return true;
+        const html = s.el.innerHTML;
+        return tc.some(c => c.coll ? (!c.isNew && c.keys.some(k => k.length < 3 || html.indexOf(k) >= 0)) : (c.k && c.k !== 'seq'));
+      };
       stack.forEach(s => {
+        if (!stale(s)) return;
         if (s.opt.live || s.el.dataset.live === '1' || s.el.querySelector('[data-live]') || s.el.querySelector('.modal__stale')) return;   // {live:true} 팝업은 잠그지 않음
         const body = s.el.querySelector('.modal__body'), n = document.createElement('div');
         n.className = 'modal__stale'; n.textContent = '다른 화면에서 자료가 바뀌었습니다. 이 창을 닫고 다시 열어 주십시오.';

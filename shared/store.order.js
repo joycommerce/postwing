@@ -201,7 +201,7 @@
   /* 상품 줄 일련번호 proNo: 전체 주문에서 겹치지 않는 번호(db.seq.pro). 새 주문(신청·나눔·묶음·복사·반품·재고 배송)의 줄은 늘 새 번호를 받고,
      옮겨 온 줄의 옛 번호는 prevProNo 에 남는다. 상품 추가·복사·노데이터 연결 줄도 새 번호 */
   function nextPro() { var q = PW.db.seq; q.pro = (q.pro || 0) + 1; return q.pro; }
-  function fillPro(o) { var seen = {}; (o.items || []).forEach(function (it) { if (!it.proNo || seen[it.proNo]) it.proNo = nextPro(); seen[it.proNo] = 1; }); }
+  function fillPro(o) { var seen = {}; (o.items || []).forEach(function (it) { if (!it.proNo || seen[it.proNo] || !/^\d{1,15}$/.test(String(it.proNo))) it.proNo = nextPro(); seen[it.proNo] = 1; }); }   // 숫자가 아닌 번호는 새로 매김(12/16 보안)
   PW.itemByProNo = function (proNo) {
     var hit = null; PW.db.orders.some(function (o) { return o.items.some(function (it, i) { if (String(it.proNo) === String(proNo)) { hit = { order: o, item: it, index: i }; return true; } return false; }); });
     return hit;
@@ -256,7 +256,8 @@
       var keep = U().clone(next); keep.forEach(function (it, k) { LOCKED.forEach(function (key) { if (cur[k][key] === undefined) delete it[key]; else it[key] = U().clone(cur[k][key]); }); });
       var p1 = {}; Object.keys(patch).forEach(function (k) { p1[k] = patch[k]; }); p1.items = keep; return { ok: true, patch: p1 };
     }
-    var out = U().clone(next), byPro = {}, noPro = !out.some(function (it) { return it && it.proNo; }), why = '';
+    var out = U().clone(next); out.forEach(function (it) { if (it) delete it._kept; });   // 고객이 보낸 안쪽 표식은 버림(잠긴 칸 검사 건너뛰기 막음)
+    var byPro = {}, noPro = !out.some(function (it) { return it && it.proNo; }), why = '';
     out.forEach(function (it) { if (it && it.proNo) byPro[it.proNo] = it; });
     cur.forEach(function (b, k) {
       if (why || !b.state || b.state === 'WAIT' || stockKey(b)) return;
@@ -267,9 +268,15 @@
       q._kept = true;
     });
     if (why) return fail(why);
-    out.forEach(function (it) {
+    var usedCur = [];
+    out.forEach(function (it, k) {
       if (!it) return; if (it._kept) { delete it._kept; return; }
       if (it.state && it.state !== 'WAIT' && !stockKey(it)) why = why || '상품 입고상태는 고객 화면에서 바꿀 수 없습니다';
+      /* 12/16 보안: 아직 안 온 줄·새 줄도 서버·센터 칸(착불비·입고 무게·관리자 메모 등)은 고객 값을 받지 않음 — 같은 줄이면 서버 값으로, 새 줄이면 지움 */
+      var b = it.proNo != null ? cur.filter(function (c) { return c && c.proNo != null && String(c.proNo) === String(it.proNo); })[0] : (noPro && next.length === cur.length ? cur[k] : null);
+      if (b && usedCur.indexOf(b) >= 0) b = null;
+      if (b) usedCur.push(b);
+      LOCKED.forEach(function (key) { if (key === 'state') return; if (!b || b[key] === undefined) delete it[key]; else it[key] = U().clone(b[key]); });
     });
     if (why) return fail(why);
     var p2 = {}; Object.keys(patch).forEach(function (k) { p2[k] = patch[k]; }); p2.items = out; return { ok: true, patch: p2 };

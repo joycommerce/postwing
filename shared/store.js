@@ -563,7 +563,7 @@
   }
   /* 입고 때 받은 착불비(위안)를 원으로 바꾼 줄 — 운임 청구에 자동으로 붙음 */
   PW.codExtras = function (o) {
-    var cod = o.items.reduce(function (s, i) { return s + (+i.cod || 0); }, 0);
+    var cod = o.items.reduce(function (s, i) { return s + Math.max(0, +i.cod || 0); }, 0);   // 음수 줄로 착불비를 지우지 못하게(12/16 보안)
     return cod > 0 ? [{ name: '현지 착불비 ¥' + cod, amount: Math.round(cod * PW.db.settings.fx.CNY) }] : [];
   };
   /* 청구 취소: 아직 결제 안 된 비용 건을 지우고 상태를 앞으로 */
@@ -1128,7 +1128,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work', 'market', 'buyauto'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js) · market: 주문 자동처리(오픈마켓 주문 → 구매대행 신청서 → 마켓 발송처리, store.market.js) · buyauto: 자동구매(구매대행 → 1688·타오바오 결제대기, store.buyauto.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var src0 = document.currentScript.src.split('#')[0], qv = src0.indexOf('?') >= 0 ? src0.slice(src0.indexOf('?')) : '', base = src0.split('?')[0].replace(/[^\/]*$/, '');   // store.js?v=… 의 버전을 확장 파일에도 붙여 옛 파일을 캐시에서 쓰지 않게
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12160156' + qv + '"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12161044' + qv + '"><\/script>'); });
     document.write('<script src="' + base + 'customs.js' + qv + '"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);
