@@ -146,6 +146,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const co = S().company || {}, rows = [['상호', co.name || '주식회사 포스트윙'], ['대표자', co.ceo || '김지은'], ['사업자등록번호', co.bizNo || '416-88-03059'], ['주소', co.addr || '경기도 김포시']];
     if (co.ecomNo) rows.splice(3, 0, ['통신판매업 신고번호', co.ecomNo]);   // 12/16 대표: 번호가 나오기 전에는 줄을 숨김
     if (co.tel || co.csTel) rows.push(['전화', co.csTel || co.tel]);
+    if (co.email) rows.push(['이메일', co.email]);   // 12/16: 다른 화면 바닥과 같게
     $('homeBiz').innerHTML = rows.map(r => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('');
     const old = document.querySelector('.foot__copy'), h = String(PW.pageHtml('footer') || '').trim();
     if (old) old.remove();

@@ -227,7 +227,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -691,7 +691,7 @@
         var q = function (k) { return $('[data-k="' + k + '"]', el); };
         if (el._stock) {      // 재고에서 불러온 줄: 상품정보는 재고신청 값 그대로(읽기 전용)이므로 통관품목·수량·남은 재고만 검사
           if (!it.customsId) return say(q('customsId'), '통관품목을 선택하십시오.');
-          if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)');
+          if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)'); if (q('qty') && !/^(\d+|\d{1,3}(,\d{3})+)$/.test(String(q('qty').value || '').trim())) return say(q('qty'), '수량은 1 이상의 정수로 입력하십시오(소수는 쓸 수 없습니다)');
           if (PW.checkStockLines) { var sk = PW.checkStockLines([it], { orderId: editId, memberId: me.id }); if (!sk.ok) return say(q('qty'), sk.why); }
           continue;
         }
@@ -699,7 +699,7 @@
         if (!it.customsId) return say(q('customsId'), '통관품목을 선택하십시오.');
         if (d.methodId === 'AIR' && airBan(it.customsId)) return say(q('customsId'), '항공으로 보낼 수 없는 통관품목입니다. 운송방식을 해운으로 바꾸거나 이 상품을 빼 주십시오.');
         if (!it.nameEn) return say(q('nameEn'), '상품명을 입력하십시오(영문을 입력해주십시오)');
-        if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)');
+        if (!(it.qty >= 1)) return say(q('qty'), '수량을 입력하십시오(최소 수량은 1입니다)'); if (q('qty') && !/^(\d+|\d{1,3}(,\d{3})+)$/.test(String(q('qty').value || '').trim())) return say(q('qty'), '수량은 1 이상의 정수로 입력하십시오(소수는 쓸 수 없습니다)');
         if (!(it.price >= 0.1)) return say(q('price'), '단가를 입력하십시오(단가는 최소 0.1입니다)');
         if (!it.color) return say(q('color'), '색상을 입력하십시오.');
         if (!it.size) return say(q('size'), '사이즈를 입력하십시오.');

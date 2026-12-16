@@ -151,7 +151,7 @@
     return note + cards + cfg;
   }
   function loadAcc() {
-    if (!server) return;
+    if (!server || !allowed()) return;   // 수강생·허용 회원이 아니면 서버에 묻지 않음(403 오류가 콘솔에 남던 것)
     PW.api._call('GET', '/api/market/accounts').then(function (j) { acc = j.ok ? j.accounts : []; accWhy = j.ok ? j.why || '' : j.why || ''; render(); });
   }
   function saveKey(form) {
