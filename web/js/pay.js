@@ -49,7 +49,9 @@
     return { n: s.length, gross: gross, disc: disc, pt: pt, sum: sum, dep: dep, total: sum - dep, max: max };
   }
   function bankObjs() {
-    var b = (PW.db.settings.banks || []).filter(function (x) { return x.use !== false && x.use !== 'N'; });
+    var fk = function (t) { return PW.bankFake ? PW.bankFake(t) : false; }, cb = (PW.db.settings.company || {}).bank || '';
+    var b = (PW.db.settings.banks || []).filter(function (x) { return x.use !== false && x.use !== 'N' && !fk(x.no); });
+    if (!b.length && (!cb || fk(cb))) return [];   // 실제 계좌가 아직 없음
     return b.length ? b.map(function (x) { return { id: x.id || '', text: x.bank + ' ' + x.no + ' ' + x.holder, no: String(x.no || '') }; }) : [{ id: '', text: PW.db.settings.company.bank, no: (String(PW.db.settings.company.bank || '').match(/\d[\d\- ]{5,}\d/) || [''])[0] }];
   }
   function banks() { return bankObjs().map(function (b) { return b.text; }); }
@@ -139,7 +141,7 @@
       '<div class="notes"><span>여러 건을 한꺼번에 결제하실 경우에는 해당 건을 모두 클릭해 주시면 됩니다.</span><span>결제대기 건은 모든 포장, 배송비 계측이 마무리된 것이므로 재포장이나 합배송/묶음배송이 불가능합니다.</span></div>' +
       '<div class="paybox"><div class="paybox__l">' +
       '<div class="seg" role="radiogroup" aria-label="결제 수단"><label><input type="radio" name="method" value="bank"' + (method === 'bank' ? ' checked' : '') + '><span>무통장입금</span></label><label' + (noCard() ? ' title="카드 결제는 PG 계약 뒤 열립니다"' : '') + '><input type="radio" name="method" value="card"' + (noCard() ? ' disabled' : method === 'card' ? ' checked' : '') + '><span>카드결제' + (noCard() ? '(준비 중)' : '') + '</span></label></div>' +
-      '<div class="bank">입금계좌 : ' + bankObjs().map(function (b) { var n = b.no.replace(/\D/g, ''); return '<span>' + E(b.text) + '</span>' + (n ? '<button type="button" class="btn btn--xs btn--line" data-copyno="' + E(n) + '"><i class="ph ph-copy" aria-hidden="true"></i> 계좌 복사</button>' : ''); }).join('') + '</div>' +
+      '<div class="bank">입금계좌 : ' + (bankObjs().length ? '' : '준비 중입니다. 고객센터로 문의해 주십시오.') + bankObjs().map(function (b) { var n = b.no.replace(/\D/g, ''); return '<span>' + E(b.text) + '</span>' + (n ? '<button type="button" class="btn btn--xs btn--line" data-copyno="' + E(n) + '"><i class="ph ph-copy" aria-hidden="true"></i> 계좌 복사</button>' : ''); }).join('') + '</div>' +
       '<div class="pay2"><div class="with-btn"><input type="number" id="depUse" min="0" step="100" inputmode="numeric" value="' + s.dep + '" aria-label="예치금 사용액"><button type="button" class="btn btn--sm btn--ink" id="useAll">예치금 전액 사용</button></div>' +
       '<div class="with-btn"><input type="text" id="depositor" value="' + E(depositor) + '" placeholder="입금자명(홍길동 or (주)포스트윙)" aria-label="입금자명" autocomplete="off"><button type="button" class="btn btn--sm btn--ink" id="useName">회원명으로 사용</button></div></div>' +
       '<small style="color:var(--mute)">보유 예치금 ' + UI.won(me.balance) + ' · 예치금 사용액이 결제금액과 같으면 바로 결제완료, 모자라면 나머지는 무통장 입금 확인 뒤 결제가 끝납니다.' + (method === 'card' ? ' 카드결제는 시안에서 결제창 없이 바로 완료 처리됩니다.' : '') + '</small>' +
@@ -220,6 +222,7 @@
     if (!list.length) return;
     busy = true;
     var done = 0, fail = [], paid = 0, wait = 0, ids = [], m = s.dep >= s.sum ? 'deposit' : method, bk = bankObjs()[0] || { id: '' };
+    if (m === 'bank' && !bankObjs().length) { UI.toast('무통장 입금 계좌가 아직 준비되지 않았습니다. 고객센터로 문의해 주십시오.'); return; }   // 12/16: 자리표시 계좌로 입금 안내가 나가지 않게
     if (m === 'bank' || (m === 'card' && s.dep > 0)) {
       var by = {}, order = []; list.forEach(function (x) { if (!by[x.o.id]) { by[x.o.id] = []; order.push(x.o.id); } by[x.o.id].push(x.c); });
       var left = s.dep;

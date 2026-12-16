@@ -540,6 +540,8 @@
     try { return baseConfirmDeposit.apply(PW, arguments); } finally { bankCtx = prev; }
   };
   /* 입금 계좌 글: settings.banks 의 id → '기업은행 000-… (주)포스트윙'. 없으면 회사 기본 계좌 */
+  /* 12/16: 처음 넣어 둔 자리표시 계좌(000-000000-00-000)는 실제 계좌가 아님 — 고객 화면은 이 값을 계좌 없음으로 봄(실제 계좌를 넣으면 바로 보임) */
+  PW.bankFake = function (t) { return /0{3}-0{6}-0{2}-0{3}/.test(String(t == null ? '' : t)); };
   PW.bankText = function (bankId) {
     var s = PW.db.settings, b = (s.banks || []).filter(function (x) { return x.id === bankId; })[0];
     return b ? [b.bank, b.no, b.holder].filter(Boolean).join(' ') : (s.company || {}).bank || '';

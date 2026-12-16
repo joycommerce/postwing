@@ -24,6 +24,17 @@ for _ in range(150):
     time.sleep(0.2)
 else:
     raise SystemExit('묶음이 뜨지 않았습니다')
+# 시험 계좌: 처음 들어 있는 자리표시 계좌(000-…)는 고객 화면이 계좌 없음으로 보므로, 입금 흐름 시험용 「PW TEST」 계좌를 넣어 둠
+def _post(path, body, ck=''):
+    rq = urllib.request.Request(API + path, data=json.dumps(body).encode(), method='POST', headers={'Content-Type': 'application/json', 'Origin': WEB, 'Cookie': ck})
+    r = urllib.request.urlopen(rq, timeout=20); return r, json.loads(r.read().decode())
+try:
+    r, _ = _post('/api/admin/login', {'loginId': 'admin', 'pw': pw})
+    ck = '; '.join(c.split(';')[0] for c in r.headers.get_all('Set-Cookie') or [])
+    _, j = _post('/api/pw/call', {'scope': 'admin', 'fn': 'rowSave', 'args': ['banks', {'id': 'bk1', 'bank': 'PW TEST은행', 'no': '123-456789-01-234', 'holder': 'PW TEST', 'use': True}]}, ck)
+    print('시험 계좌', j.get('ok'), flush=True)
+except Exception as e:
+    print('시험 계좌 넣기 실패', e, flush=True)
 with open(os.path.join(OUT, 'stack.json'), 'w', encoding='utf-8') as f:
     json.dump({'web': WEB, 'api': API, 'admin_id': 'admin', 'admin_pw': pw}, f)
 print('READY', WEB, API, flush=True)

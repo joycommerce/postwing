@@ -108,7 +108,7 @@ def secA(b):
     hits = {}
     for tag, src in (('로그아웃', rows), ('로그인', rows2)):
         for n, r in src.items():
-            for mm in pat.finditer(r['text'].replace('PW TEST', '').replace('PWTEST', '')):
+            for mm in pat.finditer(r['text'].replace('PW TEST', '').replace('PWTEST', '').replace('1688 상품검색은 준비 중입니다', '')):   # 아직 열지 않은 기능의 사실 안내는 자리표시 글이 아님
                 ctx = r['text'][max(0, mm.start() - 14): mm.end() + 14].replace('\n', ' ')
                 hits.setdefault((n, mm.group(0).lower()), ctx)
     keep('T085', {'%s|%s' % k: v for k, v in hits.items()})
