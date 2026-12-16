@@ -37,7 +37,7 @@
     var nd = (db.nodata || []).filter(function (n) { return n.state === 'OPEN'; }).length;
     var o = function (state) { return { id: 'order/all', params: { state: state } }; };
     return [
-      { key: 'inWait', group: '입고', label: '입고 예정', tip: '센터 도착을 기다리는 송장(상품 줄) 수', n: waitItems, go: { id: 'order/all', params: { ware: 'WAIT' } } },
+      { key: 'inWait', group: '입고', label: '입고 예정', tip: '접수된 주문 가운데 아직 아무것도 도착하지 않은 주문(송장 ' + waitItems + '개)', n: act.filter(function (o) { return o.status === 'REQ' && PW.wareState(o) === '입고예정'; }).length, go: { id: 'order/all', params: { state: 'REQ', ware: 'WAIT' } } },   // 12/16: 카드 숫자와 눌러서 나오는 목록 건수를 같은 기준(주문 건수)으로
       { key: 'inToday', group: '입고', label: '오늘 도착', tip: '오늘 입고 스캔한 송장 수', n: arrivedToday, go: { id: 'rack/log', params: { from: today, to: today } } },
       { key: 'rackWait', group: '입고', label: '랙 지정 대기', tip: '센터에 도착했고 랙을 아직 정하지 않은 주문', n: rackWait, go: o('IN_PROG') },
       { key: 'errIn', group: '오류', label: '오류입고', n: st(['ERR_IN']), go: o('ERR_IN') },
