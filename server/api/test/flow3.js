@@ -200,6 +200,8 @@ const person = o => Object.assign({ pw: 'Flow#2026', name: '김셋째', nameEn: 
     let rec = await ob.last('FIND_ID', '01071718282');
     check('서버 기록(outbox MOCK)에 전체 아이디 글', rec && rec.state === 'MOCK' && rec.body.includes('b3kim01'), rec && rec.state);
     r = await G.post('/api/auth/find-id', { name: '없는사람', phone: '01000000000' }); check('틀린 이름·번호 → 404', r.status === 404, r.body.why);
+    r = await G.post('/api/auth/pw-reset', { loginId: 'b3kim01', phone: '010-0000-0000' });
+    check('비밀번호 다시 설정: 틀린 번호도 맞을 때와 같은 답(가입 여부 안 드러남) · 문자 기록 없음', r.status === 200 && r.body.ok && r.body.mock === true && !('token' in r.body) && !(await ob.last('RESET_PW', '01000000000')), r.body);
     r = await G.post('/api/auth/pw-reset', { loginId: 'b3kim01', phone: '010-7171-8282' });
     check('비밀번호 다시 설정 요청 → 토큰은 화면에 안 줌', r.body.ok && !('token' in r.body) && r.body.mock, r.body);
     rec = await ob.last('RESET_PW', '01071718282'); const token = (/reset=([A-Za-z0-9_-]+)/.exec(rec.body) || [])[1];

@@ -47,9 +47,11 @@ function mountExtra(app, ctx) {
     if (!loginId || ph.length < 9) return fail(res, 400, '아이디와 휴대폰 번호를 적어 주십시오');
     const [rows] = await pool.execute('SELECT id FROM members WHERE login_id = ? AND phone_hmac = ? AND left_yn = 0 AND final_left = 0', [loginId, sec.hmac(ph)]);
     const m = rows[0];
-    if (!m) { await auth.audit('member', null, 'member.pwReset.miss', loginId, req); return fail(res, 404, '일치하는 회원이 없습니다'); }
+    /* 12/16 보안: 맞든 틀리든 같은 답(가입 여부가 드러나지 않게). 문자는 맞을 때만 나감 */
+    const same = { ok: true, sent: outbox.ready(), mock: !outbox.ready() };
+    if (!m) { await auth.audit('member', null, 'member.pwReset.miss', loginId, req); return res.json(same); }
     const [recent] = await pool.execute('SELECT 1 FROM pw_resets WHERE member_id = ? AND at > DATE_SUB(NOW(), INTERVAL 1 MINUTE) LIMIT 1', [m.id]);   // 12/16 보안: 회원당 1분에 한 번만 문자
-    if (recent[0]) return fail(res, 429, '방금 문자를 보냈습니다. 1분 뒤에 다시 해 주십시오');
+    if (recent[0]) return res.json(same);   // 1분 안의 되풀이 요청은 보내지 않고 같은 답
     const token = sec0.newToken();
     await pool.execute('DELETE FROM pw_resets WHERE member_id = ? AND used_at IS NULL', [m.id]);
     await pool.execute('INSERT INTO pw_resets (token_hash, member_id, at, until_at) VALUES (?,?,NOW(),DATE_ADD(NOW(), INTERVAL 10 MINUTE))', [sec.hmac('reset:' + token), m.id]);
