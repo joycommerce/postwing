@@ -106,7 +106,8 @@
     function cItems() { return (S.customsItems || []).filter(function (c) { return c.use !== false; }); }
     function cItem(id) { return (S.customsItems || []).filter(function (c) { return c.id === id; })[0]; }
     function cName(c) { return '[' + (c.listOk ? '목록통관' : '일반통관') + '] ' + c.cat + '> ' + c.name; }
-    function say(el, msg) { if (el && el.closest && el.closest('.f')) UI.fieldError(el, msg); UI.toast(msg); if (el && el.focus) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return false; }
+    function say(el, msg) { if (el && el.closest && el.closest('.f')) UI.fieldError(el, msg); else if (el && el.setAttribute) { el.setAttribute('aria-invalid', 'true'); var clr = function () { el.removeAttribute('aria-invalid'); document.removeEventListener('change', clr, true); }; document.addEventListener('change', clr, true); }   // 12/16: 칸 묶음(.f) 밖의 고르기 칸(운송방식 등)도 어느 칸인지 표시
+      UI.toast(msg); if (el && el.focus) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return false; }
 
     /* ---------- 이어 쓰기·고치기 ---------- */
     var editId = UI.qs('id') || '', src = editId ? PW.order(editId) : null;
@@ -227,7 +228,7 @@
       var dom = '<div class="f f--12"><span class="label">국내 배송 방식 <span class="req">*</span></span><div class="seg" id="d_domestic" role="radiogroup" aria-label="국내 배송 방식">' + Object.keys(DM).map(function (k) { return '<label><input type="radio" name="domestic" value="' + k + '"' + (dest.domestic === k ? ' checked' : '') + '><span>' + esc(DM[k]) + '</span></label>'; }).join('') + '</div>' +
         '<small id="d_boxRule">박스 기준 · 밀크런·N배송 수거 : ' + lim('MILKRUN') + ' / 택배(직접 보내기) : ' + lim('PARCEL') + ' / 트럭·용달 : 기준 없음. 기준을 넘는 박스는 방식을 바꾸거나 나눠 포장합니다.</small></div>';
       if (t === 'ROCKET') {
-        h = f('f--4', '쿠팡 물류센터', sel((S.coupangCenters || []).filter(function (c) { return c.use !== false; }).map(function (c) { return c.name || c; }), '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
+        h = f('f--4', '쿠팡 물류센터', sel(S.coupangCenters || [], '물류센터 선택'), 1) + f('f--4', '입고 예약번호', txt('bookingNo', 'maxlength="30"')) + f('f--4', '입고 예약일', date) + dom +
           file('docsInside', '동봉 문서', '상자 안에 넣을 쿠팡 입고 문서') + file('docsAttach', '부착 문서', '상자 겉에 붙일 쿠팡 입고 문서') + file('barcodeFile', '상품 바코드 라벨 파일', '입고완료 전까지 바꿀 수 있습니다') +
           '<div class="f f--12"><span class="label">센터 작업 요청</span><div class="of-row" style="gap:6px 20px">' + chk('labelReq', '박스마다 쿠팡 입고 라벨 부착') + chk('pallet', '파렛트 적재 입고') + '</div></div>' + memo;
       } else if (t === 'NAVER') {
@@ -807,7 +808,7 @@
       }
       else if (t.id === 'senderSel') { senderId = t.value; return; }
       else if (t.dataset.k === 'customsId') { var c = cItem(t.value), en = $('[data-k="nameEn"]', t.closest('.it')); if (c && c.nameEn) { en.value = c.nameEn; UI.fieldError(en, ''); } }
-      else if (t.dataset.k === 'qty') t.value = Math.max(0, Math.floor(num(t.value)));
+      else if (t.dataset.k === 'qty') { var q0 = num(t.value), q1 = Math.max(0, Math.floor(q0)); if (q0 !== q1 && q0 > 0) UI.toast('수량은 정수만 됩니다. ' + q1 + '(으)로 바꿨습니다.'); t.value = q1; }   // 12/16: 소수 수량을 말없이 바꾸지 않음
       else if (t.dataset.k === 'price' || t.dataset.k === 'cnShip') t.value = (Math.round(Math.max(0, num(t.value)) * 100) / 100).toFixed(2);
       else if (t.dataset.k === 'img') thumb(t.closest('.it'));
       else if (t.dataset.addon) {
