@@ -138,7 +138,7 @@ def secA(b):
     cu.evaluate("() => dispatchEvent(new Event('hashchange'))"); cu.wait_for_timeout(300)
     priv = cu.evaluate("() => (document.getElementById('body')||{innerText:''}).innerText.length")
     body_all = body_t + cu.evaluate("() => document.getElementById('body').innerText")
-    draft = [w for w in ('초안', '법률 검토 전', '임시') if w in body_all]
+    draft = [w for w in ('초안', '법률 검토 전', '임시 약관', '[   ]') if w in body_all]
     # 바닥 링크
     cu.goto(WEB + '/web/index.html'); cu.wait_for_timeout(1000)
     fl_index = cu.evaluate("() => Array.from(document.querySelectorAll('footer a')).filter(a => /약관|개인정보/.test(a.innerText)).map(a => [a.innerText, a.getAttribute('href')])")
