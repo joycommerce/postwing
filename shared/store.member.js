@@ -706,7 +706,7 @@
       if (by === 'amount') return r.amount === b.amount;
       var a = PW.norm(r.depositor), c = PW.norm(b.depositor);
       var mem = PW.member(r.memberId); var mn = mem ? PW.norm(mem.name) : '';
-      return !!c && (a === c || mn === c || (a && (a.indexOf(c) >= 0 || c.indexOf(a) >= 0)));
+      return !!c && (a === c || mn === c);   // 12/16 보안: 부분 일치 빼고 완전히 같을 때만(이름을 여럿 이어 붙여 남의 입금에 맞추던 길)
     });
   };
   /* 입금 줄을 신청 건에 연결 → 입금 확인(예치금 충전·걸린 주문 결제). 금액이 다르면 force 가 있어야 함 */
@@ -811,11 +811,11 @@
   PW.setBizDoc = function (memberId, doc, actor) {
     var m = PW.member(memberId); if (!m) return { ok: false, why: '회원 없음' };
     doc = doc || {};
-    var data = String(doc.data || ''), type = String(doc.type || (/^data:([^;,]+)/.exec(data) || [])[1] || '').toLowerCase();
+    var data = String(doc.data || ''), type = String((/^data:([^;,]+)/.exec(data) || [])[1] || doc.type || '').toLowerCase();   // 12/16 보안: 형식은 파일 머리(data:)가 먼저 — 적어 보낸 type 으로 속이지 못하게
     if (!data) return { ok: false, why: '사업자등록증 파일을 골라 주십시오' };
     if (!BIZ_TYPES.test(type)) return { ok: false, why: '사업자등록증은 사진(jpg·png·gif·webp) 또는 PDF 만 올릴 수 있습니다' };
     if (/^data:/.test(data) && data.length > 8.2 * 1024 * 1024) return { ok: false, why: '파일은 6MB 까지 올릴 수 있습니다' };
-    if (!/^data:/.test(data) && !/^(https?:\/\/[^\/?#\s]+)?\/api\/files\/f[0-9a-f]{32}$/.test(data)) return { ok: false, why: '파일 꼴이 맞지 않습니다' };
+    if (!/^data:/.test(data) && !/^(https:\/\/api\.postwing\.co\.kr|http:\/\/localhost:\d+)?\/api\/files\/f[0-9a-f]{32}$/.test(data)) return { ok: false, why: '파일 꼴이 맞지 않습니다' };
     m.bizDoc = { name: String(doc.name || '사업자등록증').slice(0, 120), type: type, data: data, at: PW.now() };
     m.bizState = 'WAIT'; m.bizMemo = ''; m.bizCheckedAt = ''; m.bizCheckedBy = '';
     (m.bizLog = m.bizLog || []).push({ at: PW.now(), by: actor || '회원', text: '등록증 올림' });

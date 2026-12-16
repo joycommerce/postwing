@@ -272,7 +272,7 @@ function vIn() {
   if (!S.rackFor && p) {
     const hit = p.hit;
     res = hit ? `<div class="res ok"><p class="big">${esc(mem(hit.order).box)} ${esc(mem(hit.order).name)}</p>
-        <p class="sub">${esc(hit.order.id)} · ${esc(hit.item.name)} × ${hit.item.qty} · ${PW.arrived(hit.order) + 1}/${hit.order.items.length} ${t('nth')}</p>
+        <p class="sub">${esc(hit.order.id)} · ${esc(hit.item.name)} × ${esc(hit.item.qty)} · ${PW.arrived(hit.order) + 1}/${hit.order.items.length} ${t('nth')}</p>
         <div class="todo">${todo(hit.order).map(x => `<span class="chip hot">${esc(x)}</span>`).join('')}${hit.order.centerMemo ? `<span class="chip">${t('req')}: ${esc(hit.order.centerMemo)}</span>` : ''}</div></div>`
       : `<div class="res warn"><p class="big">${t('notFound')}</p><p class="sub mono">${esc(p.tracking)}</p></div>`;
     res += `<div class="card"><div class="fields">
@@ -482,7 +482,7 @@ function vPackOne(id) {
       ${ours.length ? `<details ${ours.some(a => D.pick[a.code] && D.pick[a.code].on) ? 'open' : ''}><summary>${t('oursAddon')} (${ours.length})</summary><table class="kv adt">${grpRows(ours)}</table></details>` : ''}
       <div class="fields"><label class="wide">${t('applyBase')}<select id="ab">${[['', 'applyAuto'], ['real', 'applyReal'], ['vol', 'applyVol']].map(x => `<option value="${x[0]}" ${D.applyBy === x[0] ? 'selected' : ''}>${t(x[1])}</option>`).join('')}</select></label></div>
       <div class="sum" id="sum"></div>
-      <p class="sub"><b>${t('packChk')}</b></p><ul class="items">${o.items.map((i, x) => `<li><input type="checkbox" data-i="${x}" ${D.checked[x] ? 'checked' : ''}><span>${esc(i.name)}</span><b>× ${i.qty}</b></li>`).join('')}</ul>
+      <p class="sub"><b>${t('packChk')}</b></p><ul class="items">${o.items.map((i, x) => `<li><input type="checkbox" data-i="${x}" ${D.checked[x] ? 'checked' : ''}><span>${esc(i.name)}</span><b>× ${esc(i.qty)}</b></li>`).join('')}</ul>
       ${o.status === 'IN_DONE' ? `<button class="btn sub" id="start">${t('startPack')}</button>` : ''}</div>`;
   if ($('#toBox')) $('#toBox').onclick = () => go('packBox', id);
   $('#amSave').onclick = () => { D.memo = $('#am').value.trim(); const r = PW.setAdminMemo ? PW.setAdminMemo(id, D.memo, worker) : null; if (r && r.ok === false) { beep(false); return flash(r.why || t('noOrder'), true); } beep(true); flash(t('memoSaved')); };

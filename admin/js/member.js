@@ -192,8 +192,10 @@
   const bizBadge = m => { const st = PW.bizState(m); return st ? `<b class="${BIZ_CLS[st]}">${esc(PW.BIZ_STATE[st])}</b>` : ''; };
   const docUrl = d => new Promise(ok => {
     const s = String((d && d.data) || '');
-    if (!/^data:/.test(s)) return ok(s);
-    fetch(s).then(r => r.blob()).then(b => ok(URL.createObjectURL(b))).catch(() => ok(''));
+    /* 12/16 보안: 사진·PDF 만 엶(고객이 형식을 속여 올린 HTML 이 관리자 주소에서 열리지 않게) */
+    if (!/^data:/.test(s)) return ok(/^(https:\/\/api\.postwing\.co\.kr|http:\/\/localhost:\d+)?\/api\/files\/f[0-9a-f]{32}$/.test(s) ? s : '');
+    if (!/^data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,/.test(s)) return ok('');
+    fetch(s).then(r => r.blob()).then(b => ok(/^(image\/(png|jpeg|jpg|gif|webp)|application\/pdf)$/.test(b.type) ? URL.createObjectURL(b) : '')).catch(() => ok(''));
   });
   function bizBox(el, id) {
     const draw = () => {

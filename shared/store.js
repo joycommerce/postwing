@@ -563,7 +563,7 @@
   }
   /* 입고 때 받은 착불비(위안)를 원으로 바꾼 줄 — 운임 청구에 자동으로 붙음 */
   PW.codExtras = function (o) {
-    var cod = o.items.reduce(function (s, i) { return s + (+i.cod || 0); }, 0);
+    var cod = o.items.reduce(function (s, i) { return s + Math.max(0, +i.cod || 0); }, 0);   // 음수 줄로 착불비를 지우지 못하게(12/16 보안)
     return cod > 0 ? [{ name: '현지 착불비 ¥' + cod, amount: Math.round(cod * PW.db.settings.fx.CNY) }] : [];
   };
   /* 청구 취소: 아직 결제 안 된 비용 건을 지우고 상태를 앞으로 */

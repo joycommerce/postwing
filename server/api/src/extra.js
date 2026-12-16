@@ -48,6 +48,8 @@ function mountExtra(app, ctx) {
     const [rows] = await pool.execute('SELECT id FROM members WHERE login_id = ? AND phone_hmac = ? AND left_yn = 0 AND final_left = 0', [loginId, sec.hmac(ph)]);
     const m = rows[0];
     if (!m) { await auth.audit('member', null, 'member.pwReset.miss', loginId, req); return fail(res, 404, '일치하는 회원이 없습니다'); }
+    const [recent] = await pool.execute('SELECT 1 FROM pw_resets WHERE member_id = ? AND at > DATE_SUB(NOW(), INTERVAL 1 MINUTE) LIMIT 1', [m.id]);   // 12/16 보안: 회원당 1분에 한 번만 문자
+    if (recent[0]) return fail(res, 429, '방금 문자를 보냈습니다. 1분 뒤에 다시 해 주십시오');
     const token = sec0.newToken();
     await pool.execute('DELETE FROM pw_resets WHERE member_id = ? AND used_at IS NULL', [m.id]);
     await pool.execute('INSERT INTO pw_resets (token_hash, member_id, at, until_at) VALUES (?,?,NOW(),DATE_ADD(NOW(), INTERVAL 10 MINUTE))', [sec.hmac('reset:' + token), m.id]);
@@ -78,6 +80,9 @@ function mountExtra(app, ctx) {
   app.post('/api/auth/code', findSlow, wrap(async (req, res) => {
     const ph = digits((req.body || {}).phone);
     if (!/^01\d{8,9}$/.test(ph)) return fail(res, 400, '휴대폰 번호를 바르게 적어 주십시오');
+    /* 12/16 보안: 같은 번호로는 1분에 한 번만(남의 번호로 문자를 되풀이해 보내지 못하게) */
+    const [recent] = await pool.execute('SELECT 1 FROM auth_codes WHERE phone_hmac = ? AND at > DATE_SUB(NOW(), INTERVAL 1 MINUTE) LIMIT 1', [sec.hmac(ph)]);
+    if (recent[0]) return fail(res, 429, '확인 번호를 방금 보냈습니다. 1분 뒤에 다시 받아 주십시오');
     const code = String(crypto.randomInt(100000, 1000000));
     await pool.execute('DELETE FROM auth_codes WHERE phone_hmac = ?', [sec.hmac(ph)]);
     await pool.execute('INSERT INTO auth_codes (phone_hmac, code_hash, at, until_at, tries) VALUES (?,?,NOW(),DATE_ADD(NOW(), INTERVAL 3 MINUTE),0)', [sec.hmac(ph), sec.hmac('code:' + ph + ':' + code)]);
@@ -168,8 +173,11 @@ function mountExtra(app, ctx) {
   /* ---------- 사진·파일 ---------- */
   const store = makeFileStore(cfg, sec);
   async function whoAny(req) {
-    const a = await auth.readSession(req, 'admin'); if (a) return { type: 'admin', id: a.actorId };
-    const m = await auth.readSession(req, 'member'); if (m) return { type: 'member', id: m.actorId };
+    /* 12/16 보안: 세션만 보지 않고 계정이 살아 있는지도(탈퇴·미승인 회원, 사용 안 함 관리자의 남은 쿠키로 파일 길을 쓰지 못하게) */
+    const a = await auth.readSession(req, 'admin');
+    if (a) { const [r] = await pool.execute('SELECT use_yn FROM admins WHERE id = ?', [a.actorId]); if (r[0] && r[0].use_yn) return { type: 'admin', id: a.actorId }; }
+    const m = await auth.readSession(req, 'member');
+    if (m) { const [r] = await pool.execute('SELECT left_yn, final_left, approved FROM members WHERE id = ?', [m.actorId]); if (r[0] && !r[0].left_yn && !r[0].final_left && r[0].approved) return { type: 'member', id: m.actorId }; }
     return null;
   }
   const fileSlow = slow(60);
@@ -188,8 +196,8 @@ function mountExtra(app, ctx) {
   }));
   app.get('/api/files/:id', wrap(async (req, res) => {
     const id = V.str(req.params.id, 40);
-    if (!/^f[0-9a-f]{32}$/.test(id)) return fail(res, 404, '없는 파일입니다');
     const who = await whoAny(req); if (!who) return fail(res, 401, '로그인이 필요합니다');
+    if (!/^f[0-9a-f]{32}$/.test(id)) return fail(res, 404, '없는 파일입니다');
     const [rows] = await pool.execute('SELECT mime, owner_type, owner_id FROM files WHERE id = ?', [id]);
     if (!rows[0]) return fail(res, 404, '없는 파일입니다');
     // 9차(GPT): 고객은 자기가 올린 파일이나 자기에게 보이는 자료(내 주문 사진·내 글·공개 글)에 걸린 파일만

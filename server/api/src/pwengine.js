@@ -449,7 +449,7 @@ function makeEngine(pool, sec, M, log, opts) {
     if (coll === 'posts') {
       const b = ((snapBoards()) || []).filter(x => x.code === row.board)[0];
       const own = me && (row.authorId === me || row.memberId === me);
-      return own || (b ? b.type !== 'ONE' && !b.secret && b.viewAuth !== 'ADMIN' : !row.memberId && !row.authorId) ? clone(row) : null;
+      return own || (b ? b.type !== 'ONE' && !b.secret && b.viewAuth !== 'ADMIN' && (b.viewAuth !== 'MEMBER' || !!me) : !row.memberId && !row.authorId) ? clone(row) : null;
     }
     if (coll === 'nodata') {
       if (row.orderId || row.state === 'DONE' || row.state === 'DISCARD') return row.memberId === me && me ? clone(row) : null;
@@ -457,7 +457,7 @@ function makeEngine(pool, sec, M, log, opts) {
       if (!(c.claim && c.claim.memberId === me)) c.tracking = trkMask(c.tracking);   // 남의 화물일 수 있는 송장은 끝 4자리만 — 전체 번호로 찾기는 /api/pw/nodata-find
       return c;
     }
-    if (coll === 'coupons') { const c = clone(row); delete c.issuedTo; return c; }
+    if (coll === 'coupons') { const c = clone(row); delete c.issuedTo; delete c.code; delete c.regCount; return c; }   // 12/16 보안: 쿠폰 등록 번호는 관리자만(로그인 없이 내려가던 것)
     if (coll === 'buyJobs') return null;   // 자동구매 작업(플랫폼 금액·주문번호)은 관리자만 — 손님 화면은 상품 줄의 buyStep 만 읽음
     if (PUBLIC_ROWS.includes(coll)) return clone(row);
     if (!(me && row.memberId === me)) return null;
@@ -591,9 +591,10 @@ function makeEngine(pool, sec, M, log, opts) {
     for (const ch of changes) {
       if (ch.t === 'row') {
         const row = ch.json ? JSON.parse(ch.json) : null;
-        if (!row) { out.push({ coll: ch.coll, id: ch.id, row: null }); continue; }   // 지워진 건: 안 보이던 건이면 화면에 없으니 지워도 그만
+        const open = who.kind === 'admin' || PUBLIC_ROWS.includes(ch.coll) || ch.coll === 'posts' || ch.coll === 'nodata';   // 12/16 보안: 손님·고객에게 남의 건 번호(새 주문번호 등)를 흘리지 않음
+        if (!row) { if (open || who.kind === 'member') out.push({ coll: ch.coll, id: ch.id, row: null }); continue; }   // 고객에게는 번호만(내용 없음) — 내 건이 지워졌을 때 화면에서 빼야 해서   // 지워진 건: 안 보이던 건이면 화면에 없으니 지워도 그만
         const v = viewRow(who, ch.coll, row);
-        out.push({ coll: ch.coll, id: ch.id, row: v });   // v 가 null 이면 이제 안 보이는 건 → 화면에서 뺌
+        if (v || open || who.kind === 'member') out.push({ coll: ch.coll, id: ch.id, row: v });   // v 가 null 이면 이제 안 보이는 건 → 화면에서 뺌
       } else if (ch.t === 'kv') {
         const v = ch.json === null ? undefined : viewKv(who, ch.k, JSON.parse(ch.json));
         if (v !== undefined || ch.json === null) out.push({ k: ch.k, v: v === undefined ? null : v, del: ch.json === null });
@@ -691,7 +692,10 @@ function makeEngine(pool, sec, M, log, opts) {
       for (const it of items || []) {
         const coll = String(it.coll || ''), id = String(it.id || '');
         if (!coll || !id || !/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(coll) || /^__/.test(coll) || coll in Object.prototype) throw new P.Deny('자료 이름이 맞지 않습니다');   // 12/7 보안: constructor·toString 같은 물려받은 이름은 자료가 아님(500 막음)
-        const arr = d[coll] = Array.isArray(d[coll]) ? d[coll] : [];
+        /* 12/16 보안: 검사 전에 자료 이름을 만들지 않음(없는 이름으로 엔진을 다시 읽게 하거나, settings 같은 묶음을 배열로 덮어쓰던 것) */
+        const has = Object.prototype.hasOwnProperty.call(d, coll);
+        if ((has && !Array.isArray(d[coll])) || (!has && who.kind !== 'admin')) throw new P.Deny('자료 이름이 맞지 않습니다');
+        const arr = has ? d[coll] : [];
         const idx = arr.findIndex(x => x && String(x.id) === id), cur = idx >= 0 ? arr[idx] : null;
         const view = cur ? viewRow(who, coll, cur) : null, seen = cur ? JSON.stringify(view) : 'null';
         if (cur && it.prev === undefined) { const e = new P.Deny('받았던 자료 확인값이 없습니다. 새로 고친 뒤 다시 해 주십시오'); e.code = 'CONFLICT'; throw e; }   // 9차(s8): prev 없이 있는 자료를 덮어쓰지 않음
@@ -703,6 +707,7 @@ function makeEngine(pool, sec, M, log, opts) {
         else if (next && who.kind === 'admin' && polOf(who)) next = Pii.unmaskDeep(next, maskPairs(who, [next.memberId, next.orderId]));
         if (cur && next && !P.changedKeys(cur, next).length) continue;
         P.checkSaveRow(who, coll, cur, next, c);
+        if (!has && next) d[coll] = arr;
         if (!next) { if (idx >= 0) arr.splice(idx, 1); }
         else if (idx >= 0) { Object.keys(cur).forEach(k => { delete cur[k]; }); Object.assign(cur, next); }
         else arr.unshift(next);

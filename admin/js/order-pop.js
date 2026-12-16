@@ -31,7 +31,7 @@
   const flag = c => FLAG[(c || {}).country === 'KR' ? 'KR' : 'CN'];
   const centerLine = o => `${flag(PW.center(o.centerId))} <b>${esc(country(PW.center(o.centerId)))} - ${esc(cname(o.centerId))}</b> &nbsp;→&nbsp; ${FLAG.KR} <b>대한민국 - ${esc(short(arrive().name))}</b>`;
   const TYPE = o => (PW.orderKind ? PW.orderKind(o) : { delivery: '배송대행', buy: '구매대행' }[o.type] || '배송대행');
-  const pno = (it, i) => (it && it.proNo) || i + 1;   // 상품번호
+  const pno = (it, i) => esc(String((it && it.proNo) || i + 1));   // 12/16 보안: 고객이 넣은 값이 그대로 그려지지 않게   // 상품번호
   const itemState = it => PW.ITEM_STATE[it.state] || it.state || '';
   const wareState = o => { if (PW.wareState) return PW.wareState(o); const a = PW.arrived(o); return a === 0 ? '입고예정' : a < o.items.length ? '부분입고' : '입고완료'; };
   const arr = v => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
@@ -1490,6 +1490,9 @@
   function readFile(f) { return new Promise(res => { if (!f) return res(null); if (f.size > 1024 * 1024) return res({ big: true }); const rd = new FileReader(); rd.onload = () => res({ name: f.name, data: rd.result }); rd.onerror = () => res(null); rd.readAsDataURL(f); }); }
   function viewFile(name, data) {
     if (!data) return ADM.toast('파일 이름만 등록된 문서입니다 (' + (name || '') + ') — 내용은 다시 올려야 볼 수 있습니다', true);
+    /* 12/16 보안: 사진·PDF 자료 주소(data:)와 우리 서버 파일 주소만 화면에 엶 — javascript: 같은 주소가 iframe 에 들어가지 않게 */
+    data = String(data);
+    if (!/^(data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,[A-Za-z0-9+\/=]+|(https:\/\/api\.postwing\.co\.kr|http:\/\/localhost:\d+)?\/api\/files\/f[0-9a-f]{32})$/.test(data)) return ADM.toast('화면에서 열 수 없는 형식의 파일입니다 (' + (name || '') + ')', true);
     const b = pop('문서 보기 - ' + (name || ''), 900);
     b.innerHTML = (/^data:image\//.test(data) ? `<img class="op-photo-big" src="${esc(data)}" alt="${esc(name || '')}">` : `<iframe class="op-docview" src="${esc(data)}" title="${esc(name || '')}"></iframe>`) + FOOT('', `<a class="btn" href="${esc(data)}" download="${esc(name || 'file')}">내려받기</a>`);
     return b;

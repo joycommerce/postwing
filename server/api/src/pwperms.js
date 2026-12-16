@@ -67,6 +67,29 @@ const MEMBER_PATCH_OK = ['name', 'nameEn', 'phone', 'email', 'zip', 'addr', 'pcc
   'taxEmail', 'bizFile', 'smsOk', 'kakaoOk', 'emailOk', 'shops', 'regPros', 'addrBook', 'senders', 'favHs', 'cart'];
 const POST_BOARDS = ['review', 'suggest', 'qna'];
 
+/* 12/16 보안 점검: 상품 줄에 고객이 못 넣는 칸(서버·센터만 쓰는 칸) — shared/store.order.js LOCKED 와 맞춤 */
+const ITEM_SERVER = ITEM_DENY.concat(['centerAt', 'partQty', 'barcodeData', 'barcodeAt', 'cancelQty', 'canceledAt', 'inWeight', 'cod', 'prevProNo', 'arrivedSubs', 'subWeight', 'subCod', 'returnOrderId', 'srcOrderId',
+  'nodataId', 'ndTrk', 'ndNew', 'stockShort', 'splitFrom', 'errReason', 'errMemo', 'errPhotos', 'errResolved', 'adminMemo']);
+const FILE_DATA = /^(data:(image\/(png|jpe?g|gif|webp)|application\/pdf);base64,[A-Za-z0-9+\/=]+|(https:\/\/api\.postwing\.co\.kr|http:\/\/localhost:\d+)?\/api\/files\/f[0-9a-f]{32})$/;
+/* 수량·단가: 숫자(또는 숫자 글)만, 0~10억, 수량은 정수. proNo(상품번호)는 숫자만 — 글자를 넣어 관리자 화면에 그려지게 하지 못하게 */
+function checkItem(it, strict) {
+  if (!it || typeof it !== 'object' || Array.isArray(it)) throw new Deny('상품 줄의 꼴이 맞지 않습니다');
+  ['qty', 'price'].forEach(k => {
+    const v = it[k]; if (v == null || v === '') return;
+    const okType = typeof v === 'number' || (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim())), x = okType ? Number(v) : NaN;   // true·배열·공백 같은 값이 숫자로 통하지 않게(GPT 교차검증)
+    if (!(Number.isFinite(x) && x >= 0 && x <= 1e9)) throw new Deny(k === 'qty' ? '수량은 0 이상의 숫자로 적어 주십시오' : '단가는 0 이상의 숫자로 적어 주십시오');
+    if (k === 'qty' && !Number.isInteger(x)) throw new Deny('수량은 정수로 적어 주십시오(소수는 쓸 수 없습니다)');
+  });
+  Object.keys(it).forEach(k => { if (k.charAt(0) === '_') delete it[k]; });   // _kept 같은 안쪽 표식을 고객이 넣지 못하게(GPT 교차검증)
+  if (it.proNo != null && !((typeof it.proNo === 'number' || typeof it.proNo === 'string') && /^\d{1,15}$/.test(String(it.proNo)))) { if (strict) throw new Deny('상품번호 꼴이 맞지 않습니다'); delete it.proNo; }
+  Object.keys(it).forEach(k => { const v = it[k]; if (typeof v === 'string' && v.length > 5000 && k !== 'img' && !ITEM_SERVER.includes(k)) throw new Deny('상품 칸의 글이 너무 깁니다 (' + k + ')'); });
+}
+function checkFile(f) {
+  if (f == null || typeof f === 'string') return;   // 지움 · 파일 이름만
+  if (typeof f !== 'object' || Array.isArray(f)) throw new Deny('파일 꼴이 맞지 않습니다');
+  if (f.data != null && f.data !== '' && !(typeof f.data === 'string' && FILE_DATA.test(f.data))) throw new Deny('파일은 사진(jpg·png·gif·webp) 또는 PDF 만 올릴 수 있습니다');
+}
+const ARR_KEYS = ['shops', 'regPros', 'addrBook', 'senders', 'favHs', 'cart'];
 function keysOnly(obj, ok, what) {
   const bad = Object.keys(obj || {}).filter(k => !ok.includes(k));
   if (bad.length) throw new Deny(what + ' 에서 바꿀 수 없는 칸입니다: ' + bad.join(', '));
@@ -81,37 +104,31 @@ const CUSTOMER = {
     if (a[0].items != null && !Array.isArray(a[0].items)) throw new Deny('상품 목록의 꼴이 맞지 않습니다');
     if ((a[0].items || []).length > 500) throw new Deny('상품 줄이 너무 많습니다(한 신청서에 500줄까지)');
     if (a[0].receiver != null && (typeof a[0].receiver !== 'object' || Array.isArray(a[0].receiver))) throw new Deny('받는 사람 정보의 꼴이 맞지 않습니다');
-    (a[0].items || []).forEach(it => {
-      if (!it || typeof it !== 'object' || Array.isArray(it)) throw new Deny('상품 줄의 꼴이 맞지 않습니다');
-      ['qty', 'price'].forEach(k => {
-        const v = it[k]; if (v == null || v === '') return;
-        const okType = typeof v === 'number' || (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim())), x = okType ? Number(v) : NaN;   // true·배열·공백 같은 값이 숫자로 통하지 않게(GPT 교차검증)
-        if (!(Number.isFinite(x) && x >= 0 && x <= 1e9)) throw new Deny(k === 'qty' ? '수량은 0 이상의 숫자로 적어 주십시오' : '단가는 0 이상의 숫자로 적어 주십시오');
-        if (k === 'qty' && !Number.isInteger(x)) throw new Deny('수량은 정수로 적어 주십시오(소수는 쓸 수 없습니다)');
-      });
-    });
-    a[0] = Object.assign({}, a[0], { memberId: c.me, actor: '회원' }); if (Array.isArray(a[0].items)) a[0].items = a[0].items.map(it => { const x = Object.assign({}, it); ITEM_DENY.forEach(k => { delete x[k]; }); return x; });   // 9차(s2): 입고 칸·담당자는 고객이 못 넣음
+    (a[0].items || []).forEach(it => checkItem(it, false));
+    a[0] = Object.assign({}, a[0], { memberId: c.me, actor: '회원' }); if (Array.isArray(a[0].items)) a[0].items = a[0].items.map(it => { const x = Object.assign({}, it); ITEM_SERVER.concat(['proNo']).forEach(k => { delete x[k]; }); return x; });   // 9차(s2): 입고 칸·담당자는 고객이 못 넣음
     if (a[0].type && !['delivery', 'buy', 'stock', 'return'].includes(a[0].type)) throw new Deny('신청 종류가 맞지 않습니다');
     // 12/7: 이미 다른 주문에 있는 트래킹번호로는 새 신청서를 받지 않음(화면 검사를 건너뛴 요청도) — 문구는 신청서 화면(orderform.js)과 같게, 남의 주문번호는 보이지 않음
     if (a[0].type !== 'return' && Array.isArray(a[0].items) && c.findTrk) a[0].items.forEach(it => {
       const hit = it && it.tracking ? c.findTrk(it.tracking) : null; if (!hit) return;
       throw new Deny(hit.order.type === 'stock' ? '재고 트래킹번호입니다. 재고불러오기를 통하여 신청하십시오.' : hit.order.memberId === c.me ? '이미 등록된 트래킹번호는 등록할 수 없습니다. (' + hit.order.id + ')' : '다른 주문 건에서 입고된 트래킹번호입니다. 문제 시 1:1문의로 연락 주십시오.');
     }); } },
-  updateOrder: { own: [0], actor: 2, fix(a) { keysOnly(a[1], ORDER_PATCH_OK, '주문'); } },
+  updateOrder: { own: [0], actor: 2, fix(a) { keysOnly(a[1], ORDER_PATCH_OK, '주문');
+    if (a[1] && a[1].items !== undefined) { if (!Array.isArray(a[1].items) || a[1].items.length > 500) throw new Deny('상품 목록의 꼴이 맞지 않습니다'); a[1].items.forEach(it => checkItem(it, true)); }   // 12/16 보안: 상품 줄 안쪽도 신청 때와 같은 검사(잠긴 칸은 store.order memberPatchGuard 가 서버 값으로 되돌림)
+    if (a[1] && a[1].receiver != null && (typeof a[1].receiver !== 'object' || Array.isArray(a[1].receiver))) throw new Deny('받는 사람 정보의 꼴이 맞지 않습니다'); } },
   setStatus: { own: [0], actor: 2, fix(a) { if (!['REQ', 'CANCEL'].includes(a[1])) throw new Deny('고객은 접수신청·신청취소만 할 수 있습니다'); a.length = 3; } },
   deleteOrder: { own: [0], actor: 1 },
   setItemTracking: { own: [0], actor: 3 },
-  setItemField: { own: [0], actor: 4, fix(a) { if (!ITEM_FIELD_OK.includes(a[2])) throw new Deny('바꿀 수 없는 상품 칸입니다: ' + a[2]); } },
-  addItem: { own: [0], actor: 2, fix(a) { ITEM_DENY.forEach(k => { if (a[1]) delete a[1][k]; }); } },
+  setItemField: { own: [0], actor: 4, fix(a) { if (!ITEM_FIELD_OK.includes(a[2]) || a[2] === 'proNo') throw new Deny('바꿀 수 없는 상품 칸입니다: ' + a[2]); if (a[3] != null && typeof a[3] === 'object') throw new Deny('값의 꼴이 맞지 않습니다'); } },
+  addItem: { own: [0], actor: 2, fix(a) { checkItem(a[1], false); ITEM_SERVER.concat(['proNo']).forEach(k => { delete a[1][k]; }); } },
   copyItem: { own: [0], actor: 2 },
   removeItem: { own: [0], actor: 2 },
-  updateItem: { own: [0], actor: 3, fix(a) { const bad = Object.keys(a[2] || {}).filter(k => ITEM_DENY.includes(k)); if (bad.length) throw new Deny('바꿀 수 없는 상품 칸입니다: ' + bad.join(', ')); } },
+  updateItem: { own: [0], actor: 3, fix(a) { if (a[2] != null) checkItem(a[2], false); if (a[2]) ITEM_SERVER.filter(k => !ITEM_DENY.includes(k)).forEach(k => { delete a[2][k]; }); const bad = Object.keys(a[2] || {}).filter(k => ITEM_DENY.includes(k)); if (bad.length) throw new Deny('바꿀 수 없는 상품 칸입니다: ' + bad.join(', ')); } },
   setAddons: { own: [0], actor: 2 },
   setCenter: { own: [0], actor: 3 },
   setSubTrackings: { own: [0], actor: 3 },
   setDestInfo: { own: [0], actor: 2 },
-  setDestDoc: { own: [0], actor: 3 },
-  setItemBarcode: { own: [0], actor: 3 },
+  setDestDoc: { own: [0], actor: 3, fix(a) { checkFile(a[2]); } },
+  setItemBarcode: { own: [0], actor: 3, fix(a) { if (a[2] != null && (typeof a[2] !== 'object' || Array.isArray(a[2]))) throw new Deny('바코드 정보의 꼴이 맞지 않습니다'); if (a[2]) { checkFile(a[2].file); if (a[2].barcode != null && typeof a[2].barcode === 'object') throw new Deny('바코드 번호의 꼴이 맞지 않습니다'); } } },
   setAutoPay: { own: [0], actor: 2 },
   setReturnInfo: { own: [0], actor: 2 },
   requestReturn: { own: [0], actor: 3 },
@@ -126,15 +143,17 @@ const CUSTOMER = {
   // 결제: 예치금만(카드는 PG 계약 전, 무통장은 입금 신청 → 관리자 확인). 담당자 '입금 확인' 같은 안쪽 길을 못 쓰게 칸을 골라 다시 만듦
   pay: { own: [0], fix(a) { const p = pick(a[1], ['chargeId', 'chargeIds']); if (a[1] && a[1].method && a[1].method !== 'deposit') throw new Deny('고객 결제는 예치금으로만 할 수 있습니다(무통장은 입금 신청, 카드는 준비 중)'); a[1] = Object.assign(p, { method: 'deposit', actor: '회원' }); } },
   payMixed: { own: [0], fix(a) { if (a[2] && a[2].rest === 'card') throw new Deny('카드 결제는 아직 준비 중입니다'); a[2] = Object.assign(pick(a[2], ['deposit', 'depositor', 'payDate', 'bankId']), { actor: '회원' }); if (a[2].deposit !== undefined && !(Number.isInteger(+a[2].deposit) && +a[2].deposit >= 0)) throw new Deny('사용할 예치금은 0 이상 정수로 적어 주십시오'); } },   // 9차(s8)
-  requestDeposit: { me: [0], fix(a, c) { (a[3] || []).forEach(id => c.ownOrder(id)); if (!(Number.isInteger(+a[1]) && +a[1] >= 1 && +a[1] <= 100000000)) throw new Deny('입금 금액은 1원~1억 원의 정수로 적어 주십시오'); } },   // 9차(s2)
+  requestDeposit: { me: [0], fix(a, c) { if (a[3] != null && !Array.isArray(a[3])) throw new Deny('주문 목록의 꼴이 맞지 않습니다'); if (a[2] != null && (typeof a[2] !== 'string' || a[2].trim().length > 20)) throw new Deny('입금자명은 20자까지 적어 주십시오'); if (typeof a[2] === 'string') a[2] = a[2].trim();   // 12/16 보안: 여러 이름을 이어 붙여 남의 입금에 맞추지 못하게
+    (a[3] || []).forEach(id => c.ownOrder(id)); if (!(Number.isInteger(+a[1]) && +a[1] >= 1 && +a[1] <= 100000000)) throw new Deny('입금 금액은 1원~1억 원의 정수로 적어 주십시오'); } },   // 9차(s2)
   cancelDeposit: { actor: 1, fix(a, c) { c.ownRow('depositReqs', a[0]); } },
   useCoupon: { me: [0], own: [2] },
   unuseCoupon: { own: [0] },
   usePoint: { me: [0], own: [1], actor: 4 },
   unusePoint: { own: [0], actor: 2 },
   registerCoupon: { me: [0] },
-  updateMember: { me: [0], actor: 2, fix(a) { keysOnly(a[1], MEMBER_PATCH_OK, '회원정보'); } },
-  setBizDoc: { me: [0], actor: 2, fix(a) { a[1] = pick(a[1], ['name', 'type', 'data']); } },   // 사업자등록증 올리기(확인 대기로) — 등록·미등록 처리(setBizState)는 관리자만
+  updateMember: { me: [0], actor: 2, fix(a) { if (a[1] != null && (typeof a[1] !== 'object' || Array.isArray(a[1]))) throw new Deny('회원정보의 꼴이 맞지 않습니다'); keysOnly(a[1], MEMBER_PATCH_OK, '회원정보');
+    Object.keys(a[1] || {}).forEach(k => { const v = a[1][k]; if (ARR_KEYS.includes(k)) { if (!Array.isArray(v) || v.length > 2000) throw new Deny('회원정보 칸의 꼴이 맞지 않습니다 (' + k + ')'); } else if (v != null && typeof v === 'object') throw new Deny('회원정보 칸의 꼴이 맞지 않습니다 (' + k + ')'); }); } },
+  setBizDoc: { me: [0], actor: 2, fix(a) { a[1] = pick(a[1], ['name', 'type', 'data']); if (!(typeof a[1].data === 'string' && FILE_DATA.test(a[1].data))) throw new Deny('사업자등록증은 사진(jpg·png·gif·webp) 또는 PDF 만 올릴 수 있습니다'); const t = /^data:([^;,]+)/.exec(a[1].data); if (t) a[1].type = t[1].toLowerCase(); } },   // 12/16 보안: 형식은 고객이 적은 type 이 아니라 파일 머리에서   // 사업자등록증 올리기(확인 대기로) — 등록·미등록 처리(setBizState)는 관리자만
   withdraw: { me: [0] },
   requestRefund: { me: [0], fix(a) { if (!(Number.isInteger(+a[1]) && +a[1] >= 1)) throw new Deny('환불 금액은 1원 이상 정수로 적어 주십시오'); } },   // 9차(s2)
   hideNotice: { fix(a, c) { c.ownRow('notices', a[0]); } },
@@ -169,6 +188,8 @@ MONEY_FNS.forEach(f => { if (CUSTOMER[f]) throw new Error('돈을 만드는 함�
 function checkCustomer(fn, args, c) {
   const spec = Object.prototype.hasOwnProperty.call(CUSTOMER, fn) ? CUSTOMER[fn] : null;
   if (!spec || typeof spec !== 'object') throw new Deny('고객 화면에서 부를 수 없는 기능입니다 (' + fn + ')');
+  /* 12/16 보안: __proto__ 같은 키로 검사 뒤에 값이 나타나게 하는 길 막음 */
+  (function bad(v, d) { if (v == null || typeof v !== 'object' || d > 40) return; Object.keys(v).forEach(k => { if (k === '__proto__' || k === 'constructor' || k === 'prototype') throw new Deny('자료 꼴이 맞지 않습니다'); bad(v[k], d + 1); }); })(args, 0);
   (spec.me || []).forEach(i => { if (args[i] !== undefined && args[i] !== c.me) throw new Deny('다른 회원의 자료는 다룰 수 없습니다'); args[i] = c.me; });
   (spec.own || []).forEach(i => c.ownOrder(args[i]));
   if (spec.actor !== undefined) { while (args.length < spec.actor) args.push(undefined); args[spec.actor] = '회원'; }

@@ -164,11 +164,19 @@ function createApp(cfg, poolArg) {
     res.status(201).json({ ok: true, member: m, loggedIn: !joinApprove });
   }));
 
+  /* 12/16 보안(GPT 교차검증): 같은 아이디의 로그인 시도는 한 번에 하나씩 — 한꺼번에 보낸 요청이 잠금 확인을 모두 지나가지 못하게 */
+  const loginChain = new Map();
+  function oneAtATime(key, fn) {
+    const run = (loginChain.get(key) || Promise.resolve()).then(fn), tail = run.catch(() => {});
+    loginChain.set(key, tail); tail.then(() => { if (loginChain.get(key) === tail) loginChain.delete(key); });
+    return run;
+  }
   /* ---------- 고객: 로그인 · 로그아웃 · 내 정보 · 비밀번호 ---------- */
   app.post('/api/auth/login', wrap(async (req, res) => {
     const b = req.body || {}, loginId = V.str(b.loginId, 64).toLowerCase(), pw = b.pw == null ? '' : String(b.pw).slice(0, 200);
     if (!loginId) return fail(res, 400, '아이디를 입력해 주십시오');
     if (!pw) return fail(res, 400, '비밀번호를 입력해 주십시오');
+    await oneAtATime('m:' + loginId, async () => {
     const lock = await auth.lockWhy('member', loginId, req);
     if (lock) { await auth.audit('member', null, 'member.login.locked', loginId, req); return fail(res, 429, lock); }
     const [rows] = await pool.execute('SELECT id, pw_hash, approved, left_yn FROM members WHERE login_id = ?', [loginId]);
@@ -182,6 +190,7 @@ function createApp(cfg, poolArg) {
     await pool.execute('UPDATE members SET last_login = NOW() WHERE id = ?', [r.id]);
     const m = M.toPW(await M.byId(r.id)); m.coupons = await M.coupons(r.id);
     res.json({ ok: true, member: m });
+    });
   }));
   app.post('/api/auth/logout', wrap(async (req, res) => { await auth.endSession(res, req, 'member'); res.json({ ok: true }); }));
 
@@ -230,6 +239,7 @@ function createApp(cfg, poolArg) {
   app.post('/api/admin/login', wrap(async (req, res) => {
     const b = req.body || {}, loginId = V.str(b.loginId, 40), pw = String(b.pw == null ? '' : b.pw).slice(0, 200);
     if (!loginId) return fail(res, 400, '아이디를 입력하십시오');
+    await oneAtATime('a:' + loginId, async () => {
     const lock = await auth.lockWhy('admin', loginId, req);
     if (lock) { await auth.audit('admin', null, 'admin.login.locked', loginId, req); return fail(res, 429, lock); }
     const [rows] = await pool.execute('SELECT id, login_id, pw_hash, name, role, center_ids, use_yn FROM admins WHERE login_id = ?', [loginId]);
@@ -242,6 +252,7 @@ function createApp(cfg, poolArg) {
     await pool.execute('UPDATE admins SET last_login = NOW() WHERE id = ?', [a.id]);
     await auth.audit('admin', a.id, 'admin.login', a.id, req);
     res.json({ ok: true, admin: adminOut(a), perms: await permsOf(a) });
+    });
   }));
   app.post('/api/admin/logout', wrap(async (req, res) => { await auth.endSession(res, req, 'admin'); res.json({ ok: true }); }));
 

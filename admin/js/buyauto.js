@@ -70,7 +70,7 @@
     return `<tr class="${j.warn ? 'ba-warn' : ''}"><td><b class="${cls}">${esc(st)}</b><br><small class="muted">${esc(PF()[j.platform] || j.platform)} · #${esc(j.no)}</small></td>
       <td><a class="blue" href="#/order/view?id=${encodeURIComponent(j.orderId)}">${esc(j.orderId)}</a></td>
       <td>${D(m.name || '')}<br><small class="muted">${esc(j.box || m.box || '')}</small></td>
-      <td class="l">${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">${D(j.name || '(상품)')}</a>` : D(j.name)}${j.seller ? `<br><small class="muted">${D(j.seller)}</small>` : ''}</td>
+      <td class="l">${PW.safeUrl(j.url) ? `<a href="${esc(PW.safeUrl(j.url))}" target="_blank" rel="noopener">${D(j.name || '(상품)')}</a>` : D(j.name)}${j.seller ? `<br><small class="muted">${D(j.seller)}</small>` : ''}</td>
       <td class="l">${D(j.option || '-')}</td><td>${num(j.qty)}</td>
       <td class="r">${D(cny(quote))}<br><small class="muted">${D(cny(j.quoteCny))} × ${num(j.qty)}</small></td>
       <td class="r">${plat ? D(cny(plat)) : '-'}${j.unitCny ? `<br><small class="muted">${D(cny(j.unitCny))}</small>` : ''}</td>
