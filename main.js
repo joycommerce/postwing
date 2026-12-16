@@ -136,7 +136,8 @@ document.querySelectorAll('.nav__item').forEach(it => {
 
   /* 고객센터: 전화·운영시간·계좌 중 있는 것만 */
   function cs() {
-    const el = $('lvCs'), co = S().company || {}, tel = co.csTel || co.tel;
+    const el = $('lvCs'), co = Object.assign({}, S().company || {}), tel = co.csTel || co.tel;
+    if (PW.bankFake && PW.bankFake(co.bank)) co.bank = '';   // 자리표시 계좌는 보이지 않음
     if (!tel && !co.csHours && !co.bank) { show(el, ''); return; }
     show(el, '<div class="lv-head"><h2>고객센터</h2></div><div class="lv-cs">' + (tel ? '<a class="lv-cs__tel" href="tel:' + esc(String(tel).replace(/[^0-9+]/g, '')) + '">' + esc(tel) + '</a>' : '') + (co.csHours ? '<p>' + esc(co.csHours) + '</p>' : '') + (co.csKakao ? '<p>카카오톡 ' + esc(co.csKakao) + '</p>' : '') + (co.bank ? '<p>' + esc(co.bank) + '</p>' : '') + '</div>');
   }

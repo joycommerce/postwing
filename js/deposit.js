@@ -12,8 +12,9 @@
 
   /* 입금 계좌: settings.banks 중 사용하는 것. 목록이 있는데 전부 사용안함이면 신청할 수 없음 */
   var allBanks = PW.db.settings.banks || [];
-  var banks = allBanks.filter(function (b) { return b.use !== false && b.use !== 'N'; }).map(function (b) { return { id: b.id || '', text: b.bank + ' ' + b.no + ' ' + b.holder }; });
-  var noBank = !banks.length && allBanks.length > 0;
+  var fakeB = function (t) { return PW.bankFake ? PW.bankFake(t) : false; };
+  var banks = allBanks.filter(function (b) { return b.use !== false && b.use !== 'N' && !fakeB(b.no); }).map(function (b) { return { id: b.id || '', text: b.bank + ' ' + b.no + ' ' + b.holder }; });
+  var coBank = (PW.db.settings.company || {}).bank || '', noBank = !banks.length && (allBanks.length > 0 || !coBank || fakeB(coBank));
   if (!banks.length && !noBank) banks = [{ id: '', text: PW.db.settings.company.bank }];
   $('#bankSel').innerHTML = noBank ? '<option value="">입금 계좌가 없습니다</option>' : banks.map(function (b, i) { return '<option value="' + i + '">' + E(b.text) + '</option>'; }).join('');
   if (noBank) { $('#bankSel').disabled = true; $('#go').disabled = true; $('#bankSel').parentNode.insertAdjacentHTML('beforeend', '<p class="err" style="color:#C62828;font-size:13px;margin-top:6px">입금 계좌가 없습니다. 고객센터에 문의해 주십시오.</p>'); }
