@@ -201,6 +201,8 @@ const due = o => (o.charges || []).filter(c => c.state === 'WAIT').reduce((s, c)
       q = await K2.post('/api/admin/admins', { loginId: '정용화', name: '정용화', role: '센터장', pw: np }); check('화면에서 한글 아이디 관리자 만들기', q.status === 201, q.status + ' ' + (q.body && q.body.why));
       const G2 = client(base);
       for (const rid of ['admin', 'postwing', 'cs1', 'ADMIN']) { q = await G2.get('/api/members/check-id?loginId=' + rid); check('관리자·예약 아이디 중복확인 → 못 씀: ' + rid, q.body.available === false, q.body); }
+      q = await G2.post('/api/members/register', person({ loginId: 'recjoy01', recommender: 'Joy', phone: '010-7070-8080', email: 'flow7@example.com' })); check('추천인 Joy 로 가입 201', q.status === 201, q.status + ' ' + (q.body && q.body.why));
+      { const st = await K2.state('admin'); const rm = st.db.members.filter(m => m.loginId === 'recjoy01')[0]; check('추천인 코드는 대소문자 없이 JOY 로 저장', rm && rm.recommender === 'JOY', rm && rm.recommender); }
       q = await G2.post('/api/members/register', person({ loginId: 'postwing' })); check('관리자 아이디로 고객 가입 → 409', q.status === 409 && q.body.field === 'loginId', q.status);
       q = await G2.post('/api/members/register', person({ loginId: 'cs1' })); check('짧은 관리자 아이디로 고객 가입 → 거부', q.status === 400 || q.status === 409, q.status);
     }

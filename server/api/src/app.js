@@ -77,6 +77,9 @@ function createApp(cfg, poolArg) {
   async function getSetting(k, d) { const [r] = await pool.execute('SELECT v FROM settings WHERE k = ?', [k]); return r[0] ? r[0].v : d; }
   async function setSetting(k, v, by) { await pool.execute('INSERT INTO settings (k, v, updated_by) VALUES (?, CAST(? AS JSON), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_by = VALUES(updated_by)', [k, JSON.stringify(v), by || null]); }
 
+  /* 추천인 코드: 회사가 정한 코드(JOY)는 대소문자 구별 없이 같은 코드로 저장(12/18 대표 지시 — 우대 비용 적용 대상 표시) */
+  const REC_CODES = ['JOY'];
+  const recCode = s => { const t = String(s || '').trim(), u = t.toUpperCase(); return REC_CODES.indexOf(u) >= 0 ? u : t; };
   const RESERVED_IDS = ['admin', 'administrator', 'postwing', 'master', 'manager', 'root', 'system', 'superuser', 'webmaster', 'operator'];
   /* registerWhy 와 같은 순서·문구: 아이디 → 휴대폰 → 이메일 (최종 탈퇴 회원의 휴대폰·이메일은 다시 쓸 수 있음) */
   async function dupWhy(conn, q) {
@@ -162,7 +165,7 @@ function createApp(cfg, poolArg) {
       const [iss] = await pool.execute("SELECT def_id, COUNT(*) n FROM member_coupons WHERE member_id = ? AND src = 'SIGNUP' GROUP BY def_id", [out.id]);
       await engine.system(PW => {
         iss.forEach(x => { const d = (PW.db.coupons || []).filter(c => c.id === x.def_id)[0]; if (d) { d.issuedCount = (+d.issuedCount || 0) + Number(x.n); d.issuedTo = d.issuedTo || {}; d.issuedTo[out.id] = PW.now(); } });
-        if (v.recommender && PW.member(out.id)) { PW.member(out.id).recommender = v.recommender; PW.save(); }   // 추천인(선택 칸) — 1단계 표에 칸이 없어 회원 본문(pw_body)에 둠
+        if (v.recommender && PW.member(out.id)) { PW.member(out.id).recommender = recCode(v.recommender); PW.save(); }   // 추천인(선택 칸) — 1단계 표에 칸이 없어 회원 본문(pw_body)에 둠
         if (PW.sendNotice && PW.member(out.id)) PW.sendNotice(out.id, 'JOIN', {}, { key: 'join:' + out.id });
         return true;
       });

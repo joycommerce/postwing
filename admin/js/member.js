@@ -237,6 +237,7 @@
       <tr><th class="req">휴대폰</th><td><input name="phone" value="${esc(telShow(m.phone))}" maxlength="20" style="width:136px"></td><th>비밀번호변경</th><td><input name="pw" type="password" maxlength="20" style="width:96px" autocomplete="new-password"></td></tr>
       <tr><th class="req">이메일</th><td colspan="3"><input name="emailId" value="${esc(eId || '')}" style="width:130px"> @ <input name="emailDom" value="${esc(eDom || '')}" style="width:130px"> <select id="mgDom"><option value="">직접입력</option>${DOMAINS.map(d => `<option>${d}</option>`).join('')}</select></td></tr>
       <tr><th>수신 및 이용동의</th><td colspan="3"><label><input type="checkbox" name="kakaoOk" ${m.kakaoOk === false ? '' : 'checked'}> 카카오톡 이용 동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="smsOk" ${m.smsOk === false ? '' : 'checked'}> SMS 수신동의</label> &nbsp; &nbsp; <label><input type="checkbox" name="emailOk" ${m.emailOk === false ? '' : 'checked'}> 이메일 수신동의</label></td></tr>
+      <tr><th>추천인</th><td colspan="3" data-noi18n>${esc(m.recommender || '-')}</td></tr>
       <tr><th>메모</th><td colspan="3"><textarea name="memo" rows="10" style="width:100%;min-height:150px">${v('memo')}</textarea></td></tr></table>
       <table class="form mem-arum mem-4" style="margin-top:20px"><tr><th colspan="4" class="mem-head">회원 통계</th></tr>
       <tr><th>가입일자</th><td>${v('joined')}</td><th>최근접속일자</th><td>${v('lastLogin')}</td></tr>
