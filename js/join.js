@@ -197,7 +197,7 @@
       pw: $('#pw').value, smsOk: true, kakaoOk: true, recommender: $('#rec').value.trim()
     });
     if (!m) { top.textContent = (PW.register && PW.register.why) || '가입하지 못했습니다. 잠시 뒤 다시 해 주십시오.'; top.hidden = false; return; }
-    if ($('#rec').value.trim() && !m.recommender) m.recommender = $('#rec').value.trim();
+    if ($('#rec').value.trim() && !m.recommender) m.recommender = /^joy$/i.test($('#rec').value.trim()) ? 'JOY' : $('#rec').value.trim();
     /* 사업자등록증 저장 → 관리자 회원 정보에서 「확인 대기」 */
     if (k === 'biz' && doc) {
       if (PW.setBizDoc) PW.setBizDoc(m.id, doc, '회원');
