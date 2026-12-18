@@ -237,21 +237,44 @@ function createApp(cfg, poolArg) {
   }
   const adminOut = a => ({ id: a.id, loginId: a.login_id, name: a.name, role: a.role, centerIds: a.center_ids || [] });
   app.post('/api/admin/login', wrap(async (req, res) => {
-    const b = req.body || {}, loginId = V.str(b.loginId, 40), pw = String(b.pw == null ? '' : b.pw).slice(0, 200);
+    const b = req.body || {}, loginId = V.str(b.loginId, 40).normalize('NFC'), pw = String(b.pw == null ? '' : b.pw).slice(0, 200);
     if (!loginId) return fail(res, 400, '아이디를 입력하십시오');
     await oneAtATime('a:' + loginId, async () => {
     const lock = await auth.lockWhy('admin', loginId, req);
     if (lock) { await auth.audit('admin', null, 'admin.login.locked', loginId, req); return fail(res, 429, lock); }
-    const [rows] = await pool.execute('SELECT id, login_id, pw_hash, name, role, center_ids, use_yn FROM admins WHERE login_id = ?', [loginId]);
+    const [rows] = await pool.execute('SELECT id, login_id, pw_hash, name, role, center_ids, use_yn, must_pw FROM admins WHERE login_id = ?', [loginId]);
     const a = rows[0];
     const good = a && a.pw_hash ? await sec0.verifyPassword(pw, a.pw_hash) : await sec0.dummyVerify(pw);
     await auth.recordAttempt('admin', loginId, req, !!good);
     if (!good) { await auth.audit('admin', a ? a.id : null, 'admin.login.fail', loginId, req); return fail(res, 401, '아이디 또는 비밀번호가 맞지 않습니다'); }
     if (!a.use_yn) return fail(res, 403, '사용이 중지된 관리자 계정입니다');
+    // 초기 비밀번호 계정: 로그인시키지 않고 새 비밀번호부터 정하게 함(/api/admin/first-password)
+    if (a.must_pw) { await auth.audit('admin', a.id, 'admin.login.mustpw', a.id, req); return fail(res, 403, '초기 비밀번호입니다. 새 비밀번호를 정해 주십시오', { mustChange: true }); }
     await auth.startSession(res, req, 'admin', a.id);
     await pool.execute('UPDATE admins SET last_login = NOW() WHERE id = ?', [a.id]);
     await auth.audit('admin', a.id, 'admin.login', a.id, req);
     res.json({ ok: true, admin: adminOut(a), perms: await permsOf(a) });
+    });
+  }));
+  /* 초기 비밀번호 계정의 첫 비밀번호 정하기 — 초기 비밀번호가 맞아야 하고, 정하면 바로 로그인됨 */
+  app.post('/api/admin/first-password', wrap(async (req, res) => {
+    const b = req.body || {}, loginId = V.str(b.loginId, 40).normalize('NFC'), pw = String(b.pw == null ? '' : b.pw).slice(0, 200), n = String(b.newPw == null ? '' : b.newPw);
+    if (!loginId) return fail(res, 400, '아이디를 입력하십시오');
+    await oneAtATime('a:' + loginId, async () => {
+      const lock = await auth.lockWhy('admin', loginId, req);
+      if (lock) return fail(res, 429, lock);
+      const [rows] = await pool.execute('SELECT id, login_id, pw_hash, name, role, center_ids, use_yn, must_pw FROM admins WHERE login_id = ?', [loginId]);
+      const a = rows[0];
+      const good = a && a.pw_hash ? await sec0.verifyPassword(pw, a.pw_hash) : await sec0.dummyVerify(pw);
+      await auth.recordAttempt('admin', loginId, req, !!good);
+      if (!good || !a.use_yn || !a.must_pw) { await auth.audit('admin', a ? a.id : null, 'admin.firstpw.fail', loginId, req); return fail(res, 401, '아이디 또는 비밀번호가 맞지 않습니다'); }
+      if (n.length < 10 || n.length > 64 || /\s/.test(n)) return fail(res, 400, '관리자 비밀번호는 빈칸 없이 10~64자로 적어 주십시오');
+      if (n === pw) return fail(res, 400, '초기 비밀번호와 다른 비밀번호로 정해 주십시오');
+      await pool.execute('UPDATE admins SET pw_hash = ?, must_pw = 0, last_login = NOW() WHERE id = ?', [await sec0.hashPassword(n), a.id]);
+      await auth.endAllSessions('admin', a.id, req);
+      await auth.startSession(res, req, 'admin', a.id);
+      await auth.audit('admin', a.id, 'admin.firstpw', a.id, req);
+      res.json({ ok: true, admin: adminOut(a), perms: await permsOf(a) });
     });
   }));
   app.post('/api/admin/logout', wrap(async (req, res) => { await auth.endSession(res, req, 'admin'); res.json({ ok: true }); }));

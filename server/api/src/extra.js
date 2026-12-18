@@ -113,8 +113,8 @@ function mountExtra(app, ctx) {
     res.json({ ok: true, admins: rows.map(adminOut) });
   }));
   function adminInput(b, isNew) {
-    const o = { loginId: V.str(b.loginId, 40), name: V.str(b.name, 40), role: V.str(b.role, 20), centerIds: Array.isArray(b.centerIds) ? b.centerIds.map(x => V.str(x, 20)).filter(Boolean).slice(0, 20) : [], use: b.use !== false };
-    if (isNew && !/^[A-Za-z0-9_.-]{3,40}$/.test(o.loginId)) return { why: '아이디는 영문·숫자 3~40자로 적어 주십시오' };
+    const o = { loginId: V.str(b.loginId, 40).normalize('NFC'), name: V.str(b.name, 40), role: V.str(b.role, 20), centerIds: Array.isArray(b.centerIds) ? b.centerIds.map(x => V.str(x, 20)).filter(Boolean).slice(0, 20) : [], use: b.use !== false };
+    if (isNew && !/^[A-Za-z0-9_.\-가-힣]{2,40}$/.test(o.loginId)) return { why: '아이디는 한글·영문·숫자 2~40자로 적어 주십시오(빈칸 없이)' };
     if (!o.name) return { why: '이름을 적어 주십시오' };
     if (!ROLES.includes(o.role)) return { why: '관리자 등급이 맞지 않습니다' };
     return { v: o };

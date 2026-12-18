@@ -181,6 +181,26 @@ const due = o => (o.charges || []).filter(c => c.state === 'WAIT').reduce((s, c)
     r = await C.fn('member', 'requestReturn', oid, [0], { reason: '시험 반품', receiver: { name: '판매자', phone: '13800000000', zip: '310000', addr: '浙江省杭州市' } }, '회원');
     check('고객 반품 신청 → 결과에 새 반품 주문번호', r.body.ok && r.body.result && r.body.result.ok === true && /^PW\d/.test(r.body.result.id || ''), r.body.result);
 
+    console.log('\n[초기 비밀번호] 한글 아이디 · 첫 로그인 때 새 비밀번호 정하기');
+    {
+      const init = '0000', np = 'New-' + crypto.randomBytes(6).toString('hex');
+      await pool.execute('INSERT INTO admins (id, login_id, pw_hash, name, role, center_ids, use_yn, must_pw, created_at) VALUES (?,?,?,?,?,JSON_ARRAY(),1,1,NOW())', ['ad9', '김지은', await hashPassword(init), '김지은', '대표']);
+      const K = client(base);
+      let q = await K.post('/api/admin/login', { loginId: '김지은', pw: init });
+      check('초기 비밀번호 로그인은 403 + mustChange', q.status === 403 && q.body.mustChange === true, q.status);
+      q = await K.get('/api/admin/me'); check('그 상태로는 관리자 화면이 안 열림(401)', q.status === 401, q.status);
+      q = await K.post('/api/admin/first-password', { loginId: '김지은', pw: init, newPw: 'short' }); check('짧은 새 비밀번호 거부', q.status === 400, q.status);
+      q = await K.post('/api/admin/first-password', { loginId: '김지은', pw: init, newPw: init }); check('초기와 같은 값 거부', q.status === 400, q.status);
+      q = await K.post('/api/admin/first-password', { loginId: '김지은', pw: 'wrong', newPw: np }); check('초기 비밀번호가 틀리면 거부', q.status === 401, q.status);
+      q = await K.post('/api/admin/first-password', { loginId: 'admin', pw: apw, newPw: np }); check('초기 계정이 아니면 거부', q.status === 401, q.status);
+      q = await K.post('/api/admin/first-password', { loginId: '김지은', pw: init, newPw: np }); check('새 비밀번호를 정하면 로그인됨', q.status === 200 && q.body.ok && q.body.admin.loginId === '김지은', q.status);
+      q = await K.get('/api/admin/me'); check('관리자 화면 열림', q.status === 200 && q.body.admin.name === '김지은', q.status);
+      const K2 = client(base);
+      q = await K2.post('/api/admin/login', { loginId: '김지은', pw: init }); check('초기 비밀번호는 더 안 됨(401)', q.status === 401, q.status);
+      q = await K2.post('/api/admin/login', { loginId: '김지은', pw: np }); check('새 비밀번호로 로그인', q.status === 200 && q.body.ok, q.status);
+      q = await K2.post('/api/admin/admins', { loginId: '정용화', name: '정용화', role: '센터장', pw: np }); check('화면에서 한글 아이디 관리자 만들기', q.status === 201, q.status + ' ' + (q.body && q.body.why));
+    }
+
     const pass = results.filter(x => x.ok).length;
     console.log(`\n2단계 흐름 시험: 통과 ${pass}/${results.length}  (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
     process.exitCode = pass === results.length ? 0 : 1;

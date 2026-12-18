@@ -1394,7 +1394,22 @@
     f.onsubmit = e => {
       e.preventDefault(); const id = $('#loginId', el).value.trim(), pw = $('#loginPw', el).value;
       if (!id) { err.textContent = '아이디를 입력하십시오.'; err.hidden = false; return $('#loginId', el).focus(); }
-      const r = ADM.login(id, pw); if (!r.ok) { err.textContent = r.why; err.hidden = false; return; }
+      if (f.dataset.first) {   // 초기 비밀번호 계정: 새 비밀번호 정하기
+        const n1 = $('#loginNew', el).value, n2 = $('#loginNew2', el).value;
+        if (n1.length < 10 || /\s/.test(n1)) { err.textContent = '새 비밀번호는 빈칸 없이 10자 이상으로 적어 주십시오.'; err.hidden = false; return $('#loginNew', el).focus(); }
+        if (n1 !== n2) { err.textContent = '새 비밀번호 두 칸이 서로 다릅니다.'; err.hidden = false; return $('#loginNew2', el).focus(); }
+        const r1 = ADM.firstPw ? ADM.firstPw(id, pw, n1) : { ok: false, why: '새 비밀번호를 정하지 못했습니다' };
+        if (!r1.ok) { err.textContent = r1.why; err.hidden = false; return; }
+      } else {
+        const r = ADM.login(id, pw);
+        if (!r.ok && r.mustChange) {
+          f.dataset.first = '1';
+          $('#loginPw', el).insertAdjacentHTML('afterend', '<label for="loginNew">새 비밀번호 (10자 이상):</label><input id="loginNew" type="password" autocomplete="new-password"><label for="loginNew2">새 비밀번호 한 번 더:</label><input id="loginNew2" type="password" autocomplete="new-password">');
+          $('#loginId', el).readOnly = true; $('#loginPw', el).readOnly = true; $('.login__go', el).textContent = '비밀번호 정하고 들어가기';
+          err.textContent = '초기 비밀번호입니다. 새 비밀번호를 정해 주십시오.'; err.hidden = false; return $('#loginNew', el).focus();
+        }
+        if (!r.ok) { err.textContent = r.why; err.hidden = false; return; }
+      }
       lsSet(SAVE_KEY, $('#loginSave', el).checked ? id : null);
       el.remove(); document.body.classList.remove('is-login'); ADM.render();
     };
