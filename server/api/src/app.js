@@ -77,9 +77,15 @@ function createApp(cfg, poolArg) {
   async function getSetting(k, d) { const [r] = await pool.execute('SELECT v FROM settings WHERE k = ?', [k]); return r[0] ? r[0].v : d; }
   async function setSetting(k, v, by) { await pool.execute('INSERT INTO settings (k, v, updated_by) VALUES (?, CAST(? AS JSON), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_by = VALUES(updated_by)', [k, JSON.stringify(v), by || null]); }
 
+  const RESERVED_IDS = ['admin', 'administrator', 'postwing', 'master', 'manager', 'root', 'system', 'superuser', 'webmaster', 'operator'];
   /* registerWhy 와 같은 순서·문구: 아이디 → 휴대폰 → 이메일 (최종 탈퇴 회원의 휴대폰·이메일은 다시 쓸 수 있음) */
   async function dupWhy(conn, q) {
-    if (q.loginId) { const [r] = await conn.execute('SELECT 1 FROM members WHERE login_id = ? LIMIT 1', [q.loginId]); if (r.length) return { field: 'loginId', why: '이미 사용 중인 아이디입니다' }; }
+    if (q.loginId) {
+      // 관리자 아이디·운영자처럼 보이는 아이디는 고객이 가입할 수 없음(12/18 대표 지시) — 문구는 중복과 같게(관리자 아이디가 드러나지 않게)
+      if (RESERVED_IDS.indexOf(String(q.loginId).toLowerCase()) >= 0) return { field: 'loginId', why: '이미 사용 중인 아이디입니다' };
+      const [ad] = await conn.execute('SELECT 1 FROM admins WHERE login_id = ? LIMIT 1', [q.loginId]); if (ad.length) return { field: 'loginId', why: '이미 사용 중인 아이디입니다' };
+      const [r] = await conn.execute('SELECT 1 FROM members WHERE login_id = ? LIMIT 1', [q.loginId]); if (r.length) return { field: 'loginId', why: '이미 사용 중인 아이디입니다' };
+    }
     if (q.phoneDigits) { const [r] = await conn.execute('SELECT 1 FROM members WHERE phone_hmac = ? AND final_left = 0 LIMIT 1', [sec.hmac(q.phoneDigits)]); if (r.length) return { field: 'phone', why: '이미 가입된 휴대폰 번호입니다' }; }
     if (q.email) { const [r] = await conn.execute('SELECT 1 FROM members WHERE email = ? AND final_left = 0 LIMIT 1', [q.email]); if (r.length) return { field: 'email', why: '이미 가입된 이메일입니다' }; }
     return null;

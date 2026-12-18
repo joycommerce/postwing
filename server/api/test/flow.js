@@ -199,6 +199,10 @@ const due = o => (o.charges || []).filter(c => c.state === 'WAIT').reduce((s, c)
       q = await K2.post('/api/admin/login', { loginId: '김지은', pw: init }); check('초기 비밀번호는 더 안 됨(401)', q.status === 401, q.status);
       q = await K2.post('/api/admin/login', { loginId: '김지은', pw: np }); check('새 비밀번호로 로그인', q.status === 200 && q.body.ok, q.status);
       q = await K2.post('/api/admin/admins', { loginId: '정용화', name: '정용화', role: '센터장', pw: np }); check('화면에서 한글 아이디 관리자 만들기', q.status === 201, q.status + ' ' + (q.body && q.body.why));
+      const G2 = client(base);
+      for (const rid of ['admin', 'postwing', 'cs1', 'ADMIN']) { q = await G2.get('/api/members/check-id?loginId=' + rid); check('관리자·예약 아이디 중복확인 → 못 씀: ' + rid, q.body.available === false, q.body); }
+      q = await G2.post('/api/members/register', person({ loginId: 'postwing' })); check('관리자 아이디로 고객 가입 → 409', q.status === 409 && q.body.field === 'loginId', q.status);
+      q = await G2.post('/api/members/register', person({ loginId: 'cs1' })); check('짧은 관리자 아이디로 고객 가입 → 거부', q.status === 400 || q.status === 409, q.status);
     }
 
     const pass = results.filter(x => x.ok).length;
