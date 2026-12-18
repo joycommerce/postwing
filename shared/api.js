@@ -813,10 +813,17 @@
       adm = A;
       hook(A, 'login', function () { return function (loginId, pw) {
         var j = sx('POST', '/api/admin/login', { loginId: String(loginId || '').trim(), pw: pw || '' });
-        if (!j.ok) return { ok: false, why: j.why };
+        if (!j.ok) return { ok: false, why: j.why, mustChange: !!j.mustChange };
         A.ME = j.admin.name; lsSet('pw_admin_name', j.admin.name); lsSet('pw_admin_out', null);
         pullSync(false); return { ok: true, admin: j.admin };
       }; });
+      /* 초기 비밀번호 계정: 새 비밀번호를 정하면서 로그인 */
+      A.firstPw = function (loginId, pw, newPw) {
+        var j = sx('POST', '/api/admin/first-password', { loginId: String(loginId || '').trim(), pw: pw || '', newPw: newPw || '' });
+        if (!j.ok) return { ok: false, why: j.why };
+        A.ME = j.admin.name; lsSet('pw_admin_name', j.admin.name); lsSet('pw_admin_out', null);
+        pullSync(false); return { ok: true, admin: j.admin };
+      };
       hook(A, 'logout', function (orig) { return function () { sx('POST', '/api/admin/logout', {}); pullSync(false); return orig.apply(this, arguments); }; });
       /* b4: 화면을 그리기 전에 주소의 검색 조건을 보고, 첫 화면에 안 받은 옛 주문·기록이 필요하면 서버에서 그 몫만 받음(받으면 다시 그림) */
       hook(A, 'render', function (orig) { return function () { try { autoMore(A); } catch (e) { /* 검색 조건 없음 */ } return orig.apply(this, arguments); }; });
@@ -956,7 +963,7 @@
           ov.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             ax('POST', '/api/admin/login', { loginId: ov.querySelector('#mLoginId').value.trim(), pw: ov.querySelector('#mLoginPw').value }).then(function (j) {
-              if (!j.ok) { ov.querySelector('#mLoginErr').textContent = j.why || '로그인하지 못했습니다'; return; }
+              if (!j.ok) { ov.querySelector('#mLoginErr').textContent = j.mustChange ? '초기 비밀번호입니다. PC 관리자 화면(postwing.co.kr/admin)에서 새 비밀번호를 먼저 정해 주십시오' : (j.why || '로그인하지 못했습니다'); return; }
               try { localStorage.removeItem('pw_admin_out'); localStorage.removeItem('pw_m_center'); } catch (x) { /* 없음 */ }
               loc.reload();
             });
