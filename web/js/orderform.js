@@ -36,7 +36,7 @@
     '.of-opt{display:grid;grid-template-columns:130px minmax(0,1fr);margin:-16px -18px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}' +
     '.of-opt>dt{background:color-mix(in srgb,var(--ink) 4%,#fff);padding:10px 12px;font-weight:800;font-size:13.5px;display:flex;align-items:center;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff)}.of-opt>dt:first-of-type,.of-opt>dt:first-of-type+dd{border-top:0}' +
     '.of-opt>dd{margin:0;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,#fff);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;align-items:start}' +
-    '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#7CB342;border:1px solid #7CB342;color:#fff;font-weight:800;padding:9px 18px;font-size:14px;border-radius:4px}.of-packbar .btn:hover{background:#689F38;border-color:#689F38}.of-packbar b{color:#E03131}.of-foldbar{border-top:0;padding-top:0;margin-top:0}.of-fold{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}.of-fold[hidden]{display:none}.of-fold{border:1.5px dashed #9CCC65;background:#F5FAE9;border-radius:8px;padding:12px 16px;margin-top:8px}.of-packrow{background:#F5FAE9;border-left:1.5px dashed #9CCC65;border-right:1.5px dashed #9CCC65;padding:10px 14px}.of-packbar+.of-packrow{border-top:1.5px dashed #9CCC65;border-radius:8px 8px 0 0;margin-top:8px}.of-packrow:not(:has(~ .of-packrow)){border-bottom:1.5px dashed #9CCC65;border-radius:0 0 8px 8px}.of-packbar+.of-packrow:not(:has(~ .of-packrow)){border-radius:8px}.of-packrow .of-packcat{background:#fff}' +
+    '.of-packbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px dashed color-mix(in srgb,var(--ink) 20%,#fff);padding-top:12px;margin-top:4px;font-size:13px;color:#555}.of-packbar .btn{background:#7CB342;border:1px solid #7CB342;color:#fff;font-weight:800;padding:9px 18px;font-size:14px;border-radius:4px}.of-packbar .btn:hover{background:#689F38;border-color:#689F38}.of-packbar b{color:#E03131}.of-foldbar{border-top:0;padding-top:0;margin-top:0}.of-fold{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}.of-fold[hidden]{display:none}input[data-k="shop"]{padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M0 0h12L6 8z%27 fill=%27%231B2A5C%27/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 11px center!important;cursor:pointer}.of-shopdd{position:absolute;z-index:1200;background:#fff;border:1px solid #C9D1E0;border-radius:8px;box-shadow:0 8px 24px rgba(20,30,60,.16);padding:4px;max-height:260px;overflow:auto}.of-shopdd[hidden]{display:none}.of-shopdd button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:6px;font:inherit;color:#222;cursor:pointer}.of-shopdd button:hover,.of-shopdd button.is-on{background:#EEF3FF;color:#1B4FD8}.of-fold{border:1.5px dashed #9CCC65;background:#F5FAE9;border-radius:8px;padding:12px 16px;margin-top:8px}.of-packrow{background:#F5FAE9;border-left:1.5px dashed #9CCC65;border-right:1.5px dashed #9CCC65;padding:10px 14px}.of-packbar+.of-packrow{border-top:1.5px dashed #9CCC65;border-radius:8px 8px 0 0;margin-top:8px}.of-packrow:not(:has(~ .of-packrow)){border-bottom:1.5px dashed #9CCC65;border-radius:0 0 8px 8px}.of-packbar+.of-packrow:not(:has(~ .of-packrow)){border-radius:8px}.of-packrow .of-packcat{background:#fff;border-left-color:#2E7D32}' +
     '.of-packh{grid-column:1/-1;font-weight:800;font-size:13.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,#fff);padding:6px 10px;margin-top:8px;border-left:3px solid var(--accent)}.of-packu{margin-left:12px;font-weight:500;font-size:12.5px;color:#888}.of-packrow{grid-column:1/-1;display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,#fff);padding:10px 0}.of-packrow[hidden]{display:none}.of-packcat{display:flex;flex-direction:column;gap:2px;padding:4px 10px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--ink) 4%,#fff)}.of-packcat b{font-size:13.5px}.of-packcat small{font-size:12px;color:#888}.of-packrow .of-packg{grid-column:auto}@media (max-width:760px){.of-packrow{grid-template-columns:1fr}}.of-ad[hidden],.of-packh[hidden],.of-packg[hidden]{display:none}.of-packg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 18px;align-items:start}.of-packg.of-packg3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}@media (max-width:900px){.of-packg,.of-packg.of-packg3{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '.of-ad{display:grid;gap:2px;padding:4px 0;font-size:13.5px}.of-ad label{display:flex;align-items:center;gap:8px;cursor:pointer}.of-ad label input{width:16px;height:16px;accent-color:var(--accent);flex:none}.of-ad small{color:var(--mute);font-size:12.5px;line-height:1.5}' +
     '.of-opt>dt:has(.of-optnote){flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.of-optnote{font-weight:400;font-size:12px;color:var(--mute);line-height:1.5}' +
@@ -143,10 +143,10 @@
 
     /* ---------- 처음 값 ---------- */
     function splitAddr(a) { a = String(a || ''); var k = a.lastIndexOf(', '); return k > 0 ? [a.slice(0, k), a.slice(k + 2)] : [a, '']; }
-    var r0 = (src || cp) ? (src || cp).receiver || {} : { kind: me.kind, nameKo: me.name, nameEn: me.nameEn, phone: me.phone, pccc: me.pccc, bizNo: me.bizNo, zip: me.zip, addr: me.addr, memo: '' };
+    var r0 = (src || cp) ? (src || cp).receiver || {} : { kind: me.kind, memo: '' };   /* 새 신청서는 받는 사람 칸을 비워 둠 — 「내 주소」를 눌러야 가입 때 저장한 내 정보가 들어감(12/19 대표 지시) */
     var centerId = (src || cp) ? (src || cp).centerId : centers()[0].id;
     var methodId = (src || cp) ? (src || cp).methodId : '';
-    var dest = (src || cp) && (src || cp).dest ? JSON.parse(JSON.stringify((src || cp).dest)) : { type: me.kind === 'biz' ? 'ROCKET' : 'HOME' };
+    var dest = (src || cp) && (src || cp).dest ? JSON.parse(JSON.stringify((src || cp).dest)) : { type: 'HOME' }, mine = false;   /* 직접 입력이 기본. mine: 「내 주소」를 고른 상태(받을 곳 종류는 HOME 그대로) */
     var kind = r0.kind === 'biz' ? 'biz' : 'person';
     var noByKind = { person: r0.pccc || '', biz: r0.bizNo || '' };
     var ctmsChk = !!r0.pcccChecked, busy = false, uidSeq = 0;
@@ -205,7 +205,8 @@
 
     /* ---------- 받을 곳 (포스트윙 추가 구역) ---------- */
     function drawDestPick() {
-      $('#destPick').innerHTML = DEST_PICK.concat(DEST_PICK.indexOf(dest.type) < 0 && DEST[dest.type] ? [dest.type] : []).map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('');
+      $('#destPick').innerHTML = DEST_PICK.concat(DEST_PICK.indexOf(dest.type) < 0 && DEST[dest.type] ? [dest.type] : []).map(function (k) { return '<label><input type="radio" name="dest" value="' + k + '"' + (k === dest.type && !(mine && k === 'HOME') ? ' checked' : '') + '><span>' + DEST[k] + '</span></label>'; }).join('') +
+        '<label><input type="radio" name="dest" value="MINE"' + (mine && dest.type === 'HOME' ? ' checked' : '') + '><span>내 주소</span></label>';
     }
     function drawDestFields() {
       var t = dest.type, h = '', v = function (k) { return esc(dest[k] || ''); };
@@ -262,6 +263,15 @@
       $('#r_nameKo').value = r.nameKo || ''; $('#r_nameEn').value = r.nameEn || ''; $('#r_phone').value = String(r.phone || '').replace(/\D/g, '');
       $('#r_zip').value = r.zip || ''; $('#r_addr').value = a[0]; $('#r_det').value = a[1];
     }
+    /* 「내 주소」: 가입 때 저장한 내 이름·연락처·통관번호·주소를 받는 사람 칸에 넣음. 「직접 입력」으로 돌아오면 다시 비움 */
+    function fillMine() {
+      noByKind.person = me.pccc || noByKind.person; noByKind.biz = me.bizNo || noByKind.biz;
+      kind = methodId === 'LCL' ? 'biz' : me.kind === 'biz' ? 'biz' : 'person';
+      fillReceiver({ nameKo: me.name, nameEn: me.nameEn, phone: me.phone, zip: me.zip, addr: me.addr }); $('#r_no').value = noByKind[kind] || ''; setCtms(''); drawKind();
+      ['r_nameKo', 'r_nameEn', 'r_phone', 'r_zip', 'r_addr', 'r_det', 'r_no'].forEach(function (k) { UI.fieldError($('#' + k), ''); });
+      if (!me.addr) UI.toast('저장된 내 주소가 없습니다. 주소를 넣어 주십시오');
+    }
+    function clearReceiver() { noByKind = { person: '', biz: '' }; fillReceiver({}); $('#r_no').value = ''; setCtms(''); drawKind(); }
     function setMemo(m) {
       var k = MEMOS.indexOf(m); $('#r_memoSel').value = k >= 0 ? m : ''; $('#r_memo').value = m || ''; $('#r_memo').readOnly = k >= 0;
     }
@@ -270,7 +280,7 @@
     }
     /* 주소록(me.addrBook: {id,label,type,name,phone,zip,addr,memo}). 직접 수령이면 받는 사람 칸을, 그 밖에는 받을 곳 칸을 채움 */
     function openBook() {
-      AddrKit.openBook({ onPick: function (a) {
+      AddrKit.openBook({ onPick: function (a) { mine = !!a.self; if (mine) dest.type = 'HOME';
         if (a.self) {
           noByKind.person = me.pccc || noByKind.person; noByKind.biz = me.bizNo || noByKind.biz;
           kind = methodId === 'LCL' ? 'biz' : me.kind === 'biz' ? 'biz' : 'person';
@@ -313,7 +323,7 @@
       function pre(k, label, val, mode) { return '<span>' + label + '</span><input type="text" data-k="' + k + '" maxlength="12" inputmode="' + mode + '" aria-label="' + label + '" value="' + esc(val) + '"' + (arrived || (stock && k !== 'qty') ? ' readonly' : '') + '>'; }
       var cid = it.customsId || '';
       var selHtml = '<select data-k="customsId" aria-label="통관품목 선택"' + (arrived || (stock && cid) ? ' disabled' : '') + '><option value="">= 통관품목 선택</option>' + cItems().map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cid ? ' selected' : '') + '>' + esc(cName(c)) + '</option>'; }).join('') + '</select>';
-      var g = cell('c2', buy, text('shop', '쇼핑몰 사이트', 100, ' list="ofShops"')) +
+      var g = cell('c2', buy, text('shop', '쇼핑몰 사이트', 100, ' autocomplete="off" role="combobox" aria-haspopup="listbox"')) +
         (buy ? '' : cell('c2', 0, text('shopOrderNo', '주문번호 Order No.', 40)) +
           cell('c2', 1, text('tracking', '트래킹번호(Tracking No)', 40), '트래킹번호 없는 경우 "마이페이지> 주문 신청 현황"에서 입력')) +
         cell('', 0, '<input type="text" data-q maxlength="40" placeholder="통관품목 검색" aria-label="통관품목 검색"' + (ro ? ' readonly' : '') + '>') + cell('', 1, selHtml) +
@@ -759,7 +769,40 @@
     }
 
     /* ---------- 그리기 ---------- */
-    document.body.insertAdjacentHTML('beforeend', '<datalist id="ofShops">' + ['taobao', '1688', 'tmall', 'JD', 'pinduoduo'].map(function (s) { return '<option value="' + s + '">'; }).join('') + '</datalist>');
+    /* 쇼핑몰 칸: 누르면 값이 들어 있어도 목록이 전부 펼쳐지는 드롭다운(직접 써 넣기도 됨) — 브라우저 기본 목록은 써 둔 글자와 맞는 것만 보여 줌(12/19 대표 지시) */
+    var SHOPS = ['taobao', '1688', 'tmall', 'JD', 'pinduoduo'];
+    document.body.insertAdjacentHTML('beforeend', '<div id="ofShopDd" class="of-shopdd" role="listbox" hidden>' + SHOPS.map(function (v) { return '<button type="button" role="option" tabindex="-1" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>');
+    var shopDd = $('#ofShopDd'), shopFor = null;
+    function shopOpen(inp) {
+      if (inp.readOnly || inp.disabled) return;
+      var r = inp.getBoundingClientRect(); shopFor = inp;
+      shopDd.style.left = (r.left + window.pageXOffset) + 'px'; shopDd.style.top = (r.bottom + window.pageYOffset + 2) + 'px'; shopDd.style.width = r.width + 'px';
+      [].forEach.call(shopDd.children, function (b) { b.classList.toggle('is-on', b.getAttribute('data-v') === inp.value.trim()); });
+      shopDd.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    }
+    function shopClose() { if (shopFor) shopFor.setAttribute('aria-expanded', 'false'); shopDd.hidden = true; shopFor = null; }
+    document.addEventListener('mousedown', function (e) {
+      var t = e.target;
+      if (t.closest && t.closest('#ofShopDd')) { e.preventDefault(); return; }
+      if (t.matches && t.matches('input[data-k="shop"]')) { if (shopFor === t) shopClose(); else shopOpen(t); return; }
+      shopClose();
+    });
+    document.addEventListener('focusin', function (e) { var t = e.target; if (t.matches && t.matches('input[data-k="shop"]')) { if (shopFor !== t) shopOpen(t); } else if (!(t.closest && t.closest('#ofShopDd'))) shopClose(); });
+    document.addEventListener('keydown', function (e) {
+      if (!shopFor) { if (e.key === 'ArrowDown' && e.target.matches && e.target.matches('input[data-k="shop"]')) { shopOpen(e.target); e.preventDefault(); } return; }
+      if (e.key === 'Escape' || e.key === 'Tab') { shopClose(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+      var bs = [].slice.call(shopDd.children), k = -1; bs.forEach(function (b, n) { if (b.classList.contains('is-on')) k = n; });
+      if (e.key === 'Enter') { if (k >= 0) { e.preventDefault(); bs[k].click(); } return; }
+      e.preventDefault(); k = e.key === 'ArrowDown' ? (k + 1) % bs.length : (k <= 0 ? bs.length - 1 : k - 1);
+      bs.forEach(function (b, n) { b.classList.toggle('is-on', n === k); });
+    });
+    shopDd.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !shopFor) return;
+      var inp = shopFor; inp.value = b.getAttribute('data-v'); shopClose();
+      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    window.addEventListener('resize', shopClose);
     drawCenter(); drawDestPick(); drawDestFields(); drawAddons();
     fillReceiver(r0); setMemo(r0.memo || ''); $('#r_no').value = noByKind[kind]; drawKind(); if (ctmsChk && kind === 'person') setCtms('ok');
     whDefaults();
@@ -787,7 +830,7 @@
       var t = e.target;
       if (t.name === 'center') { centerId = t.value; drawCenter(); drawKind(); whDefaults(); }
       else if (t.name === 'method') { methodId = t.value; drawKind(); }
-      else if (t.name === 'dest') { dest.type = t.value; drawDestFields(); whDefaults(); }
+      else if (t.name === 'dest') { var was = mine; mine = t.value === 'MINE'; dest.type = mine ? 'HOME' : t.value; if (mine) fillMine(); else if (was && dest.type === 'HOME') clearReceiver(); drawDestFields(); whDefaults(); }
       else if (t.name === 'autoPay') optTouched = true;
       else if (t.name === 'domestic') dest.domestic = t.value;
       else if (t.name === 'kind') { noByKind[kind] = $('#r_no').value.trim(); kind = t.value; $('#r_no').value = noByKind[kind]; UI.fieldError($('#r_no'), ''); setCtms(''); drawKind(); }

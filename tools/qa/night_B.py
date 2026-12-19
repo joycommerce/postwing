@@ -58,7 +58,8 @@ def open_apply(cu, path='apply.html'):
 def base_fill(cu, method='SEA', dest='HOME', trk=None, det='101호'):
     cu.check('#agree')
     cu.evaluate("(m)=>document.querySelector('input[name=method][value='+m+']').click()", method)
-    cu.evaluate("(d)=>document.querySelector('input[name=dest][value='+d+']').click()", dest); cu.wait_for_timeout(300)
+    cu.evaluate("()=>document.querySelector('input[name=dest][value=MINE]').click()"); cu.wait_for_timeout(200)   # 받는 사람 칸은 이제 비어서 시작 — 「내 주소」로 채움(12/19)
+    if dest != 'HOME': cu.evaluate("(d)=>document.querySelector('input[name=dest][value='+d+']').click()", dest); cu.wait_for_timeout(300)
     if cu.locator('#r_det').count(): cu.fill('#r_det', det)
     fill_row(cu.locator('#items .it').first, trk)
 def submit(cu, which='접수신청'):
