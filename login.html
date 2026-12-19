@@ -21,6 +21,8 @@
 .in{display:flex;border:1px solid color-mix(in srgb,var(--ink) 24%,#fff);border-radius:3px;background:#fff;overflow:hidden}
 .in i{width:36px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 4%,#fff);border-right:1px solid color-mix(in srgb,var(--ink) 16%,#fff);color:var(--mute);font-size:16px;flex:none}
 .in input{flex:1;min-width:0;border:0;font:inherit;font-size:14.5px;padding:8px 10px;min-height:36px;background:#fff}
+.in input:focus,.in input:focus-visible{outline:0;border-radius:0}
+.in:focus-within{border-color:var(--accent)}
 .in:has(input[aria-invalid="true"]){border-color:#C62828}
 .auth .check{margin:4px 0 6px}
 .auth .btn{width:100%;justify-content:center}
