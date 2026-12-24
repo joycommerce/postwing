@@ -19,7 +19,7 @@
     ['회사소개', [['이용약관', 'about.html#terms'], ['개인정보 처리방침', 'about.html#privacy'], ['사이트맵', 'about.html#sitemap']]]
   ];
   function company() {
-    var c = (PW.db.settings || {}).company || {}, rows = [['상호', c.name], ['대표자', c.ceo], ['사업자등록번호', c.bizNo], ['주소', c.addr], ['전화', c.tel], ['고객센터', c.cs], ['이메일', c.email]].filter(function (r) { return r[1]; });
+    var c = (PW.db.settings || {}).company || {}, rows = [['상호', c.name], ['주소', c.addr], ['전화', c.tel], ['고객센터', c.cs], ['이메일', c.email]].filter(function (r) { return r[1]; });
     return (page('company') || '<div class="cl"><p>포스트윙은 중국에서 산 상품을 한국의 집·쿠팡 로켓그로스·네이버 N배송 물류센터까지 한 번에 보내 드리는 배송대행·구매대행 서비스입니다. 중국 창고 입고부터 검수·포장·통관·국내 배송까지 진행 상황을 주문 신청 현황에서 확인할 수 있습니다.</p></div>') +
       (rows.length ? '<dl class="dl" style="margin-top:16px">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' : '') +
       '<div class="actions" style="justify-content:flex-start;margin-top:16px"><a class="btn btn--sm" href="guide.html">이용안내</a><a class="btn btn--sm btn--line" href="help.html">고객센터</a></div>';
@@ -27,7 +27,7 @@
   var TABS = [
     { id: 'company', name: '회사소개', html: company },
     { id: 'terms', name: '이용약관', html: function () { return page('terms') || DRAFT + clauses([
-      ['제1조 (목적)', '이 약관은 주식회사 포스트윙(대표 김지은, 이하 "회사")이 제공하는 중국발 배송대행·구매대행 서비스의 이용 조건과 절차, 회사와 회원의 권리와 의무를 정합니다.'],
+      ['제1조 (목적)', '이 약관은 주식회사 포스트윙(이하 "회사")이 제공하는 중국발 배송대행·구매대행 서비스의 이용 조건과 절차, 회사와 회원의 권리와 의무를 정합니다.'],
       ['제2조 (정의)', '"회원"은 이 약관에 동의하고 가입한 사람, "사서함"은 회원마다 부여하는 창고 식별 번호, "배송대행"은 회원이 산 상품을 회사 창고로 받아 한국으로 보내는 일을 말합니다.'],
       ['제3조 (약관의 효력과 변경)', '이 약관은 사이트에 게시하여 효력이 생기며, 바뀌는 경우 적용일 전에 공지합니다.'],
       ['제4조 (회원가입과 탈퇴)', '회원은 정해진 정보를 적어 가입하며, 언제든 탈퇴를 신청할 수 있습니다. 탈퇴 처리는 회사 확인 뒤 마무리됩니다.'],
@@ -48,7 +48,7 @@
       ['5. 처리 위탁', '문자 발송, 결제, 배송 등 일부 업무를 외부 업체에 맡길 수 있으며, 맡길 때 안전하게 관리하도록 합니다.'],
       ['6. 이용자의 권리', '회원은 언제든 자신의 정보를 보고 고치거나 삭제를 요청할 수 있습니다.'],
       ['7. 안전성 확보 조치', '접근 권한 관리와 암호화 등 필요한 보호 조치를 합니다.'],
-      ['8. 개인정보 보호책임자', '대표 김지은이 책임자로서 문의를 받습니다.']]); } },
+      ['8. 개인정보 보호책임자', '포스트윙 고객센터 담당자가 책임자로서 문의를 받습니다.']]); } },
     { id: 'sitemap', name: '사이트맵', html: function () { return '<div class="sm">' + NAV.map(function (g) { return '<div><h3>' + esc(g[0]) + '</h3>' + g[1].map(function (l) { return '<a href="' + l[1] + '">' + esc(l[0]) + '</a>'; }).join('') + '</div>'; }).join('') + '</div>'; } }
   ];
   $('#tabs').innerHTML = TABS.map(function (t) { return '<a href="#' + t.id + '" role="tab" id="tab-' + t.id + '">' + t.name + '</a>'; }).join('');
