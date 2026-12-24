@@ -54,6 +54,8 @@ def main():
                 try:
                     t = urllib.request.urlopen(urllib.request.Request(base + pth + '?lk=1', headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read().decode('utf-8', 'replace')
                 except Exception as e:
+                    if '404' in str(e):
+                        continue   # 사이트에 올리지 않는 파일
                     hits.append('LIVE %s 못 읽음 %s' % (pth, str(e)[:60])); continue
                 hits += scan('LIVE ' + pth, t, words, allow)
     if hits:
