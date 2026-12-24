@@ -4,7 +4,7 @@
 실행: python tools/watch/pw_backup_pull.py   (끝 줄: PULL_OK 파일 크기 / PULL_FAIL 까닭)"""
 import gzip, json, os, subprocess, sys
 
-HOST = 'ubuntu@54.116.243.184'
+HOST = 'ubuntu@api.postwing.co.kr'
 KEY = os.path.expanduser('~/.ssh/postwing_lightsail')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'backup')
 KEEP = 30

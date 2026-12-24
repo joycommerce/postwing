@@ -48,6 +48,7 @@ def main():
         hits += scan(f, f + '\n' + raw.decode('utf-8', 'replace'), words, allow)
     if '--live' in sys.argv:
         pages = [f[4:] for f in files if f.startswith('web/') and f.endswith(('.html', '.js', '.css', '.xml', '.txt'))]
+        pages += [f for f in files if f.startswith(('admin/', 'shared/')) and f.endswith(('.html', '.js', '.css', '.json'))]   # 관리자·공용 파일도 누구나 받을 수 있음
         for pth in pages:
             for base in ('https://postwing.co.kr/',):
                 try:

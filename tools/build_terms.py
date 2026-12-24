@@ -95,7 +95,7 @@ terms = md2html(load('이용약관.md'))
 privacy = md2html(load('개인정보수집동의.md'), top=False) + '<hr>' + md2html(load('개인정보처리방침.md'), top=False)
 p = os.path.join(ROOT, 'shared', 'store.site.js')
 raw = open(p, 'rb').read().decode('utf-8'); nl = '\r\n' if '\r\n' in raw else '\n'
-block = '  /* TERMS-BEGIN (tools/build_terms.py 가 만든 글 — 손으로 고치지 말고 그 파일의 값을 고쳐 다시 만들 것) */' + nl + '  var TERMS_VER = "2026-12-16";' + nl + '  var TERMS_HTML = ' + json.dumps(terms, ensure_ascii=False) + ';' + nl + '  var PRIVACY_HTML = ' + json.dumps(privacy, ensure_ascii=False) + ';' + nl + '  /* TERMS-END */' + nl
+block = '  /* TERMS-BEGIN (tools/build_terms.py 가 만든 글 — 손으로 고치지 말고 그 파일의 값을 고쳐 다시 만들 것) */' + nl + '  var TERMS_VER = "2026-12-24";' + nl + '  var TERMS_HTML = ' + json.dumps(terms, ensure_ascii=False) + ';' + nl + '  var PRIVACY_HTML = ' + json.dumps(privacy, ensure_ascii=False) + ';' + nl + '  /* TERMS-END */' + nl
 if 'TERMS-BEGIN' in raw:
     raw = re.sub(r'  /\* TERMS-BEGIN[\s\S]*?/\* TERMS-END \*/\r?\n', lambda m: block, raw)
 else:

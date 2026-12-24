@@ -4,6 +4,7 @@
 비밀값은 쓰지 않음(접속은 ~/.ssh/postwing_lightsail 키)."""
 import datetime as dt
 import json
+import os
 import subprocess
 import sys
 import urllib.request
@@ -13,8 +14,8 @@ HOME = Path.home()
 STATE = HOME / "포스트윙_백업" / "watch_state.json"
 BACKUP = HOME / "포스트윙_백업" / "db"
 KEY = HOME / ".ssh" / "postwing_lightsail"
-HOST = "ubuntu@54.116.243.184"
-KAKAO = Path(r"C:\2. 사내프로그램개발\2. 자체개발\조이오피스\조이AI에이전시\자동화\kakao")
+HOST = "ubuntu@api.postwing.co.kr"
+KAKAO = Path(os.environ.get("PW_KAKAO_DIR") or (HOME / "포스트윙_백업" / "kakao_dir.txt").read_text(encoding="utf-8").strip())   # 알림 보내는 프로그램 폴더: 공개 창고에 적지 않고 PC 의 설정 파일에서 읽음
 ROOM = "포스트윙 AI보고"
 
 
