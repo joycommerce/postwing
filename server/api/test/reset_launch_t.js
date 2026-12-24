@@ -13,7 +13,7 @@ const ok = (n, c, x) => { (c ? pass++ : fail++); console.log((c ? '통과' : '�
   const mdb = await createDB({ logLevel: 'ERROR' });
   const dbc = { host: '127.0.0.1', port: mdb.port, user: mdb.username, password: '', database: mdb.dbName, connectionLimit: 2 };
   const env = Object.assign({}, process.env, { DB_HOST: '127.0.0.1', DB_PORT: String(mdb.port), DB_USER: mdb.username, DB_PASSWORD: '', DB_NAME: mdb.dbName,
-    PW_ENC_KEY: key(), PW_HMAC_KEY: key(), PW_SESSION_KEY: key(), COOKIE_SECURE: '0', CORS_LOCALHOST: '1', PORT: '8799', BOX_RESERVE: 'admin:0,postwing:1,joycommerce:888,joycorp:777' });
+    PW_ENC_KEY: key(), PW_HMAC_KEY: key(), PW_SESSION_KEY: key(), COOKIE_SECURE: '0', CORS_LOCALHOST: '1', PORT: '8799', BOX_RESERVE: 'admin:0,postwing:1,pwresva:888,pwresvb:777' });
   try {
     await migrate(dbc, () => {});
     let pool = makePool(dbc);
@@ -33,7 +33,7 @@ const ok = (n, c, x) => { (c ? pass++ : fail++); console.log((c ? '통과' : '�
       for (let i = 0; i < 50; i++) { try { const r = await fetch('http://localhost:8799/api/health'); if (r.ok) break; } catch (e) { /* 아직 */ } await new Promise(r => setTimeout(r, 200)); }
       const join = (id) => fetch('http://localhost:8799/api/members/register', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8790' },
         body: JSON.stringify({ loginId: id, pw: 'Abcd1234!x', pw2: 'Abcd1234!x', name: 'PW TEST ' + id, email: id + '@example.com', kind: 'person', agreeTerms: true, agreePrivacy: true }) }).then(r => r.json()).then(r => (r.member && r.member.box) || r);
-      const want = [['pwtfirst', 'PW2'], ['admin', 'PW0'], ['postwing', 'PW1'], ['joycommerce', 'PW888'], ['pwtsecond', 'PW3'], ['joycorp', 'PW777'], ['pwtthird', 'PW4']];
+      const want = [['pwtfirst', 'PW2'], ['admin', 'PW0'], ['postwing', 'PW1'], ['pwresva', 'PW888'], ['pwtsecond', 'PW3'], ['pwresvb', 'PW777'], ['pwtthird', 'PW4']];
       for (const [id, box] of want) { const got = await join(id); ok('가입 ' + id + ' → ' + box, got === box, got); }
       const st = await fetch('http://localhost:8799/api/pw/rev').then(r => r.json());
       ok('엔진 자료 살아 있음', st.ok === true, st);

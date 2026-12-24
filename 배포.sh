@@ -18,7 +18,7 @@ touch "$tmp/out/.nojekyll"
 cd "$tmp/out"
 git init -q -b gh-pages
 git add -A
-git -c user.name="joycommerce" -c user.email="joycommerce@users.noreply.github.com" commit -q -m "배포 $(date '+%Y-%m-%d %H:%M')"
+git -c user.name="postwing" -c user.email="postwing@users.noreply.github.com" commit -q -m "배포 $(date '+%Y-%m-%d %H:%M')"
 git push -q --force "$url" gh-pages:gh-pages
 cd / && rm -rf "$tmp"
 echo "올림: https://postwing.co.kr/  ·  https://postwing.co.kr/admin/"

@@ -3,6 +3,8 @@
 # 작업 폴더의 지금 파일을 그대로 올린다(커밋 여부와 무관). 쓰는 법: bash tools/deploy_admin.sh "올리는 까닭"
 set -e
 cd "$(dirname "$0")/.."
+# 노출 금지어 검사(12/24 대표 지시): 금지 낱말이 하나라도 있으면 올리지 않는다
+PYTHONIOENCODING=utf-8 python -X utf8 tools/qa/leak_check.py || { [ $? -eq 2 ] || { echo "올리지 않음: 금지 낱말이 있습니다"; exit 1; }; }
 ROOT="$(pwd)"
 MSG="${1:-관리자 올림}"
 for f in admin/core.js admin/js/*.js admin/m/m.js shared/*.js; do node --check "$f"; done
@@ -27,6 +29,6 @@ fi
 cd "$D"
 git add -A
 if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
-git -c user.name="joycommerce" -c user.email="joycommerce@users.noreply.github.com" commit -q -m "$MSG"
+git -c user.name="postwing" -c user.email="postwing@users.noreply.github.com" commit -q -m "$MSG"
 git push -q origin gh-pages
 echo "올림 v=$V: https://postwing.co.kr/admin/"

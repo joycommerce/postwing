@@ -76,7 +76,7 @@
   }
   function footer() {
     var co = (PW.db && PW.db.settings && PW.db.settings.company) || {};
-    var rows = [['상호', co.name || '주식회사 포스트윙'], ['대표자', co.ceo || '김지은'], ['사업자등록번호', co.bizNo || '416-88-03059']];
+    var rows = [['상호', co.name || '주식회사 포스트윙']];
     if (co.ecomNo) rows.push(['통신판매업 신고번호', co.ecomNo]);
     if (co.addr) rows.push(['주소', co.addr]);
     if (co.tel || co.csTel) rows.push(['전화', co.csTel || co.tel]);

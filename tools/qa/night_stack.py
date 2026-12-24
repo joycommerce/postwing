@@ -15,7 +15,7 @@ db = subprocess.Popen(['node', 'test/devdb.js'], cwd=API_DIR, env=dict(os.enviro
 info = json.loads(db.stdout.readline())
 env = dict(os.environ, PORT='8788', DB_HOST='127.0.0.1', DB_PORT=str(info['port']), DB_USER=info['user'], DB_PASSWORD='', DB_NAME=info['db'],
            PW_ENC_KEY=key(), PW_HMAC_KEY=key(), PW_SESSION_KEY=key(), COOKIE_SECURE='0', CORS_LOCALHOST='1', CORS_ORIGINS='https://postwing.co.kr',
-           BOX_RESERVE='admin:0,postwing:1,joycommerce:888,joycorp:777')
+           BOX_RESERVE='admin:0,postwing:1,pwresva:888,pwresvb:777')
 log = open(os.path.join(OUT, 'api_server.log'), 'w', encoding='utf-8')
 api = subprocess.Popen(['node', 'src/server.js'], cwd=API_DIR, env=env, stdout=log, stderr=subprocess.STDOUT)
 web = subprocess.Popen([sys.executable, '-m', 'http.server', '8790', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

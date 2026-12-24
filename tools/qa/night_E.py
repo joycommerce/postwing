@@ -121,7 +121,7 @@ def secA(b):
     from collections import Counter
     c = Counter(norm.values()); common = c.most_common(1)[0][0] if c else ''
     diff = [n for n, f in norm.items() if f != common]
-    miss = [n for n, f in norm.items() if not ('포스트윙' in f and '416-88-03059' in f and '김포' in f)]
+    miss = [n for n, f in norm.items() if not ('포스트윙' in f and '김포' in f and '사업자등록번호' not in f and '대표자' not in f)]
     ecom = [n for n, f in norm.items() if '통신판매' in f]
     keep('T086', dict(바닥공통=common, 다른화면=diff, 없는화면=nofoot, 김포없음=miss))
     ok('T086', '바닥 회사 정보 동일·상호/사업자번호/김포·통신판매 줄 숨김', not nofoot and not diff and not miss and not ecom,
@@ -622,11 +622,11 @@ def secB(b):
     boxes = [bx for s, bx in got if s == 201]
     RESV = {'PW0', 'PW1', 'PW888', 'PW777'}
     resv = {}
-    for rid in ('admin', 'postwing', 'joycommerce', 'joycorp'):
+    for rid in ('admin', 'postwing', 'pwresva', 'pwresvb'):
         r = rq(newctx(b), 'POST', '/api/members/register', reg_body(rid))
         if r['status'] == 429: time.sleep(62); r = rq(newctx(b), 'POST', '/api/members/register', reg_body(rid))
         resv[rid] = (r['status'], ((r['js'] or {}).get('member') or {}).get('box') if r['status'] == 201 else (r['js'] or {}).get('why'))
-    exp_resv = {'admin': 'PW0', 'postwing': 'PW1', 'joycommerce': 'PW888', 'joycorp': 'PW777'}
+    exp_resv = {'admin': 'PW0', 'postwing': 'PW1', 'pwresva': 'PW888', 'pwresvb': 'PW777'}
     resv_bad = {k: v for k, v in resv.items() if v[0] == 201 and v[1] != exp_resv[k]}
     tl = open(os.path.join(OUT, 'E_npmtest.log'), encoding='utf-8', errors='ignore').read()
     lines = [l.strip() for l in tl.splitlines() if re.search(r'결과:|시험.*통과|시험.*실패', l)]
