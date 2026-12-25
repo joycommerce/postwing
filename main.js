@@ -271,7 +271,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     const tag = $('heroTag');
     let cur = 0, t = null;
     bg.innerHTML = SL.map((x, i) => '<i' + (i ? '' : ' class="is-on"') + ' style="background-image:url(' + x[0] + ')' + (x[4] ? ';background-position:' + x[4] + ';transform-origin:50% 0' : '') + '"></i>').join('') +
-      SL.map((x, i) => x[7] ? '<b class="hero__fx" data-i="' + i + '" style="transform-origin:' + ['70% 40%', '25% 60%', '55% 75%'][i % 3] + '"><img src="' + x[7] + '" alt=""></b>' : '').join('');
+      SL.map((x, i) => x[7] ? '<b class="hero__fx" data-i="' + i + '" style="transform-origin:' + ['70% 40%', '25% 60%', '55% 75%'][i % 3] + '"><img src="' + x[7] + '" alt="포스트윙 물류 흐름 그림"></b>' : '').join('');
     nav.innerHTML = '<button type="button" class="hero__arw" data-go="-1" aria-label="이전 사진"><i class="ph ph-caret-left" aria-hidden="true"></i></button>' +
       SL.map((x, i) => '<button type="button" class="hero__dot" data-i="' + i + '" aria-label="' + (i + 1) + '번 사진"' + (i ? '' : ' aria-current="true"') + '></button>').join('') +
       '<button type="button" class="hero__arw" data-go="1" aria-label="다음 사진"><i class="ph ph-caret-right" aria-hidden="true"></i></button>';
@@ -440,7 +440,7 @@ document.querySelectorAll('.nav__item').forEach(it => {
     var X = function (v) { return (v * 7.27).toFixed(1); }, Y = function (v) { return (v * 7.2).toFixed(1); };
     var route = function (p) { var mx = (p[0] + HUB[0]) / 2 + 6, my = Math.min(p[1], HUB[1]) + (p[1] - HUB[1]) * 0.25 - 6; return 'M' + X(p[0]) + ' ' + Y(p[1]) + 'Q' + X(mx) + ' ' + Y(my) + ' ' + X(HUB[0]) + ' ' + Y(HUB[1]); };
     map.classList.add('net__map--geo');
-    map.innerHTML = '<div class="geo"><img src="img/map-east.svg" alt="">' +
+    map.innerHTML = '<div class="geo"><img src="img/map-east.svg" alt="중국 창고에서 한국까지 운송 경로 지도">' +
       '<svg class="geo__fx" viewBox="0 0 727 720" aria-hidden="true">' + pins.map(function (x, i) { var d = route(x.p); return '<path class="geo__rt" d="' + d + '"/><circle r="5" class="geo__run"><animateMotion dur="' + (3 + i * 0.6) + 's" repeatCount="indefinite" path="' + d + '"/></circle>'; }).join('') + '</svg>' +
       pins.map(function (x) { return '<span class="geo__pin" style="left:' + x.p[0] + '%;top:' + x.p[1] + '%"><i></i><b>' + esc(x.c.name) + '</b></span>'; }).join('') +
       '<span class="geo__pin geo__pin--hub" style="left:' + HUB[0] + '%;top:' + HUB[1] + '%"><i></i><b>' + esc(arr) + '</b></span></div>' +
