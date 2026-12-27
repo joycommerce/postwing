@@ -983,6 +983,14 @@
     return true;
   };
   PW.ensure(function (d) { try { PW.applyRateSet(d); } catch (e) { console.error(e); } });
+  /* 2026-12-27 대표 지시 "우리도 1kg 5900원에 맞춰 봐": 해운 기본(1레벨) 1kg 만 6,100 → 5,900. 1.5kg 부터와 등급 줄은 그대로. 요율을 손으로 고친 줄은 건드리지 않음. 한 번만(settings._sea1kg5900) */
+  PW.ensure(function (d) {
+    try {
+      var s = d.settings; if (!s || !s.rates || s._sea1kg5900) return;
+      s.rates.forEach(function (r) { if (r.methodId === 'SEA' && r.grade == null && +r.base === 4640 && +r.per === 1460 && +r.min === 1 && !(r.tiers && r.tiers.length)) r.tiers = [{ upto: 1, base: 5900, per: 0 }]; });
+      s._sea1kg5900 = true; if (d.rev) PW.save();
+    } catch (e) { console.error(e); }
+  });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   /* 7차 d2_web: 통관품목 기본 자료 확대(19개 → 아름 품목관리 수준 카테고리 15 · 품목 299).
      품목 이름·영문·중문·목록통관 여부는 아름 품목관리 원본(기획/참고캡처/아름_3_설정랙/23_ctmsitem.json)의 공개 분류 이름, HS CODE 는 관세율표(HS 6단위) 기준으로 붙인 값.
