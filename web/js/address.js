@@ -28,7 +28,7 @@
   }
 
   function rows(c) {
-    var p = parts(c.addr), recv = me.name + ' ' + me.box;
+    var p = parts(c.addr), recv = (c.recv || me.name) + ' ' + me.box;
     var r = [
       ['받는 사람', recv, true],
       ['상세 주소', p.prov ? [p.dist, p.rest].filter(Boolean).join(' ') + ' ' + me.box : c.addr + ' ' + me.box, false],

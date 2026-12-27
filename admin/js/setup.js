@@ -58,8 +58,8 @@
     pop(arrive ? '도착센터 등록/수정' : '센터 등록/수정', 900, rowsForm([
       ['국가', `<select name="country">${opts(Object.entries(PW.COUNTRY), c.country)}</select>`, '센터', inp('name', c.name)],
       ['센터코드', inp('code', c.code, (id || arrive ? 'readonly' : '') + ' maxlength="8"'), '측정무게단위', 'kg'], ['운송방식', ms, '발송센터', arrive ? '도착센터' : '발송센터'],
-      ['주소', inp('addr', c.addr, 'style="width:100%"'), '우편번호', inp('zip', c.zip)], ['전화번호', inp('tel', c.tel), '사용여부', useSel('use', c.use)]]),
-    b => done(PW.saveCenter({ id, name: v(b, 'name'), code: v(b, 'code'), country: v(b, 'country'), addr: v(b, 'addr'), zip: v(b, 'zip'), tel: v(b, 'tel'), use: v(b, 'use') === '1',
+      ['주소', inp('addr', c.addr, 'style="width:100%"'), '우편번호', inp('zip', c.zip)], ['전화번호', inp('tel', c.tel), '사용여부', useSel('use', c.use)], ['받는 사람', inp('recv', c.recv || ''), '', '비우면 회원 이름을 씀. 뒤에 사서함 번호가 붙음']]),
+    b => done(PW.saveCenter({ id, name: v(b, 'name'), code: v(b, 'code'), country: v(b, 'country'), addr: v(b, 'addr'), zip: v(b, 'zip'), tel: v(b, 'tel'), recv: v(b, 'recv'), use: v(b, 'use') === '1',
       methods: Object.keys(PW.METHODS).filter(m => v(b, 'm_' + m)) }, arrive), '저장했습니다'));
   }
   function sortPop() {

@@ -305,7 +305,7 @@
     var s = S(); if (!c.name || !c.code) return fail('센터 이름과 코드를 적어 주십시오');
     if (!c.methods || !c.methods.length) return fail('운송방식을 하나 이상 고르십시오');
     var code = String(c.code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code) return fail('코드는 영문·숫자로 적어 주십시오');
-    var body = { name: c.name, code: code, country: c.country || 'CN', addr: c.addr || '', tel: c.tel || '', zip: c.zip || '', methods: c.methods.slice(), unit: 'kg', use: c.use !== false };
+    var body = { name: c.name, code: code, country: c.country || 'CN', addr: c.addr || '', tel: c.tel || '', zip: c.zip || '', recv: c.recv || '', methods: c.methods.slice(), unit: 'kg', use: c.use !== false };
     if (isArrive) { Object.keys(body).forEach(function (k) { s.arrive[k] = body[k]; }); PW.save(); return { ok: true }; }
     var old = c.id ? PW.center(c.id) : null;
     if (!old && PW.center(code)) return fail('이미 있는 센터 코드입니다');
@@ -983,6 +983,20 @@
     return true;
   };
   PW.ensure(function (d) { try { PW.applyRateSet(d); } catch (e) { console.error(e); } });
+  /* 2026-12-27 대표 지시: 중국 창고 실제 주소를 넣음. 임시 주소(○○)로 남아 있는 센터만 바꾸고, 관리자가 고친 주소는 건드리지 않음. 한 번만(settings._ctrAddr1227).
+     주소 끝에 회원 사서함 번호가 붙어 「… (邮翼物流) PW0000」 꼴이 됨. recv = 창고에서 받는 사람 이름(있으면 회원 이름 대신 씀) */
+  var CENTER_ADDR = {
+    WH: { addr: '山东省威海市经济技术开发区 海埠路288号海联集装箱场站(北蓝色大棚C05号 普明收货区) (邮翼物流)', tel: '13081493568', recv: '肖晓斌', zip: '264200' },
+    YW: { addr: '浙江省金华市义乌市 塔下州1区46幢1单元1楼仓库 (邮翼物流)', tel: '17757954143', recv: '邮翼的货', zip: '322000' },
+    GZ: { addr: '广东省广州市白云区 白云湖街道 夏花一路 176-4-A101 广银进出口有限公司 (邮翼物流)', tel: '19128297662', recv: '阿伟', zip: '510000' }
+  };
+  PW.ensure(function (d) {
+    try {
+      var s = d.settings; if (!s || !s.centers || s._ctrAddr1227) return;
+      s.centers.forEach(function (c) { var n = CENTER_ADDR[c.id]; if (n && /○○/.test(c.addr || '')) { c.addr = n.addr; c.tel = n.tel; c.recv = n.recv; c.zip = n.zip; } });
+      s._ctrAddr1227 = true; if (d.rev) PW.save();
+    } catch (e) { console.error(e); }
+  });
   /* 2026-12-27 대표 지시 "우리도 1kg 5900원에 맞춰 봐": 해운 기본(1레벨) 1kg 만 6,100 → 5,900. 1.5kg 부터와 등급 줄은 그대로. 요율을 손으로 고친 줄은 건드리지 않음. 한 번만(settings._sea1kg5900) */
   PW.ensure(function (d) {
     try {
