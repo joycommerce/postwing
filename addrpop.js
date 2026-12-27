@@ -50,7 +50,7 @@
   function rows(c, me) {
     var p = parts(c.addr), box = me ? me.box : '[사서함 번호]', name = me ? me.name : '[이름]';
     var r = [
-      ['收货人 (받는 사람)', name + ' ' + box],
+      ['收货人 (받는 사람)', (c.recv || name) + ' ' + box],
       ['电话 (전화)', c.tel],
       ['省·市·区 (성·시·구)', [p.prov, p.city, p.dist].filter(Boolean).join(' ')],
       ['详细地址 (상세 주소)', p.prov ? (p.rest ? p.rest + ' ' : '') + box : (c.addr || '') + ' ' + box],
