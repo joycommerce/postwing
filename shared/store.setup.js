@@ -45,7 +45,7 @@
     if (!s._grade90) { s._grade90 = true; s.grades.forEach(function (g) { if (g.no === 3 && g.name === '3레벨' && g.from === 11 && g.to === 999999) g.to = 90; }); }
     // 센터: 코드·단위·사용 / 도착센터 상세
     s.centers.forEach(function (c) { if (!c.code) c.code = c.id; if (!c.unit) c.unit = 'kg'; if (c.use === undefined) c.use = true; });
-    var a = s.arrive; if (!a.code && !s._arriveSeed) { a.code = a.id; a.country = 'KR'; a.addr = a.addr || '인천광역시 중구 ○○로 00 포스트윙 인천센터'; a.tel = a.tel || '032-000-0000'; a.zip = a.zip || '22300'; a.methods = a.methods || ['SEA', 'AIR']; a.unit = 'kg'; a.use = true; }
+    var a = s.arrive; if (!a.code && !s._arriveSeed) { a.code = a.id; a.country = 'KR'; a.addr = a.addr || ''; a.tel = a.tel || '032-000-0000'; a.zip = a.zip || '22300'; a.methods = a.methods || ['SEA', 'AIR']; a.unit = 'kg'; a.use = true; }
     s._arriveSeed = true;
     if (!s.centerSort) s.centerSort = s.centers.map(function (c) { return c.id; }).concat([a.id]);
     // 광저우·이우 (홈페이지 문구와 맞춤, 한 번만)
@@ -122,7 +122,7 @@
     // 처음 자료일 때 한 번만 넣는다(settings._coSeed). 빈 값은 '관리자가 비운 것'이므로 다시 채우지 않는다(대표자를 비우고 저장하면 7칸이 가짜 값으로 바뀌던 오류)
     if (!s._coSeed) {
       s._coSeed = true;
-      if (!co.ceo && !co.bizNo && !co.addr && !co.tel && !co.email && !co.csTel && !co.csHours) { co.addr = '경기도 김포시'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
+      if (!co.ceo && !co.bizNo && !co.addr && !co.tel && !co.email && !co.csTel && !co.csHours) { co.addr = '인천광역시'; co.csHours = '평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30)'; }
     }
     // 12/14 대표 지시: 사업자번호·주소 자리 값(000-00-00000 · 서울특별시 ○○구)이 남아 있으면 실제 값으로
     // 12/16 밤샘 시험 T085: 가짜 자리 값(대표자명 · 02-000-0000 · 1600-0000 · help@postwing.example)이 고객 화면 바닥에 그대로 보임 → 비워서 그 줄을 숨김(실제 값은 설정 > 기본정보에서)
@@ -132,7 +132,7 @@
     if (co.csTel === '1600-0000') co.csTel = '';
     if (/@postwing\.example$/.test(co.email || '')) co.email = '';
     if (co.bizNo === '000-00-00000') co.bizNo = '';
-    if (/○○/.test(co.addr || '')) co.addr = '경기도 김포시';
+    if (/○○/.test(co.addr || '')) co.addr = '인천광역시';
     // 국내 운송장 대역
     if (s.autoIvc === undefined) s.autoIvc = { on: true, carrier: '' };
     if (s.buyFeePromo === undefined) s.buyFeePromo = true;   // 9차(s7): 결제대행 수수료 0% 오픈 특가(고객 화면 안내와 같게) — 끄면 등급 수수료
@@ -1003,6 +1003,18 @@
       var s = d.settings; if (!s || !s.rates || s._sea1kg5900) return;
       s.rates.forEach(function (r) { if (r.methodId === 'SEA' && r.grade == null && +r.base === 4640 && +r.per === 1460 && +r.min === 1 && !(r.tiers && r.tiers.length)) r.tiers = [{ upto: 1, base: 5900, per: 0 }]; });
       s._sea1kg5900 = true; if (d.rev) PW.save();
+    } catch (e) { console.error(e); }
+  });
+  /* 2026-12-29 대표 지시: 고객센터 전화를 넣음. 인천 센터는 없으므로(사무소) 임시 주소·전화를 지우고, 바닥 글·약관의 주소는 「인천광역시」로만 적음. 한 번만(settings._co1229) */
+  PW.ensure(function (d) {
+    try {
+      var s = d.settings; if (!s || !s.company || s._co1229) return;
+      var co = s.company, a = s.arrive;
+      if (!co.csTel) co.csTel = '010-8593-8688';
+      if (!co.addr || co.addr === '경기도 김포시') co.addr = '인천광역시';
+      if (a) { if (/○○/.test(a.addr || '')) a.addr = ''; if (a.tel === '032-000-0000') a.tel = ''; }
+      (d.pages || []).forEach(function (p) { if (p && typeof p.body === 'string' && p.body.indexOf('주식회사 포스트윙 · 경기도 김포시') >= 0) p.body = p.body.split('주식회사 포스트윙 · 경기도 김포시').join('주식회사 포스트윙 · 인천광역시'); });
+      s._co1229 = true; if (d.rev) PW.save();
     } catch (e) { console.error(e); }
   });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
