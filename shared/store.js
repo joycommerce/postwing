@@ -59,17 +59,17 @@
        · 대역: 택배사가 준 처음·끝 번호가 둘 다 이 규칙에 맞을 때만(우연히 맞을 확률 1/49) 「끝자리 맞는 번호만」 배정, 아니면 받은 번호를 1씩 그대로(예전과 같음)
        · 손으로 넣는 번호: 운송장등록 팝업에서 규칙과 다르면 한 번 더 묻기만 함 */
   PW.KR_NO_RULES = {
-    'CJ대한통운': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(널리 알려진 규칙, CJ 공식 확인 전)' },
+    'CJ대한통운': { full: [12], mod: 7, skip: 2, sure: true, text: '12자리 · 끝자리 = 3~11번째 자리(9자리)를 7로 나눈 나머지(12/31 특송사에서 받은 실제 번호 5만 개로 확인)' },
     '한진택배': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(추정, 한진 공식 확인 전)' }
   };
   PW.krNoRule = function (carrier) { return PW.KR_NO_RULES[carrier] || null; };
   /* 일련번호(끝자리 뺀 앞자리, 글자) → 검사 숫자를 붙인 운송장번호 */
-  PW.krNoMake = function (carrier, serial) { var r = PW.krNoRule(carrier); serial = String(serial); return r ? serial + String(+serial % r.mod) : serial; };
+  PW.krNoMake = function (carrier, serial) { var r = PW.krNoRule(carrier); serial = String(serial); return r ? serial + String(+serial.slice(r.skip || 0) % r.mod) : serial; };
   /* 운송장번호 검사 → {ok, why, rule}. 규칙이 없는 택배사·규칙과 자릿수가 다른 번호는 통과(판단하지 않음) */
   PW.krNoCheck = function (carrier, no) {
     var r = PW.krNoRule(carrier), n = String(no == null ? '' : no).replace(/[\s-]/g, '');
     if (!r || !n || !/^\d+$/.test(n) || r.full.indexOf(n.length) < 0) return { ok: true, rule: false };
-    var c = String(+n.slice(0, -1) % r.mod);
+    var c = String(+n.slice(r.skip || 0, -1) % r.mod);
     if (n.slice(-1) !== c) return { ok: false, rule: true, why: PW.krCarrierName(carrier) + ' 운송장번호의 끝자리(검사 숫자)가 흔히 쓰는 규칙과 다릅니다 (' + no + ' → 끝자리 ' + c + ' 예상). 잘못 친 번호인지 확인해 주십시오' };
     return { ok: true, rule: true };
   };
@@ -1128,7 +1128,7 @@
   PW.EXT = ['order', 'member', 'notify', 'setup', 'site', 'work', 'market', 'buyauto'];   // work: 7차 포장·오류 8종·발송자·자주 쓰는 HS·재고 대량등록·포인트 결제(store.work.js) · market: 주문 자동처리(오픈마켓 주문 → 구매대행 신청서 → 마켓 발송처리, store.market.js) · buyauto: 자동구매(구매대행 → 1688·타오바오 결제대기, store.buyauto.js)
   if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) {
     var src0 = document.currentScript.src.split('#')[0], qv = src0.indexOf('?') >= 0 ? src0.slice(src0.indexOf('?')) : '', base = src0.split('?')[0].replace(/[^\/]*$/, '');   // store.js?v=… 의 버전을 확장 파일에도 붙여 옛 파일을 캐시에서 쓰지 않게
-    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=12291403' + qv + '"><\/script>'); });
+    PW.EXT.forEach(function (n) { document.write('<script src="' + base + 'store.' + n + '.js?v=01010140' + qv + '"><\/script>'); });
     document.write('<script src="' + base + 'customs.js' + qv + '"><\/script>'); // 통관부호 검증(window.PWCustoms) — 고객 신청서·관리자 수취인 수정이 함께 씀
   }
 })(typeof window !== 'undefined' ? window : globalThis);

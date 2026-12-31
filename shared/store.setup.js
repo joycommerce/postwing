@@ -492,6 +492,7 @@
   function autoIvc(o) {
     var s = S(); if (!s.autoIvc || !s.autoIvc.on || o.krTracking || o.type === 'return' || o.type === 'stock') return false;   // 반품·재고 주문은 국내 운송장을 쓰지 않음
     var r = pickTracking(o.centerId, o.methodId, s.autoIvc.carrier || '', o.id);
+    if (!r.ok && o.methodId === 'LCL' && !db().ivcBands.some(function (b) { return b.use && b.methodId === 'LCL'; })) return false;   // LCL 은 화물로 나가 택배 운송장을 쓰지 않음 — LCL 대역을 따로 등록했을 때만 배정·알림
     if (!r.ok) {
       U._log_(o, '시스템', '국내 운송장 자동 배정 못 함 — ' + r.why);   // 관리자용 기록(internal)
       (db().ivcMiss = db().ivcMiss || []).push({ at: PW.now(), orderId: o.id, centerId: o.centerId, methodId: o.methodId }); return true;
@@ -1015,6 +1016,23 @@
       if (a) { if (/○○/.test(a.addr || '')) a.addr = ''; if (a.tel === '032-000-0000') a.tel = ''; }
       (d.pages || []).forEach(function (p) { if (p && typeof p.body === 'string' && p.body.indexOf('주식회사 포스트윙 · 경기도 김포시') >= 0) p.body = p.body.split('주식회사 포스트윙 · 경기도 김포시').join('주식회사 포스트윙 · 인천광역시'); });
       s._co1229 = true; if (d.rev) PW.save();
+    } catch (e) { console.error(e); }
+  });
+  /* 2026-12-31 대표 지시: 특송사에서 받은 CJ대한통운 운송장 5만 개(일련번호 30983127601 ~ 30983177600)를 넣음. 전자상거래는 위해만 — 해운 4만 · 항공 1만.
+     LCL 은 택배 운송장을 쓰지 않으므로 「자동 배정 못 함」 기록에서 뺌. 한 번만(settings._band1231) */
+  PW.ensure(function (d) {
+    try {
+      var s = d.settings; if (!s || s._band1231 || !d.ivcBands) return;
+      var mk = function (n) { return PW.krNoMake('CJ대한통운', String(n)); };
+      var add = function (title, m, f, t) {
+        if (d.ivcBands.some(function (b) { return b.use && b.carrier === 'CJ대한통운' && String(b.begin) === mk(f); })) return;
+        var no = Math.max.apply(null, [0].concat(d.ivcBands.map(function (b) { return b.no || 0; }))) + 1;
+        d.ivcBands.push({ id: 'iv' + no, no: no, title: title, centerId: 'WH', methodId: m, carrier: 'CJ대한통운', begin: mk(f), end: mk(t), used: 0, use: true, fmt: 2, created: PW.today() });
+      };
+      add('위해 해운 (특송사 2026-11-13 발급분)', 'SEA', 30983127601, 30983167600);
+      add('위해 항공 (특송사 2026-11-13 발급분)', 'AIR', 30983167601, 30983177600);
+      d.ivcMiss = (d.ivcMiss || []).filter(function (m) { return !(m.methodId === 'LCL' || (m.centerId === 'WH' && (m.methodId === 'SEA' || m.methodId === 'AIR'))); });
+      s._band1231 = true; if (d.rev) PW.save();
     } catch (e) { console.error(e); }
   });
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
