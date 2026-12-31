@@ -59,17 +59,17 @@
        · 대역: 택배사가 준 처음·끝 번호가 둘 다 이 규칙에 맞을 때만(우연히 맞을 확률 1/49) 「끝자리 맞는 번호만」 배정, 아니면 받은 번호를 1씩 그대로(예전과 같음)
        · 손으로 넣는 번호: 운송장등록 팝업에서 규칙과 다르면 한 번 더 묻기만 함 */
   PW.KR_NO_RULES = {
-    'CJ대한통운': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(널리 알려진 규칙, CJ 공식 확인 전)' },
+    'CJ대한통운': { full: [12], mod: 7, skip: 2, sure: true, text: '12자리 · 끝자리 = 3~11번째 자리(9자리)를 7로 나눈 나머지(12/31 특송사에서 받은 실제 번호 5만 개로 확인)' },
     '한진택배': { full: [12], mod: 7, sure: false, text: '12자리 · 끝자리 = 앞 11자리를 7로 나눈 나머지(추정, 한진 공식 확인 전)' }
   };
   PW.krNoRule = function (carrier) { return PW.KR_NO_RULES[carrier] || null; };
   /* 일련번호(끝자리 뺀 앞자리, 글자) → 검사 숫자를 붙인 운송장번호 */
-  PW.krNoMake = function (carrier, serial) { var r = PW.krNoRule(carrier); serial = String(serial); return r ? serial + String(+serial % r.mod) : serial; };
+  PW.krNoMake = function (carrier, serial) { var r = PW.krNoRule(carrier); serial = String(serial); return r ? serial + String(+serial.slice(r.skip || 0) % r.mod) : serial; };
   /* 운송장번호 검사 → {ok, why, rule}. 규칙이 없는 택배사·규칙과 자릿수가 다른 번호는 통과(판단하지 않음) */
   PW.krNoCheck = function (carrier, no) {
     var r = PW.krNoRule(carrier), n = String(no == null ? '' : no).replace(/[\s-]/g, '');
     if (!r || !n || !/^\d+$/.test(n) || r.full.indexOf(n.length) < 0) return { ok: true, rule: false };
-    var c = String(+n.slice(0, -1) % r.mod);
+    var c = String(+n.slice(r.skip || 0, -1) % r.mod);
     if (n.slice(-1) !== c) return { ok: false, rule: true, why: PW.krCarrierName(carrier) + ' 운송장번호의 끝자리(검사 숫자)가 흔히 쓰는 규칙과 다릅니다 (' + no + ' → 끝자리 ' + c + ' 예상). 잘못 친 번호인지 확인해 주십시오' };
     return { ok: true, rule: true };
   };

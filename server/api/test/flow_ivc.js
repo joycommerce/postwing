@@ -25,17 +25,17 @@ function makePW(raw) {
   if (raw) { mem.pw_v2 = raw; ctx.PW.load(); }
   return { PW: ctx.PW, mem };
 }
-const mk = s => String(s) + (+s % 7);   // 일련번호 11자리 → CJ 12자리
-const cj = n => /^\d{12}$/.test(n) && (+n.slice(0, 11)) % 7 === +n[11];   // 공개된 CJ대한통운 규칙(앞 11자리 ÷ 7 의 나머지 = 끝자리)
+const mk = s => String(s) + (+String(s).slice(2) % 7);   // 일련번호 11자리 → CJ 12자리
+const cj = n => /^\d{12}$/.test(n) && (+n.slice(2, 11)) % 7 === +n[11];   // CJ대한통운 규칙(3~11번째 자리 ÷ 7 의 나머지 = 끝자리, 실제 번호로 확인)
 
 function partA() {
   console.log('\n[A] 업무 함수');
   const { PW, mem } = makePW();
   const d = PW.db, m = d.members[0];
   // 1) 검사 숫자 함수
-  check('CJ 끝자리 계산: 50000010000 → 500000100003 (50000010000 ÷ 7 나머지 3)', PW.krNoMake('CJ대한통운', '50000010000') === '500000100003' && 50000010000 % 7 === 3, PW.krNoMake('CJ대한통운', '50000010000'));
-  check('CJ 맞는 번호 통과 · 틀린 번호 거부(까닭에 맞는 끝자리)', PW.krNoCheck('CJ대한통운', '500000100003').ok && !PW.krNoCheck('CJ대한통운', '500000100001').ok && /끝자리 3/.test(PW.krNoCheck('CJ대한통운', '500000100001').why), PW.krNoCheck('CJ대한통운', '500000100001').why);
-  check('CJ 12자리가 아닌 번호는 판단하지 않음(통과) · 하이픈 섞인 맞는 번호 통과', PW.krNoCheck('CJ대한통운', '50000010000').ok && PW.krNoCheck('CJ대한통운', '50000010000').rule === false && PW.krNoCheck('CJ대한통운', '5000-0010-0003').ok);
+  check('CJ 끝자리 계산: 50000010000 → 500000100004 (3~11번째 자리 000010000 ÷ 7 나머지 4)', PW.krNoMake('CJ대한통운', '50000010000') === '500000100004' && 10000 % 7 === 4 && PW.krNoMake('CJ대한통운', '30983127601') === '309831276011' && PW.krNoMake('CJ대한통운', '30983177600') === '309831776006', PW.krNoMake('CJ대한통운', '50000010000'));
+  check('CJ 맞는 번호 통과 · 틀린 번호 거부(까닭에 맞는 끝자리)', PW.krNoCheck('CJ대한통운', '500000100004').ok && !PW.krNoCheck('CJ대한통운', '500000100001').ok && /끝자리 4/.test(PW.krNoCheck('CJ대한통운', '500000100001').why), PW.krNoCheck('CJ대한통운', '500000100001').why);
+  check('CJ 12자리가 아닌 번호는 판단하지 않음(통과) · 하이픈 섞인 맞는 번호 통과', PW.krNoCheck('CJ대한통운', '50000010000').ok && PW.krNoCheck('CJ대한통운', '50000010000').rule === false && PW.krNoCheck('CJ대한통운', '5000-0010-0004').ok);
   check('규칙 없는 택배사(경동)는 아무 번호나 통과', PW.krNoCheck('경동화물', '123').ok && PW.krNoCheck('경동화물', '123').rule === false);
 
   // 2) 예전 기본 대역(500000100001~500000100500)은 이제 끝자리가 맞는 번호만 냄
