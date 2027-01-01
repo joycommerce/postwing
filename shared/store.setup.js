@@ -194,7 +194,7 @@
   var VALID = {
     banks: function (r) { if (!r.bank || !r.no || !r.holder) return '은행·계좌번호·예금주를 모두 적어 주십시오'; var dn = String(r.no).replace(/\D/g, ''); if (S().banks.some(function (b) { return b.id !== r.id && b.bank === r.bank && String(b.no).replace(/\D/g, '') === dn; })) return '이미 등록된 계좌입니다'; },   // 9차(s7)
     fxCustoms: function (r) { if (!(+r.rate > 0)) return '환율을 적어 주십시오'; if (!r.date) return '기준일을 골라 주십시오'; },
-    fxHist: function (r) { if (!(+r.rate > 0)) return '적용 환율을 적어 주십시오'; if (!r.from) return '적용 시작일을 골라 주십시오'; },
+    fxHist: function (r) { if (!(+r.rate > 0)) return '적용 환율을 적어 주십시오'; if (!r.from) return '적용 시작일을 골라 주십시오'; var gc = (!r.cur || r.cur === 'CNY') && PW.fxCustomsNow ? PW.fxCustomsNow('CNY') : 0; if (gc > 0 && +r.rate <= gc) return '적용 환율(' + r.rate + ')이 관세청 고시환율(' + gc + ')보다 높아야 합니다. 같거나 낮으면 구매대행에서 손해가 납니다'; },
     customsItems: function (r) { if (!r.name) return '품목 이름을 적어 주십시오'; if (S().customsItems.some(function (i) { return i.id !== r.id && i.cat === r.cat && String(i.name).trim() === String(r.name).trim(); })) return '같은 카테고리에 같은 이름의 품목이 있습니다';   /* 9차(s7) */ if (!r.cat) return '카테고리를 골라 주십시오'; if (r.hs && !/^\d{4}(\.\d{2}(\.\d{2,4})?|\d{2,6})?$/.test(String(r.hs).trim())) return 'HS CODE 는 숫자와 점(예 6110.20)으로 적어 주십시오'; },
     customsCats: function (r, old) { if (!r.name) return '카테고리 이름을 적어 주십시오'; if (S().customsCats.some(function (c) { return c.name === r.name && c.id !== r.id; })) return '같은 이름의 카테고리가 있습니다'; },
     addons: function (r, old) {
@@ -1035,6 +1035,19 @@
       s._band1231 = true; if (d.rev) PW.save();
     } catch (e) { console.error(e); }
   });
+  /* 2027-01-02 대표 지시: 적용환율(195)이 고시환율(201.42)·시세(약 199.9)보다 낮아 구매대행이 손해.
+     오늘부터 208원(시세 + 약 4%)을 적용. 한 번만(settings._fx0102) */
+  PW.ensure(function (d) {
+    try {
+      var s = d.settings; if (!s || s._fx0102 || !s.fxHist || !s.fx) return;
+      if (!(+s.fx.CNY >= 208)) {
+        s.fxHist.push({ id: 'fh0102', cur: 'CNY', from: '2027-01-02', rate: 208, at: '2027-01-02 08:00' });
+        s.fx.CNY = 208;
+      }
+      s._fx0102 = true; if (d.rev) PW.save();
+    } catch (e) { console.error(e); }
+  });
+
   /* 고객 사이트 큰 메뉴 켜고 끄기. key: mall · s1688. 관리자 > 개발관리 > 시스템 현황에서 바꾼다 */
   /* 7차 d2_web: 통관품목 기본 자료 확대(19개 → 아름 품목관리 수준 카테고리 15 · 품목 299).
      품목 이름·영문·중문·목록통관 여부는 아름 품목관리 원본(기획/참고캡처/아름_3_설정랙/23_ctmsitem.json)의 공개 분류 이름, HS CODE 는 관세율표(HS 6단위) 기준으로 붙인 값.
